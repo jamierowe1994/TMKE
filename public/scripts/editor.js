@@ -3312,6 +3312,10 @@ import { createResizeEngine } from "./resize-engine.js";
       canvas: Object.assign({ width: cur.width, height: cur.height, background: cur.background },
         cur.mockup ? { mockup: true } : {}, cur.sizeChosen ? { sizeChosen: true } : {}, cur.brand ? { brand: cur.brand } : {},
         cur.calendar ? { calendar: true } : {},
+        // A member's own page: theirs to delete again, even on a print
+        // design (pageIsKept). Never set in the admin Studio, where the
+        // page becomes part of the template.
+        isAdminMode() ? {} : { addedPage: true },
         // A folded card's next page is the other side of the sheet.
         cur.fold ? { fold: cur.fold === "outside" ? "inside" : "outside" } : {}),
       elements: [],
@@ -3323,22 +3327,27 @@ import { createResizeEngine } from "./resize-engine.js";
     const src = state.pages[i];
     state.pages.splice(i + 1, 0, {
       id: uid("page"), name: src.name + " copy",
-      canvas: deep(src.canvas), elements: deep(src.elements),
+      canvas: (function () { const c = deep(src.canvas); if (isAdminMode()) delete c.addedPage; else c.addedPage = true; return c; })(),
+      elements: deep(src.elements),
     });
     loadPage(i + 1);
   }
 
-  /* A design they were given, with more than one side to it: they can add a
-     page, they cannot take one away. A postcard's back is not theirs to
-     remove, and an accidental delete is the one mistake on this screen that
-     used to be unrecoverable. Their own designs keep the button - it is
-     undoable now. */
-  function pagesAreTheirsToKeep() {
-    return !isAdminMode() && !!_templateOrigin && state.pages.length > 1;
+  /* A print design they were given keeps the sides it came with: a
+     postcard's back is not theirs to remove. Pages they added themselves
+     (marked canvas.addedPage) they can delete, and a social design's pages
+     are all theirs to delete (Dani, 28 Nov: an added page on a social
+     template couldn't be taken off again). Deleting is undoable. */
+  function printSidesLocked() {
+    return !isAdminMode() && !!_templateOrigin && isPrintDesign();
+  }
+  function pageIsKept(i) {
+    const pg = state.pages[i];
+    return printSidesLocked() && !(pg && pg.canvas && pg.canvas.addedPage);
   }
   function deletePage(i) {
     if (state.pages.length <= 1) { toast("A design needs at least one page."); return; }
-    if (pagesAreTheirsToKeep()) { toast("This design came with both sides — you can add a page, but not remove one."); return; }
+    if (pageIsKept(i)) { toast("This side came with the design. You can delete pages you've added, but not this one."); return; }
     /* Recorded as a whole-design step so Undo brings the page back. It used
        to splice the page out and then call loadPage, which empties the undo
        stack: the page was gone and there was nothing to undo it with. */
@@ -3361,7 +3370,7 @@ import { createResizeEngine } from "./resize-engine.js";
      lands. A print design they were given keeps its order: a postcard's back
      dragged in front would print the wrong way round. */
   function pagesCanMove() {
-    return state.pages.length > 1 && !(pagesAreTheirsToKeep() && isPrintDesign());
+    return state.pages.length > 1 && !printSidesLocked();
   }
   function movePage(from, to) {
     if (from === to || from < 0 || to < 0 || from >= state.pages.length || to >= state.pages.length) return;
@@ -3513,7 +3522,7 @@ import { createResizeEngine } from "./resize-engine.js";
       dup.className = "ed-page-act"; dup.title = "Duplicate page"; dup.innerHTML = "&#10697;";
       dup.addEventListener("click", (e) => { e.stopPropagation(); duplicatePage(i); });
       acts.appendChild(dup);
-      if (multi && !pagesAreTheirsToKeep()) {
+      if (multi && !pageIsKept(i)) {
         const del = document.createElement("span");
         del.className = "ed-page-act ed-page-del"; del.title = "Delete page"; del.innerHTML = "&times;";
         del.addEventListener("click", (e) => { e.stopPropagation(); deletePage(i); });

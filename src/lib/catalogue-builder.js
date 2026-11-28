@@ -161,8 +161,13 @@ export function initBuilder(ctx) {
 
   /* ---------------- One pack ---------------- */
   let P = null, PLAN = null;
+  /* The step being looked at on a live pack. A live pack has done every step,
+     so its timeline stays full at Shop listing and opens there; clicking back
+     only changes what's shown and is never saved (Danielle, 28 Nov). */
+  let VIEW = null;
   async function openPack(id) {
     S.packId = id; setUrl();
+    VIEW = null;
     P = packOf(id);
     if (!P) { S.packId = null; setUrl(); return drawHome(); }
     main.innerHTML = '<p class="pb-state">Opening the pack…</p>';
@@ -284,11 +289,22 @@ export function initBuilder(ctx) {
   const aiOf = (t) => { const c = (t && t.pages && t.pages[0] && t.pages[0].canvas) || (t && t.canvas) || {}; return c.aiHelper || null; };
   const thumb = (r, big) => { const t = tplFor(r); return t && t.thumb_url ? `<span class="pb-thumb${big ? " big" : ""}" style="background-image:url('${esc(t.thumb_url)}')"></span>` : t ? `<span class="pb-thumb${big ? " big" : ""} none">${esc((t.name || "").slice(0, 1))}</span>` : `<span class="pb-thumb${big ? " big" : ""} none">+</span>`; };
   const cnt = (f) => ROWS.filter(f).length;
-  const stage = () => (PLAN ? PLAN.stage : 5);
+  const stage = () => (P && isLive(P) ? VIEW || 5 : PLAN ? PLAN.stage : 5);
 
   async function setStage(n) {
     if (MISSING) return toast("Run supabase/catalogue_builder.sql first.");
     n = Math.max(1, Math.min(5, n));
+    if (P && isLive(P)) {
+      VIEW = n === 5 ? null : n;
+      drawPack();
+      // Its saved step is Shop listing, whatever an earlier visit left there.
+      if (!PLAN || PLAN.stage !== 5) {
+        PLAN = { pack_id: P.id, stage: 5, about: (PLAN && PLAN.about) || null };
+        PLANS.set(P.id, PLAN);
+        if (!(D() && P.status !== "draft")) await supabase.from("pack_plans").upsert({ pack_id: P.id, stage: 5, about: PLAN.about, updated_at: new Date().toISOString() });
+      }
+      return;
+    }
     const was = PLAN;
     PLAN = { pack_id: P.id, stage: n, about: (PLAN && PLAN.about) || null };
     PLANS.set(P.id, PLAN);
@@ -300,8 +316,9 @@ export function initBuilder(ctx) {
   }
 
   function timeline() {
-    const n = stages().length, st = stage(), fill = (st - 1) / (n - 1) * 100;
-    return `<div class="pb-tl"><div class="pb-tl-track"><div style="width:${fill}%"></div></div>${stages().map(([s, l], i) => `<button type="button" class="pb-tl-step${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}${s <= st ? " done" : ""}${s === st ? " cur" : ""}" style="left:${i / (n - 1) * 100}%" data-stage="${s}"><span class="pb-tl-dot"></span><span>${l}</span></button>`).join("")}</div>`;
+    // A live pack is done to the end; the ring marks the step being looked at.
+    const n = stages().length, st = stage(), reached = P && isLive(P) ? n : st, fill = (reached - 1) / (n - 1) * 100;
+    return `<div class="pb-tl"><div class="pb-tl-track"><div style="width:${fill}%"></div></div>${stages().map(([s, l], i) => `<button type="button" class="pb-tl-step${i === 0 ? " first" : ""}${i === n - 1 ? " last" : ""}${s <= reached ? " done" : ""}${s === st ? " cur" : ""}" style="left:${i / (n - 1) * 100}%" data-stage="${s}"><span class="pb-tl-dot"></span><span>${l}</span></button>`).join("")}</div>`;
   }
   function callout() {
     const n = ROWS.length, st = stage(), item = (ok, t) => `<li class="${ok ? "ok" : ""}">${t}</li>`;
@@ -379,14 +396,15 @@ export function initBuilder(ctx) {
   function drawPack() {
     if (!P) return;
     const st = stage(), made = cnt((r) => r.template_id), live = isLive(P);
-    const back = st > 1 ? '<button type="button" class="pb-vbtn" data-step="-1">Move back a step</button>' : "";
+    // On a live pack the steps are only for looking back, so nothing "moves".
+    const back = st > 1 ? `<button type="button" class="pb-vbtn" data-step="-1">${live ? `← ${stages()[st - 2][1]}` : "Move back a step"}</button>` : "";
     const next = st < 5 ? `<button type="button" class="pb-vbtn primary" data-step="1">Next: ${stages()[st][1]} →</button>` : "";
     const tag = live ? `Live since ${dayLabel(P.launched_at || P.created_at)}` : P.status === "archived" ? "Out of the shop" : asked(P) ? (D() ? "Sent for approval" : "Waiting for approval") : "Draft";
     // A designer's pack that isn't a draft any more is read-only to them.
     const shut = !!D() && P.status !== "draft";
     main.innerHTML = `<button type="button" class="pb-back" data-home>&lsaquo; All packs</button>
     <div class="pb-banner"${P.cover_image_url ? ` style="background-image:url('${esc(P.cover_image_url)}')"` : ""}>
-      <div class="pb-tags"><span>${esc(tag)}</span><span>${P.kind === "print" ? "Print pack" : "Social pack"}</span><span>Stage ${st} of 5</span>${(P.test_user_ids || []).length && !D() ? "<span>Test pack sent</span>" : ""}${makerOf(P) ? `<span>Made by ${esc(makerOf(P))}</span>` : ""}</div>
+      <div class="pb-tags"><span>${esc(tag)}</span><span>${P.kind === "print" ? "Print pack" : "Social pack"}</span><span>Stage ${live ? 5 : st} of 5</span>${(P.test_user_ids || []).length && !D() ? "<span>Test pack sent</span>" : ""}${makerOf(P) ? `<span>Made by ${esc(makerOf(P))}</span>` : ""}</div>
       <div class="pb-ban-row"><div><h2>${esc(P.title)}</h2><p>${ROWS.length} design${ROWS.length === 1 ? "" : "s"} planned · ${made} made</p></div>
         <div class="pb-ban-acts">${shut ? "" : live ? '<button type="button" class="pb-vbtn" data-insights>Insights</button><button type="button" class="pb-vbtn primary" data-gift>Gift the pack</button>'
           : `<button type="button" class="pb-vbtn" data-delete>Delete pack</button>${back}${next}`}</div></div>
