@@ -15,7 +15,7 @@ import { adsAllowed } from './consent.js';
 
 // From Meta Events Manager › Data sources › the pixel › Settings. It isn't a
 // secret: every site that has a pixel shows its ID in the page.
-export const PIXEL_ID = '';
+export const PIXEL_ID = '2284881902087233';
 
 // Our event name → Meta's standard event.
 const EVENTS = {
