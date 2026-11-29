@@ -908,8 +908,9 @@ const publishRev = process.env.PUBLISH_REV || "";
     <div class="cc-banner" id="cc-banner" hidden role="dialog" aria-label="Cookie consent" aria-live="polite">
       <div class="cc-inner">
         <p class="cc-text">
-          We use essential cookies to make this site work and, with your consent, analytics to
-          understand how it's used. See our <a href="/cookies">Cookie Policy</a> and
+          We use essential cookies to make this site work. With your consent, we also use analytics to
+          see how it's used, and Meta's advertising cookies to measure our ads on Facebook and Instagram.
+          See our <a href="/cookies">Cookie Policy</a> and
           <a href="/privacy">Privacy Policy</a>.
         </p>
         <div class="cc-actions">
@@ -962,7 +963,8 @@ const publishRev = process.env.PUBLISH_REV || "";
          pageview after the visitor accepts. -->
     <script>
       import { trackPageview, countEmailArrival } from "../lib/track.js";
-      import { getConsent, setConsent } from "../lib/consent.js";
+      import { getConsent, setConsent, consentCurrent } from "../lib/consent.js";
+      import { pixelPageview } from "../lib/meta-pixel.js";
 
       // Arrived from one of our emails: counted whatever the cookie choice, anonymously without consent.
       countEmailArrival();
@@ -972,10 +974,14 @@ const publishRev = process.env.PUBLISH_REV || "";
 
       const choice = getConsent();
       if (choice === "granted") trackPageview();
-      else if (choice === null) show(); // undecided → ask (denied → stay quiet)
+      // Undecided → ask. Accepted on the banner before it named advertising
+      // (29 Nov) → ask again, since that yes was to analytics only. Denied → stay quiet.
+      if (choice === null || (choice === "granted" && !consentCurrent())) show();
 
       document.getElementById("cc-accept")?.addEventListener("click", () => {
-        setConsent("granted"); hide(); trackPageview();
+        const counted = getConsent() === "granted"; // this page's visit is already recorded
+        setConsent("granted"); hide();
+        if (counted) pixelPageview(); else trackPageview();
       });
       document.getElementById("cc-reject")?.addEventListener("click", () => {
         setConsent("denied"); hide();

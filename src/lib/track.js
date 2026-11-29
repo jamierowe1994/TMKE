@@ -10,6 +10,7 @@
 
 import { supabase, isConfigured } from './supabase.js';
 import { analyticsAllowed } from './consent.js';
+import { pixelEvent, pixelPageview } from './meta-pixel.js';
 
 const SID_KEY = 'tmke-sid';
 // Set on a TEAM member's browser (Insights > Website > "Don't count this
@@ -96,6 +97,8 @@ export async function track(name, props = {}) {
   // The admin centre is us at work, never a customer: not worth a row. So is
   // /blog/preview, the page the blog editor's Preview button opens.
   if (typeof location !== 'undefined' && /^\/(admin(\/|$)|blog\/preview\/?$)/.test(location.pathname)) return;
+  // The same event to the Meta Pixel, when Meta has a name for it (meta-pixel.js decides).
+  if (name === 'pageview') pixelPageview(); else pixelEvent(name, props);
   try {
     let userId = null;
     try {

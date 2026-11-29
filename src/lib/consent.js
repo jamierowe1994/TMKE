@@ -8,6 +8,11 @@
 //   import { analyticsAllowed, setConsent, getConsent } from './consent.js';
 
 const KEY = 'tmke-consent'; // 'granted' | 'denied' | (absent = undecided)
+// Which banner the choice was made on. Version 2 (29 Nov 2026) is the first to
+// name advertising (the Meta Pixel), so an "Accept all" from before it covers
+// analytics only, and the banner asks again.
+const VKEY = 'tmke-consent-v';
+export const CONSENT_VERSION = '2';
 
 /** The stored choice, or null if the visitor hasn't chosen yet. */
 export function getConsent() {
@@ -19,6 +24,16 @@ export function analyticsAllowed() {
   return getConsent() === 'granted';
 }
 
+/** True when the choice was made on the current banner (it names advertising). */
+export function consentCurrent() {
+  try { return localStorage.getItem(VKEY) === CONSENT_VERSION; } catch (_) { return false; }
+}
+
+/** Advertising (the Meta Pixel): only an "Accept all" given on the current banner. */
+export function adsAllowed() {
+  return analyticsAllowed() && consentCurrent();
+}
+
 /**
  * Record the visitor's choice. Fires a `tmke:consent` event so anything that
  * was waiting on consent (e.g. analytics) can react without a page reload.
@@ -26,12 +41,12 @@ export function analyticsAllowed() {
  */
 export function setConsent(value) {
   const v = value === 'granted' ? 'granted' : 'denied';
-  try { localStorage.setItem(KEY, v); } catch (_) {}
+  try { localStorage.setItem(KEY, v); localStorage.setItem(VKEY, CONSENT_VERSION); } catch (_) {}
   try { window.dispatchEvent(new CustomEvent('tmke:consent', { detail: v })); } catch (_) {}
   return v;
 }
 
 /** Clear the choice (so the banner shows again). */
 export function resetConsent() {
-  try { localStorage.removeItem(KEY); } catch (_) {}
+  try { localStorage.removeItem(KEY); localStorage.removeItem(VKEY); } catch (_) {}
 }

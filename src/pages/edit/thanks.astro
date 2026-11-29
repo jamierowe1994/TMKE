@@ -321,7 +321,7 @@ import "../../styles/ws-system.css";
       try {
         const seen = JSON.parse(sessionStorage.getItem('tmke.tracked.orders') || '[]');
         if (!seen.includes(orderId)) {
-          track('pack_purchased', { order_id: orderId, pack_id: data.pack_id || null, amount_pence: receipt.net, packs: orderRows.length });
+          track('pack_purchased', { order_id: orderId, pack_id: data.pack_id || null, amount_pence: receipt.net, packs: orderRows.length, ...(data.is_test ? { is_test: true } : {}) });
           seen.push(orderId);
           sessionStorage.setItem('tmke.tracked.orders', JSON.stringify(seen.slice(-20)));
         }
