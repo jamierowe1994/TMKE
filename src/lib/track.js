@@ -37,6 +37,7 @@ function campaign() {
         medium: (q.get('utm_medium') || '').slice(0, 40) || null,
         campaign: (q.get('utm_campaign') || '').slice(0, 80) || null,
         content: (q.get('utm_content') || '').slice(0, 80) || null,
+        term: (q.get('utm_term') || '').slice(0, 40) || null,
       };
       sessionStorage.setItem(CAMPAIGN_KEY, JSON.stringify(c));
       return c;
@@ -45,6 +46,26 @@ function campaign() {
     return saved ? JSON.parse(saved) : null;
   } catch (_) { return null; }
 }
+
+/* Our Meta ads (29 Nov 2026). Their links carry the URL parameters set in
+   Ads Manager: utm_source=meta&utm_medium=paid&utm_campaign={{campaign.name}}
+   &utm_content={{ad.name}}&utm_term={{site_source_name}}. Hand-tagged links
+   from Facebook or Instagram with a paid medium count too. An untagged
+   fbclid doesn't: Facebook adds that to every link people click there,
+   ordinary posts included, so on its own it can't say "ad". */
+export function isMetaAd(from) {
+  if (!from || typeof from !== 'object') return false;
+  const src = String(from.source || '').toLowerCase();
+  const med = String(from.medium || '').toLowerCase();
+  if (src === 'meta') return true;
+  return /^(facebook|fb|instagram|ig|an|msg)$/.test(src) && /^(paid|cpc|ppc|ads?|paid[ _-]?social|paidsocial)$/.test(med);
+}
+/** Where a Meta ad was shown, from {{site_source_name}}: fb, ig, an (Audience Network), msg (Messenger). */
+export function metaPlacement(from) {
+  const t = String((from && (from.term || from.source)) || '').toLowerCase();
+  return { fb: 'Facebook', facebook: 'Facebook', ig: 'Instagram', instagram: 'Instagram', an: 'Audience Network', msg: 'Messenger' }[t] || null;
+}
+
 const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
 
 // Tell the marketing-automations engine that a KNOWN contact did something on
@@ -230,6 +251,31 @@ export async function countEmailArrival() {
         anonymous: true,
       },
     });
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * The same for someone arriving from one of our Meta ads without having
+ * accepted cookies: one anonymous row saying which ad, nothing stored in the
+ * browser. Unlike emails this counts on The Edit too, since that is where
+ * pack ads land. A team browser ("Don't count this browser") is never counted.
+ */
+export async function countAdArrival() {
+  if (!isConfigured || typeof location === 'undefined') return;
+  if (/^\/(admin|account|editor|deliver|portal)(\/|$)/.test(location.pathname)) return;
+  if (trackingOff() || analyticsAllowed()) return;
+  try {
+    const q = new URLSearchParams(location.search);
+    const from = {
+      source: (q.get('utm_source') || '').slice(0, 40),
+      medium: (q.get('utm_medium') || '').slice(0, 40) || null,
+      campaign: (q.get('utm_campaign') || '').slice(0, 80) || null,
+      content: (q.get('utm_content') || '').slice(0, 80) || null,
+      term: (q.get('utm_term') || '').slice(0, 40) || null,
+    };
+    if (!isMetaAd(from)) return;
+    emailArrivalCounted = true; // so a page view after "Accept all" here isn't a second visit
+    await supabase.from('site_events').insert({ name: 'ad_arrival', path: location.pathname, props: { from, anonymous: true } });
   } catch (_) { /* best-effort */ }
 }
 

@@ -964,12 +964,14 @@ const publishRev = process.env.PUBLISH_REV || "";
     <!-- First-party analytics, gated behind consent. The banner re-fires the
          pageview after the visitor accepts. -->
     <script>
-      import { trackPageview, countEmailArrival } from "../lib/track.js";
+      import { trackPageview, countEmailArrival, countAdArrival } from "../lib/track.js";
       import { getConsent, setConsent, consentCurrent } from "../lib/consent.js";
       import { pixelPageview } from "../lib/meta-pixel.js";
 
       // Arrived from one of our emails: counted whatever the cookie choice, anonymously without consent.
       countEmailArrival();
+      // Arrived from one of our Meta ads: likewise, one anonymous row without consent.
+      countAdArrival();
       const banner = document.getElementById("cc-banner");
       const show = () => { if (banner) banner.hidden = false; };
       const hide = () => { if (banner) banner.hidden = true; };

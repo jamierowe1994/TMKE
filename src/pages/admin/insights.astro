@@ -44,6 +44,7 @@ import "../../styles/admin.css";
           <button type="button" class="enquiry-chip" data-area="hub">Member hub</button>
 
           <button type="button" class="enquiry-chip" data-area="email">From our emails</button>
+          <button type="button" class="enquiry-chip" data-area="ads">From Meta ads</button>
           <button type="button" class="enquiry-chip" data-area="all">Everything</button>
         </div>
       </div>
@@ -244,6 +245,7 @@ import "../../styles/admin.css";
     import { supabase } from "../../lib/supabase.js";
     import { requireAdmin } from "../../lib/admin-gate.js";
     import { pageAll } from "../../lib/site-traffic.js";
+    import { isMetaAd, metaPlacement } from "../../lib/track.js";
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -283,12 +285,19 @@ import "../../styles/admin.css";
       : /^\/account(\/|$)/.test(path || "") ? "hub" : "site";
     // One visitor: the browser's session, or the row itself if there isn't one.
     const who = (e) => e.session_id || e.id;
-    const AREA_LABEL = { site: "the public website", hub: "the member hub", admin: "the admin centre", email: "visits that came from our own marketing emails", all: "the website and the member hub" };
+    const AREA_LABEL = { site: "the public website", hub: "the member hub", admin: "the admin centre", email: "visits that came from our own marketing emails", ads: "visits that came from our Meta ads on Facebook and Instagram", all: "the website and the member hub" };
     // Links in a marketing email are stamped utm_source=email as it is sent, and
     // the tracker keeps that for the whole visit - so a visit counts as "from
     // our emails" if any of its rows carries the stamp.
     const fromEmail = (e) => ((e.props || {}).from || {}).source === "email";
     const campaignOf = (e) => ((e.props || {}).from || {}).campaign || "(unnamed campaign)";
+    // Our Meta ads, by the URL parameters set in Ads Manager (track.js isMetaAd).
+    const fromAd = (e) => isMetaAd((e.props || {}).from);
+    const adOf = (e) => {
+      const f = (e.props || {}).from || {};
+      const where = metaPlacement(f);
+      return [f.campaign || "(unnamed campaign)", f.content, where].filter(Boolean).join(" · ");
+    };
 
     /* A referrer is only interesting as a source: the site it came from, with
        our own pages folded into "Direct or from within the site".
@@ -300,6 +309,7 @@ import "../../styles/admin.css";
        campaign tag wins over the referrer for exactly that reason. */
     function sourceOf(ref, ev) {
       if (ev && fromEmail(ev)) return "Our emails";
+      if (ev && fromAd(ev)) return "Meta ads";
       const r = String(ref || "").trim();
       if (!r) return "Direct / typed in";
       try {
@@ -330,8 +340,10 @@ import "../../styles/admin.css";
       // Whole visits, not single rows: someone who lands from an email and then
       // clicks about the site is one email visit throughout.
       const emailVisits = new Set(ALL.filter(fromEmail).map(who));
+      const adVisits = new Set(ALL.filter(fromAd).map(who));
       EVENTS = ALL.filter((e) => {
         if (area === "email") return emailVisits.has(who(e));
+        if (area === "ads") return adVisits.has(who(e));
         if (area === "all") return true;
         if (areaOf(e.path) !== area) return false;
         if (area === "site" && staff.has(e.session_id || e.id)) return false;
@@ -393,6 +405,7 @@ import "../../styles/admin.css";
         // A visit that carries a campaign tag anywhere in it came from the
         // email, whatever its first page happened to say.
         if (fromEmail(e)) { srcSeen.set(sid, "Our emails"); return; }
+        if (fromAd(e)) { srcSeen.set(sid, "Meta ads"); return; }
         if (!srcSeen.has(sid)) srcSeen.set(sid, sourceOf(e.referrer));
       });
       const srcCount = new Map();
@@ -410,6 +423,19 @@ import "../../styles/admin.css";
         });
         topSrc = [...byCampaign.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30);
         srcTitle = "Which email brought them";
+      }
+      if (area === "ads") {
+        // Campaign · ad · Facebook or Instagram, once per visit.
+        const byAd = new Map();
+        const seenVisit = new Set();
+        EVENTS.filter(fromAd).forEach((e) => {
+          if (seenVisit.has(who(e))) return;
+          seenVisit.add(who(e));
+          const a = adOf(e);
+          byAd.set(a, (byAd.get(a) || 0) + 1);
+        });
+        topSrc = [...byAd.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30);
+        srcTitle = "Which ad brought them";
       }
       document.querySelector("#wi-refs").closest(".wi-card").querySelector("h2").textContent = srcTitle;
       el("wi-refs").innerHTML = rows(topSrc, topSrc.length ? topSrc[0][1] : 0);
@@ -434,6 +460,8 @@ import "../../styles/admin.css";
         smm_enquiry: "Social media enquiry",
         waitlist_joined: "Joined the waitlist",
         enquiry_sent: "Contact form sent",
+        ad_arrival: "Came from an ad, didn't accept cookies",
+        email_arrival: "Came from an email, didn't accept cookies",
         blog_read: "Read a blog post",
         design_downloaded: "Design downloaded",
       };
