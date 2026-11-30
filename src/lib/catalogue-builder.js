@@ -553,7 +553,7 @@ export function initBuilder(ctx) {
     showPop("Choose a design", "Designs not in a pack", '<p class="pb-hint">Loading…</p>', '<button type="button" class="mbtn" data-close>Cancel</button>', true);
     const cq = supabase.from("templates").select("id, name, thumb_url, status, collection").is("pack_id", null).neq("status", "archived");
     const { data } = await (D() ? cq.eq("created_by", myId()) : cq).order("updated_at", { ascending: false }).limit(300);
-    const list = (data || []).filter((t) => t.collection !== "calendar");
+    const list = (data || []).filter((t) => !t.collection);
     const body = pop.querySelector(".pb-pop-b");
     body.innerHTML = `<input type="search" class="pb-search" id="pb-choose-q" placeholder="Search…"><p class="pb-hint">Designs already in a pack or a Content Calendar month: use Copy from another pack.</p><div class="pb-pick" id="pb-choose-grid">${list.map((t) => `<button type="button" data-pick="${esc(t.id)}" data-name="${esc((t.name || "").toLowerCase())}"><span class="pb-pick-pic"${t.thumb_url ? ` style="background-image:url('${esc(t.thumb_url)}')"` : ""}></span><span>${esc(t.name)}</span></button>`).join("") || '<p class="pb-hint">No loose designs.</p>'}</div>`;
     pop.dataset.row = r.id;
@@ -616,7 +616,7 @@ export function initBuilder(ctx) {
       list = [...new Set(ROWS.map((r) => r.template_id).filter(Boolean))].map((id) => TPL.get(id)).filter(Boolean);
     } else if (src.loose) {
       const { data } = await supabase.from("templates").select("id, name, thumb_url, collection").is("pack_id", null).neq("status", "archived").order("updated_at", { ascending: false }).limit(300);
-      list = (data || []).filter((t) => t.collection !== "calendar");
+      list = (data || []).filter((t) => !t.collection);
     } else if (src.month) {
       const { data: posts } = await supabase.from("content_month_posts").select("template_id, post_date, sort_order").eq("month_id", src.month).order("post_date").order("sort_order");
       const ids = [...new Set((posts || []).map((p) => p.template_id).filter(Boolean))];

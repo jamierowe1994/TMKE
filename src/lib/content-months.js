@@ -47,7 +47,8 @@ export const CAPTION_FILL_INS = ["[price]", "[street]", "[school name]"];
 // the pack picker can leave them out. Empty until the SQL has run.
 export async function calendarTemplateIds(supabase) {
   try {
-    const { data, error } = await supabase.from("templates").select("id").eq("collection", "calendar");
+    // Any collection: calendar designs and Done For You clients' copies (30 Nov) both stay off the Templates tab and packs.
+    const { data, error } = await supabase.from("templates").select("id").not("collection", "is", null);
     if (error) return new Set();
     return new Set((data || []).map((t) => t.id));
   } catch (_) { return new Set(); }

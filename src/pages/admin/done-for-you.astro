@@ -5,13 +5,22 @@
 // clients we use the Content Calendar for. Agreed on the clickable mock-up
 // (docs/tmke-os/done-for-you/index.html, claude.ai/artifact/GCX3zKp3cpTPz8NbWjzbv2).
 //
-// This first part is the list and each client's Profile: their brand kit
-// (copied in from their own kit or their contact and brand), the discovery
-// call, Their story (fifteen questions), photos (uploaded or pulled from a
-// Creative Studio portfolio). Months, The 10 and Download come next.
+// Each client goes through four steps:
+//   Profile   their brand kit (copied in from their own kit or their contact
+//             and brand), the discovery call, Their story (fifteen questions),
+//             photos (uploaded or pulled from a Creative Studio portfolio)
+//   Months    the published months of their edition; a subscriber's open once
+//             paid; past months say whether the service was used
+//   The 10    copies of the month's recommended ten (picked at Final checks in
+//             the calendar builder), changeable; each opens in the Studio as
+//             the client's own copy, with one caption and hashtags
+//   Download  the designs as PNGs in a zip, and a PDF of date, design and
+//             caption, for SocialPilot
 //
-// Table: dfy_clients (supabase/dfy_clients.sql). Photos go to the pack-images
-// bucket under dfy/<client id>/.
+// Tables: dfy_clients (supabase/dfy_clients.sql); dfy_client_months,
+// dfy_client_posts and content_months.dfy_picks (supabase/dfy_posts.sql).
+// Photos go to the pack-images bucket under dfy/<client id>/. A client's
+// designs are templates with collection 'dfy', kept off every other list.
 import AdminShell from "../../components/admin/AdminShell.astro";
 import "../../styles/money-os.css";
 ---
@@ -179,7 +188,63 @@ import "../../styles/money-os.css";
     .dfy .dfy-bar i { display: block; height: 100%; background: var(--wine); }
     .dfy .dfy-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 300; max-width: min(560px, calc(100% - 32px)); padding: 12px 16px; border-radius: 4px; background: var(--wine); color: #fff; box-shadow: 0 12px 30px -12px rgba(55,30,40,.6); }
 
+    /* Part 2 */
+    .dfy .dfy-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .dfy .dfy-mcard { position: relative; overflow: hidden; border-radius: 6px; min-height: 290px; background: var(--wine) center 45% / cover; color: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 18px 22px 26px; }
+    .dfy .dfy-mcard::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(43,34,38,.05) 0%, rgba(43,34,38,0) 35%, rgba(43,34,38,.75) 100%); }
+    .dfy .dfy-mcard > * { position: relative; }
+    .dfy .dfy-mcard.off { filter: grayscale(.9); }
+    .dfy .dfy-mcard.off::before { background: linear-gradient(180deg, rgba(43,34,38,.35) 0%, rgba(43,34,38,.8) 100%); }
+    .dfy .vbtn-w { background: #fff; color: var(--wine); border-color: #fff; }
+    .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    .dfy .dfy-card { display: grid; gap: 8px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+    .dfy .dfy-card-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen), 0 10px 24px -18px rgba(55,30,40,.5); }
+    .dfy .dfy-card-h { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px; background: rgba(55,30,40,.86); color: #fff; opacity: 0; transition: opacity .15s; }
+    .dfy .dfy-card-h b { font-weight: 400; font-family: var(--serif); font-size: 19px; line-height: 1.1; letter-spacing: -0.04em; }
+    .dfy .dfy-card-h span { color: rgba(255,255,255,.88); }
+    .dfy .dfy-card:hover .dfy-card-h, .dfy .dfy-card:focus-visible .dfy-card-h { opacity: 1; }
+    .dfy .dfy-card-ok { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; background: var(--good-l); color: var(--good); }
+    .dfy .dfy-card-d { display: flex; align-items: center; justify-content: space-between; color: var(--tx); }
+    .dfy .dfy-card-d i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--stone); }
+    .dfy .dfy-card-d i.half { border-color: var(--wine); background: linear-gradient(90deg, var(--wine) 50%, transparent 50%); }
+    .dfy .dfy-card-d i.on { border-color: var(--good); background: var(--good); }
+    @media (prefers-reduced-motion: reduce) { .dfy .dfy-card-h { transition: none; } }
+    .dfy .pop.dfy-xl { width: min(1100px, 100%); height: 820px; }
+    .dfy .pop.dfy-fit { height: auto; max-height: 100%; }
+    .dfy .dfy-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    .dfy .dfy-pt { display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .dfy .dfy-pt-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 3px; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen); }
+    .dfy .dfy-pt.on .dfy-pt-a { box-shadow: 0 0 0 3px var(--wine); }
+    .dfy .dfy-pt-a i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.92); border: 1.5px solid var(--stone); color: #fff; font-style: normal; font-size: 13px; }
+    .dfy .dfy-pt.on .dfy-pt-a i { background: var(--wine); border-color: var(--wine); }
+    .dfy .dfy-rec { position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 3px; background: rgba(255,255,255,.92); color: var(--wine); font-size: 12px; }
+    .dfy .dfy-pt small { color: var(--tx); font-size: 14px; line-height: 1.25; }
+    .dfy .dfy-pt.off { opacity: .45; cursor: not-allowed; }
+    .dfy .dfy-pg { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 38px auto; gap: 12px 18px; }
+    .dfy .dfy-pg-art { aspect-ratio: 4 / 5; border-radius: 3px; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen); }
+    .dfy .dfy-pg-txt { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .dfy .dfy-pg-cap { flex: 1; grid-template-rows: auto 1fr; }
+    .dfy .dfy-pg-cap textarea { height: 100%; min-height: 160px; resize: vertical; line-height: 1.4; }
+    .dfy .dfy-pg-btn { height: 38px; }
+    .dfy .dfy-pg-tags { height: 38px; width: 100%; border: 1px solid var(--stone); border-radius: 4px; padding: 0 10px; }
+    .dfy .dfy-fmt { display: grid; gap: 10px; padding: 12px 14px; background: var(--linen); border-radius: 4px; }
+    .dfy .dfy-fmt-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+    .dfy .dfy-fmt-h b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
+    .dfy .dfy-fmt-h span:last-child { color: var(--tx); }
+    .dfy .dfy-fmt-f { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--stone); }
+    .dfy .dfy-fmt-f p { margin: 0; }
+    .dfy .dfy-th { display: block; width: 56px; height: 70px; border-radius: 2px; background: var(--soft) center / cover; }
+    .dfy td.dfy-capcell { white-space: normal; min-width: 280px; padding-block: 12px; line-height: 1.4; }
+    .dfy tbody td:has(.dfy-th) { padding-block: 8px; }
+    .dfy .dfy-due { list-style: none; margin: 0; padding: 0; }
+    .dfy .dfy-due li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linen); }
+    .dfy .dfy-due small { display: block; color: var(--tx); font-size: 14px; }
+    .dfy .dfy-due em { font-style: normal; color: var(--tx); white-space: nowrap; }
+    .dfy .dfy-due li.late em { color: var(--wine); font-weight: 600; }
+
     @media (max-width: 760px) {
+      .dfy .dfy-months, .dfy .dfy-cards, .dfy .dfy-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dfy .dfy-pg { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
       .dfy .dfy-who, .dfy .dfy-story, .dfy .dfy-shot, .dfy .grid2, .dfy .dfy-choose { grid-template-columns: minmax(0, 1fr); }
       .dfy .dfy-who-a { justify-items: stretch; } .dfy .wbtn { width: 100%; }
       .dfy .dfy-story-tabs { grid-auto-flow: column; overflow-x: auto; border-right: 0; }
@@ -194,7 +259,8 @@ import "../../styles/money-os.css";
     import { requireAdmin } from '../../lib/admin-gate.js';
     import { supabase } from '../../lib/supabase.js';
     import { normaliseKit } from '../../lib/brand-cache.js';
-    import { EDITIONS, editionLabel } from '../../lib/content-months.js';
+    import { EDITIONS, editionLabel, EDITION_BRAND } from '../../lib/content-months.js';
+    import { zipFiles } from '../../lib/zip-store.js';
     import { fitScrim } from '../../lib/revenue.js';
 
     const $ = (id) => document.getElementById(id);
@@ -243,6 +309,15 @@ import "../../styles/money-os.css";
 
     let CLIENTS = [], who = null;
     let view = 'list', cur = null, listTab = 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
+    let step = 1;                 // 1 Profile, 2 Months, 3 The 10, 4 Download
+    let MONTHS = [];              // the open client's edition: content_months rows
+    let CMONTHS = [];             // dfy_client_months for the open client
+    let OPEN_MONTH = null;        // the month The 10 and Download are on
+    let SRC = [];                 // that month's posts (content_month_posts)
+    let ROWS = [];                // the client's ten for it (dfy_client_posts)
+    let TPL = new Map();          // templates by id: thumbs, renders, pages
+    let PART2 = true;             // false until dfy_posts.sql has run
+    let NOW_ROWS = [];            // every client's posts this month, for the list's progress
     const client = () => CLIENTS.find((c) => c.id === cur);
 
     /* ---------- Saving ---------- */
@@ -304,13 +379,13 @@ import "../../styles/money-os.css";
       const now = open.filter((c) => inMonth(c, NOW)), next = open.filter((c) => c.kind === 'subscription' && (c.months || []).includes(NEXT));
       const waiting = open.filter((c) => !inMonth(c, NOW) && !(c.months || []).includes(NEXT));
       const fit = (c) => listType === 'all' || c.kind === listType;
-      const ready = now.filter((c) => checks(c).every(([, ok]) => ok)).length;
+      const pg = monthProgress(now);
       return `
       <section class="mo-head"><div><p class="mo-eye">Content calendar</p><div class="mo-title">Done For You</div>
         <p class="mo-sub">Everyone we make posts for: Done For You subscribers, and TEG social media clients we use the calendar for. Open a client to work through their profile.</p></div>
         <div class="mo-acts"><button type="button" class="mbtn primary" data-act="add">Add a client</button></div></section>
       <div class="figs">
-        <button type="button" class="fig dark" data-act="progress"><b>${ready} of ${now.length}</b><span>Profiles ready for ${esc(monthName(NOW).split(' ')[0])}</span></button>
+        <button type="button" class="fig dark" data-act="progress"><b>${pg.pct}%</b><span>${esc(monthName(NOW).split(' ')[0])} done${pg.late ? ` · ${pg.late} late` : ''} · ${pg.left} to do</span></button>
         <div class="fig lin static"><b>${now.length}</b><span>Clients in ${esc(monthName(NOW).split(' ')[0])}</span></div>
         <div class="fig lin static"><b>${now.filter((c) => c.kind === 'subscription').length}</b><span>Subscribers in ${esc(monthName(NOW).split(' ')[0])}</span></div>
         <div class="fig lin static"><b>${next.length}</b><span>Paid for ${esc(monthName(NEXT).split(' ')[0])} so far</span></div>
@@ -347,10 +422,10 @@ import "../../styles/money-os.css";
           <div class="mo-acts">${c.contact_id ? `<a class="vbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="/admin/contacts?contact=${c.contact_id}">Contact card</a>` : ''}
             ${c.ended_on ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '<button type="button" class="vbtn" data-act="finish">Finished with us</button>'}</div></div>
       </section>
-      <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:0%"></div></div>
-        ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first cur' : ''}${i === 3 ? ' last' : ''}" style="left:${i / 3 * 100}%" data-stepnext="${i}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
+      <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:${(step - 1) / 3 * 100}%"></div></div>
+        ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first' : ''}${i === 3 ? ' last' : ''}${i + 1 < step ? ' done' : ''}${i + 1 === step ? ' cur' : ''}" style="left:${i / 3 * 100}%" data-step="${i + 1}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
       </div></div>
-      ${profile(c)}`;
+      ${step === 1 ? profile(c) : !PART2 ? needsSql() : step === 2 ? monthsStep(c) : step === 3 ? tenStep(c) : downloadStep(c)}`;
     }
 
     function profile(c) {
@@ -411,25 +486,317 @@ import "../../styles/money-os.css";
         <div class="strip"><span class="strip-t">Social accounts</span><span class="aside">Coming next</span></div>
         <p class="lead">Their Instagram and Facebook link here, through Zernio as members' do: posting and insights only. Once linked, their ten can be scheduled from here instead of SocialPilot.</p>
         <div class="dfy-socials">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([n, l]) => `<div class="dfy-soc"><span class="dfy-soc-i">${SOC_ICON[n]}</span><div class="dfy-soc-m"><span style="color:var(--ink)">${l}</span><span>Not linked</span></div><button type="button" class="mbtn" disabled>Link ${l}</button></div>`).join('')}</div>
+      </section>
+      <div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="2">Next: Months</button></div>`;
+    }
+
+    /* ---------- Part 2: Months, The 10, Download ---------- */
+    const needsSql = () => '<p class="empty">Months, The 10 and Download need supabase/dfy_posts.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p>';
+    const mKey = (iso) => String(iso).slice(0, 7);
+    const monthOf = (id) => MONTHS.find((m) => m.id === id);
+    const srcOf = (r) => SRC.find((p) => p.id === r.source_post_id) || {};
+    const fmtDay = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'No date';
+    const fmtLong = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : 'No date';
+    const typeName = (t, n) => t === 'reel' ? 'Reel' : t === 'carousel' ? (n > 1 ? `Carousel, ${n} slides` : 'Carousel') : 'Single image';
+    const slidesOf = (tid) => { const t = TPL.get(tid); return t && Array.isArray(t.pages) ? t.pages.length : 1; };
+    const thumbOf = (r) => { const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id); return t ? (t.thumb_url || t.render_url || '') : ''; };
+
+    // {company name} and the other caption tags, from the client's kit.
+    function fillTags(text, c) {
+      const k = kitOf(c), a = about(c), name = String(a.name || c.name || '').trim();
+      const v = { 'company name': k.company, area: k.location, website: k.website, 'agent name': name, 'agent first name': name.split(' ')[0], 'agent surname': name.split(' ').slice(1).join(' '), telephone: a.phone, email: a.email, 'job title': a.role, slogan: k.slogan };
+      return String(text || '').replace(/\{([a-z ]+)\}/gi, (m, t) => { const x = v[t.toLowerCase().trim()]; return x ? String(x) : m; });
+    }
+
+    async function loadMonths(c) {
+      let res = await supabase.from('content_months').select('id, month, edition, status, image_url, intro, goes_live_on, dfy_picks').eq('edition', c.edition).order('month', { ascending: false });
+      if (res.error && /dfy_picks/.test(res.error.message)) { PART2 = false; return; }
+      MONTHS = res.data || [];
+      const cm = await supabase.from('dfy_client_months').select('*').eq('client_id', c.id);
+      if (cm.error) { PART2 = false; return; }
+      PART2 = true;
+      CMONTHS = cm.data || [];
+    }
+    function visibleMonths(c) {
+      const start = mKey(c.started_on || ukToday());
+      return MONTHS.filter((m) => (m.status === 'published' || mKey(m.month) >= NOW) && (mKey(m.month) >= start || CMONTHS.some((x) => x.month_id === m.id)));
+    }
+    function monthState(c, m) {
+      const k = mKey(m.month), cm = CMONTHS.find((x) => x.month_id === m.id);
+      if (k < NOW) return cm && cm.downloaded_at ? { kind: 'used', chip: 'Used', note: `Downloaded ${new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.`, open: true }
+        : cm ? { kind: 'used', chip: 'Started, not downloaded', note: 'Posts were made, but never downloaded.', open: true }
+        : { kind: 'off', chip: 'Not used', note: c.kind === 'subscription' && !(c.months || []).includes(k) ? 'Not subscribed that month.' : 'No posts made from this month.', open: false };
+      if (m.status !== 'published') return { kind: 'off', chip: 'Not published yet', note: "Still in the calendar builder. It shows here once it's published.", open: false };
+      if (c.kind === 'subscription' && !(c.months || []).includes(k)) return { kind: 'off', chip: 'Waiting for payment', note: 'Opens once it\'s paid. Tick it in their brand kit\'s details when it is.', open: false };
+      return { kind: 'open', chip: cm ? 'Started' : 'Open', note: c.kind === 'subscription' ? 'Paid.' : 'Included in their social media package.', open: true };
+    }
+    function monthsStep(c) {
+      const list = visibleMonths(c);
+      return `<section class="section">
+        <div class="strip"><span class="strip-t">Their months</span><span class="aside">${esc(editionLabel(c.edition))}</span></div>
+        <p class="lead">${c.kind === 'subscription' ? 'A subscriber sees a month once they\'ve paid for it.' : 'A TEG social media client can use every published month.'} Past months say whether the service was used.</p>
+        ${list.length ? `<div class="dfy-months">${list.map((m) => { const st = monthState(c, m);
+          return `<div class="dfy-mcard${st.open ? '' : ' off'}" style="${m.image_url ? `background-image:url('${esc(m.image_url)}')` : ''}">
+            <div class="dfy-tags"><span>${esc(st.chip)}</span></div>
+            <div class="dfy-ban-row"><div><h2>${esc(monthName(mKey(m.month)))}</h2><p>${esc(st.note)}</p></div>${st.open ? `<button type="button" class="vbtn vbtn-w" data-month="${m.id}">Open ${esc(monthName(mKey(m.month)).split(' ')[0])}</button>` : ''}</div></div>`; }).join('')}</div>`
+        : `<p class="empty">No ${esc(editionLabel(c.edition))} months yet. They show here once they're published in the calendar builder.</p>`}
       </section>`;
+    }
+
+    // Open a month: its posts, and the client's ten (made from the month's ten the first time).
+    async function openMonth(c, monthId) {
+      OPEN_MONTH = monthId; SRC = []; ROWS = [];
+      $('dfy-app').innerHTML = '<p class="state">Opening the month…</p>';
+      const [sp, rp] = await Promise.all([
+        supabase.from('content_month_posts').select('*').eq('month_id', monthId).order('post_date', { ascending: true, nullsFirst: false }).order('sort_order'),
+        supabase.from('dfy_client_posts').select('*').eq('client_id', c.id).eq('month_id', monthId).order('post_date', { ascending: true, nullsFirst: false }),
+      ]);
+      if (sp.error || rp.error) { toast("Couldn't open the month: " + (sp.error || rp.error).message, 7000); step = 2; render(); return; }
+      SRC = sp.data || []; ROWS = rp.data || [];
+      const m = monthOf(monthId);
+      if (!ROWS.length && m && (m.dfy_picks || []).length) await setTen(c, m.dfy_picks);
+      await loadTemplates();
+      step = 3; render(); window.scrollTo({ top: 0 });
+    }
+    async function loadTemplates() {
+      const ids = [...new Set([...ROWS.map((r) => r.template_id), ...SRC.map((p) => p.template_id)].filter(Boolean))].filter((id) => !TPL.has(id));
+      for (let i = 0; i < ids.length; i += 60) {
+        const { data } = await supabase.from('templates').select('id, thumb_url, render_url, pages, updated_at').in('id', ids.slice(i, i + 60));
+        (data || []).forEach((t) => TPL.set(t.id, { ...t, pages: Array.isArray(t.pages) ? t.pages.map(() => 1) : null }));
+      }
+    }
+    /* Make the client's ten match `ids`: posts kept keep their edits; posts
+       dropped go, with their copy of the design. */
+    async function setTen(c, ids) {
+      const keep = ROWS.filter((r) => ids.includes(r.source_post_id)), drop = ROWS.filter((r) => !ids.includes(r.source_post_id));
+      if (drop.length) {
+        const { error } = await supabase.from('dfy_client_posts').delete().in('id', drop.map((r) => r.id));
+        if (error) { toast("Couldn't change the ten: " + error.message, 7000); return false; }
+        const copies = drop.map((r) => r.template_id).filter(Boolean);
+        if (copies.length) await supabase.from('templates').delete().in('id', copies).eq('collection', 'dfy');
+      }
+      const add = ids.filter((id) => !keep.some((r) => r.source_post_id === id)).map((id) => SRC.find((p) => p.id === id)).filter(Boolean)
+        .map((p) => ({ client_id: c.id, month_id: OPEN_MONTH, source_post_id: p.id, post_date: p.post_date, caption: fillTags(((p.captions || []).find((x) => x && x.trim())) || '', c), hashtags: '', updated_by: who }));
+      let added = [];
+      if (add.length) {
+        const { data, error } = await supabase.from('dfy_client_posts').insert(add).select();
+        if (error) { toast("Couldn't add the posts: " + error.message, 7000); ROWS = keep; return false; }
+        added = data || [];
+      }
+      ROWS = [...keep, ...added].sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
+      if (!CMONTHS.some((x) => x.month_id === OPEN_MONTH)) {
+        const { data } = await supabase.from('dfy_client_months').upsert({ client_id: c.id, month_id: OPEN_MONTH }, { onConflict: 'client_id,month_id' }).select().maybeSingle();
+        if (data) CMONTHS.push(data);
+      }
+      return true;
+    }
+
+    function tenStep(c) {
+      const m = monthOf(OPEN_MONTH);
+      if (!m) return `<p class="empty">Choose a month first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
+      const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length;
+      return `<section class="section">
+        <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their ten</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions</span></div>
+        <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change the 10' : 'Choose the 10'}</button></div>
+        ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
+          return `<button type="button" class="dfy-card" data-post="${r.id}">
+            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}
+              <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
+                <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
+                <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
+            <span class="dfy-card-d"><span>${esc(fmtDay(r.post_date))}</span><i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></button>`; }).join('')}</div>`
+        : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The ten for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose ten here, or pick them there first.`}</p>`}
+      </section>
+      ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download</button></div>' : ''}`;
+    }
+
+    let PICK = null;
+    function changePop() {
+      const c = client(), m = monthOf(OPEN_MONTH);
+      if (!PICK) PICK = ROWS.map((r) => r.source_post_id);
+      const full = PICK.length >= 10, rec = m.dfy_picks || [];
+      const posts = SRC.filter((p) => p.post_date);
+      const sc = $('dfy-pop-b') ? $('dfy-pop-b').scrollTop : 0;
+      pop(`${c.name} · ${monthName(mKey(m.month))}`, ROWS.length ? 'Change the 10' : 'Choose the 10', `
+        <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${PICK.length} of 10 chosen.</b> ${full ? 'Untick one to choose another.' : `Choose ${10 - PICK.length} more.`}</p>
+        <div class="dfy-five">${posts.map((p) => { const on = PICK.includes(p.id), off = !on && full, t = TPL.get(p.template_id);
+          return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i></span><small>${esc(fmtDay(p.post_date))}<br>${esc(p.title || 'Untitled')}</small></button>`; }).join('')}</div>`,
+        `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${PICK.length === 10 ? '' : 'disabled'}>Use these 10</button>`, 'xl');
+      $('dfy-pop-b').scrollTop = sc;
+    }
+
+    function postPop(id) {
+      const c = client(), r = ROWS.find((x) => x.id === id), p = srcOf(r), th = thumbOf(r);
+      pop(`${c.name} · ${fmtLong(r.post_date)}`, p.title || 'Post', `
+        <div class="dfy-pg">
+          <div class="dfy-pg-art" style="${th ? `background-image:url('${esc(th)}')` : ''}"></div>
+          <div class="dfy-pg-txt">
+            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div>
+              ${p.post_type === 'reel' && p.reel_prompt ? `<div class="dfy-fmt-f"><span class="mo-eye" style="margin:0">What to film</span><p>${esc(p.reel_prompt)}</p></div>` : ''}</div>
+            <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap">${esc(r.caption || '')}</textarea></label>
+          </div>
+          <button type="button" class="mbtn primary dfy-pg-btn" data-act="studio" data-id="${r.id}">${r.template_id ? 'Open their copy' : 'Open in the Studio'}</button>
+          <input class="dfy-pg-tags" id="dfy-tags" aria-label="Hashtags" value="${esc(r.hashtags || '')}" placeholder="Hashtags${kitOf(c).location ? `: #${esc(String(kitOf(c).location).replace(/\s+/g, ''))}` : ''}">
+          <label class="dfy-tick"><input type="checkbox" id="dfy-ddone" ${r.design_done ? 'checked' : ''}><span>Design finished</span></label>
+          <label class="dfy-tick"><input type="checkbox" id="dfy-cdone" ${r.caption_done ? 'checked' : ''}><span>Caption finished</span></label>
+        </div>`,
+        `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
+    }
+    async function savePost(id, andThen) {
+      const r = ROWS.find((x) => x.id === id);
+      const patch = { caption: $('dfy-cap').value, hashtags: $('dfy-tags').value.trim(), design_done: $('dfy-ddone').checked, caption_done: $('dfy-cdone').checked, updated_by: who };
+      const { data, error } = await supabase.from('dfy_client_posts').update(patch).eq('id', id).select().maybeSingle();
+      if (error || !data) { toast("Couldn't save: " + ((error && error.message) || 'nothing came back.'), 7000); return false; }
+      Object.assign(r, data);
+      if (!andThen) { closePop(); render(); toast('Saved.'); }
+      return true;
+    }
+    /* Their copy of the design: made the first time it's opened, a template of
+       its own (collection 'dfy'), then opened in the Studio with How to edit,
+       saved to this client only. */
+    async function openStudio(id) {
+      const c = client(), r = ROWS.find((x) => x.id === id), p = srcOf(r), m = monthOf(OPEN_MONTH);
+      if (!(await savePost(id, true))) return;
+      let tid = r.template_id;
+      if (!tid) {
+        if (!p.template_id) return toast("The month's post has no design yet.", 6000);
+        const FULL = 'id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants';
+        let { data: src, error } = await supabase.from('templates').select(FULL).eq('id', p.template_id).maybeSingle();
+        if (error) ({ data: src, error } = await supabase.from('templates').select('id, name, category, thumb_url, canvas, elements, pages').eq('id', p.template_id).maybeSingle());
+        if (error || !src) return toast("Couldn't copy the design: " + (error ? error.message : 'not found'), 7000);
+        tid = 'tmpl-' + Math.random().toString(36).slice(2, 8);
+        const row = { ...src, id: tid, name: `${c.name} – ${p.title || 'Post'} – ${monthName(mKey(m.month))}`, status: 'draft', sort_order: 9500, collection: 'dfy', pack_id: null };
+        const ins = await supabase.from('templates').insert(row);
+        if (ins.error) return toast("Couldn't copy the design: " + ins.error.message + (/collection/.test(ins.error.message) ? ' (dfy_posts.sql needs running)' : ''), 8000);
+        const up = await supabase.from('dfy_client_posts').update({ template_id: tid }).eq('id', id);
+        if (up.error) return toast("The copy was made but couldn't be linked: " + up.error.message, 8000);
+        r.template_id = tid;
+      }
+      const brand = EDITION_BRAND[c.edition];
+      location.href = `/account/editor?id=${encodeURIComponent(tid)}&mode=admin&ccnote=${encodeURIComponent(p.id)}&dfy=${encodeURIComponent(id)}${brand ? `&ccbrand=${encodeURIComponent(brand)}` : ''}`;
+    }
+
+    function downloadStep(c) {
+      const m = monthOf(OPEN_MONTH);
+      if (!m || !ROWS.length) return `<p class="empty">Open a month and choose their ten first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
+      const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, cm = CMONTHS.find((x) => x.month_id === OPEN_MONTH);
+      return `<div class="dfy-call"><div class="dfy-call-row"><h4>Ready for SocialPilot?</h4>
+          <div class="mo-acts"><button type="button" class="mbtn" data-act="dl-png">Download the images</button><button type="button" class="mbtn primary" data-act="dl-pdf">Download the PDF</button></div></div>
+        <ul class="dfy-checks"><li class="${d === ROWS.length ? 'ok' : ''}">${ROWS.length} designs finished (${d} so far)</li><li class="${k === ROWS.length ? 'ok' : ''}">${ROWS.length} captions finished (${k} so far)</li>${cm && cm.downloaded_at ? `<li class="ok">Downloaded ${esc(new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</li>` : ''}</ul>
+        ${d === ROWS.length && k === ROWS.length ? '' : '<p style="margin:0;color:var(--tx)">You can still download. A design not opened yet goes out as the month\'s own version.</p>'}</div>
+      <section class="section"><div class="strip"><span class="strip-t">What the PDF holds</span><span class="aside">One row a post, in date order</span></div>
+        <div class="tablewrap"><table><thead><tr><th>Post on</th><th>Design</th><th>Caption and hashtags</th></tr></thead><tbody>
+        ${ROWS.map((r) => { const p = srcOf(r), th = thumbOf(r); return `<tr><td>${esc(fmtLong(r.post_date))}<small>${esc(p.title || '')}</small></td><td><span class="dfy-th" style="${th ? `background-image:url('${esc(th)}')` : ''}"></span></td><td class="dfy-capcell">${r.caption ? esc(r.caption).replace(/\n/g, '<br>') : '<span style="color:var(--tx)">No caption yet.</span>'}${r.hashtags ? `<br><br><span style="color:var(--tx)">${esc(r.hashtags)}</span>` : ''}</td></tr>`; }).join('')}
+        </tbody></table></div></section>`;
+    }
+    const safeName = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+    function saveBlob(blob, name) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    async function picOf(r, big) {
+      await loadTemplates();
+      const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
+      const url = big ? (t.render_url || t.thumb_url) : (t.thumb_url || t.render_url);
+      if (!url) return null;
+      const res = await fetch(url, { cache: 'no-store' }).catch(() => null);
+      return res && res.ok ? res.blob() : null;
+    }
+    async function markDownloaded(c) {
+      const { data } = await supabase.from('dfy_client_months').upsert({ client_id: c.id, month_id: OPEN_MONTH, downloaded_at: new Date().toISOString() }, { onConflict: 'client_id,month_id' }).select().maybeSingle();
+      if (data) { CMONTHS = CMONTHS.filter((x) => x.month_id !== OPEN_MONTH).concat(data); }
+    }
+    async function downloadImages(btn) {
+      const c = client(), m = monthOf(OPEN_MONTH);
+      btn.disabled = true; btn.textContent = 'Getting the designs…';
+      const files = [], missing = [];
+      for (const r of ROWS) {
+        const b = await picOf(r, true);
+        if (!b) { missing.push(srcOf(r).title || r.post_date); continue; }
+        const ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg';
+        files.push([`${r.post_date || 'undated'} ${safeName(srcOf(r).title)}.${ext}`, new Uint8Array(await b.arrayBuffer())]);
+      }
+      btn.disabled = false; btn.textContent = 'Download the images';
+      if (!files.length) return toast("None of the designs could be fetched. Open one in the Studio and save it, then try again.", 7000);
+      saveBlob(zipFiles(files), `${safeName(c.name)} ${monthName(mKey(m.month))} designs.zip`);
+      await markDownloaded(c);
+      toast(missing.length ? `${files.length} designs saved. Missing: ${missing.join(', ')}.` : `${files.length} designs saved.`, 7000);
+    }
+    async function downloadPdf(btn) {
+      const c = client(), m = monthOf(OPEN_MONTH);
+      btn.disabled = true; btn.textContent = 'Making the PDF…';
+      try {
+        const { jsPDF } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm');
+        const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
+        const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
+        const head = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(18); doc.setTextColor(55, 30, 40); doc.text(`${c.name} · ${monthName(mKey(m.month))}`, M, M + 10); doc.setFontSize(10); doc.setTextColor(126, 103, 101); doc.text(`${ROWS.length} posts · ${kitOf(c).company || ''}`, M, M + 28); doc.setDrawColor(201, 188, 183); doc.line(M, M + 38, W - M, M + 38); return M + 56; };
+        let y = head();
+        const IMG_W = 96, IMG_H = 120, TX = M + 110 + IMG_W + 16, TW = W - M - TX;
+        for (const r of ROWS) {
+          const p = srcOf(r);
+          const text = [r.caption || 'No caption yet.', r.hashtags ? '\n' + r.hashtags : ''].join('\n').trim();
+          doc.setFontSize(10);
+          const lines = doc.splitTextToSize(text, TW);
+          const h = Math.max(IMG_H, lines.length * 13) + 18;
+          if (y + h > H - M) { doc.addPage(); y = head(); }
+          doc.setTextColor(43, 34, 38); doc.setFontSize(11); doc.text(doc.splitTextToSize(fmtLong(r.post_date), 104), M, y + 12);
+          doc.setFontSize(9); doc.setTextColor(126, 103, 101); doc.text(doc.splitTextToSize(p.title || '', 104), M, y + 40);
+          const b = await picOf(r, false);
+          if (b) {
+            const url = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+            try { doc.addImage(url, /png/.test(b.type) ? 'PNG' : 'JPEG', M + 110, y, IMG_W, IMG_H); } catch (_) {}
+          }
+          doc.setFontSize(10); doc.setTextColor(43, 34, 38); doc.text(lines, TX, y + 12);
+          y += h; doc.setDrawColor(234, 229, 225); doc.line(M, y - 9, W - M, y - 9);
+        }
+        doc.save(`${safeName(c.name)} ${monthName(mKey(m.month))} posts.pdf`);
+        await markDownloaded(c);
+        toast('PDF saved.');
+      } catch (e) { toast("Couldn't make the PDF: " + (e && e.message ? e.message : e), 8000); }
+      btn.disabled = false; btn.textContent = 'Download the PDF';
+    }
+
+    /* The list's first figure: how far this month has got. Each post is due a
+       week before it goes out; the profile and choosing the ten before the 1st. */
+    function monthTasks(c) {
+      const first = NOW + '-01', out = [];
+      checks(c).forEach(([t, ok]) => out.push({ t, done: ok, due: first }));
+      const rows = NOW_ROWS.filter((r) => r.client_id === c.id);
+      out.push({ t: 'Their ten chosen', done: rows.length > 0, due: first });
+      rows.forEach((r) => {
+        const miss = [!r.design_done && 'design', !r.caption_done && 'caption'].filter(Boolean);
+        const due = r.post_date ? new Date(Date.parse(r.post_date + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10) : first;
+        out.push({ t: `${(r.src && r.src.title) || 'Post'}: ${miss.length ? miss.join(' and ') : 'done'}`, done: !miss.length, due, post: r.post_date });
+      });
+      return out;
+    }
+    function monthProgress(list) {
+      let total = 0, done = 0, late = 0, left = 0; const today = ukToday();
+      list.forEach((c) => monthTasks(c).forEach((k) => { total++; if (k.done) done++; else { left++; if (k.due < today) late++; } }));
+      return { pct: total ? Math.round(done / total * 100) : 0, late, left };
+    }
+    async function loadNowRows() {
+      const { data, error } = await supabase.from('dfy_client_posts').select('client_id, post_date, design_done, caption_done, src:content_month_posts(title), month:content_months!inner(month)').eq('month.month', NOW + '-01');
+      NOW_ROWS = error ? [] : (data || []);
     }
 
     /* ---------- Pop-outs ---------- */
     function pop(eye, title, body, foot, wide) {
-      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
+      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide === 'xl' ? ' wide dfy-xl' : wide === 'fit' ? ' wide dfy-fit' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
       fitScrim();
     }
     addEventListener('resize', fitScrim);
     const closePop = () => { $('dfy-pop').innerHTML = ''; };
 
     function progressPop() {
-      const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW));
-      pop(monthName(NOW), 'Profiles', now.length ? now.map((c) => {
-        const k = checks(c), n = k.filter(([, ok]) => ok).length;
-        return `<div class="dfy-pl"><div class="dfy-pl-h"><div><b>${esc(c.name)}</b><span>${c.kind === 'subscription' ? 'Subscriber' : 'TEG social media'} · ${n} of ${k.length} done</span></div>
-          <div class="dfy-bar"><i style="width:${Math.round(n / k.length * 100)}%"></i></div><button type="button" class="mbtn" data-open="${c.id}">Open</button></div>
-          <ul class="dfy-checks" style="display:grid;gap:6px">${k.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>`;
-      }).join('') : '<p class="empty">Nobody in this month yet.</p>', '<button type="button" class="mbtn primary" data-close>Close</button>', true);
+      const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW)), today = ukToday();
+      const dueWords = (d) => d < today ? `Late, was due ${fmtDay(d)}` : d === today ? 'Due today' : `Due ${fmtDay(d)}`;
+      pop(monthName(NOW), "What's left this month", '<p style="margin:0;color:var(--tx)">Each post is due a week before it goes out. Profiles and the ten are due before the 1st.</p>' + (now.length ? now.map((c) => {
+        const ks = monthTasks(c), open = ks.filter((k) => !k.done).sort((a, b) => a.due.localeCompare(b.due)), n = ks.length - open.length;
+        return `<div class="dfy-pl"><div class="dfy-pl-h"><div><b>${esc(c.name)}</b><span>${c.kind === 'subscription' ? 'Subscriber' : 'TEG social media'} · ${n} of ${ks.length} done</span></div>
+          <div class="dfy-bar"><i style="width:${Math.round(n / ks.length * 100)}%"></i></div><button type="button" class="mbtn" data-open="${c.id}">Open</button></div>
+          ${open.length ? `<ul class="dfy-due">${open.slice(0, 6).map((k) => `<li class="${k.due < today ? 'late' : ''}"><span>${esc(k.t)}${k.post ? `<small>Goes out ${esc(fmtDay(k.post))}</small>` : ''}</span><em>${esc(dueWords(k.due))}</em></li>`).join('')}${open.length > 6 ? `<li><span style="color:var(--tx)">And ${open.length - 6} more</span><em></em></li>` : ''}</ul>` : '<p style="margin:0;color:var(--good)">Everything done. Ready to download.</p>'}</div>`;
+      }).join('') : '<p class="empty">Nobody in this month yet.</p>'), '<button type="button" class="mbtn primary" data-close>Close</button>', true);
     }
 
     /* Add a client: which kind, then find them in Contacts. */
@@ -694,8 +1061,22 @@ import "../../styles/money-os.css";
       if (d.close !== undefined) return closePop();
       if (d.tab) { listTab = d.tab; return render(); }
       if (d.ltype) { listType = d.ltype; return render(); }
-      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; return go('client', d.open); }
-      if (d.stepnext !== undefined) { if (+d.stepnext > 0) toast(`${['Profile', 'Months', 'The 10', 'Download'][+d.stepnext]} is the next part of the build. Profile is ready to use now.`); return; }
+      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client()); go('client', d.open); return; }
+      if (d.step) {
+        const s2 = +d.step, c = client();
+        if (s2 >= 3 && !OPEN_MONTH && PART2) {
+          const open = visibleMonths(c).filter((m) => monthState(c, m).open && mKey(m.month) >= NOW).sort((a, b) => a.month.localeCompare(b.month))[0];
+          if (open) { await openMonth(c, open.id); if (s2 === 4) { step = 4; render(); } return; }
+        }
+        step = s2; render(); window.scrollTo({ top: 0 }); return;
+      }
+      if (d.month) return openMonth(client(), d.month);
+      if (d.post) return postPop(d.post);
+      if (d.pk) {
+        const i = PICK.indexOf(d.pk);
+        if (i >= 0) PICK.splice(i, 1); else if (PICK.length < 10) PICK.push(d.pk); else return toast('Ten is the most. Untick one first.');
+        return changePop();
+      }
       if (d.story !== undefined) { const y = document.querySelector('.dfy-story').getBoundingClientRect().top + scrollY - 20; storyAt = Math.max(0, Math.min(2, +d.story)); render(); window.scrollTo({ top: y }); return; }
       if (d.pf) { picFilter = d.pf; return render(); }
       if (d.kt) { kitTab = d.kt; return kitPop(); }
@@ -715,7 +1096,13 @@ import "../../styles/money-os.css";
       }
       if (d.fpick) { folio.picked.has(d.fpick) ? folio.picked.delete(d.fpick) : folio.picked.add(d.fpick); const sc = $('dfy-pop-b').scrollTop; await folioPop(); $('dfy-pop-b').scrollTop = sc; return; }
       switch (d.act) {
-        case 'list': return go('list');
+        case 'list': step = 1; OPEN_MONTH = null; return go('list');
+        case 'change': PICK = null; return changePop();
+        case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their ten now.'); } else t.disabled = false; return; }
+        case 'post-save': return savePost(d.id);
+        case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
+        case 'dl-png': return downloadImages(t);
+        case 'dl-pdf': return downloadPdf(t);
         case 'progress': return progressPop();
         case 'add': add = { kind: 'teg_social', q: '', results: [], pick: null, months: [] }; return addPop();
         case 'add-go': {
@@ -727,7 +1114,7 @@ import "../../styles/money-os.css";
           const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim() || contact.email;
           const { data, error } = await supabase.from('dfy_clients').insert({ kind: add.kind, contact_id: contact.id, user_id: contact.user_id || null, name, edition, kit, kit_source: source, kit_pulled_at: new Date().toISOString(), months: add.kind === 'subscription' ? add.months : [], updated_by: who }).select().maybeSingle();
           if (error || !data) { t.disabled = false; t.textContent = 'Add and open'; return toast("Couldn't add them: " + ((error && error.message) || 'nothing came back.'), 7000); }
-          CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; go('client', data.id);
+          CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = data.id; await loadMonths(data); go('client', data.id);
           return toast(`${name} added. Their details and brand kit are copied in.`);
         }
         case 'kit': kitTab = 'details'; return kitPop();
@@ -794,8 +1181,9 @@ import "../../styles/money-os.css";
         return;
       }
       CLIENTS = data || [];
+      await loadNowRows();
       const id = new URLSearchParams(location.search).get('c');
-      if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; }
+      if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; await loadMonths(client()); }
       render();
     })();
   </script>

@@ -611,7 +611,7 @@ const FALLBACK_THUMBS = templates.slice(0, 8).map((t) => t.thumb);
       let data = [];
       if (digital.length) {
         const q = () => supabase.from("templates").select("id, name, thumb_url, pack_id, canvas, elements").eq("status", "active").in("pack_id", digital).order("sort_order", { ascending: true }).limit(80);
-        let res = await q().or("collection.is.null,collection.neq.calendar");
+        let res = await q().is("collection", null);   // not calendar designs, nor Done For You clients' copies
         if (res.error) res = await q();
         data = res.data || [];
       }
