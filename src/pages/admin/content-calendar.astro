@@ -460,6 +460,11 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-tl-step.done .cc-tl-dot { background: var(--wine); border-color: var(--wine); }
     #ccb .cc-tl-step.cur { color: var(--wine); }
     .cc-tl-step.cur .cc-tl-dot { box-shadow: 0 0 0 3px var(--linen); }
+    .cc-checklist { list-style: none; margin: 0; padding: 0; display: grid; }
+    .cc-checklist li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--linen); }
+    .cc-checklist li::before { content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--wine); box-sizing: border-box; }
+    .cc-checklist li.ok { color: var(--tx); }
+    .cc-checklist li.ok::before { border-color: var(--good); background: var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
     .cc-dfy.pop { width: min(1100px, 100%); height: 820px; }
     .cc-dfy-count { margin: 0; color: var(--tx); } .cc-dfy-count b { font-weight: 400; color: var(--wine); }
     .cc-dfy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
@@ -903,7 +908,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         const golive = `<label class="cc-golive" title="Goes live on"><input type="date" id="cc-golive" aria-label="Goes live on" value="${esc(goLiveOf(CUR))}" /></label>`;
         // Done For You's ten (Danielle, 30 Nov): not needed to publish, so outside checks().
         const tenN = dfyPicks().length;
-        html = box('Final checks', [...all.map(([l, a, b]) => item(a === b, a === b ? l : `${l} (${b - a} to do)`)), item(tenN === 10, tenN === 10 ? 'Ten picked for Done For You' : `Ten picked for Done For You (${tenN} of 10)`)], btn('dfy', tenN ? 'Change the ten' : 'Pick the ten') + golive + excel + boards + (live
+        // One line, the list in a pop-out (Danielle, 30 Nov: the eight ticks were too busy).
+        const list = finalList(), okN = list.filter(([ok]) => ok).length;
+        html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('dfy', tenN ? 'Change the ten' : 'Pick the ten') + golive + excel + boards + (live
           ? btn('publish', 'Back to draft')
           : `<button type="button" class="mbtn primary" data-call="publish"${ready ? '' : ' disabled title="Finish the checks first"'}>Publish</button>`));
       }
@@ -1898,6 +1905,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (k === 'xlsx-in') $('cc-xlsx-file').click();
       if (k === 'publish') togglePublish();
       if (k === 'dfy') openDfyPicks();
+      if (k === 'checklist') openChecklist();
     });
 
     /* ===== The ten for Done For You (Danielle, 30 Nov) =====
@@ -1905,6 +1913,21 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        per month and edition (content_months.dfy_picks). Each client gets copies
        of these in Studio › Content calendar › Done For You, and can be given a
        different ten there. Clients already working on the month keep theirs. */
+    // Every final check, for the summary line and the checklist pop-out: [done, words].
+    function finalList() {
+      const tenN = dfyPicks().length;
+      return [...checks().map(([l, a, b]) => [a === b, a === b ? l : `${l} (${b - a} to do)`]),
+        [tenN === 10, tenN === 10 ? 'Ten picked for Done For You' : `Ten picked for Done For You (${tenN} of 10)`]];
+    }
+    function openChecklist() {
+      const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
+      if (!host.parentNode) $('ccb').appendChild(host);
+      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="Final checks">
+        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Final checks</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
+        <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>
+        <div class="pop-f"><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
+      fitScrim();
+    }
     const dfyPicks = () => (Array.isArray(CUR && CUR.dfy_picks) ? CUR.dfy_picks : []).filter((id) => POSTS.some((p) => p.id === id));
     let DFY_DRAFT = null;
     function openDfyPicks() {
