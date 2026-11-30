@@ -476,7 +476,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-dfy-reel { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(55,30,40,.82); color: #fff; }
     .cc-dfy-reel svg { width: 15px; height: 15px; }
     .cc-dfy-t.on .cc-dfy-a i { background: var(--wine); border-color: var(--wine); }
-    .cc-dfy-t small { color: var(--tx); font-size: 14px; line-height: 1.25; }
+    .cc-dfy-t small { display: grid; min-width: 0; color: var(--tx); font-size: 14px; line-height: 1.25; }
+    .cc-dfy-t small span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .cc-dfy-t.off { opacity: .45; cursor: not-allowed; }
     @media (max-width: 760px) { .cc-dfy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .cc-call { display: grid; gap: 12px; margin-top: 4px; padding: 14px 16px; background: var(--linen); border-radius: 4px; }
@@ -1943,7 +1944,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">The ten for Done For You</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
         <div class="pop-b"><p class="cc-dfy-count"><b>${DFY_DRAFT.length} of 10 chosen.</b> ${full ? 'Untick one to choose another.' : `Choose ${10 - DFY_DRAFT.length} more.`} New Done For You clients start from these.</p>
           <div class="cc-dfy-grid">${posts.map((p) => { const on = DFY_DRAFT.includes(p.id), off = !on && full, t = p.template_id ? TPLS.get(p.template_id) : null, d = dayLabel(p.post_date);
-            return `<button type="button" class="cc-dfy-t${on ? ' on' : ''}${off ? ' off' : ''}" data-dfy="${p.id}" aria-pressed="${on}"><span class="cc-dfy-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"><i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? `<b class="cc-dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>` : ''}</span><small>${esc(d.day)} ${esc(d.wd)}<br>${esc(p.title || 'Untitled')}</small></button>`; }).join('')}</div></div>
+            return `<button type="button" class="cc-dfy-t${on ? ' on' : ''}${off ? ' off' : ''}" data-dfy="${p.id}" aria-pressed="${on}"><span class="cc-dfy-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"><i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? `<b class="cc-dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>` : ''}</span><small><span>${esc(d.day)} ${esc(d.wd)}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div></div>
         <div class="pop-f"><button type="button" class="mbtn" data-dfy-close>Cancel</button><button type="button" class="mbtn primary" data-dfy-save ${DFY_DRAFT.length === 10 ? '' : 'disabled'}>Use these ten</button></div></div></div>`;
       fitScrim();
       host.querySelector('.pop-b').scrollTop = sc;
