@@ -869,7 +869,7 @@ import "../../styles/money-os.css";
       const q = add.q.trim().replace(/[%,()]/g, ' ');
       if (!q) { add.results = []; $('dfy-add-res').innerHTML = addResults(); return; }
       const words = q.split(/\s+/).filter(Boolean);
-      let query = supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode)').limit(20);
+      let query = supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode, area, job_title, email, phone, brand_photo_url, left_at, is_primary)').limit(20);
       words.forEach((w) => { query = query.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,email.ilike.%${w}%,company.ilike.%${w}%`); });
       const { data, error } = await query;
       if (add.q.trim().replace(/[%,()]/g, ' ') !== q) return;
@@ -881,28 +881,44 @@ import "../../styles/money-os.css";
     /* Their kit, built from what we hold on them. Their own Studio kit if
        they have an account and one; otherwise their contact and their brand's
        kit. Same shape as member_brand_kits.kit. */
+    /* Their record at the brand in Contacts gives the person's half of the
+       kit, as it does for a member's own kit (Worker, brand kit from
+       agent_profiles): Area they cover becomes the kit's area, which fills
+       {area} and {local expert}, and the job title, the number and email
+       at that brand, and the brand photo come with it (Danielle, 30 Nov:
+       Miranda's {area} stayed blank because only name and email came over). */
+    function brandRecord(contact, edition) {
+      const live = (contact.agent_profiles || []).filter((p) => p && p.brand && !p.left_at);
+      return live.find((p) => BRAND_EDITION[p.brand] === edition) || live.find((p) => p.is_primary) || live[0] || null;
+    }
     async function buildKit(contact, edition) {
       const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim();
+      const ap = brandRecord(contact, edition);
       if (contact.user_id) {
         const { data } = await supabase.from('member_brand_kits').select('kit').eq('user_id', contact.user_id).maybeSingle();
         if (data && data.kit && Object.keys(data.kit).length) {
           const k = normaliseKit(JSON.parse(JSON.stringify(data.kit)));
-          k.about = { name, email: contact.email || '', phone: contact.phone || '', ...(k.about || {}) };
+          k.about = { name, email: (ap && ap.email) || contact.email || '', phone: (ap && ap.phone) || contact.phone || '', role: (ap && ap.job_title) || '', ...(k.about || {}) };
+          // Their own kit wins; the brand record fills what it leaves empty.
+          if (!k.location && ap && ap.area) k.location = ap.area;
+          if (!k.about.role && ap && ap.job_title) k.about.role = ap.job_title;
+          if (!k.brandPhoto && ap && ap.brand_photo_url) k.brandPhoto = ap.brand_photo_url;
           return { kit: k, source: 'member_kit' };
         }
       }
-      const brands = (contact.agent_profiles || []).map((p) => p.brand).filter(Boolean);
-      const brand = brands.find((b) => BRAND_EDITION[b] === edition) || brands[0] || '';
+      const brand = (ap && ap.brand) || '';
       let bp = null;
       if (brand) { const { data } = await supabase.from('brand_profiles').select('*').eq('brand', brand).maybeSingle(); bp = data; }
       const kit = {
         company: brand || contact.company || '',
         website: (bp && bp.website) || '',
+        location: (ap && ap.area) || '',
         fonts: (bp && bp.fonts) || {},
         colors: (bp && bp.colors) || [],
         logos: ((bp && bp.logos) || []).map((l, i) => ({ src: l.url || l.src || '', primary: i === 0 })).filter((l) => l.src),
-        about: { name, email: contact.email || '', phone: contact.phone || '', role: '' },
+        about: { name, email: (ap && ap.email) || contact.email || '', phone: (ap && ap.phone) || contact.phone || '', role: (ap && ap.job_title) || '' },
       };
+      if (ap && ap.brand_photo_url) kit.brandPhoto = ap.brand_photo_url;
       return { kit, source: 'contact' };
     }
 
@@ -1174,7 +1190,7 @@ import "../../styles/money-os.css";
         }
         case 'repull-go': {
           const c = client();
-          const { data: contact } = await supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode)').eq('id', c.contact_id).maybeSingle();
+          const { data: contact } = await supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode, area, job_title, email, phone, brand_photo_url, left_at, is_primary)').eq('id', c.contact_id).maybeSingle();
           if (!contact) return toast("Couldn't find their contact any more.", 6000);
           const { kit, source } = await buildKit(contact, c.edition);
           const old = kitOf(c);
