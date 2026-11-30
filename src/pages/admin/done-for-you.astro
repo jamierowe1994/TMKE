@@ -333,6 +333,8 @@ import "../../styles/money-os.css";
     let TPL = new Map();          // templates by id: thumbs, renders, pages
     let PART2 = true;             // false until dfy_posts.sql has run
     let NOW_ROWS = [];            // every client's posts this month, for the list's progress
+    let NOW_DONE = new Set();     // clients whose month is marked complete
+    let SMM = new Map();          // TEG client id → their social media file's status
     const client = () => CLIENTS.find((c) => c.id === cur);
 
     /* ---------- Saving ---------- */
@@ -420,7 +422,7 @@ import "../../styles/money-os.css";
         const lead = `<tr class="click" data-open="${c.id}"><td>${esc(c.name)}<small>${esc([kitOf(c).company, kitOf(c).location].filter(Boolean).join(' · '))}</small></td><td>${typeChip(c)}</td><td class="tx">${esc(editionLabel(c.edition))}</td>`;
         if (kind === 'historic') return lead + `<td class="tx">From ${esc(new Date(c.started_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(new Date(c.ended_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(c.ended_reason || '')}</td></tr>`;
         void a;
-        return lead + `<td class="tx">${storyCount(c)} of 15 answered · ${photos(c).length} photos</td><td class="tx">${esc(nextStep(c))}</td></tr>`;
+        return lead + `<td class="tx">${storyCount(c)} of 15 answered · ${photos(c).length} photos</td><td class="tx">${kind === 'now' && NOW_DONE.has(c.id) ? `${esc(monthName(NOW).split(' ')[0])} complete` : esc(nextStep(c))}</td></tr>`;
       }).join('') : `<tr><td colspan="6" class="tx">${kind === 'next' ? `Nobody has paid for ${esc(monthName(NEXT).split(' ')[0])} yet.` : kind === 'historic' ? 'Nobody has finished with us yet.' : 'Nobody here yet. Add a client to start.'}</td></tr>`}
       </tbody></table></div>`;
     }
@@ -432,10 +434,11 @@ import "../../styles/money-os.css";
       return `
       <div class="dfy-crumb"><button type="button" data-act="list">Done For You</button><span>›</span><span>${esc(c.name)}</span></div>
       <section class="dfy-banner" style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
-        <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.ended_on ? '<span>Finished</span>' : ''}</div>
+        <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.kind === 'teg_social' ? `<span>${esc(smmWords(c))}</span>` : ''}${c.ended_on ? '<span>Ended</span>' : ''}</div>
         <div class="dfy-ban-row"><div><h2>${esc(c.name)}</h2><p>${esc([about(c).role, kitOf(c).company].filter(Boolean).join(', '))}</p></div>
           <div class="mo-acts"><button type="button" class="vbtn" data-act="cover">Change header</button>${c.contact_id ? '<button type="button" class="vbtn" data-act="card">Contact card</button>' : ''}
-            ${c.ended_on ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '<button type="button" class="vbtn" data-act="finish">End as a client</button>'}</div></div>
+            ${c.ended_on ? (c.kind === 'subscription' ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '')
+              : `<button type="button" class="vbtn${NOW_DONE.has(c.id) ? ' vbtn-w' : ''}" data-act="complete">${NOW_DONE.has(c.id) ? `${esc(monthName(NOW).split(' ')[0])} complete ✓` : 'Month complete'}</button>${c.kind === 'subscription' ? '<button type="button" class="vbtn" data-act="finish">End as a client</button>' : ''}`}</div></div>
       </section>
       <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:${(step - 1) / 3 * 100}%"></div></div>
         ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first' : ''}${i === 3 ? ' last' : ''}${i + 1 < step ? ' done' : ''}${i + 1 === step ? ' cur' : ''}" style="left:${i / 3 * 100}%" data-step="${i + 1}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
@@ -538,12 +541,12 @@ import "../../styles/money-os.css";
     }
     function monthState(c, m) {
       const k = mKey(m.month), cm = CMONTHS.find((x) => x.month_id === m.id);
-      if (k < NOW) return cm && cm.downloaded_at ? { kind: 'used', chip: 'Used', note: `Downloaded ${new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.`, open: true }
+      if (k < NOW) return cm && (cm.completed_at || cm.downloaded_at) ? { kind: 'used', chip: 'Used', note: cm.completed_at ? `Marked complete ${new Date(cm.completed_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.` : `Downloaded ${new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}.`, open: true }
         : cm ? { kind: 'used', chip: 'Started, not downloaded', note: 'Posts were made, but never downloaded.', open: true }
         : { kind: 'off', chip: 'Not used', note: c.kind === 'subscription' && !(c.months || []).includes(k) ? 'Not subscribed that month.' : 'No posts made from this month.', open: false };
       if (m.status !== 'published') return { kind: 'off', chip: 'Not published yet', note: "Still in the calendar builder. It shows here once it's published.", open: false };
       if (c.kind === 'subscription' && !(c.months || []).includes(k)) return { kind: 'off', chip: 'Waiting for payment', note: 'Opens once it\'s paid. Tick it in their brand kit\'s details when it is.', open: false };
-      return { kind: 'open', chip: cm ? 'Started' : 'Open', note: c.kind === 'subscription' ? 'Paid.' : 'Included in their social media package.', open: true };
+      return { kind: 'open', chip: cm && cm.completed_at ? 'Complete' : cm ? 'Started' : 'Open', note: c.kind === 'subscription' ? 'Paid.' : 'Included in their social media package.', open: true };
     }
     function monthsStep(c) {
       const list = visibleMonths(c);
@@ -810,6 +813,7 @@ import "../../styles/money-os.css";
        week before it goes out; the profile and choosing the ten before the 1st. */
     function monthTasks(c) {
       const first = NOW + '-01', out = [];
+      if (NOW_DONE.has(c.id)) return [{ t: 'Month complete', done: true, due: first }];
       checks(c).forEach(([t, ok]) => out.push({ t, done: ok, due: first }));
       const rows = NOW_ROWS.filter((r) => r.client_id === c.id);
       out.push({ t: 'Their ten chosen', done: rows.length > 0, due: first });
@@ -828,6 +832,8 @@ import "../../styles/money-os.css";
     async function loadNowRows() {
       const { data, error } = await supabase.from('dfy_client_posts').select('client_id, post_date, design_done, caption_done, src:content_month_posts(title), month:content_months!inner(month)').eq('month.month', NOW + '-01');
       NOW_ROWS = error ? [] : (data || []);
+      const done = await supabase.from('dfy_client_months').select('client_id, completed_at, month:content_months!inner(month)').eq('month.month', NOW + '-01').not('completed_at', 'is', null);
+      NOW_DONE = new Set(done.error ? [] : (done.data || []).map((x) => x.client_id));
     }
 
     /* ---------- Pop-outs ---------- */
@@ -1112,6 +1118,49 @@ import "../../styles/money-os.css";
       }
     }
 
+    /* A TEG client's Done For You follows their social media file (Danielle,
+       30 Nov): active while that is; when it ends (client status Ended, or the
+       Lost stage) this ends too. Matched by the contact's email. */
+    function smmWords(c) {
+      const f = SMM.get(c.id);
+      if (!f) return 'Social media client';
+      if (f.client_status === 'paused') return 'Social media paused';
+      if (f.client_status === 'ended' || f.pipeline_stage === 'lost') return 'Social media ended';
+      return 'Active social media client';
+    }
+    async function loadSmm() {
+      const teg = CLIENTS.filter((c) => c.kind === 'teg_social' && c.contact_id);
+      if (!teg.length) return;
+      const { data: cs } = await supabase.from('contacts').select('id, email').in('id', teg.map((c) => c.contact_id));
+      const emails = [...new Set((cs || []).map((x) => String(x.email || '').toLowerCase()).filter(Boolean))];
+      if (!emails.length) return;
+      const { data: leads, error } = await supabase.from('smm_leads').select('email, client_status, pipeline_stage, updated_at').in('email', emails);
+      if (error) return;
+      const byEmail = new Map();
+      (leads || []).forEach((l) => { const k = String(l.email || '').toLowerCase(), o = byEmail.get(k); if (!o || String(l.updated_at) > String(o.updated_at)) byEmail.set(k, l); });
+      for (const c of teg) {
+        const em = String(((cs || []).find((x) => x.id === c.contact_id) || {}).email || '').toLowerCase();
+        const f = byEmail.get(em); if (!f) continue;
+        SMM.set(c.id, f);
+        const over = f.client_status === 'ended' || f.pipeline_stage === 'lost';
+        if (over && !c.ended_on) await save(c, { ended_on: ukToday(), ended_reason: 'Social media management ended' }, true);
+        else if (!over && c.ended_on && c.ended_reason === 'Social media management ended') await save(c, { ended_on: null, ended_reason: null }, true);
+      }
+    }
+
+    /* Month complete: this month done for them; they stay Active. */
+    async function toggleComplete() {
+      const c = client();
+      const m = MONTHS.find((x) => mKey(x.month) === NOW);
+      if (!m) return toast(`There's no ${monthName(NOW).split(' ')[0]} month for ${editionLabel(c.edition)} to mark yet.`, 6000);
+      const done = NOW_DONE.has(c.id);
+      const { data, error } = await supabase.from('dfy_client_months').upsert({ client_id: c.id, month_id: m.id, completed_at: done ? null : new Date().toISOString() }, { onConflict: 'client_id,month_id' }).select().maybeSingle();
+      if (error || !data) return toast("Couldn't mark the month: " + (error && /completed_at/.test(error.message) ? 'it needs supabase/dfy_month_complete.sql run first.' : ((error && error.message) || 'nothing came back.')), 8000);
+      CMONTHS = CMONTHS.filter((x) => x.month_id !== m.id).concat(data);
+      if (done) NOW_DONE.delete(c.id); else NOW_DONE.add(c.id);
+      render(); toast(done ? `${monthName(NOW).split(' ')[0]} reopened.` : `${monthName(NOW).split(' ')[0]} complete. They stay active.`);
+    }
+
     /* The contact card, popped out over the page (Contacts' own, ?embed=1). */
     function openCard(id) {
       $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="dfy-cardframe"><button type="button" class="x dfy-card-x" data-close aria-label="Close">×</button><p class="dfy-card-wait" id="dfy-card-wait">Opening the contact card…</p><iframe id="dfy-card-if" title="Contact card" hidden src="/admin/contacts?contact=${encodeURIComponent(id)}&embed=1"></iframe></div></div>`;
@@ -1273,6 +1322,7 @@ import "../../styles/money-os.css";
         case 'folio-back': folio.open = null; return folioPop();
         case 'folio-pull': return folioPull();
         case 'card': return openCard(client().contact_id);
+        case 'complete': return toggleComplete();
         case 'cover': return coverPop();
         case 'cover-clear': return setCover(null);
         case 'up-cover': uploadFor = 'cover'; $('dfy-file').multiple = false; return $('dfy-file').click();
@@ -1307,7 +1357,7 @@ import "../../styles/money-os.css";
         return;
       }
       CLIENTS = data || [];
-      await loadNowRows();
+      await Promise.all([loadNowRows(), loadSmm()]);
       const id = new URLSearchParams(location.search).get('c');
       if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; await loadMonths(client()); }
       render();
