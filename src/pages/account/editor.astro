@@ -2024,6 +2024,10 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     }
     @media (max-width: 820px) { .ed-logo { display: none; } }
 
+    /* A Done For You client's copy: Save and Download only up top (30 Nov). */
+    html.is-dfy #ed-review-btn,
+    html.is-dfy #ed-publish,
+    html.is-dfy #ed-regen { display: none !important; }
     .ed-back {
       width: 32px; height: 32px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -7413,10 +7417,12 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           const { data: dp, error: e1 } = await supabase.from('dfy_client_posts').select('client_id').eq('id', dfyPost).maybeSingle();
           if (e1 || !dp) dfyMiss = e1 ? e1.message : 'the post was not found';
           else {
+            (window as any).__TMKE_DFY_BACK__ = `/admin/done-for-you?c=${encodeURIComponent(dp.client_id)}`;
             const { data: cl, error: e2 } = await supabase.from('dfy_clients').select('name, kit').eq('id', dp.client_id).maybeSingle();
             if (e2 || !cl) dfyMiss = e2 ? e2.message : 'the client was not found';
             else if (!cl.kit || !Object.keys(cl.kit).length) dfyMiss = `${cl.name} has no brand kit yet`;
             else { list.unshift({ brand: `${cl.name} (Done For You)`, kit: cl.kit, dfy: true }); dfyAt = 0; }
+            if (cl) document.querySelector('.ed-back')?.setAttribute('title', `Back to ${cl.name} in Done For You`);
           }
         } catch (err) { dfyMiss = (err && err.message) || 'it could not be read'; }
       }
@@ -10171,6 +10177,12 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     }
 
     const isAdmin = new URLSearchParams(location.search).get("mode") === "admin";
+    /* A Done For You client's copy (Danielle, 30 Nov): the admin's design
+       tools down the left, but the top bar is a member's, Save and Download,
+       because it's the client's own copy and must never reach a template or
+       a pack. No Send to catalogue, Regenerate previews or Review. */
+    const isDfy = isAdmin && new URLSearchParams(location.search).has("dfy");
+    document.documentElement.classList.toggle("is-dfy", isDfy);
     const publishBtn = document.getElementById("ed-publish");
     const scheduleBtn = document.getElementById("ed-schedule");
     const downloadWrap = document.getElementById("ed-download");
@@ -10180,7 +10192,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       // Download stays: mockups are made to be downloaded, and a test
       // download is how a design is checked (Dani, 25 Oct).
       void downloadWrap;
-      if (publishBtn) publishBtn.hidden = false;
+      if (publishBtn) publishBtn.hidden = isDfy;
       // Admins don't need the customer-facing help widget.
       document.getElementById("ask-expert-trigger")?.remove();
       document.getElementById("ask-expert-panel")?.remove();
@@ -10216,6 +10228,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         let from = null;
         try { from = sessionStorage.getItem(FROM_KEY); } catch (_) {}
         // The team stays in the admin section, a member out of it.
+        // A client's copy goes back to that client in Done For You.
+        if (isDfy && (window as any).__TMKE_DFY_BACK__) return (window as any).__TMKE_DFY_BACK__;
         if (from && isAdmin === /^\/admin(\/|$)/.test(from)) return from;
         if (!isAdmin) return "/account/studio";
         const w = window as any;
@@ -10452,12 +10466,12 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       }
     }
 
-    if (isAdmin && publishBtn) publishBtn.addEventListener("click", doPublish);
+    if (isAdmin && !isDfy && publishBtn) publishBtn.addEventListener("click", doPublish);
 
     // Bulk "Regenerate previews" — re-render every template's thumbnail at full
     // resolution so existing packs get crisp previews without re-opening each.
     const regenBtn = document.getElementById("ed-regen");
-    if (isAdmin && regenBtn) {
+    if (isAdmin && !isDfy && regenBtn) {
       regenBtn.hidden = false;
       regenBtn.addEventListener("click", async (ev) => {
         if (typeof window.__TMKE_REGEN_ALL__ !== "function") { alert("Not ready yet — give the studio a second to finish loading, then try again."); return; }

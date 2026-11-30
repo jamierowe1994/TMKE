@@ -2635,6 +2635,15 @@ import { createResizeEngine } from "./resize-engine.js";
   const ADMIN_MODE_URL = (function () {
     try { return new URLSearchParams(window.location.search).get("mode") === "admin"; } catch (_) { return false; }
   })();
+  /* A Done For You client's copy (?mode=admin&dfy=, Danielle, 30 Nov): the
+     admin's tools, but drawn as a member's design is, in that client's kit:
+     tags, logo, headshot, photos and QR codes filled in, the tag kept behind
+     each filled line (mergeSrc) so a changed kit fills it again. It is the
+     client's own row, never a template, so nothing is put back to tags. */
+  const DFY_COPY = ADMIN_MODE_URL && (function () {
+    try { return new URLSearchParams(window.location.search).has("dfy"); } catch (_) { return false; }
+  })();
+  function drawsAsMember() { return !isAdminMode() || DFY_COPY; }
   let _autosaveTimer = null;
   var _frontShot = false;   // saveFrontPng is working on a filled-in copy: no saving
   let _dbSaveTimer = null;
@@ -3135,7 +3144,7 @@ import { createResizeEngine } from "./resize-engine.js";
           // only fills while it is still text — anything you have typed or
           // replaced yourself is left exactly as you left it.
           if (!isAdminMode()) { fillTemplateMergeTags(); fillTemplateLogos(); fillTemplateHeadshots(); fillTemplatePhotos(); nudgeIfBrandNameMissing(); }
-    else restoreMergeTags();
+    else if (!DFY_COPY) restoreMergeTags();
           normalizeLegacySize();
           pushHistory();
           fullRender();
@@ -3169,7 +3178,7 @@ import { createResizeEngine } from "./resize-engine.js";
       applyBrandFontsToTemplate(tpl && tpl.id);
       nudgeIfBrandNameMissing();
     }
-    else restoreMergeTags();
+    else if (!DFY_COPY) restoreMergeTags();
     normalizeLegacySize();
     // Before the first history entry, so the member's fonts are how the design
     // arrived rather than an edit they can undo their way behind.
@@ -9040,7 +9049,7 @@ import { createResizeEngine } from "./resize-engine.js";
      the cover: [{ thumb, render }] as data URLs, in page order, which the
      admin save hook uploads into templates.page_images. Null otherwise. */
   async function dfyPageRenders() {
-    if (!ADMIN_MODE_URL || !new URLSearchParams(location.search).has("dfy")) return null;
+    if (!DFY_COPY) return null;
     const _onPage = state.currentPage, out = [];
     try {
       for (let i = 0; i < state.pages.length; i++) {
@@ -14712,7 +14721,7 @@ import { createResizeEngine } from "./resize-engine.js";
   function fillTemplatePhotos() {
     // QR code slots fill from the website on the same passes (fillTemplateQrs).
     fillTemplateQrs();
-    if (isAdminMode()) return;
+    if (!drawsAsMember()) return;
     const slots = everyElement().filter(function (el) { return el.brandRole === "photo"; });
     if (!slots.length) return;
     // Drawn as a rectangle before marking a slot converted it. Fix it here so
@@ -14929,7 +14938,7 @@ import { createResizeEngine } from "./resize-engine.js";
   /* A template's QR slot starts as their website, so a member who never
      touches it still prints a code that works. Theirs once they set it. */
   function fillTemplateQrs() {
-    if (isAdminMode()) return;
+    if (!drawsAsMember()) return;
     const site = brandWebsite();
     everyElement().filter(function (el) { return el.brandRole === "qr"; }).forEach(function (el) {
       const q = el.qr || (el.qr = { kind: "web", dark: "#000000", light: "#ffffff" });
@@ -15167,7 +15176,7 @@ import { createResizeEngine } from "./resize-engine.js";
   // the slot, because an empty circle on a finished post looks like a mistake.
   // Marked as ours, so it comes back the moment they add one.
   function fillTemplateHeadshots() {
-    if (isAdminMode()) return;
+    if (!drawsAsMember()) return;
     // Their own picture first; the brand's stands in when they never set one.
     const src = photoForSlot("headshot");
     const slots = everyElement().filter(function (el) { return el.brandRole === "headshot"; });
@@ -15397,7 +15406,7 @@ import { createResizeEngine } from "./resize-engine.js";
        picture and are put back afterwards. */
     if (fits.length) {
       ensureTextFontsLoaded().then(function () {
-        if (isAdminMode()) return;
+        if (!drawsAsMember()) return;
         const live = everyElement();
         fits.forEach(function (h) { if (live.indexOf(h.el) !== -1 && h.el.font === h.font) _lockFit.delete(h.el); });
         fullRender();
@@ -17280,7 +17289,7 @@ import { createResizeEngine } from "./resize-engine.js";
   window.__TMKE_RENDER_FIELDS__ = function () { try { renderFieldsPane(); } catch (_) {} };
   // A caption's {tags} filled from the brand kit (Plan It). Never in the
   // admin Studio, where the tag is the template.
-  window.__TMKE_APPLY_TAGS__ = function (t) { return isAdminMode() ? t : applyMergeTags(String(t || "")); };
+  window.__TMKE_APPLY_TAGS__ = function (t) { return drawsAsMember() ? applyMergeTags(String(t || "")) : t; };
   // The month's post this design was made from, if any (Plan It).
   window.__TMKE_DESIGN_CC_POST__ = function () {
     const c = state.pages && state.pages[0] && state.pages[0].canvas;
@@ -20379,7 +20388,7 @@ import { createResizeEngine } from "./resize-engine.js";
        signed in on this browser into the design, and a save would have baked
        one person's name and telephone number into a template shipped to
        everybody. */
-    const resolveTags = !isAdminMode();
+    const resolveTags = drawsAsMember();
     state.pages.forEach(function (pg) {
       (pg.elements || []).forEach(function (el) {
         if (resolveTags && el.type === "text" && typeof el.text === "string") {
@@ -20408,7 +20417,7 @@ import { createResizeEngine } from "./resize-engine.js";
         }
       });
     });
-    if (!isAdminMode()) { fillTemplateLogos(); fillTemplateHeadshots(); fillTemplatePhotos(); }
+    if (drawsAsMember()) { fillTemplateLogos(); fillTemplateHeadshots(); fillTemplatePhotos(); }
     /* The brand photo is per brand: a Letting board must not carry the
        Property picture, so a slot filled from the last brand is refilled from
        this one (docs/agent-photo-brief.md). */
@@ -20417,7 +20426,7 @@ import { createResizeEngine } from "./resize-engine.js";
         if (el && el.brandRole === "photo" && el.autoPhoto) { el.src = null; delete el.autoPhoto; }
       });
     });
-    if (!isAdminMode()) fillTemplatePhotos();
+    if (drawsAsMember()) fillTemplatePhotos();
     state.elements.forEach(function (el) { if (el.type === "text") fitTextHeight(el); });
   }
 
@@ -20481,6 +20490,21 @@ import { createResizeEngine } from "./resize-engine.js";
     pushHistory();
     fullRender();
     toast("Designing as " + _brandName);
+    /* A client's copy with a tag their kit can't fill, {area} with no area
+       they cover, says so rather than going out with the bare tag. */
+    if (DFY_COPY) {
+      const left = [];
+      state.pages.forEach(function (pg) {
+        (pg.elements || []).forEach(function (el) {
+          if (el && el.type === "text") tagsInText(el.text).forEach(function (t) { if (left.indexOf(t) === -1) left.push(t); });
+        });
+      });
+      if (left.length) {
+        const who = String(_brandName || "This client").replace(/\s*\(Done For You\)$/, "");
+        toast(who + "'s kit has nothing for " + left.map(function (t) { return "{" + t + "}"; }).join(", ")
+          + ", so it still shows. Add it to their Brand kit in Done For You, then reopen, or type over it here.", 10000);
+      }
+    }
     return true;
   };
   // What this design was made as, so the switcher can open on it.
