@@ -20872,7 +20872,7 @@ import { createResizeEngine } from "./resize-engine.js";
     }
     /* Another admin's image, filed in a shared folder: it can come out of
        the folder, but it stays theirs, so it can't be deleted from here. */
-    const mine = typeof window.__TMKE_UPLOAD_IS_MINE__ !== "function" || window.__TMKE_UPLOAD_IS_MINE__(src) || !upKey(src);
+    const mine = !DFY_COPY && (typeof window.__TMKE_UPLOAD_IS_MINE__ !== "function" || window.__TMKE_UPLOAD_IS_MINE__(src) || !upKey(src));
     if (mine) items.push({ label: "Delete from uploads", danger: true, run: () => upDelete(src) });
     upOpenMenu(anchor, items);
   }
@@ -21009,7 +21009,7 @@ import { createResizeEngine } from "./resize-engine.js";
        list says why. */
     const foldersOk = upMetaState === "ready";
     if (upBack) upBack.hidden = !open || !!q;
-    if (upWhere) upWhere.textContent = q ? "Results" : (open ? open.name : "All uploads");
+    if (upWhere) upWhere.textContent = q ? "Results" : (open ? open.name : (DFY_COPY && _dfyWho ? _dfyWho + "'s photos" : "All uploads"));
     if (upNew) upNew.hidden = !!open || !!q || !foldersOk;
     // Folders first, at the top level only.
     /* A folder being named stays put, focus and all. Clearing the list took
@@ -21042,7 +21042,7 @@ import { createResizeEngine } from "./resize-engine.js";
     else if (upMetaState === "local" && !q && !open) msg = "Folders can only be saved when you're signed in, so they're switched off here." + (state.uploads.length ? "" : " Nothing uploaded yet.");
     else if (q && !list.length) msg = "Nothing in your uploads matches “" + q + "”. Images uploaded before 3 November have no name to search by.";
     else if (open && !list.length) msg = "This folder is empty. Drag an image onto it, or use the … on an image to move it here.";
-    else if (!state.uploads.length) msg = "Nothing uploaded yet.";
+    else if (!state.uploads.length) msg = DFY_COPY ? "No photos saved for this client yet. Add them on their profile in Done For You, or upload one here." : "Nothing uploaded yet.";
     upEmpty.hidden = !msg; upEmpty.textContent = msg;
   }
   let _upRenderT = 0;
@@ -21068,6 +21068,8 @@ import { createResizeEngine } from "./resize-engine.js";
         state.uploads.unshift(src);
         upPending.set(src, { name, folder });
         renderUploads();
+        // A client's copy: their photos, or this design only. Never our uploads.
+        if (DFY_COPY) { dfyAskKeep(src, name); return; }
         // Persist it so it's still here next time (signed-in members only).
         if (typeof window.__TMKE_UPLOAD_SAVE__ !== "function") return;
         let url = null;
@@ -21085,6 +21087,47 @@ import { createResizeEngine } from "./resize-engine.js";
         upSetItem(url, it);
         renderUploads();
       });
+    });
+  }
+
+  /* A Done For You client's copy (Danielle, 30 Nov): Uploads is that
+     client's saved photos, the ones on their profile in Done For You, and
+     nothing of ours, so the right pictures are easy to find for each person.
+     A picture uploaded here asks whether it joins their photos, and as
+     which kind; one kept for this design only isn't offered again. */
+  var _dfyWho = "";
+  if (DFY_COPY && typeof window.__TMKE_DFY_CLIENT_NAME__ === "function") {
+    window.__TMKE_DFY_CLIENT_NAME__().then(function (n) { _dfyWho = n || ""; renderUploadsSoon(); }).catch(function () {});
+  }
+  function dfyAskKeep(src, name) {
+    const box = document.createElement("div");
+    box.className = "ed-dfy-keep";
+    const who = _dfyWho || "this client";
+    box.innerHTML = '<p class="ed-dfy-keep-q"></p><div class="ed-dfy-keep-acts">'
+      + '<button type="button" data-tag="agent">Agent photo</button>'
+      + '<button type="button" data-tag="lifestyle">Lifestyle</button>'
+      + '<button type="button" data-tag="local">Local area</button>'
+      + '<button type="button" data-tag="" class="is-quiet">This design only</button></div>';
+    box.querySelector(".ed-dfy-keep-q").textContent = "Save " + (name ? "\u201c" + name + "\u201d" : "this photo") + " to " + who + "'s photos? It'll be here in Uploads for all their designs.";
+    if (uploadGridEl && uploadGridEl.parentNode) uploadGridEl.parentNode.insertBefore(box, uploadGridEl);
+    box.addEventListener("click", async function (e) {
+      const b = e.target.closest && e.target.closest("button[data-tag]");
+      if (!b) return;
+      const tag = b.dataset.tag;
+      if (!tag) { box.remove(); toast("Kept in this design only.", 3000); return; }
+      box.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+      let url = null;
+      try { url = await window.__TMKE_DFY_SAVE_PHOTO__(src, name, tag); } catch (err) {
+        box.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
+        toast("Couldn't save it to " + who + "'s photos: " + ((err && err.message) || "try again") + ". It's still in this design.", 7000);
+        return;
+      }
+      box.remove();
+      const i = state.uploads.indexOf(src);
+      if (url && i > -1) state.uploads[i] = url;
+      upPending.delete(src);
+      renderUploads();
+      toast("Saved to " + who + "'s photos.", 3000);
     });
   }
 

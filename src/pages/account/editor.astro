@@ -2027,7 +2027,16 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     /* A Done For You client's copy: Save and Download only up top (30 Nov). */
     html.is-dfy #ed-review-btn,
     html.is-dfy #ed-publish,
-    html.is-dfy #ed-regen { display: none !important; }
+    html.is-dfy #ed-regen,
+    html.is-dfy #ed-up-newfolder,
+    html.is-dfy #ed-up-shared { display: none !important; }
+    /* Save an upload to the client's photos, or keep it in this design. */
+    .ed-dfy-keep { margin: 0 0 12px; padding: 12px; border: 1px solid rgba(28,29,34,0.12); border-radius: 6px; background: var(--paper); }
+    .ed-dfy-keep-q { margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--ink); }
+    .ed-dfy-keep-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ed-dfy-keep-acts button { font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 4px; border: 1px solid var(--english-violet); background: var(--english-violet); color: var(--paper); cursor: pointer; }
+    .ed-dfy-keep-acts button.is-quiet { background: transparent; color: var(--english-violet); }
+    .ed-dfy-keep-acts button:disabled { opacity: 0.5; cursor: default; }
     .ed-back {
       width: 32px; height: 32px;
       display: inline-flex; align-items: center; justify-content: center;
@@ -7258,6 +7267,53 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         return !error;
       } catch (_) { return false; }
     };
+
+    /* A Done For You client's copy (?mode=admin&dfy=, Danielle, 30 Nov):
+       Uploads is that client's saved photos (dfy_clients.photos, the ones on
+       their profile), not the admin's uploads, and nothing can be deleted
+       from them here. A picture uploaded in the copy is saved to their
+       photos only when asked to (editor.js, dfyAskKeep), into the same
+       folder of pack-images that Done For You itself uses. */
+    {
+      const q = new URLSearchParams(location.search);
+      const dfyPost = q.get('mode') === 'admin' ? q.get('dfy') : null;
+      if (dfyPost) {
+        const clientP = (async () => {
+          const { data: dp } = await supabase.from('dfy_client_posts').select('client_id').eq('id', dfyPost).maybeSingle();
+          if (!dp) return null;
+          const { data: cl } = await supabase.from('dfy_clients').select('id, name, photos').eq('id', dp.client_id).maybeSingle();
+          return cl || null;
+        })().catch(() => null);
+        const photosOf = (c) => (c && Array.isArray(c.photos) ? c.photos : []);
+        window.__TMKE_DFY_CLIENT_NAME__ = async () => ((await clientP) || {}).name || '';
+        window.__TMKE_UPLOADS_LIST__ = async () => photosOf(await clientP).map((p) => p && p.src).filter(Boolean);
+        window.__TMKE_UPLOADS_META__ = { async get() { return { ok: true, data: { v: 1, folders: [], items: {} } }; }, async save() { return true; } };
+        window.__TMKE_UPLOADS_SHARED__ = false;
+        window.__TMKE_UPLOAD_IS_MINE__ = () => false;
+        window.__TMKE_UPLOAD_DELETE__ = async () => false;
+        window.__TMKE_DFY_SAVE_PHOTO__ = async (dataUrl, name, tag) => {
+          const c = await clientP;
+          if (!c) throw new Error("this client couldn't be found");
+          const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
+          if (!m) throw new Error('the picture is not ready yet');
+          const mime = m[1], bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+          const path = `dfy/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+          const { error } = await supabase.storage.from('pack-images').upload(path, new Blob([bytes], { type: mime }), { cacheControl: '3600', upsert: false, contentType: mime });
+          if (error) throw new Error(error.message);
+          const src = supabase.storage.from('pack-images').getPublicUrl(path).data.publicUrl;
+          // Added to the list as it is now, so nothing saved on the profile meanwhile is lost.
+          const { data: now, error: rErr } = await supabase.from('dfy_clients').select('photos').eq('id', c.id).maybeSingle();
+          if (rErr) throw new Error(rErr.message);
+          const list = [{ src, tag, from: 'studio', name: name || '', at: new Date().toISOString() }, ...photosOf(now)];
+          const { error: uErr } = await supabase.from('dfy_clients').update({ photos: list }).eq('id', c.id);
+          if (uErr) throw new Error(uErr.message);
+          c.photos = list;
+          return src;
+        };
+      }
+    }
 
     /* A picture that cannot be moved out to storage stays IN the design.
        This returned null on any failure, and the caller wrote that null over
