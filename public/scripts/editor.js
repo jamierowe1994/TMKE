@@ -3718,6 +3718,7 @@ import { createResizeEngine } from "./resize-engine.js";
 
   // ---------- Rendering ----------
   function fullRender() {
+    if (DFY_COPY) { try { dfyMergeDesignUploads(); } catch (_) {} }
     orderShapeTexts();
     canvasEl.style.width = state.canvas.width + "px";
     canvasEl.style.height = state.canvas.height + "px";
@@ -21069,7 +21070,7 @@ import { createResizeEngine } from "./resize-engine.js";
         upPending.set(src, { name, folder });
         renderUploads();
         // A client's copy: their photos, or this design only. Never our uploads.
-        if (DFY_COPY) { dfyAskKeep(src, name); return; }
+        if (DFY_COPY) { dfyKeepWithDesign(src, name); return; }
         // Persist it so it's still here next time (signed-in members only).
         if (typeof window.__TMKE_UPLOAD_SAVE__ !== "function") return;
         let url = null;
@@ -21099,6 +21100,42 @@ import { createResizeEngine } from "./resize-engine.js";
   if (DFY_COPY && typeof window.__TMKE_DFY_CLIENT_NAME__ === "function") {
     window.__TMKE_DFY_CLIENT_NAME__().then(function (n) { _dfyWho = n || ""; renderUploadsSoon(); }).catch(function () {});
   }
+  /* Every picture uploaded in a client's copy is stored straight away and
+     kept with the design (page one's canvas.dfyUploads), so it is still in
+     Uploads when the copy is opened again: "This design only", or no
+     answer at all, means just that (Danielle, 30 Nov). Saving it to their
+     photos moves it to their profile instead. */
+  function dfyDesignUploads() {
+    const c = state.pages && state.pages[0] && state.pages[0].canvas;
+    if (!c) return [];
+    if (!Array.isArray(c.dfyUploads)) c.dfyUploads = [];
+    return c.dfyUploads;
+  }
+  async function dfyKeepWithDesign(src, name) {
+    let url = null;
+    if (typeof window.__TMKE_DFY_STORE__ === "function") {
+      try { url = await window.__TMKE_DFY_STORE__(src); } catch (_) {}
+    }
+    if (url) {
+      const i = state.uploads.indexOf(src);
+      if (i > -1) state.uploads[i] = url;
+      upPending.delete(src);
+      const list = dfyDesignUploads();
+      if (list.indexOf(url) === -1) { list.unshift(url); scheduleAutosave(); }
+      renderUploads();
+    } else {
+      toast("Couldn't store that picture yet, so it's only in Uploads until you leave. It's kept if you put it in the design.", 7000);
+    }
+    dfyAskKeep(url || src, name);
+  }
+  // Pictures kept with this design join Uploads once the design has opened.
+  function dfyMergeDesignUploads() {
+    const c = state.pages && state.pages[0] && state.pages[0].canvas;
+    const list = (c && Array.isArray(c.dfyUploads)) ? c.dfyUploads : [];
+    let added = false;
+    list.forEach(function (u) { if (u && state.uploads.indexOf(u) === -1) { state.uploads.push(u); added = true; } });
+    if (added) renderUploadsSoon();
+  }
   function dfyAskKeep(src, name) {
     const box = document.createElement("div");
     box.className = "ed-dfy-keep";
@@ -21114,7 +21151,7 @@ import { createResizeEngine } from "./resize-engine.js";
       const b = e.target.closest && e.target.closest("button[data-tag]");
       if (!b) return;
       const tag = b.dataset.tag;
-      if (!tag) { box.remove(); toast("Kept in this design only.", 3000); return; }
+      if (!tag) { box.remove(); toast("Kept with this design only.", 3000); return; }
       box.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
       let url = null;
       try { url = await window.__TMKE_DFY_SAVE_PHOTO__(src, name, tag); } catch (err) {
@@ -21126,6 +21163,9 @@ import { createResizeEngine } from "./resize-engine.js";
       const i = state.uploads.indexOf(src);
       if (url && i > -1) state.uploads[i] = url;
       upPending.delete(src);
+      // Theirs now, so it no longer needs keeping with this design.
+      const kept = dfyDesignUploads(), k = kept.indexOf(url || src);
+      if (k > -1) { kept.splice(k, 1); scheduleAutosave(); }
       renderUploads();
       toast("Saved to " + who + "'s photos.", 3000);
     });

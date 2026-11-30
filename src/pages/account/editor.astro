@@ -7291,7 +7291,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         window.__TMKE_UPLOADS_SHARED__ = false;
         window.__TMKE_UPLOAD_IS_MINE__ = () => false;
         window.__TMKE_UPLOAD_DELETE__ = async () => false;
-        window.__TMKE_DFY_SAVE_PHOTO__ = async (dataUrl, name, tag) => {
+        // A picture uploaded in the copy, stored at once under the client.
+        const storeIt = async (dataUrl) => {
           const c = await clientP;
           if (!c) throw new Error("this client couldn't be found");
           const m = /^data:([^;]+);base64,(.+)$/.exec(String(dataUrl || ''));
@@ -7302,7 +7303,13 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           const path = `dfy/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
           const { error } = await supabase.storage.from('pack-images').upload(path, new Blob([bytes], { type: mime }), { cacheControl: '3600', upsert: false, contentType: mime });
           if (error) throw new Error(error.message);
-          const src = supabase.storage.from('pack-images').getPublicUrl(path).data.publicUrl;
+          return supabase.storage.from('pack-images').getPublicUrl(path).data.publicUrl;
+        };
+        window.__TMKE_DFY_STORE__ = storeIt;
+        window.__TMKE_DFY_SAVE_PHOTO__ = async (srcIn, name, tag) => {
+          const c = await clientP;
+          if (!c) throw new Error("this client couldn't be found");
+          const src = /^https?:/.test(String(srcIn || '')) ? srcIn : await storeIt(srcIn);
           // Added to the list as it is now, so nothing saved on the profile meanwhile is lost.
           const { data: now, error: rErr } = await supabase.from('dfy_clients').select('photos').eq('id', c.id).maybeSingle();
           if (rErr) throw new Error(rErr.message);
