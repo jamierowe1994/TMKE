@@ -1,0 +1,802 @@
+---
+// Admin › Studio › Content calendar › Done For You (Danielle, 30 Nov 2026).
+//
+// Everyone we make posts for: Done For You subscribers, and TEG social media
+// clients we use the Content Calendar for. Agreed on the clickable mock-up
+// (docs/tmke-os/done-for-you/index.html, claude.ai/artifact/GCX3zKp3cpTPz8NbWjzbv2).
+//
+// This first part is the list and each client's Profile: their brand kit
+// (copied in from their own kit or their contact and brand), the discovery
+// call, Their story (fifteen questions), photos (uploaded or pulled from a
+// Creative Studio portfolio). Months, The 10 and Download come next.
+//
+// Table: dfy_clients (supabase/dfy_clients.sql). Photos go to the pack-images
+// bucket under dfy/<client id>/.
+import AdminShell from "../../components/admin/AdminShell.astro";
+import "../../styles/money-os.css";
+---
+
+<AdminShell active="done-for-you" title="Done For You" skin="hub">
+  <div class="ash-panel ash-page">
+  <div class="mo dfy" id="dfy">
+    <p class="state" id="dfy-loading">Loading…</p>
+    <main id="dfy-app" hidden></main>
+    <div id="dfy-pop"></div>
+    <div class="dfy-toast" id="dfy-toast" hidden></div>
+    <input type="file" id="dfy-file" accept="image/*" multiple hidden />
+  </div>
+  </div>
+
+  <style is:global>
+    .dfy { --soft: #f7f4f2; }
+    /* Labels here read as sentences, not the admin's small capitals. */
+    .dfy label, .dfy label span { margin: 0; font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+    .dfy .dfy-crumb { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; color: var(--tx); }
+    .dfy .dfy-crumb button { padding: 0; border: 0; background: none; color: var(--tx); cursor: pointer; }
+    .dfy .dfy-crumb button:hover { color: var(--wine); }
+    .dfy .dfy-tabs { display: flex; gap: 26px; margin: 0 0 14px; box-shadow: inset 0 -1px 0 var(--linen); }
+    .dfy .dfy-tabs button { height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tx); cursor: pointer; }
+    .dfy .dfy-tabs button.on { color: var(--wine); border-bottom-color: var(--wine); }
+    .dfy .chips { order: 0; flex: 0 1 auto; margin: 0 0 14px; }
+    .dfy .fig { min-height: 110px; }
+    .dfy .fig.static { cursor: default; }
+    .dfy .dfy-month + .dfy-month { margin-top: 24px; }
+    .dfy tbody td { height: 58px; }
+    .dfy td small { display: block; color: var(--tx); font-size: 14px; }
+
+    /* A client */
+    .dfy .dfy-banner { position: relative; overflow: hidden; border-radius: 6px; min-height: 220px; background: var(--wine) center 35% / cover; color: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 18px 22px 26px; margin-bottom: 10px; }
+    .dfy .dfy-banner::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(43,34,38,.1) 0%, rgba(43,34,38,0) 35%, rgba(43,34,38,.75) 100%); }
+    .dfy .dfy-banner > * { position: relative; }
+    .dfy .dfy-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dfy .dfy-tags span { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 4px; background: rgba(255,255,255,.92); color: var(--wine); }
+    .dfy .dfy-ban-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; }
+    .dfy .dfy-ban-row h2 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 32px; line-height: 1.05; letter-spacing: -0.05em; color: #fff; }
+    .dfy .dfy-ban-row p { margin: 8px 0 0; color: rgba(255,255,255,.88); }
+    .dfy .vbtn { height: 30px; padding: 0 14px; border-radius: 4px; cursor: pointer; background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    .dfy .vbtn:hover { border-color: #fff; }
+    .dfy .dfy-prog { border: 1px solid var(--edge); border-radius: 4px; padding: 14px 18px; margin-bottom: 18px; }
+    .dfy .dfy-tl { position: relative; height: 56px; }
+    .dfy .dfy-tl-track { position: absolute; top: 7px; left: 7px; right: 7px; height: 2px; background: var(--linen); }
+    .dfy .dfy-tl-track div { height: 100%; background: var(--wine); }
+    .dfy .dfy-step { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--tx); cursor: pointer; transform: translateX(-50%); white-space: nowrap; }
+    .dfy .dfy-step.first { transform: none; align-items: flex-start; }
+    .dfy .dfy-step.last { transform: translateX(-100%); align-items: flex-end; }
+    .dfy .dfy-dot { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--stone); }
+    .dfy .dfy-step.done { color: var(--ink); }
+    .dfy .dfy-step.done .dfy-dot { background: var(--wine); border-color: var(--wine); }
+    .dfy .dfy-step.cur { color: var(--wine); }
+    .dfy .dfy-step.cur .dfy-dot { box-shadow: 0 0 0 3px var(--linen); }
+    .dfy .lead { margin: 0; color: var(--tx); max-width: 75%; }
+    .dfy .section + .section { margin-top: 26px; }
+    .dfy .dfy-next { display: grid; gap: 8px; padding: 26px; border: 1px dashed var(--stone); border-radius: 4px; color: var(--tx); }
+    .dfy .dfy-next b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 20px; letter-spacing: -0.04em; }
+
+    .dfy .dfy-who { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 16px; margin: 0 0 14px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+    .dfy .dfy-logo { display: grid; place-items: center; aspect-ratio: 3 / 2; border: 1px solid var(--edge); border-radius: 4px; background: #fff center / contain no-repeat; text-align: center; padding: 12px; }
+    .dfy .dfy-logo.has { background-origin: content-box; padding: 18px; }
+    .dfy .dfy-logo b { font-family: var(--serif); font-weight: 300; font-size: 20px; letter-spacing: -0.04em; color: var(--wine); line-height: 1.05; }
+    .dfy .dfy-who-m { display: grid; gap: 6px; min-width: 0; }
+    .dfy .dfy-who-n { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 26px; line-height: 1.05; letter-spacing: -0.05em; color: var(--wine); }
+    .dfy .dfy-who-m p { margin: 0; }
+    .dfy .dfy-who-c { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--tx); }
+    .dfy .dfy-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--tx); }
+    .dfy .dfy-sw i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+    .dfy .dfy-sw span { margin-left: 8px; }
+    .dfy .dfy-who-a { display: grid; gap: 8px; align-self: end; justify-items: end; }
+    .dfy .wbtn { width: 170px; }
+
+    .dfy .dfy-call { display: grid; gap: 12px; padding: 14px 16px; background: var(--linen); border-radius: 4px; margin: 0 0 22px; }
+    .dfy .dfy-call h4 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 19px; line-height: 1.1; letter-spacing: -0.04em; }
+    .dfy .dfy-call-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; }
+    .dfy .dfy-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 26px; }
+    .dfy .dfy-checks li { display: inline-flex; align-items: center; gap: 8px; }
+    .dfy .dfy-checks li::before { content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--wine); box-sizing: border-box; }
+    .dfy .dfy-checks li.ok { color: var(--tx); }
+    .dfy .dfy-checks li.ok::before { border-color: var(--good); background: var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
+
+    .dfy .dfy-story { display: grid; grid-template-columns: 240px minmax(0, 1fr); border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
+    .dfy .dfy-story-tabs { display: grid; align-content: start; background: var(--soft); border-right: 1px solid var(--linen); }
+    .dfy .dfy-story-tabs button { display: grid; grid-template-columns: 26px 1fr; gap: 2px 10px; padding: 16px 18px; border: 0; border-bottom: 1px solid var(--linen); background: none; text-align: left; cursor: pointer; color: var(--ink); }
+    .dfy .dfy-story-tabs button span { grid-row: span 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--stone); color: var(--tx); }
+    .dfy .dfy-story-tabs button em { font-style: normal; color: var(--tx); }
+    .dfy .dfy-story-tabs button.on { background: #fff; color: var(--wine); box-shadow: inset 3px 0 0 var(--wine); }
+    .dfy .dfy-story-tabs button.on span { background: var(--wine); border-color: var(--wine); color: #fff; }
+    .dfy .dfy-story-b { display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
+    .dfy .dfy-story-h { padding: 20px 24px 6px; }
+    .dfy .dfy-story-h h4 { margin: 6px 0; font-family: var(--serif); font-weight: 300; font-size: 28px; letter-spacing: -0.05em; color: var(--wine); }
+    .dfy .dfy-story-h p:last-child { margin: 0; color: var(--tx); max-width: 75%; }
+    .dfy .dfy-qs { display: grid; padding: 8px 24px 16px; align-content: start; }
+    .dfy .dfy-q { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--linen); }
+    .dfy .dfy-q > span { padding-top: 8px; }
+    .dfy .dfy-q > span:first-child { color: var(--tx); }
+    .dfy .dfy-q textarea { width: 100%; min-height: 64px; border: 1px solid var(--stone); border-radius: 4px; padding: 8px 10px; resize: vertical; line-height: 1.35; }
+    .dfy .dfy-story-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--linen); }
+    .dfy .dfy-dots { display: flex; gap: 6px; }
+    .dfy .dfy-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--stone); }
+    .dfy .dfy-dots i.on { background: var(--wine); }
+    .dfy .dfy-saved { color: var(--tx); }
+
+    .dfy .dfy-folio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 16px; background: var(--linen); border-radius: 4px; }
+    .dfy .dfy-folio-l { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--tx); }
+    .dfy .dfy-folio-l b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
+    .dfy .dfy-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+    .dfy .dfy-pic { position: relative; aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; background: var(--linen) center / cover; }
+    .dfy .dfy-pic select { position: absolute; left: 8px; bottom: 8px; height: 26px; max-width: calc(100% - 16px); padding: 0 6px; border: 0; border-radius: 4px; background: rgba(255,255,255,.94); color: var(--wine); cursor: pointer; }
+    .dfy .dfy-pic .x { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); color: var(--wine); cursor: pointer; font-size: 16px; line-height: 1; }
+    .dfy .dfy-pic.add { display: grid; place-content: center; gap: 4px; text-align: center; border: 1px dashed var(--stone); background: var(--soft); color: var(--tx); cursor: pointer; }
+    .dfy .dfy-pic.add b { font-weight: 400; color: var(--wine); }
+    .dfy .dfy-later { display: grid; gap: 8px; padding: 16px; border: 1px dashed var(--stone); border-radius: 4px; color: var(--tx); }
+    .dfy .dfy-later b { font-weight: 400; color: var(--ink); }
+    .dfy .dfy-socials { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+    .dfy .dfy-soc { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 4px; }
+    .dfy .dfy-soc-i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--wine); color: #fff; flex: none; }
+    .dfy .dfy-soc-i svg { width: 22px; height: 22px; }
+    .dfy .dfy-soc-m { display: grid; gap: 2px; flex: 1; min-width: 0; }
+    .dfy .dfy-soc-m span { color: var(--tx); }
+
+    /* Pop-outs */
+    .dfy .fld { display: grid; gap: 6px; min-width: 0; }
+    .dfy .fld > span { color: var(--tx); }
+    .dfy .fld input, .dfy .fld select, .dfy .fld textarea { width: 100%; min-height: 36px; border: 1px solid var(--stone); border-radius: 4px; padding: 7px 10px; }
+    .dfy .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .dfy .dfy-ktabs { display: flex; gap: 22px; box-shadow: inset 0 -1px 0 var(--linen); }
+    .dfy .dfy-ktabs button { height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tx); cursor: pointer; }
+    .dfy .dfy-ktabs button.on { color: var(--wine); border-bottom-color: var(--wine); }
+    .dfy .dfy-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+    .dfy .dfy-col { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--edge); border-radius: 4px; }
+    .dfy .dfy-col i { display: block; height: 60px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+    .dfy .dfy-col input { width: 100%; height: 32px; border: 1px solid var(--stone); border-radius: 4px; padding: 0 8px; }
+    .dfy .dfy-shot { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
+    .dfy .dfy-shot-p { aspect-ratio: 4 / 5; border-radius: 4px; background: var(--linen) center / cover; display: grid; place-items: center; color: var(--tx); }
+    .dfy .dfy-choose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .dfy .dfy-choose button { display: grid; gap: 6px; text-align: left; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; cursor: pointer; }
+    .dfy .dfy-choose b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
+    .dfy .dfy-choose span { color: var(--tx); }
+    .dfy .dfy-choose button[aria-pressed="true"] { border-color: var(--wine); box-shadow: inset 0 0 0 1px var(--wine); }
+    .dfy .dfy-results { display: grid; }
+    .dfy .dfy-results button { display: flex; justify-content: space-between; gap: 10px; align-items: center; min-height: 52px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--linen); background: #fff; text-align: left; cursor: pointer; }
+    .dfy .dfy-results button:hover, .dfy .dfy-results button[aria-pressed="true"] { background: var(--soft); }
+    .dfy .dfy-results small { display: block; color: var(--tx); font-size: 14px; }
+    .dfy .dfy-tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+    .dfy .dfy-tick input { width: 16px; height: 16px; margin: 0; accent-color: var(--wine); }
+    .dfy .dfy-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .dfy .dfy-tile { position: relative; padding: 0; border: 0; background: var(--linen) center / cover; aspect-ratio: 4 / 5; border-radius: 3px; cursor: pointer; box-shadow: 0 0 0 1px var(--linen); }
+    .dfy .dfy-tile[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--wine); }
+    .dfy .dfy-tile i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.92); border: 1.5px solid var(--stone); color: #fff; font-style: normal; font-size: 13px; }
+    .dfy .dfy-tile[aria-pressed="true"] i { background: var(--wine); border-color: var(--wine); }
+    .dfy .dfy-folders { display: grid; }
+    .dfy .dfy-folders button { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--linen); background: #fff; text-align: left; cursor: pointer; }
+    .dfy .dfy-folders button:hover { background: var(--soft); }
+    .dfy .dfy-folders span.c { width: 64px; height: 48px; border-radius: 3px; background: var(--linen) center / cover; }
+    .dfy .dfy-folders small { display: block; color: var(--tx); font-size: 14px; }
+    .dfy .pop-f .left { margin-right: auto; color: var(--tx); align-self: center; }
+    .dfy .dfy-pl { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 4px; }
+    .dfy .dfy-pl-h { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: 14px; align-items: center; }
+    .dfy .dfy-pl-h b { display: block; font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
+    .dfy .dfy-pl-h span { color: var(--tx); }
+    .dfy .dfy-bar { height: 6px; border-radius: 3px; background: var(--linen); overflow: hidden; }
+    .dfy .dfy-bar i { display: block; height: 100%; background: var(--wine); }
+    .dfy .dfy-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 300; max-width: min(560px, calc(100% - 32px)); padding: 12px 16px; border-radius: 4px; background: var(--wine); color: #fff; box-shadow: 0 12px 30px -12px rgba(55,30,40,.6); }
+
+    @media (max-width: 760px) {
+      .dfy .dfy-who, .dfy .dfy-story, .dfy .dfy-shot, .dfy .grid2, .dfy .dfy-choose { grid-template-columns: minmax(0, 1fr); }
+      .dfy .dfy-who-a { justify-items: stretch; } .dfy .wbtn { width: 100%; }
+      .dfy .dfy-story-tabs { grid-auto-flow: column; overflow-x: auto; border-right: 0; }
+      .dfy .dfy-q { grid-template-columns: 22px minmax(0, 1fr); }
+      .dfy .dfy-q textarea { grid-column: 2; }
+      .dfy .dfy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dfy .lead, .dfy .dfy-story-h p:last-child { max-width: 100%; }
+    }
+  </style>
+
+  <script>
+    import { requireAdmin } from '../../lib/admin-gate.js';
+    import { supabase } from '../../lib/supabase.js';
+    import { normaliseKit } from '../../lib/brand-cache.js';
+    import { EDITIONS, editionLabel } from '../../lib/content-months.js';
+    import { fitScrim } from '../../lib/revenue.js';
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+    const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
+    const BUCKET = 'pack-images';
+
+    /* The fifteen questions for the discovery call (agreed on the mock-up). */
+    const STORY = [
+      { key: 'them', title: 'About them', intro: 'Who they are and why they do it. Their About you posts are built from this.', qs: [
+        'Why did they become a self-employed estate agent?',
+        'What did they do before property, and how does that make them a better agent?',
+        'What sets their service apart from other agents nearby?',
+        'What do they like doing in their spare time?',
+        "What would their clients say they're like to work with?",
+      ] },
+      { key: 'community', title: 'Their community', intro: 'Their patch, in their words. Local posts use these places and the people who live there.', qs: [
+        'Their favourite places in the area: cafés, pubs, walks, shops.',
+        'What is the area best for?',
+        'Who lives there: families, commuters, retirees, first-time buyers?',
+        "What's coming up locally: events, openings, new builds?",
+        'What do people love most about living there?',
+      ] },
+      { key: 'service', title: 'Their service', intro: 'What working with them is like. Service and proof posts come from here.', qs: [
+        'What do they offer: sales, lettings, valuations, new homes?',
+        'What happens after someone instructs them, step by step?',
+        'Which homes and price ranges do they know best?',
+        'Which recent sale or let are they proudest of, and why?',
+        "What's one thing they do that other agents don't?",
+      ] },
+    ];
+    const TAGS = [['agent', 'Agent photos'], ['lifestyle', 'Lifestyle'], ['local', 'Local area']];
+    const tagName = (t) => (TAGS.find(([k]) => k === t) || TAGS[1])[1];
+    const BRAND_EDITION = { 'The Property Experts': 'property', 'Prestige Property Experts': 'prestige', 'The Letting Experts': 'lettings', 'The Letting Experts Scotland': 'lettings' };
+    const SOC_ICON = {
+      instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>',
+      facebook: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.4 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4V10.4H7.7v3h2.6V21z"/></svg>',
+    };
+
+    /* Months, by the UK calendar. */
+    const ukToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const monthKey = (offset = 0) => { const [y, m] = ukToday().split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + offset, 1)); return d.toISOString().slice(0, 7); };
+    const monthName = (k) => new Date(k + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const NOW = monthKey(0), NEXT = monthKey(1);
+    const fmtCall = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '';
+
+    let CLIENTS = [], who = null;
+    let view = 'list', cur = null, listTab = 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
+    const client = () => CLIENTS.find((c) => c.id === cur);
+
+    /* ---------- Saving ---------- */
+    let toastT = 0;
+    function toast(msg, ms = 4200) { const t = $('dfy-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
+    async function save(c, patch, quiet) {
+      const { data, error } = await supabase.from('dfy_clients').update({ ...patch, updated_by: who }).eq('id', c.id).select().maybeSingle();
+      if (error || !data) { toast("Couldn't save: " + ((error && error.message) || 'nothing came back. Reload and try again.'), 7000); return false; }
+      Object.assign(c, data);
+      if (!quiet) toast('Saved.');
+      return true;
+    }
+
+    /* ---------- Reading a client ---------- */
+    const kitOf = (c) => c.kit || {};
+    const about = (c) => kitOf(c).about || {};
+    const colours = (c) => (Array.isArray(kitOf(c).colors) ? kitOf(c).colors : []).map((x) => (x && typeof x === 'object' ? x.hex : x)).filter(Boolean);
+    const logoOf = (c) => { const l = (kitOf(c).logos || []).find((x) => x && x.primary) || (kitOf(c).logos || [])[0]; return l ? (l.src || l.url || '') : ''; };
+    const fontsLine = (c) => { const f = kitOf(c).fonts || {}; return [f.heading, f.body].filter(Boolean).join(' / '); };
+    const answers = (c, key) => ((c.story || {})[key] || []);
+    const answered = (c, key) => answers(c, key).filter((a) => a && String(a).trim()).length;
+    const storyCount = (c) => STORY.reduce((n, g) => n + answered(c, g.key), 0);
+    const photos = (c) => Array.isArray(c.photos) ? c.photos : [];
+    const inMonth = (c, k) => c.kind === 'teg_social' || (c.months || []).includes(k);
+    const typeChip = (c) => c.kind === 'subscription' ? '<span class="chip wait">Subscriber</span>' : '<span class="chip plain">TEG social media</span>';
+    function checks(c) {
+      return [
+        ['Brand kit in', !!(logoOf(c) && colours(c).length)],
+        [c.discovery_call_at ? `Discovery call: ${c.discovery_done ? 'done, ' : ''}${fmtCall(c.discovery_call_at)}` : 'Discovery call booked', !!c.discovery_call_at],
+        [`15 questions answered (${storyCount(c)} so far)`, storyCount(c) === 15],
+        ['Headshot in the brand kit', !!kitOf(c).headshot],
+        ['At least four photos', photos(c).length >= 4],
+      ];
+    }
+    function nextStep(c) {
+      const k = checks(c);
+      if (!k[0][1]) return 'Finish their brand kit';
+      if (!c.discovery_call_at) return 'Book the discovery call';
+      if (!k[2][1]) return `Answer ${15 - storyCount(c)} more questions`;
+      if (!k[3][1]) return 'Add their headshot';
+      if (!k[4][1]) return 'Add their photos';
+      return 'Profile ready';
+    }
+
+    /* ---------- Views ---------- */
+    function go(v, id) {
+      view = v; cur = id || null;
+      const u = new URL(location.href);
+      if (id) u.searchParams.set('c', id); else u.searchParams.delete('c');
+      history.replaceState(null, '', u);
+      render(); window.scrollTo({ top: 0 });
+    }
+    function render() {
+      $('dfy-app').innerHTML = view === 'client' && client() ? clientView(client()) : listView();
+    }
+
+    function listView() {
+      const open = CLIENTS.filter((c) => !c.ended_on), past = CLIENTS.filter((c) => c.ended_on);
+      const now = open.filter((c) => inMonth(c, NOW)), next = open.filter((c) => c.kind === 'subscription' && (c.months || []).includes(NEXT));
+      const waiting = open.filter((c) => !inMonth(c, NOW) && !(c.months || []).includes(NEXT));
+      const fit = (c) => listType === 'all' || c.kind === listType;
+      const ready = now.filter((c) => checks(c).every(([, ok]) => ok)).length;
+      return `
+      <section class="mo-head"><div><p class="mo-eye">Content calendar</p><div class="mo-title">Done For You</div>
+        <p class="mo-sub">Everyone we make posts for: Done For You subscribers, and TEG social media clients we use the calendar for. Open a client to work through their profile.</p></div>
+        <div class="mo-acts"><button type="button" class="mbtn primary" data-act="add">Add a client</button></div></section>
+      <div class="figs">
+        <button type="button" class="fig dark" data-act="progress"><b>${ready} of ${now.length}</b><span>Profiles ready for ${esc(monthName(NOW).split(' ')[0])}</span></button>
+        <div class="fig lin static"><b>${now.length}</b><span>Clients in ${esc(monthName(NOW).split(' ')[0])}</span></div>
+        <div class="fig lin static"><b>${now.filter((c) => c.kind === 'subscription').length}</b><span>Subscribers in ${esc(monthName(NOW).split(' ')[0])}</span></div>
+        <div class="fig lin static"><b>${next.length}</b><span>Paid for ${esc(monthName(NEXT).split(' ')[0])} so far</span></div>
+      </div>
+      <div class="dfy-tabs">${[['active', `Active (${open.length})`], ['historic', `Historic (${past.length})`]].map(([k, l]) => `<button type="button" class="${listTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="chips">${[['all', 'All'], ['subscription', 'Subscribers'], ['teg_social', 'TEG social media']].map(([k, l]) => `<button type="button" aria-pressed="${listType === k}" data-ltype="${k}">${l}</button>`).join('')}</div>
+      ${listTab === 'historic' ? table(past.filter(fit), 'historic') : `
+        <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NOW))}</span><span class="aside">Every TEG social media client, and subscribers who've paid for ${esc(monthName(NOW).split(' ')[0])}</span></div>${table(now.filter(fit), 'now')}</div>
+        <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NEXT))}</span><span class="aside">Subscribers who've paid for ${esc(monthName(NEXT).split(' ')[0])}. TEG social media clients carry on.</span></div>${table(next.filter(fit), 'next')}</div>
+        ${waiting.filter(fit).length ? `<div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">No month paid yet</span><span class="aside">Subscribers with no payment for ${esc(monthName(NOW).split(' ')[0])} or ${esc(monthName(NEXT).split(' ')[0])}</span></div>${table(waiting.filter(fit), 'next')}</div>` : ''}`}`;
+    }
+    function table(rows, kind) {
+      const head = kind === 'historic' ? '<th>With us</th><th>Ended</th><th>Why</th>' : '<th>Profile</th><th>Next step</th>';
+      return `<div class="tablewrap"><table><thead><tr><th>Client</th><th>Type</th><th>Edition</th>${head}</tr></thead><tbody>
+      ${rows.length ? rows.map((c) => {
+        const a = about(c);
+        const lead = `<tr class="click" data-open="${c.id}"><td>${esc(c.name)}<small>${esc([kitOf(c).company, kitOf(c).location].filter(Boolean).join(' · '))}</small></td><td>${typeChip(c)}</td><td class="tx">${esc(editionLabel(c.edition))}</td>`;
+        if (kind === 'historic') return lead + `<td class="tx">From ${esc(new Date(c.started_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(new Date(c.ended_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(c.ended_reason || '')}</td></tr>`;
+        void a;
+        return lead + `<td class="tx">${storyCount(c)} of 15 answered · ${photos(c).length} photos</td><td class="tx">${esc(nextStep(c))}</td></tr>`;
+      }).join('') : `<tr><td colspan="6" class="tx">${kind === 'next' ? `Nobody has paid for ${esc(monthName(NEXT).split(' ')[0])} yet.` : kind === 'historic' ? 'Nobody has finished with us yet.' : 'Nobody here yet. Add a client to start.'}</td></tr>`}
+      </tbody></table></div>`;
+    }
+
+    function clientView(c) {
+      const steps = ['Profile', 'Months', 'The 10', 'Download'];
+      const pics = photos(c);
+      const cover = (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
+      return `
+      <div class="dfy-crumb"><button type="button" data-act="list">Done For You</button><span>›</span><span>${esc(c.name)}</span></div>
+      <section class="dfy-banner" style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
+        <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.ended_on ? '<span>Finished</span>' : ''}</div>
+        <div class="dfy-ban-row"><div><h2>${esc(c.name)}</h2><p>${esc([about(c).role, kitOf(c).company].filter(Boolean).join(', '))}</p></div>
+          <div class="mo-acts">${c.contact_id ? `<a class="vbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="/admin/contacts?contact=${c.contact_id}">Contact card</a>` : ''}
+            ${c.ended_on ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '<button type="button" class="vbtn" data-act="finish">Finished with us</button>'}</div></div>
+      </section>
+      <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:0%"></div></div>
+        ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first cur' : ''}${i === 3 ? ' last' : ''}" style="left:${i / 3 * 100}%" data-stepnext="${i}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
+      </div></div>
+      ${profile(c)}`;
+    }
+
+    function profile(c) {
+      const k = kitOf(c), a = about(c), logo = logoOf(c);
+      const g = STORY[storyAt];
+      const pics = photos(c).map((p, i) => ({ ...p, i })).filter((p) => picFilter === 'all' || p.tag === picFilter);
+      const folio = Array.isArray(c.portfolio) ? c.portfolio : [];
+      return `
+      <div class="dfy-who">
+        <div class="dfy-logo${logo ? ' has' : ''}" style="${logo ? `background-image:url('${esc(logo)}')` : ''}">${logo ? '' : `<b>${esc(k.company || 'No logo yet')}</b>`}</div>
+        <div class="dfy-who-m">
+          <p class="mo-eye" style="margin:0">${esc(c.kit_source === 'member_kit' ? 'From their own Studio brand kit' : 'From their contact and brand')}${c.kit_pulled_at ? ', ' + esc(new Date(c.kit_pulled_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) : ''}</p>
+          <h3 class="dfy-who-n">${esc(a.name || c.name)}</h3>
+          <p>${esc([a.role, k.company].filter(Boolean).join(', ') || 'No job title or company yet')}</p>
+          <div class="dfy-who-c">${[a.phone, a.email, k.website, k.location && 'Covers ' + k.location].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('') || '<span>No contact details yet</span>'}</div>
+          <div class="dfy-sw">${colours(c).map((h) => `<i style="background:${esc(h)}"></i>`).join('')}${fontsLine(c) ? `<span>${esc(fontsLine(c))}</span>` : ''}</div>
+        </div>
+        <div class="dfy-who-a"><button type="button" class="mbtn primary wbtn" data-act="kit">Brand kit</button>${c.contact_id ? '<button type="button" class="mbtn wbtn" data-act="repull">Pull again</button>' : ''}</div>
+      </div>
+
+      <div class="dfy-call"><h4>Before you start their posts</h4>
+        <div class="dfy-call-row"><ul class="dfy-checks">${checks(c).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
+          <button type="button" class="mbtn wbtn${c.discovery_call_at ? '' : ' primary'}" data-act="call">${c.discovery_call_at ? 'Change the call' : 'Book the call'}</button></div>
+      </div>
+
+      <section class="section">
+        <div class="strip"><span class="strip-t">Their story</span><span class="aside">${storyCount(c)} of 15 answered</span></div>
+        <div class="dfy-story">
+          <div class="dfy-story-tabs">${STORY.map((s, i) => `<button type="button" class="${i === storyAt ? 'on' : ''}" data-story="${i}"><span>${i + 1}</span>${s.title}<em>${answered(c, s.key)} of 5</em></button>`).join('')}</div>
+          <div class="dfy-story-b">
+            <div class="dfy-story-h"><p class="mo-eye" style="margin:0">Part ${storyAt + 1} of 3</p><h4>${g.title}</h4><p>${g.intro}</p></div>
+            <div class="dfy-qs">${g.qs.map((q, i) => `<label class="dfy-q"><span>${i + 1}</span><span>${esc(q)}</span><textarea id="dfy-q-${g.key}-${i}" data-ans="${g.key}" data-i="${i}" rows="3" placeholder="Their answer">${esc(answers(c, g.key)[i] || '')}</textarea></label>`).join('')}</div>
+            <div class="dfy-story-f">
+              <button type="button" class="mbtn" data-story="${storyAt - 1}" ${storyAt === 0 ? 'disabled' : ''}>Back</button>
+              <span class="dfy-dots">${STORY.map((_, i) => `<i class="${i === storyAt ? 'on' : ''}"></i>`).join('')}</span><span class="dfy-saved" id="dfy-saved"></span>
+              ${storyAt < 2 ? `<button type="button" class="mbtn primary" data-story="${storyAt + 1}">Next: ${STORY[storyAt + 1].title}</button>` : '<span></span>'}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="strip"><span class="strip-t">Photos</span><span class="aside">${photos(c).length} kept</span></div>
+        <div class="dfy-folio">
+          ${folio.length ? `<div class="dfy-folio-l"><span class="chip good">Portfolio linked</span><span>${esc(folio.map((f) => f.title).join(', '))}</span></div>
+            <div class="mo-acts"><button type="button" class="mbtn" data-act="folio">Pull in more</button></div>`
+          : `<div class="dfy-folio-l"><b>Shot with Jack?</b><span>Link their shoot from the Creative Studio and pick the photos to pull in, so nothing is uploaded twice.</span></div>
+            <div class="mo-acts"><button type="button" class="mbtn primary" data-act="folio">Link a portfolio</button></div>`}
+        </div>
+        <div class="chips" style="margin:0">${[['all', 'All'], ...TAGS].map(([t, l]) => `<button type="button" aria-pressed="${picFilter === t}" data-pf="${t}">${l}</button>`).join('')}</div>
+        <div class="dfy-pics">${pics.map((p) => `<div class="dfy-pic" style="background-image:url('${esc(p.src)}')">
+            <button type="button" class="x" data-rmpic="${p.i}" aria-label="Remove this photo">×</button>
+            <select data-pictag="${p.i}" aria-label="What this photo is">${TAGS.map(([t, l]) => `<option value="${t}"${p.tag === t ? ' selected' : ''}>${l}${p.from === 'portfolio' ? ' · portfolio' : ''}</option>`).join('')}</select></div>`).join('')}
+          <button type="button" class="dfy-pic add" data-act="upload"><b>Add photos</b><span>Agent photos, lifestyle, local area</span></button></div>
+      </section>
+
+      <section class="section">
+        <div class="strip"><span class="strip-t">Social accounts</span><span class="aside">Coming next</span></div>
+        <p class="lead">Their Instagram and Facebook link here, through Zernio as members' do: posting and insights only. Once linked, their ten can be scheduled from here instead of SocialPilot.</p>
+        <div class="dfy-socials">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([n, l]) => `<div class="dfy-soc"><span class="dfy-soc-i">${SOC_ICON[n]}</span><div class="dfy-soc-m"><span style="color:var(--ink)">${l}</span><span>Not linked</span></div><button type="button" class="mbtn" disabled>Link ${l}</button></div>`).join('')}</div>
+      </section>`;
+    }
+
+    /* ---------- Pop-outs ---------- */
+    function pop(eye, title, body, foot, wide) {
+      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
+      fitScrim();
+    }
+    addEventListener('resize', fitScrim);
+    const closePop = () => { $('dfy-pop').innerHTML = ''; };
+
+    function progressPop() {
+      const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW));
+      pop(monthName(NOW), 'Profiles', now.length ? now.map((c) => {
+        const k = checks(c), n = k.filter(([, ok]) => ok).length;
+        return `<div class="dfy-pl"><div class="dfy-pl-h"><div><b>${esc(c.name)}</b><span>${c.kind === 'subscription' ? 'Subscriber' : 'TEG social media'} · ${n} of ${k.length} done</span></div>
+          <div class="dfy-bar"><i style="width:${Math.round(n / k.length * 100)}%"></i></div><button type="button" class="mbtn" data-open="${c.id}">Open</button></div>
+          <ul class="dfy-checks" style="display:grid;gap:6px">${k.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>`;
+      }).join('') : '<p class="empty">Nobody in this month yet.</p>', '<button type="button" class="mbtn primary" data-close>Close</button>', true);
+    }
+
+    /* Add a client: which kind, then find them in Contacts. */
+    let add = { kind: 'teg_social', q: '', results: [], pick: null, months: [] };
+    function addPop() {
+      pop('Done For You', 'Add a client', `
+        <div class="fld"><span>Who is this for?</span><div class="dfy-choose">
+          <button type="button" aria-pressed="${add.kind === 'teg_social'}" data-akind="teg_social"><b>TEG social media client</b><span>We use the Content Calendar for them. Posts go out through SocialPilot for now.</span></button>
+          <button type="button" aria-pressed="${add.kind === 'subscription'}" data-akind="subscription"><b>Done For You subscriber</b><span>A member on the Done For You subscription.</span></button></div></div>
+        ${add.kind === 'subscription' ? `<div class="fld"><span>Paid for</span><div style="display:flex;gap:18px;flex-wrap:wrap">${[NOW, NEXT].map((m) => `<label class="dfy-tick"><input type="checkbox" data-amonth="${m}" ${add.months.includes(m) ? 'checked' : ''}><span>${esc(monthName(m))}</span></label>`).join('')}</div></div>` : ''}
+        <label class="fld"><span>Find them in Contacts</span><input id="dfy-add-q" placeholder="Name, email or company" value="${esc(add.q)}" autocomplete="off"></label>
+        <div class="dfy-results" id="dfy-add-res">${addResults()}</div>`,
+        `<span class="left" id="dfy-add-note">${add.pick ? `Their details and brand kit are copied in. Nothing on their contact card changes.` : ''}</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="add-go" ${add.pick ? '' : 'disabled'}>Add and open</button>`, true);
+      const q = $('dfy-add-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+    }
+    function addResults() {
+      if (!add.q.trim()) return '<p style="margin:0;color:var(--tx)">Type a name, email or company.</p>';
+      if (!add.results.length) return '<p style="margin:0;color:var(--tx)">No contacts match.</p>';
+      return add.results.map((r) => {
+        const taken = CLIENTS.find((c) => c.contact_id === r.id && !c.ended_on);
+        const brands = (r.agent_profiles || []).map((p) => p.brand).filter(Boolean);
+        return `<button type="button" aria-pressed="${add.pick === r.id}" data-apick="${r.id}" ${taken ? 'disabled' : ''}><span>${esc([r.first_name, r.last_name].filter(Boolean).join(' ') || r.email)}<small>${esc([brands.join(', ') || r.company, r.email, r.user_id ? 'has an account' : ''].filter(Boolean).join(' · '))}</small></span><span class="chip ${taken ? 'wait' : add.pick === r.id ? 'good' : 'plain'}">${taken ? 'Already a client' : add.pick === r.id ? 'Chosen' : 'Choose'}</span></button>`;
+      }).join('');
+    }
+    let searchT = 0;
+    async function searchContacts() {
+      const q = add.q.trim().replace(/[%,()]/g, ' ');
+      if (!q) { add.results = []; $('dfy-add-res').innerHTML = addResults(); return; }
+      const words = q.split(/\s+/).filter(Boolean);
+      let query = supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode)').limit(20);
+      words.forEach((w) => { query = query.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,email.ilike.%${w}%,company.ilike.%${w}%`); });
+      const { data, error } = await query;
+      if (add.q.trim().replace(/[%,()]/g, ' ') !== q) return;
+      add.results = error ? [] : (data || []);
+      if (error) $('dfy-add-res').innerHTML = `<p style="margin:0;color:var(--bad)">Couldn't search Contacts: ${esc(error.message)}</p>`;
+      else $('dfy-add-res').innerHTML = addResults();
+    }
+
+    /* Their kit, built from what we hold on them. Their own Studio kit if
+       they have an account and one; otherwise their contact and their brand's
+       kit. Same shape as member_brand_kits.kit. */
+    async function buildKit(contact, edition) {
+      const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim();
+      if (contact.user_id) {
+        const { data } = await supabase.from('member_brand_kits').select('kit').eq('user_id', contact.user_id).maybeSingle();
+        if (data && data.kit && Object.keys(data.kit).length) {
+          const k = normaliseKit(JSON.parse(JSON.stringify(data.kit)));
+          k.about = { name, email: contact.email || '', phone: contact.phone || '', ...(k.about || {}) };
+          return { kit: k, source: 'member_kit' };
+        }
+      }
+      const brands = (contact.agent_profiles || []).map((p) => p.brand).filter(Boolean);
+      const brand = brands.find((b) => BRAND_EDITION[b] === edition) || brands[0] || '';
+      let bp = null;
+      if (brand) { const { data } = await supabase.from('brand_profiles').select('*').eq('brand', brand).maybeSingle(); bp = data; }
+      const kit = {
+        company: brand || contact.company || '',
+        website: (bp && bp.website) || '',
+        fonts: (bp && bp.fonts) || {},
+        colors: (bp && bp.colors) || [],
+        logos: ((bp && bp.logos) || []).map((l, i) => ({ src: l.url || l.src || '', primary: i === 0 })).filter((l) => l.src),
+        about: { name, email: contact.email || '', phone: contact.phone || '', role: '' },
+      };
+      return { kit, source: 'contact' };
+    }
+
+    function kitPop() {
+      const c = client(), k = kitOf(c), a = about(c), f = k.fonts || {};
+      const tabs = [['details', 'Details'], ['headshot', 'Headshot'], ['colours', 'Colours'], ['fonts', 'Fonts'], ['logo', 'Logo']];
+      let body = '';
+      if (kitTab === 'details') body = `<div class="grid2">
+          <label class="fld"><span>Name</span><input id="kd-name" value="${esc(a.name || c.name)}"></label>
+          <label class="fld"><span>Job title</span><input id="kd-role" value="${esc(a.role || '')}" placeholder="Local Property Expert"></label>
+          <label class="fld"><span>Company</span><input id="kd-co" value="${esc(k.company || '')}"></label>
+          <label class="fld"><span>Edition</span><select id="kd-ed">${EDITIONS.map((e) => `<option value="${e.key}"${c.edition === e.key ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select></label>
+          <label class="fld"><span>Phone</span><input id="kd-phone" value="${esc(a.phone || '')}"></label>
+          <label class="fld"><span>Email</span><input id="kd-email" value="${esc(a.email || '')}"></label>
+          <label class="fld"><span>Website</span><input id="kd-web" value="${esc(k.website || '')}"></label>
+          <label class="fld"><span>Area they cover</span><input id="kd-area" value="${esc(k.location || '')}" placeholder="Harrogate"></label></div>
+        ${c.kind === 'subscription' ? `<div class="fld"><span>Paid for</span><div style="display:flex;gap:18px;flex-wrap:wrap">${[...new Set([...(c.months || []), NOW, NEXT])].sort().map((m) => `<label class="dfy-tick"><input type="checkbox" data-kmonth="${m}" ${(c.months || []).includes(m) ? 'checked' : ''}><span>${esc(monthName(m))}</span></label>`).join('')}</div></div>` : ''}`;
+      else if (kitTab === 'headshot') body = `<div class="dfy-shot"><div class="dfy-shot-p" style="${k.headshot ? `background-image:url('${esc(k.headshot)}')` : ''}">${k.headshot ? '' : 'No headshot yet'}</div>
+          <div style="display:grid;gap:10px;align-content:start"><p style="margin:0;color:var(--tx)">Goes on every design with a photo of the agent: Meet Your Agent, reviews, signatures.</p>
+          <div class="mo-acts"><button type="button" class="mbtn primary" data-act="up-headshot">${k.headshot ? 'Change headshot' : 'Add headshot'}</button></div></div></div>`;
+      else if (kitTab === 'colours') body = `<div class="dfy-cols">${colours(c).map((h, i) => `<label class="dfy-col"><i style="background:${esc(h)}"></i><span style="color:var(--tx)">Colour ${i + 1}</span><input data-kcol="${i}" value="${esc(h)}"></label>`).join('')}</div>
+          <div class="mo-acts"><button type="button" class="mbtn" data-act="col-add">Add a colour</button><span style="color:var(--tx)">Empty a box to drop that colour. The first is the one the Studio reaches for first.</span></div>`;
+      else if (kitTab === 'fonts') body = `<div class="grid2"><label class="fld"><span>Heading</span><input id="kf-h" value="${esc(f.heading || '')}"></label><label class="fld"><span>Subheading</span><input id="kf-s" value="${esc(f.subheading || '')}"></label><label class="fld"><span>Body</span><input id="kf-b" value="${esc(f.body || '')}"></label></div>
+          <p style="margin:0;color:var(--tx)">Names as the Studio knows them, for example Montserrat.</p>`;
+      else body = `<div class="dfy-logo${logoOf(c) ? ' has' : ''}" style="max-width:360px;${logoOf(c) ? `background-image:url('${esc(logoOf(c))}')` : ''}">${logoOf(c) ? '' : '<b>No logo yet</b>'}</div>
+          <div class="mo-acts"><button type="button" class="mbtn primary" data-act="up-logo">${logoOf(c) ? 'Change logo' : 'Add logo'}</button></div>`;
+      pop(`${c.name} · brand kit`, kitOf(c).company || c.name, `
+        <p style="margin:0;color:var(--tx)">Their name, company, phone and area fill in their designs and captions. Changes here stay on this profile${c.kind === 'subscription' ? " and don't change their own Studio" : ''}.</p>
+        <div class="dfy-ktabs">${tabs.map(([t, l]) => `<button type="button" class="${kitTab === t ? 'on' : ''}" data-kt="${t}">${l}</button>`).join('')}</div>${body}`,
+        `<button type="button" class="mbtn" data-close>Close</button>${['details', 'colours', 'fonts'].includes(kitTab) ? '<button type="button" class="mbtn primary" data-act="kit-save">Save</button>' : ''}`, true);
+    }
+    async function kitSave() {
+      const c = client(), k = JSON.parse(JSON.stringify(kitOf(c)));
+      const patch = {};
+      if (kitTab === 'details') {
+        const v = (id) => ($(id).value || '').trim();
+        k.about = { ...(k.about || {}), name: v('kd-name'), role: v('kd-role'), phone: v('kd-phone'), email: v('kd-email') };
+        k.company = v('kd-co'); k.website = v('kd-web').replace(/^https?:\/\//i, '').replace(/\/$/, ''); k.location = v('kd-area');
+        patch.name = v('kd-name') || c.name; patch.edition = $('kd-ed').value;
+        const months = [...document.querySelectorAll('[data-kmonth]')].filter((x) => x.checked).map((x) => x.dataset.kmonth);
+        if (c.kind === 'subscription') patch.months = [...new Set([...(c.months || []).filter((m) => m < NOW), ...months])].sort();
+      } else if (kitTab === 'colours') {
+        k.colors = [...document.querySelectorAll('[data-kcol]')].map((x) => x.value.trim()).filter((x) => /^#?[0-9a-f]{3,8}$/i.test(x)).map((x) => (x[0] === '#' ? x : '#' + x).toUpperCase());
+      } else if (kitTab === 'fonts') {
+        k.fonts = { ...(k.fonts || {}), heading: $('kf-h').value.trim() || null, subheading: $('kf-s').value.trim() || null, body: $('kf-b').value.trim() || null };
+      }
+      patch.kit = k;
+      if (await save(c, patch)) { kitPop(); render(); }
+    }
+
+    function callPop() {
+      const c = client();
+      const at = c.discovery_call_at ? new Date(c.discovery_call_at) : null;
+      const d = at ? at.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) : '';
+      const t = at ? at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '10:00';
+      pop(c.name, 'Discovery call', `
+        <p style="margin:0;color:var(--tx)">Run through their brand kit, the fifteen questions and the photos they'll send. This keeps the date here; book it in the calendar and send the link as usual.</p>
+        <div class="grid2"><label class="fld"><span>Date</span><input id="dfy-call-d" type="date" value="${d}"></label><label class="fld"><span>Time</span><input id="dfy-call-t" type="time" value="${t}"></label></div>
+        <label class="dfy-tick"><input type="checkbox" id="dfy-call-done" ${c.discovery_done ? 'checked' : ''}><span>The call has happened</span></label>`,
+        `${c.discovery_call_at ? '<button type="button" class="mbtn danger" data-act="call-clear" style="margin-right:auto">Clear the call</button>' : ''}<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="call-save">Save</button>`);
+    }
+    // A UK wall-clock date and time as an instant (GMT or BST).
+    function ukInstant(d, t) {
+      const guess = new Date(`${d}T${t}:00Z`);
+      const shown = new Date(guess.toLocaleString('en-US', { timeZone: 'Europe/London' }));
+      const utc = new Date(guess.toLocaleString('en-US', { timeZone: 'UTC' }));
+      return new Date(guess.getTime() - (shown - utc)).toISOString();
+    }
+
+    /* Photos: upload, shrunk to 2400px on the long side. */
+    async function shrink(blob, max = 2400) {
+      try {
+        const bmp = await createImageBitmap(blob);
+        const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        if (s === 1 && blob.size < 3e6 && /jpe?g|png|webp/.test(blob.type)) return blob;
+        const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        return await new Promise((r) => cv.toBlob((b) => r(b || blob), 'image/jpeg', 0.88));
+      } catch (_) { return blob; }
+    }
+    async function store(c, blob, name) {
+      const small = await shrink(blob);
+      const ext = small.type === 'image/png' ? 'png' : small.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `dfy/${c.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, small, { cacheControl: '3600', upsert: false, contentType: small.type || 'image/jpeg' });
+      if (error) throw new Error(error.message);
+      return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
+    let uploadFor = 'photos';
+    async function onFiles(files) {
+      const c = client(); if (!c || !files.length) return;
+      try {
+        if (uploadFor === 'photos') {
+          toast(`Uploading ${files.length} photo${files.length === 1 ? '' : 's'}…`, 60000);
+          const added = [];
+          for (const f of files) added.push({ src: await store(c, f, f.name), tag: picFilter === 'all' ? 'agent' : picFilter, from: 'upload', name: f.name, at: new Date().toISOString() });
+          if (await save(c, { photos: [...photos(c), ...added] }, true)) { toast(`${added.length} added. Change what each one is on its picture.`); render(); }
+        } else {
+          toast('Uploading…', 60000);
+          const src = await store(c, files[0], files[0].name);
+          const k = JSON.parse(JSON.stringify(kitOf(c)));
+          if (uploadFor === 'headshot') k.headshot = src;
+          else k.logos = [{ src, primary: true }, ...(k.logos || []).filter((l) => (l.src || l.url) !== src).map((l) => ({ ...l, primary: false }))];
+          if (await save(c, { kit: k })) { kitPop(); render(); }
+        }
+      } catch (e) { toast("Couldn't upload: " + e.message, 7000); }
+    }
+
+    /* A portfolio: a Creative Studio folder, its photos picked and copied in. */
+    let folio = { folders: null, q: '', open: null, files: [], picked: new Set(), busy: false };
+    async function api(path) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(WORKER + path, { headers: { Authorization: 'Bearer ' + (data.session ? data.session.access_token : '') } });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `Something went wrong (${res.status}).`);
+      return body;
+    }
+    async function folioPop() {
+      const c = client();
+      if (!folio.open) {
+        if (!folio.folders) {
+          pop(c.name, 'Link a portfolio', '<p class="state">Loading the Creative Studio…</p>', '<button type="button" class="mbtn" data-close>Cancel</button>', true);
+          try { folio.folders = (await api('/creative/library')).folders || []; } catch (e) { $('dfy-pop-b').innerHTML = `<p class="state bad">Couldn't open the Creative Studio: ${esc(e.message)}</p>`; return; }
+          if (!$('dfy-pop').innerHTML) return;
+          if (!folio.q) folio.q = (c.name || '').split(' ').slice(-1)[0];
+        }
+        const words = folio.q.toLowerCase().split(/\s+/).filter(Boolean);
+        const list = folio.folders.filter((f) => f.photos > 0 && words.every((w) => `${f.title} ${f.name} ${f.type}`.toLowerCase().includes(w))).slice(0, 40);
+        pop(c.name, 'Link a portfolio', `
+          <label class="fld"><span>Find their shoot</span><input id="dfy-folio-q" value="${esc(folio.q)}" placeholder="Their name, or the shoot" autocomplete="off"></label>
+          <div class="dfy-folders" id="dfy-folio-list">${list.length ? list.map((f) => `<button type="button" data-fopen="${esc(f.prefix)}"><span class="c" style="${f.cover ? `background-image:url('${esc(f.cover)}')` : ''}"></span><span>${esc(f.title)}<small>${esc([f.type, f.date, `${f.photos} photos`].filter(Boolean).join(' · '))}</small></span><span class="chip plain">Open</span></button>`).join('') : '<p style="margin:0;color:var(--tx)">No shoots with photos match.</p>'}</div>`,
+          '<button type="button" class="mbtn" data-close>Cancel</button>', true);
+        const q = $('dfy-folio-q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+        return;
+      }
+      const shown = folio.files.filter((f) => /\.(jpe?g|png|webp|heic)$/i.test(f.name));
+      pop(c.name, folio.open.title, `
+        <p style="margin:0;color:var(--tx)">Tick the photos to pull in. They're copied into this profile as lifestyle photos; change any after.</p>
+        <div class="dfy-grid">${shown.map((f) => `<button type="button" class="dfy-tile" data-fpick="${esc(f.key)}" aria-pressed="${folio.picked.has(f.key)}" style="background-image:url('${esc(f.thumbUrl || f.previewUrl || '')}')"><i>${folio.picked.has(f.key) ? '✓' : ''}</i></button>`).join('') || '<p style="margin:0;color:var(--tx)">No photos in this shoot.</p>'}</div>`,
+        `<span class="left">${folio.picked.size} chosen</span><button type="button" class="mbtn" data-act="folio-back">Back</button><button type="button" class="mbtn primary" data-act="folio-pull" ${folio.picked.size && !folio.busy ? '' : 'disabled'}>${folio.busy ? 'Pulling in…' : `Pull in ${folio.picked.size || ''} photos`}</button>`, true);
+    }
+    async function folioPull() {
+      const c = client(), list = folio.files.filter((f) => folio.picked.has(f.key));
+      folio.busy = true; folioPop();
+      const added = []; let failed = 0;
+      for (const f of list) {
+        try {
+          const res = await fetch(f.url);
+          if (!res.ok) throw new Error(String(res.status));
+          added.push({ src: await store(c, await res.blob(), f.name), tag: 'lifestyle', from: 'portfolio', name: f.name, key: f.key, at: new Date().toISOString() });
+        } catch (_) { failed++; }
+      }
+      const links = Array.isArray(c.portfolio) ? c.portfolio : [];
+      const portfolio = links.some((l) => l.prefix === folio.open.prefix) ? links : [...links, { prefix: folio.open.prefix, title: folio.open.title }];
+      folio.busy = false;
+      if (await save(c, { photos: [...photos(c), ...added], portfolio }, true)) {
+        closePop(); render();
+        toast(failed ? `${added.length} pulled in; ${failed} couldn't be copied. Try those again.` : `${added.length} photos pulled in from ${folio.open.title}.`, 6000);
+      }
+    }
+
+    /* ---------- Events ---------- */
+    let storyT = 0;
+    document.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement)) return;
+      if (el.id === 'dfy-add-q') { add.q = el.value; add.pick = null; clearTimeout(searchT); searchT = setTimeout(searchContacts, 250); return; }
+      if (el.id === 'dfy-folio-q') { folio.q = el.value; clearTimeout(searchT); searchT = setTimeout(() => { const pos = el.selectionStart; folioPop().then(() => { const q = $('dfy-folio-q'); if (q) q.setSelectionRange(pos, pos); }); }, 200); return; }
+      if (el.dataset && el.dataset.ans) {
+        const c = client(), key = el.dataset.ans, i = +el.dataset.i;
+        const story = JSON.parse(JSON.stringify(c.story || {}));
+        const arr = story[key] || []; while (arr.length < 5) arr.push('');
+        arr[i] = el.value; story[key] = arr;
+        c.story = story;
+        $('dfy-saved').textContent = 'Saving…';
+        clearTimeout(storyT);
+        storyT = setTimeout(async () => {
+          const ok = await save(c, { story: c.story }, true);
+          const s = $('dfy-saved'); if (s) s.textContent = ok ? 'Saved' : 'Not saved';
+          document.querySelectorAll('.dfy-story-tabs em').forEach((m, j) => { m.textContent = `${answered(c, STORY[j].key)} of 5`; });
+        }, 700);
+      }
+    });
+    document.addEventListener('change', async (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement)) return;
+      if (el.id === 'dfy-file') { const files = [...el.files]; el.value = ''; return onFiles(files); }
+      if (el.dataset.amonth) { add.months = [...document.querySelectorAll('[data-amonth]')].filter((x) => x.checked).map((x) => x.dataset.amonth); return; }
+      if (el.dataset.pictag !== undefined) {
+        const c = client(), list = photos(c).map((p) => ({ ...p }));
+        list[+el.dataset.pictag].tag = el.value;
+        if (await save(c, { photos: list }, true)) render();
+      }
+    });
+    document.addEventListener('click', async (e) => {
+      const t = e.target.closest('button, tr.click, a');
+      if (!t) { if (e.target.id === 'dfy-scrim') closePop(); return; }
+      const d = t.dataset || {};
+      if (d.close !== undefined) return closePop();
+      if (d.tab) { listTab = d.tab; return render(); }
+      if (d.ltype) { listType = d.ltype; return render(); }
+      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; return go('client', d.open); }
+      if (d.stepnext !== undefined) { if (+d.stepnext > 0) toast(`${['Profile', 'Months', 'The 10', 'Download'][+d.stepnext]} is the next part of the build. Profile is ready to use now.`); return; }
+      if (d.story !== undefined) { const y = document.querySelector('.dfy-story').getBoundingClientRect().top + scrollY - 20; storyAt = Math.max(0, Math.min(2, +d.story)); render(); window.scrollTo({ top: y }); return; }
+      if (d.pf) { picFilter = d.pf; return render(); }
+      if (d.kt) { kitTab = d.kt; return kitPop(); }
+      if (d.akind) { add.kind = d.akind; return addPop(); }
+      if (d.apick) { add.pick = d.apick; $('dfy-add-res').innerHTML = addResults(); const b = document.querySelector('[data-act="add-go"]'); b.disabled = false; $('dfy-add-note').textContent = 'Their details and brand kit are copied in. Nothing on their contact card changes.'; return; }
+      if (d.rmpic !== undefined) {
+        const c = client(), list = photos(c).slice(); list.splice(+d.rmpic, 1);
+        if (await save(c, { photos: list }, true)) { render(); toast('Photo removed.'); }
+        return;
+      }
+      if (d.fopen) {
+        const f = folio.folders.find((x) => x.prefix === d.fopen);
+        folio.open = { prefix: f.prefix, title: f.title }; folio.picked = new Set();
+        $('dfy-pop-b').innerHTML = '<p class="state">Opening the shoot…</p>';
+        try { folio.files = (await api(`/creative/folder?prefix=${encodeURIComponent(f.prefix)}`)).files || []; } catch (er) { $('dfy-pop-b').innerHTML = `<p class="state bad">Couldn't open it: ${esc(er.message)}</p>`; return; }
+        return folioPop();
+      }
+      if (d.fpick) { folio.picked.has(d.fpick) ? folio.picked.delete(d.fpick) : folio.picked.add(d.fpick); const sc = $('dfy-pop-b').scrollTop; await folioPop(); $('dfy-pop-b').scrollTop = sc; return; }
+      switch (d.act) {
+        case 'list': return go('list');
+        case 'progress': return progressPop();
+        case 'add': add = { kind: 'teg_social', q: '', results: [], pick: null, months: [] }; return addPop();
+        case 'add-go': {
+          const contact = add.results.find((r) => r.id === add.pick); if (!contact) return;
+          t.disabled = true; t.textContent = 'Adding…';
+          const brands = (contact.agent_profiles || []).map((p) => p.brand).filter(Boolean);
+          const edition = BRAND_EDITION[brands.find((b) => BRAND_EDITION[b]) || ''] || 'independent';
+          const { kit, source } = await buildKit(contact, edition);
+          const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim() || contact.email;
+          const { data, error } = await supabase.from('dfy_clients').insert({ kind: add.kind, contact_id: contact.id, user_id: contact.user_id || null, name, edition, kit, kit_source: source, kit_pulled_at: new Date().toISOString(), months: add.kind === 'subscription' ? add.months : [], updated_by: who }).select().maybeSingle();
+          if (error || !data) { t.disabled = false; t.textContent = 'Add and open'; return toast("Couldn't add them: " + ((error && error.message) || 'nothing came back.'), 7000); }
+          CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; go('client', data.id);
+          return toast(`${name} added. Their details and brand kit are copied in.`);
+        }
+        case 'kit': kitTab = 'details'; return kitPop();
+        case 'kit-save': return kitSave();
+        case 'col-add': { const c = client(), k = JSON.parse(JSON.stringify(kitOf(c))); k.colors = [...colours(c), '#FFFFFF']; if (await save(c, { kit: k }, true)) kitPop(); return; }
+        case 'up-headshot': uploadFor = 'headshot'; $('dfy-file').multiple = false; return $('dfy-file').click();
+        case 'up-logo': uploadFor = 'logo'; $('dfy-file').multiple = false; return $('dfy-file').click();
+        case 'upload': uploadFor = 'photos'; $('dfy-file').multiple = true; return $('dfy-file').click();
+        case 'repull': {
+          const c = client();
+          return pop(c.name, 'Pull their details again?', `<p style="margin:0">This copies their contact and brand kit in again, over the brand kit here. Their headshot, story and photos stay.</p>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="repull-go">Pull again</button>');
+        }
+        case 'repull-go': {
+          const c = client();
+          const { data: contact } = await supabase.from('contacts').select('id, email, first_name, last_name, phone, company, user_id, agent_profiles(brand, postcode)').eq('id', c.contact_id).maybeSingle();
+          if (!contact) return toast("Couldn't find their contact any more.", 6000);
+          const { kit, source } = await buildKit(contact, c.edition);
+          const old = kitOf(c);
+          if (old.headshot && !kit.headshot) kit.headshot = old.headshot;
+          if (old.location && !kit.location) kit.location = old.location;
+          if (old.about && old.about.role && !(kit.about || {}).role) kit.about = { ...(kit.about || {}), role: old.about.role };
+          if (await save(c, { kit, kit_source: source, kit_pulled_at: new Date().toISOString(), user_id: contact.user_id || null })) { closePop(); render(); }
+          return;
+        }
+        case 'call': return callPop();
+        case 'call-save': {
+          const c = client(), dd = $('dfy-call-d').value, tt = $('dfy-call-t').value || '10:00';
+          if (!dd) return toast('Choose the date first.');
+          if (await save(c, { discovery_call_at: ukInstant(dd, tt), discovery_done: $('dfy-call-done').checked })) { closePop(); render(); }
+          return;
+        }
+        case 'call-clear': { const c = client(); if (await save(c, { discovery_call_at: null, discovery_done: false })) { closePop(); render(); } return; }
+        case 'folio': folio = { folders: folio.folders, q: '', open: null, files: [], picked: new Set(), busy: false }; return folioPop();
+        case 'folio-back': folio.open = null; return folioPop();
+        case 'folio-pull': return folioPull();
+        case 'finish': {
+          const c = client();
+          return pop(c.name, 'Finished with us', `<p style="margin:0">They move to Historic. Everything on their profile is kept, and Bring back puts them back in Active.</p><label class="fld"><span>Why (optional)</span><input id="dfy-end-why" placeholder="Left social media, cancelled the subscription…"></label>`,
+            '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="finish-go">Move to Historic</button>');
+        }
+        case 'finish-go': { const c = client(); if (await save(c, { ended_on: ukToday(), ended_reason: $('dfy-end-why').value.trim() || null })) { closePop(); render(); } return; }
+        case 'reopen': {
+          const c = client();
+          if (c.contact_id && CLIENTS.some((x) => x.id !== c.id && x.contact_id === c.contact_id && !x.ended_on)) return toast('They already have an active profile.', 6000);
+          if (await save(c, { ended_on: null, ended_reason: null })) render();
+          return;
+        }
+      }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('dfy-pop').innerHTML) closePop(); });
+
+    /* ---------- Start ---------- */
+    (async () => {
+      const session = await requireAdmin();
+      if (!session) return;
+      who = (session.user && session.user.email) || null;
+      const { data, error } = await supabase.from('dfy_clients').select('*').order('name');
+      $('dfy-loading').hidden = true;
+      $('dfy-app').hidden = false;
+      if (error) {
+        $('dfy-app').innerHTML = /dfy_clients/.test(error.message) && /(exist|schema cache)/i.test(error.message)
+          ? '<section class="mo-head"><div><p class="mo-eye">Content calendar</p><div class="mo-title">Done For You</div><p class="mo-sub">This needs supabase/dfy_clients.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p></div></section>'
+          : `<p class="state bad">Couldn't load Done For You: ${esc(error.message)}</p>`;
+        return;
+      }
+      CLIENTS = data || [];
+      const id = new URLSearchParams(location.search).get('c');
+      if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; }
+      render();
+    })();
+  </script>
+</AdminShell>

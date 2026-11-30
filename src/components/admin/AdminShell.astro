@@ -31,7 +31,7 @@ const G = {
 };
 const icon = (k: string) => `<svg class="ash-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[k as keyof typeof G]}</svg>`;
 
-type Item = { key: string; label: string; href: string };
+type Item = { key: string; label: string; href: string; sub?: boolean };
 type Group = { k: string; label: string; key?: string; href?: string; items?: Item[] };
 const NAV: Group[] = [
   { k: "home", label: "Home", key: "dashboard", href: "/admin" },
@@ -44,6 +44,8 @@ const NAV: Group[] = [
     { key: "catalogue", label: "Catalogue", href: "/admin/packs" },
     { key: "studio", label: "Design studio", href: "/admin/templates" },
     { key: "calendar", label: "Content calendar", href: "/admin/content-calendar" },
+    // Under Content calendar, not beside it (Danielle, 30 Nov).
+    { key: "done-for-you", label: "Done For You", href: "/admin/done-for-you", sub: true },
   ]},
   { k: "clients", label: "Clients", items: [
     { key: "videography", label: "Videography", href: "/admin/videography" },
@@ -118,7 +120,7 @@ const activeGroup = (NAV.find((g) => g.key === active || (g.items || []).some((i
             </button>
             <div class="ash-grp-items">
               {(g.items || []).map((it) => (
-                <a href={it.href} data-navkey={it.key} class:list={["ash-link", active === it.key && "is-active"]} aria-current={active === it.key ? "page" : undefined}>
+                <a href={it.href} data-navkey={it.key} class:list={["ash-link", it.sub && "ash-link--sub", active === it.key && "is-active"]} aria-current={active === it.key ? "page" : undefined}>
                   <span class="ash-link-label">{it.label}</span>
                 </a>
               ))}
