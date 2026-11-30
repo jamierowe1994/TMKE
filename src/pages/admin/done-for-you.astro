@@ -887,39 +887,63 @@ import "../../styles/money-os.css";
        {area} and {local expert}, and the job title, the number and email
        at that brand, and the brand photo come with it (Danielle, 30 Nov:
        Miranda's {area} stayed blank because only name and email came over). */
+    /* Their headshot among the photos too, as an Agent photo (Danielle,
+       30 Nov), once: added when they're added or pulled again, never twice. */
+    function withHeadshot(list, kit) {
+      const src = kit && kit.headshot;
+      const have = Array.isArray(list) ? list : [];
+      if (!src || have.some((x) => x && x.src === src)) return have;
+      return [{ src, tag: 'agent', from: 'kit', name: 'Headshot', at: new Date().toISOString() }, ...have];
+    }
     function brandRecord(contact, edition) {
       const live = (contact.agent_profiles || []).filter((p) => p && p.brand && !p.left_at);
       return live.find((p) => BRAND_EDITION[p.brand] === edition) || live.find((p) => p.is_primary) || live[0] || null;
     }
+    /* The brand's half of a kit, as the Worker builds a member's (brandHalf
+       and kitBrandOf): Scotland shares The Letting Experts' kit. */
+    const KIT_SHARED_WITH = { 'the letting experts scotland': 'The Letting Experts' };
+    const kitBrandOf = (brand) => KIT_SHARED_WITH[String(brand || '').trim().toLowerCase()] || brand;
     async function buildKit(contact, edition) {
       const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim();
       const ap = brandRecord(contact, edition);
+      const brand = (ap && ap.brand) || '';
+      let bp = null;
+      if (brand) { const { data } = await supabase.from('brand_profiles').select('*').eq('brand', kitBrandOf(brand)).maybeSingle(); bp = data; }
+      // Everything a member's own kit is made from. The brand's number and
+      // email, and if it has none, the contact's own (Danielle, 30 Nov).
+      const made = {
+        company: (bp && bp.company) || brand || contact.company || '',
+        slogan: (bp && bp.slogan) || '',
+        website: (bp && bp.website) || '',
+        tone: (bp && bp.tone) || '',
+        location: (ap && ap.area) || '',
+        colors: ((bp && bp.colors) || []).map((c, i) => (c && typeof c === 'object') ? c : { hex: String(c).toUpperCase(), name: 'Colour ' + (i + 1) }),
+        fonts: (bp && bp.fonts) || {},
+        logos: ((bp && bp.logos) || []).map((l, i) => ({ src: l.url || l.src || '', primary: i === 0 })).filter((l) => l.src),
+        about: {
+          name,
+          role: (ap && ap.job_title) || '',
+          phone: (ap && ap.phone) || contact.phone || '',
+          email: (ap && ap.email) || contact.email || '',
+        },
+      };
+      if (ap && ap.brand_photo_url) { made.brandPhoto = ap.brand_photo_url; made.headshot = ap.brand_photo_url; }
+      /* With a Studio account, their own kit wins, as it does in their
+         Studio; what it leaves empty is filled from the above. */
       if (contact.user_id) {
         const { data } = await supabase.from('member_brand_kits').select('kit').eq('user_id', contact.user_id).maybeSingle();
         if (data && data.kit && Object.keys(data.kit).length) {
           const k = normaliseKit(JSON.parse(JSON.stringify(data.kit)));
-          k.about = { name, email: (ap && ap.email) || contact.email || '', phone: (ap && ap.phone) || contact.phone || '', role: (ap && ap.job_title) || '', ...(k.about || {}) };
-          // Their own kit wins; the brand record fills what it leaves empty.
-          if (!k.location && ap && ap.area) k.location = ap.area;
-          if (!k.about.role && ap && ap.job_title) k.about.role = ap.job_title;
-          if (!k.brandPhoto && ap && ap.brand_photo_url) k.brandPhoto = ap.brand_photo_url;
+          const blank = (v) => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+          Object.keys(made).forEach((key) => { if (key !== 'about' && blank(k[key])) k[key] = made[key]; });
+          const ka = k.about || {};
+          k.about = {};
+          Object.keys(made.about).forEach((key) => { k.about[key] = blank(ka[key]) ? made.about[key] : ka[key]; });
+          Object.keys(ka).forEach((key) => { if (!(key in k.about)) k.about[key] = ka[key]; });
           return { kit: k, source: 'member_kit' };
         }
       }
-      const brand = (ap && ap.brand) || '';
-      let bp = null;
-      if (brand) { const { data } = await supabase.from('brand_profiles').select('*').eq('brand', brand).maybeSingle(); bp = data; }
-      const kit = {
-        company: brand || contact.company || '',
-        website: (bp && bp.website) || '',
-        location: (ap && ap.area) || '',
-        fonts: (bp && bp.fonts) || {},
-        colors: (bp && bp.colors) || [],
-        logos: ((bp && bp.logos) || []).map((l, i) => ({ src: l.url || l.src || '', primary: i === 0 })).filter((l) => l.src),
-        about: { name, email: (ap && ap.email) || contact.email || '', phone: (ap && ap.phone) || contact.phone || '', role: (ap && ap.job_title) || '' },
-      };
-      if (ap && ap.brand_photo_url) kit.brandPhoto = ap.brand_photo_url;
-      return { kit, source: 'contact' };
+      return { kit: made, source: 'contact' };
     }
 
     function kitPop() {
@@ -1173,7 +1197,7 @@ import "../../styles/money-os.css";
           const edition = BRAND_EDITION[brands.find((b) => BRAND_EDITION[b]) || ''] || 'independent';
           const { kit, source } = await buildKit(contact, edition);
           const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim() || contact.email;
-          const { data, error } = await supabase.from('dfy_clients').insert({ kind: add.kind, contact_id: contact.id, user_id: contact.user_id || null, name, edition, kit, kit_source: source, kit_pulled_at: new Date().toISOString(), months: add.kind === 'subscription' ? add.months : [], updated_by: who }).select().maybeSingle();
+          const { data, error } = await supabase.from('dfy_clients').insert({ kind: add.kind, contact_id: contact.id, user_id: contact.user_id || null, name, edition, kit, photos: withHeadshot([], kit), kit_source: source, kit_pulled_at: new Date().toISOString(), months: add.kind === 'subscription' ? add.months : [], updated_by: who }).select().maybeSingle();
           if (error || !data) { t.disabled = false; t.textContent = 'Add and open'; return toast("Couldn't add them: " + ((error && error.message) || 'nothing came back.'), 7000); }
           CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = data.id; await loadMonths(data); go('client', data.id);
           return toast(`${name} added. Their details and brand kit are copied in.`);
@@ -1194,10 +1218,11 @@ import "../../styles/money-os.css";
           if (!contact) return toast("Couldn't find their contact any more.", 6000);
           const { kit, source } = await buildKit(contact, c.edition);
           const old = kitOf(c);
-          if (old.headshot && !kit.headshot) kit.headshot = old.headshot;
+          // Their headshot stays, as Pull again promises; a pulled one only fills a gap.
+          if (old.headshot) kit.headshot = old.headshot;
           if (old.location && !kit.location) kit.location = old.location;
           if (old.about && old.about.role && !(kit.about || {}).role) kit.about = { ...(kit.about || {}), role: old.about.role };
-          if (await save(c, { kit, kit_source: source, kit_pulled_at: new Date().toISOString(), user_id: contact.user_id || null })) { closePop(); render(); }
+          if (await save(c, { kit, photos: withHeadshot(photos(c), kit), kit_source: source, kit_pulled_at: new Date().toISOString(), user_id: contact.user_id || null })) { closePop(); render(); }
           return;
         }
         case 'call': return callPop();
