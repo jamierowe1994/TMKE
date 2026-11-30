@@ -2666,6 +2666,17 @@ import ShopBasket from "../components/ShopBasket.astro";
           line: 'Twelve festive designs for your social media. &pound;12, was &pound;15, +VAT.',
           note: 'Until Monday 30 November. No code needed.', btn: 'Shop the Sale', href: '/edit/the-christmas-edit',
         },
+        /* Cyber Monday names the members' 20% too (Danielle, 27 Nov), on
+           its own line so nobody signed out reads it as theirs. */
+        monday: {
+          from: '2026-11-30T00:00:00Z', to: '2026-12-01T00:00:00Z',
+          card: (others[0] && designsOf(others[0])[0]) || (others[0] ? heroOf(others[0]) : ''),
+          back: og[0] || '', right: og[1] || og[0] || '',
+          caption: 'Cyber Monday<br>Buy one, get one free on every pack in The Edit<br>Members: 20% off sitewide',
+          kicker: 'Cyber Monday', title: 'Buy One, Get One Free.',
+          line: 'Any two packs. The second one is on us.',
+          note: 'Monday 30 November only. No code needed.', btn: 'Shop the Sale', href: '#shop',
+        },
         /* The sales' buttons read Shop the Sale (Danielle, 26 Nov); this one
            is no sale, so it keeps Shop the pack. */
         /* The rest of the season, the Christmas Edit as the new pack
@@ -2679,22 +2690,15 @@ import ShopBasket from "../components/ShopBasket.astro";
           caption: 'New<br>The Christmas Edit',
           kicker: '', title: '', line: '', note: '', btn: 'Shop the pack', href: '/edit/the-christmas-edit',
         },
-        /* Cyber Monday names the members' 20% too (Danielle, 27 Nov), on
-           its own line so nobody signed out reads it as theirs. */
-        monday: {
-          from: '2026-11-30T00:00:00Z', to: '2026-12-01T00:00:00Z',
-          card: (others[0] && designsOf(others[0])[0]) || (others[0] ? heroOf(others[0]) : ''),
-          back: og[0] || '', right: og[1] || og[0] || '',
-          caption: 'Cyber Monday<br>Buy one, get one free on every pack in The Edit<br>Members: 20% off sitewide',
-          kicker: 'Cyber Monday', title: 'Buy One, Get One Free.',
-          line: 'Any two packs. The second one is on us.',
-          note: 'Monday 30 November only. No code needed.', btn: 'Shop the Sale', href: '#shop',
-        },
       };
       const asked = params.get('promo');
       const nowMs = Date.now();
+      /* The first whose dates hold wins, so the sales come before "new",
+         which runs all season. Cyber Monday sat after it and lost to it on
+         30 Nov; it goes last whatever the order above. */
+      const promoKeys = [...Object.keys(PROMOS).filter((k) => k !== 'new'), 'new'];
       const promoKey = asked === 'none' ? '' : (PROMOS[asked] ? asked
-        : (Object.keys(PROMOS).find((k) => PROMOS[k].from && nowMs >= Date.parse(PROMOS[k].from) && nowMs < Date.parse(PROMOS[k].to)) || ''));
+        : (promoKeys.find((k) => PROMOS[k].from && nowMs >= Date.parse(PROMOS[k].from) && nowMs < Date.parse(PROMOS[k].to)) || ''));
       const pr = PROMOS[promoKey];
       /* Left: a soft photograph with one of the pack's designs laid on it as a
          card, and a caption along its foot. Right: a darker photograph with
