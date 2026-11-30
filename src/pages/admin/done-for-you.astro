@@ -250,6 +250,13 @@ import "../../styles/money-os.css";
     .dfy .dfy-due em { font-style: normal; color: var(--tx); white-space: nowrap; }
     .dfy .dfy-due li.late em { color: var(--wine); font-weight: 600; }
 
+    .dfy .dfy-cardframe { position: relative; width: min(1000px, 100%); height: min(88vh, 900px); background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 24px 60px -20px rgba(55,30,40,.6); }
+    .dfy .dfy-cardframe iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .dfy .dfy-cardframe iframe[hidden] { display: none; }
+    .dfy .dfy-card-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 30px; height: 30px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--wine); cursor: pointer; }
+    .dfy .dfy-card-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--tx); }
+    .dfy .dfy-card-wait[hidden] { display: none; }
+
     @media (max-width: 760px) {
       .dfy .dfy-months, .dfy .dfy-cards, .dfy .dfy-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dfy .dfy-pg { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
@@ -333,7 +340,7 @@ import "../../styles/money-os.css";
     function toast(msg, ms = 4200) { const t = $('dfy-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
     async function save(c, patch, quiet) {
       const { data, error } = await supabase.from('dfy_clients').update({ ...patch, updated_by: who }).eq('id', c.id).select().maybeSingle();
-      if (error || !data) { toast("Couldn't save: " + ((error && error.message) || 'nothing came back. Reload and try again.'), 7000); return false; }
+      if (error || !data) { toast("Couldn't save: " + ((error && /cover_url/.test(error.message)) ? 'the header needs supabase/dfy_clients_cover.sql run first.' : ((error && error.message) || 'nothing came back. Reload and try again.')), 7000); return false; }
       Object.assign(c, data);
       if (!quiet) toast('Saved.');
       return true;
@@ -421,14 +428,14 @@ import "../../styles/money-os.css";
     function clientView(c) {
       const steps = ['Profile', 'Months', 'The 10', 'Download'];
       const pics = photos(c);
-      const cover = (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
+      const cover = c.cover_url || (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
       return `
       <div class="dfy-crumb"><button type="button" data-act="list">Done For You</button><span>›</span><span>${esc(c.name)}</span></div>
       <section class="dfy-banner" style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
         <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.ended_on ? '<span>Finished</span>' : ''}</div>
         <div class="dfy-ban-row"><div><h2>${esc(c.name)}</h2><p>${esc([about(c).role, kitOf(c).company].filter(Boolean).join(', '))}</p></div>
-          <div class="mo-acts">${c.contact_id ? `<a class="vbtn" style="display:inline-flex;align-items:center;text-decoration:none" href="/admin/contacts?contact=${c.contact_id}">Contact card</a>` : ''}
-            ${c.ended_on ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '<button type="button" class="vbtn" data-act="finish">Finished with us</button>'}</div></div>
+          <div class="mo-acts"><button type="button" class="vbtn" data-act="cover">Change header</button>${c.contact_id ? '<button type="button" class="vbtn" data-act="card">Contact card</button>' : ''}
+            ${c.ended_on ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '<button type="button" class="vbtn" data-act="finish">End as a client</button>'}</div></div>
       </section>
       <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:${(step - 1) / 3 * 100}%"></div></div>
         ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first' : ''}${i === 3 ? ' last' : ''}${i + 1 < step ? ' done' : ''}${i + 1 === step ? ' cur' : ''}" style="left:${i / 3 * 100}%" data-step="${i + 1}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
@@ -1043,6 +1050,7 @@ import "../../styles/money-os.css";
         } else {
           toast('Uploading…', 60000);
           const src = await store(c, files[0], files[0].name);
+          if (uploadFor === 'cover') return setCover(src);
           const k = JSON.parse(JSON.stringify(kitOf(c)));
           if (uploadFor === 'headshot') k.headshot = src;
           else k.logos = [{ src, primary: true }, ...(k.logos || []).filter((l) => (l.src || l.url) !== src).map((l) => ({ ...l, primary: false }))];
@@ -1102,6 +1110,33 @@ import "../../styles/money-os.css";
         closePop(); render();
         toast(failed ? `${added.length} pulled in; ${failed} couldn't be copied. Try those again.` : `${added.length} photos pulled in from ${folio.open.title}.`, 6000);
       }
+    }
+
+    /* The contact card, popped out over the page (Contacts' own, ?embed=1). */
+    function openCard(id) {
+      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="dfy-cardframe"><button type="button" class="x dfy-card-x" data-close aria-label="Close">×</button><p class="dfy-card-wait" id="dfy-card-wait">Opening the contact card…</p><iframe id="dfy-card-if" title="Contact card" hidden src="/admin/contacts?contact=${encodeURIComponent(id)}&embed=1"></iframe></div></div>`;
+      fitScrim();
+    }
+    window.addEventListener('message', (e) => {
+      if (e.origin !== location.origin || !e.data || !$('dfy-card-if')) return;
+      if (e.data.type === 'tmke-contact-ready') { $('dfy-card-wait').hidden = true; $('dfy-card-if').hidden = false; }
+      else if (e.data.type === 'tmke-contact-closed') closePop();
+      else if (e.data.type === 'tmke-contact-missing') $('dfy-card-wait').textContent = "That contact isn't in Contacts any more.";
+    });
+
+    /* The header picture: one of their photos, or a new one. */
+    function coverPop() {
+      const c = client(), pics = photos(c);
+      pop(c.name, 'Change header', `
+        <p style="margin:0;color:var(--tx)">Choose one of their photos for the top of this page, or upload a new one. Landscape pictures fit best.</p>
+        <div class="dfy-grid">${pics.map((p) => `<button type="button" class="dfy-tile" data-cover="${esc(p.src)}" aria-pressed="${c.cover_url === p.src}" style="background-image:url('${esc(p.src)}')"><i>${c.cover_url === p.src ? '✓' : ''}</i></button>`).join('') || '<p style="margin:0;color:var(--tx)">No photos yet.</p>'}</div>`,
+        `${c.cover_url ? '<button type="button" class="mbtn" data-act="cover-clear" style="margin-right:auto">Use their first photo</button>' : ''}<button type="button" class="mbtn" data-act="up-cover">Upload a new one</button><button type="button" class="mbtn primary" data-close>Done</button>`, true);
+    }
+    async function setCover(src) {
+      const c = client();
+      const ok = await save(c, { cover_url: src }, true);
+      if (!ok) return;
+      closePop(); render(); toast(src ? 'Header changed.' : 'Header back to their first photo.');
     }
 
     /* ---------- Events ---------- */
@@ -1179,6 +1214,7 @@ import "../../styles/money-os.css";
         try { folio.files = (await api(`/creative/folder?prefix=${encodeURIComponent(f.prefix)}`)).files || []; } catch (er) { $('dfy-pop-b').innerHTML = `<p class="state bad">Couldn't open it: ${esc(er.message)}</p>`; return; }
         return folioPop();
       }
+      if (d.cover) return setCover(d.cover);
       if (d.fpick) { folio.picked.has(d.fpick) ? folio.picked.delete(d.fpick) : folio.picked.add(d.fpick); const sc = $('dfy-pop-b').scrollTop; await folioPop(); $('dfy-pop-b').scrollTop = sc; return; }
       switch (d.act) {
         case 'list': step = 1; OPEN_MONTH = null; return go('list');
@@ -1236,9 +1272,13 @@ import "../../styles/money-os.css";
         case 'folio': folio = { folders: folio.folders, q: '', open: null, files: [], picked: new Set(), busy: false }; return folioPop();
         case 'folio-back': folio.open = null; return folioPop();
         case 'folio-pull': return folioPull();
+        case 'card': return openCard(client().contact_id);
+        case 'cover': return coverPop();
+        case 'cover-clear': return setCover(null);
+        case 'up-cover': uploadFor = 'cover'; $('dfy-file').multiple = false; return $('dfy-file').click();
         case 'finish': {
           const c = client();
-          return pop(c.name, 'Finished with us', `<p style="margin:0">They move to Historic. Everything on their profile is kept, and Bring back puts them back in Active.</p><label class="fld"><span>Why (optional)</span><input id="dfy-end-why" placeholder="Left social media, cancelled the subscription…"></label>`,
+          return pop(c.name, 'End as a client', `<p style="margin:0">We stop making their posts. They move to Historic, and everything on their profile is kept. Bring back puts them back in Active.</p><label class="fld"><span>Why (optional)</span><input id="dfy-end-why" placeholder="Left social media, cancelled the subscription…"></label>`,
             '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="finish-go">Move to Historic</button>');
         }
         case 'finish-go': { const c = client(); if (await save(c, { ended_on: ukToday(), ended_reason: $('dfy-end-why').value.trim() || null })) { closePop(); render(); } return; }
