@@ -2818,6 +2818,7 @@ import { createResizeEngine } from "./resize-engine.js";
         thumb,
         render,
       };
+      if (adminHook) payload.pageRenders = await dfyPageRenders();
       const res = await (adminHook ? window.__TMKE_ADMIN_SAVE__(payload) : window.__TMKE_DESIGN_SAVE__(payload));
       ok = res === true || (res && res.ok === true);
       _lastSaveWhy = ok ? null : ((res && res.reason) || null);
@@ -9034,6 +9035,22 @@ import { createResizeEngine } from "./resize-engine.js";
     }
   }
 
+  /* A Done For You client's copy (?dfy=, Danielle, 30 Nov) is downloaded
+     whole for SocialPilot, so every save of one draws every page, not just
+     the cover: [{ thumb, render }] as data URLs, in page order, which the
+     admin save hook uploads into templates.page_images. Null otherwise. */
+  async function dfyPageRenders() {
+    if (!ADMIN_MODE_URL || !new URLSearchParams(location.search).has("dfy")) return null;
+    const _onPage = state.currentPage, out = [];
+    try {
+      for (let i = 0; i < state.pages.length; i++) {
+        state.currentPage = i;
+        out.push(await _renderPreviewPair());
+      }
+    } finally { state.currentPage = _onPage; }
+    return out;
+  }
+
   async function save() {
     if (!state.templateId) { toast("Open a template to save into"); return false; }
     stampCcLock(); stampShareItem();
@@ -9068,6 +9085,8 @@ import { createResizeEngine } from "./resize-engine.js";
     if (typeof window.__TMKE_ADMIN_SAVE__ === "function") {
       setSaveStatus("saving");
       try {
+        // After the local copy, which has no room for every page's picture.
+        payload.pageRenders = await dfyPageRenders();
         // The hook returns { ok, reason }. It used to return a bare boolean, so
         // every failure read the same and none of them said what to do.
         const res = await window.__TMKE_ADMIN_SAVE__(payload);

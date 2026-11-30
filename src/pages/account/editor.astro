@@ -7401,6 +7401,25 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         .slice()
         .sort((a, b) => byBrandOrder(a.brand, b.brand))
         .forEach((b) => { if (b && b.brand) list.push(b); });
+      /* A Done For You client's copy (?dfy=<dfy_client_posts id>, Danielle,
+         30 Nov) opens in that client's own kit, copied into dfy_clients.kit,
+         not the edition's brand. It goes first in the picker and wins over
+         ccbrand. If it can't be read, the edition's kit is used and the
+         Studio says so, never silently. */
+      const dfyPost = new URLSearchParams(location.search).get('dfy');
+      let dfyAt = -1, dfyMiss = '';
+      if (dfyPost) {
+        try {
+          const { data: dp, error: e1 } = await supabase.from('dfy_client_posts').select('client_id').eq('id', dfyPost).maybeSingle();
+          if (e1 || !dp) dfyMiss = e1 ? e1.message : 'the post was not found';
+          else {
+            const { data: cl, error: e2 } = await supabase.from('dfy_clients').select('name, kit').eq('id', dp.client_id).maybeSingle();
+            if (e2 || !cl) dfyMiss = e2 ? e2.message : 'the client was not found';
+            else if (!cl.kit || !Object.keys(cl.kit).length) dfyMiss = `${cl.name} has no brand kit yet`;
+            else { list.unshift({ brand: `${cl.name} (Done For You)`, kit: cl.kit, dfy: true }); dfyAt = 0; }
+          }
+        } catch (err) { dfyMiss = (err && err.message) || 'it could not be read'; }
+      }
       if (!list.length) return;
       pick.innerHTML = list.map((b, i) => `<option value="${i}">${String(b.brand).replace(/</g, '&lt;')}</option>`).join('');
       wrap.hidden = false;
@@ -7421,7 +7440,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       // change it design by design (Dani, 9 Nov).
       const calBrand = (new URLSearchParams(location.search).get('ccbrand') || '').toLowerCase();
       const calAt = calBrand ? list.findIndex((b) => String(b.brand).toLowerCase() === calBrand) : -1;
-      let at = calAt >= 0 ? calAt : (made ? list.findIndex((b) => b.brand === made) : -1);
+      let at = dfyAt >= 0 ? dfyAt : calAt >= 0 ? calAt : (made ? list.findIndex((b) => b.brand === made) : -1);
+      if (dfyMiss && typeof (window as any).__TMKE_TOAST__ === 'function') (window as any).__TMKE_TOAST__(`Couldn't load the client's brand kit (${dfyMiss}), so this is in the edition's kit.`, 8000);
       /* Always load the kit the picker shows (Danielle, 24 Nov). A new design
          names no brand, so this left the hub's kit unloaded: the picker said
          The Marketing Experts Hub while the design drew in the kit cached on
@@ -7581,6 +7601,24 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           };
           if (thumbUrl) patch.thumb_url = thumbUrl;
           if (renderUrl) patch.render_url = renderUrl;
+          /* A Done For You copy: every page's picture, [{ thumb, render }] in
+             page order, so a carousel downloads whole (editor.js,
+             dfyPageRenders). Page one reuses the cover just uploaded. A page
+             that won't upload fails the save rather than going out missing. */
+          if (Array.isArray(payload.pageRenders) && payload.pageRenders.length) {
+            const imgs = [];
+            for (let i = 0; i < payload.pageRenders.length; i++) {
+              const pr = payload.pageRenders[i] || {};
+              const one = {};
+              try {
+                one.thumb = i === 0 && thumbUrl ? thumbUrl : (typeof pr.thumb === 'string' && pr.thumb.startsWith('data:') ? await externUploadDataUrl(pr.thumb) : undefined);
+                one.render = i === 0 && renderUrl ? renderUrl : (typeof pr.render === 'string' && pr.render.startsWith('data:') ? await externUploadDataUrl(pr.render) : undefined);
+              } catch (e) { console.error('[save: page image]', i, e); }
+              if (!one.render) return { ok: false, reason: `Page ${i + 1}'s picture couldn't be made or uploaded, so the download would be missing it. Check your connection and save again.` };
+              imgs.push(one);
+            }
+            patch.page_images = imgs;
+          }
           // A long editing session can outlive the access token. Refresh once
           // and try again before calling it a failure — the design is fine, the
           // sign-in just went stale underneath it.
