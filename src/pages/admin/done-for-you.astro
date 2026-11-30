@@ -561,7 +561,8 @@ import "../../styles/money-os.css";
     async function loadTemplates() {
       const ids = [...new Set([...ROWS.map((r) => r.template_id), ...SRC.map((p) => p.template_id)].filter(Boolean))].filter((id) => !TPL.has(id));
       for (let i = 0; i < ids.length; i += 60) {
-        const { data } = await supabase.from('templates').select('id, thumb_url, render_url, pages, updated_at').in('id', ids.slice(i, i + 60));
+        let { data, error } = await supabase.from('templates').select('id, thumb_url, render_url, pages, page_images, updated_at').in('id', ids.slice(i, i + 60));
+        if (error) ({ data } = await supabase.from('templates').select('id, thumb_url, render_url, pages, updated_at').in('id', ids.slice(i, i + 60)));
         (data || []).forEach((t) => TPL.set(t.id, { ...t, pages: Array.isArray(t.pages) ? t.pages.map(() => 1) : null }));
       }
     }
@@ -694,13 +695,23 @@ import "../../styles/money-os.css";
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
+    const fetchBlob = async (url) => { if (!url) return null; const res = await fetch(url, { cache: 'no-store' }).catch(() => null); return res && res.ok ? res.blob() : null; };
     async function picOf(r, big) {
       await loadTemplates();
       const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
-      const url = big ? (t.render_url || t.thumb_url) : (t.thumb_url || t.render_url);
-      if (!url) return null;
-      const res = await fetch(url, { cache: 'no-store' }).catch(() => null);
-      return res && res.ok ? res.blob() : null;
+      return fetchBlob(big ? (t.render_url || t.thumb_url) : (t.thumb_url || t.render_url));
+    }
+    /* Every page of the client's copy, for the zip: page_images, which the
+       Studio writes on each save of a Done For You copy (30 Nov). A copy saved
+       before then, or never opened, has only its cover. */
+    async function pagesOf(r) {
+      await loadTemplates();
+      const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
+      const pics = Array.isArray(t.page_images) ? t.page_images.map((x) => x && (x.render || x.thumb)).filter(Boolean) : [];
+      const urls = pics.length ? pics : [t.render_url || t.thumb_url].filter(Boolean);
+      const out = [];
+      for (const u of urls) { const b = await fetchBlob(u); if (!b) return null; out.push(b); }
+      return out.length ? out : null;
     }
     async function markDownloaded(c) {
       const { data } = await supabase.from('dfy_client_months').upsert({ client_id: c.id, month_id: OPEN_MONTH, downloaded_at: new Date().toISOString() }, { onConflict: 'client_id,month_id' }).select().maybeSingle();
@@ -711,16 +722,18 @@ import "../../styles/money-os.css";
       btn.disabled = true; btn.textContent = 'Getting the designs…';
       const files = [], missing = [];
       for (const r of ROWS) {
-        const b = await picOf(r, true);
-        if (!b) { missing.push(srcOf(r).title || r.post_date); continue; }
-        const ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg';
-        files.push([`${r.post_date || 'undated'} ${safeName(srcOf(r).title)}.${ext}`, new Uint8Array(await b.arrayBuffer())]);
+        const bs = await pagesOf(r);
+        if (!bs) { missing.push(srcOf(r).title || r.post_date); continue; }
+        for (let i = 0; i < bs.length; i++) {
+          const b = bs[i], ext = /png/.test(b.type) ? 'png' : /webp/.test(b.type) ? 'webp' : 'jpg';
+          files.push([`${r.post_date || 'undated'} ${safeName(srcOf(r).title)}${bs.length > 1 ? ` ${i + 1} of ${bs.length}` : ''}.${ext}`, new Uint8Array(await b.arrayBuffer())]);
+        }
       }
       btn.disabled = false; btn.textContent = 'Download the images';
       if (!files.length) return toast("None of the designs could be fetched. Open one in the Studio and save it, then try again.", 7000);
       saveBlob(zipFiles(files), `${safeName(c.name)} ${monthName(mKey(m.month))} designs.zip`);
       await markDownloaded(c);
-      toast(missing.length ? `${files.length} designs saved. Missing: ${missing.join(', ')}.` : `${files.length} designs saved.`, 7000);
+      toast(missing.length ? `${ROWS.length - missing.length} designs saved (${files.length} pictures). Missing: ${missing.join(', ')}.` : `${ROWS.length} designs saved (${files.length} pictures).`, 7000);
     }
     async function downloadPdf(btn) {
       const c = client(), m = monthOf(OPEN_MONTH);
