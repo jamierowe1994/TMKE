@@ -197,7 +197,7 @@ import "../../styles/money-os.css";
     .dfy .dfy-mcard.off::before { background: linear-gradient(180deg, rgba(43,34,38,.35) 0%, rgba(43,34,38,.8) 100%); }
     .dfy .vbtn-w { background: #fff; color: var(--wine); border-color: #fff; }
     .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-    .dfy .dfy-card { display: grid; gap: 8px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+    .dfy .dfy-card { display: grid; align-content: start; gap: 8px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
     .dfy .dfy-card-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen), 0 10px 24px -18px rgba(55,30,40,.5); }
     .dfy .dfy-card-h { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px; background: rgba(55,30,40,.86); color: #fff; opacity: 0; transition: opacity .15s; }
     .dfy .dfy-card-h b { font-weight: 400; font-family: var(--serif); font-size: 19px; line-height: 1.1; letter-spacing: -0.04em; }
@@ -212,10 +212,12 @@ import "../../styles/money-os.css";
     .dfy .pop.dfy-xl { width: min(1100px, 100%); height: 820px; }
     .dfy .pop.dfy-fit { height: auto; max-height: 100%; }
     .dfy .dfy-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-    .dfy .dfy-pt { display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .dfy .dfy-pt { display: grid; align-content: start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
     .dfy .dfy-pt-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 3px; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen); }
     .dfy .dfy-pt.on .dfy-pt-a { box-shadow: 0 0 0 3px var(--wine); }
     .dfy .dfy-pt-a i { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.92); border: 1.5px solid var(--stone); color: #fff; font-style: normal; font-size: 13px; }
+    .dfy .dfy-reel { position: absolute; left: 6px; bottom: 6px; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(55,30,40,.82); color: #fff; }
+    .dfy .dfy-reel svg { width: 15px; height: 15px; }
     .dfy .dfy-pt.on .dfy-pt-a i { background: var(--wine); border-color: var(--wine); }
     .dfy .dfy-rec { position: absolute; left: 6px; top: 6px; display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 3px; background: rgba(255,255,255,.92); color: var(--wine); font-size: 12px; }
     .dfy .dfy-pt small { color: var(--tx); font-size: 14px; line-height: 1.25; }
@@ -601,7 +603,7 @@ import "../../styles/money-os.css";
         <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change the 10' : 'Choose the 10'}</button></div>
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<button type="button" class="dfy-card" data-post="${r.id}">
-            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}
+            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}${p.post_type === 'reel' ? REEL_ICON : ''}
               <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
                 <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
@@ -611,6 +613,7 @@ import "../../styles/money-os.css";
       ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download</button></div>' : ''}`;
     }
 
+    const REEL_ICON = '<b class="dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>';
     let PICK = null;
     function changePop() {
       const c = client(), m = monthOf(OPEN_MONTH);
@@ -621,7 +624,7 @@ import "../../styles/money-os.css";
       pop(`${c.name} · ${monthName(mKey(m.month))}`, ROWS.length ? 'Change the 10' : 'Choose the 10', `
         <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${PICK.length} of 10 chosen.</b> ${full ? 'Untick one to choose another.' : `Choose ${10 - PICK.length} more.`}</p>
         <div class="dfy-five">${posts.map((p) => { const on = PICK.includes(p.id), off = !on && full, t = TPL.get(p.template_id);
-          return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i></span><small>${esc(fmtDay(p.post_date))}<br>${esc(p.title || 'Untitled')}</small></button>`; }).join('')}</div>`,
+          return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? REEL_ICON : ''}</span><small>${esc(fmtDay(p.post_date))}<br>${esc(p.title || 'Untitled')}</small></button>`; }).join('')}</div>`,
         `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${PICK.length === 10 ? '' : 'disabled'}>Use these 10</button>`, 'xl');
       $('dfy-pop-b').scrollTop = sc;
     }
