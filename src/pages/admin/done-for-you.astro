@@ -197,12 +197,17 @@ import "../../styles/money-os.css";
     .dfy .dfy-mcard.off::before { background: linear-gradient(180deg, rgba(43,34,38,.35) 0%, rgba(43,34,38,.8) 100%); }
     .dfy .vbtn-w { background: #fff; color: var(--wine); border-color: #fff; }
     .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
-    .dfy .dfy-card { display: grid; align-content: start; gap: 8px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+    .dfy .dfy-card { display: grid; align-content: start; gap: 8px; min-width: 0; }
+    .dfy .dfy-card-btn { display: block; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
+    .dfy .dfy-date { position: relative; display: inline-flex; align-items: center; gap: 6px; color: var(--tx); cursor: pointer; border-bottom: 1px dashed var(--stone); }
+    .dfy .dfy-date:hover { color: var(--wine); border-color: var(--wine); }
+    .dfy .dfy-date input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+    .dfy .dfy-date-fixed { color: var(--tx); }
     .dfy .dfy-card-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 4px; overflow: hidden; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen), 0 10px 24px -18px rgba(55,30,40,.5); }
     .dfy .dfy-card-h { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 14px; background: rgba(55,30,40,.86); color: #fff; opacity: 0; transition: opacity .15s; }
     .dfy .dfy-card-h b { font-weight: 400; font-family: var(--serif); font-size: 19px; line-height: 1.1; letter-spacing: -0.04em; }
     .dfy .dfy-card-h span { color: rgba(255,255,255,.88); }
-    .dfy .dfy-card:hover .dfy-card-h, .dfy .dfy-card:focus-visible .dfy-card-h { opacity: 1; }
+    .dfy .dfy-card-btn:hover .dfy-card-h, .dfy .dfy-card-btn:focus-visible .dfy-card-h { opacity: 1; }
     .dfy .dfy-card-ok { position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; background: var(--good-l); color: var(--good); }
     .dfy .dfy-card-d { display: flex; align-items: center; justify-content: space-between; color: var(--tx); }
     .dfy .dfy-card-d i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--stone); }
@@ -603,18 +608,39 @@ import "../../styles/money-os.css";
         <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their ten</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions</span></div>
         <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change the 10' : 'Choose the 10'}</button></div>
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
-          return `<button type="button" class="dfy-card" data-post="${r.id}">
+          return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
             <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}${p.post_type === 'reel' ? REEL_ICON : ''}
               <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
                 <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
-            <span class="dfy-card-d"><span>${esc(fmtDay(r.post_date))}</span><i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></button>`; }).join('')}</div>`
+            </button><span class="dfy-card-d">${dateField(r, p, m)}<i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></div>`; }).join('')}</div>`
         : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The ten for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose ten here, or pick them there first.`}</p>`}
       </section>
       ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download</button></div>' : ''}`;
     }
 
     const REEL_ICON = '<b class="dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>';
+    /* Their dates (Danielle, 30 Nov): a client may want the ten spread out
+       differently from the calendar, so each date can be changed within the
+       month. A post that belongs to its day (Christmas Eve) can't be moved. */
+    function dateField(r, p, m) {
+      if (p.date_tied) return `<span class="dfy-date-fixed" title="${esc(p.occasion ? 'Belongs to ' + p.occasion : 'Belongs to its day')}">${esc(fmtDay(r.post_date))}</span>`;
+      const first = String(m.month).slice(0, 10), y = +first.slice(0, 4), mo = +first.slice(5, 7);
+      const last = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
+      return `<label class="dfy-date" title="Change the day it goes out"><span>${esc(fmtDay(r.post_date))}</span><input type="date" data-redate="${r.id}" value="${esc(r.post_date || '')}" min="${first}" max="${last}" aria-label="Day this post goes out"></label>`;
+    }
+    async function redate(id, day) {
+      const r = ROWS.find((x) => x.id === id);
+      if (!r || !day || day === r.post_date) return;
+      const { data, error } = await supabase.from('dfy_client_posts').update({ post_date: day, updated_by: who }).eq('id', id).select().maybeSingle();
+      if (error || !data) { toast("Couldn't change the date: " + ((error && error.message) || 'nothing came back.'), 7000); render(); return; }
+      Object.assign(r, data);
+      ROWS.sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
+      render();
+      const same = ROWS.filter((x) => x.post_date === day).length;
+      toast(same > 1 ? `Moved to ${fmtDay(day)}. ${same} posts are on that day now.` : `Moved to ${fmtDay(day)}.`);
+    }
+
     let PICK = null;
     function changePop() {
       const c = client(), m = monthOf(OPEN_MONTH);
@@ -1064,6 +1090,7 @@ import "../../styles/money-os.css";
       const el = e.target;
       if (!(el instanceof HTMLElement)) return;
       if (el.id === 'dfy-file') { const files = [...el.files]; el.value = ''; return onFiles(files); }
+      if (el.dataset.redate) return redate(el.dataset.redate, el.value);
       if (el.dataset.amonth) { add.months = [...document.querySelectorAll('[data-amonth]')].filter((x) => x.checked).map((x) => x.dataset.amonth); return; }
       if (el.dataset.pictag !== undefined) {
         const c = client(), list = photos(c).map((p) => ({ ...p }));
@@ -1072,6 +1099,7 @@ import "../../styles/money-os.css";
       }
     });
     document.addEventListener('click', async (e) => {
+      if (e.target instanceof HTMLInputElement && e.target.dataset.redate) { try { e.target.showPicker(); } catch (_) {} return; }
       const t = e.target.closest('button, tr.click, a');
       if (!t) { if (e.target.id === 'dfy-scrim') closePop(); return; }
       const d = t.dataset || {};
