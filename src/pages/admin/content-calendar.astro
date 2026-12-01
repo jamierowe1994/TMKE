@@ -662,6 +662,21 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-d-tpl-acts .mbtn[data-act="pick"], .cc-d-tpl-acts .mbtn[data-act="copy"] { flex: 1; }
     /* Choose, Copy, Create (Danielle, 1 Dec): one under another, full width. */
     .cc-d-tpl-acts.cc-d-three { flex-direction: column; }
+    .cc-d-tpl-acts.cc-d-three .mbtn { flex: none; }
+    /* Creation step (Danielle, 1 Dec): the note runs down to the foot of the
+       design, "Pictures in the design" sits level with the design's name, and
+       its three choices level with the first design button. The two columns'
+       parts share one grid so their rows line up. */
+    .cc-drawer[data-stage="2"] .cc-drawer-body { grid-template-rows: auto auto auto auto; row-gap: 10px; }
+    .cc-drawer[data-stage="2"] :is(.cc-pop-l, .cc-pop-r, .cc-d-tpl, .cc-d-tpl-b, #cc-d-imgs-wrap) { display: contents; }
+    .cc-drawer[data-stage="2"] .cc-d-tpl .cc-thumb { grid-column: 1; grid-row: 1; }
+    .cc-drawer[data-stage="2"] .cc-d-tpl-b > span { grid-column: 1; grid-row: 2; }
+    .cc-drawer[data-stage="2"] .cc-d-tpl-acts { grid-column: 1; grid-row: 3; align-self: start; }
+    .cc-drawer[data-stage="2"] .cc-d-open { grid-column: 1; grid-row: 4; }
+    .cc-drawer[data-stage="2"] label:has(#cc-d-note) { grid-column: 2; grid-row: 1; grid-template-rows: auto minmax(0, 1fr); }
+    .cc-drawer[data-stage="2"] #cc-d-note { height: 100% !important; min-height: 0; resize: none; overflow-y: auto; }
+    .cc-drawer[data-stage="2"] #cc-d-imgs-wrap > span { grid-column: 2; grid-row: 2; color: var(--tx); }
+    .cc-drawer[data-stage="2"] #cc-d-imgs { grid-column: 2; grid-row: 3; align-self: start; }
     .cc-pick-sec { grid-column: 1 / -1; margin: 4px 0 -4px; color: var(--tx); }
     .cc-d-unlink { flex: 0 0 auto; width: 44px; padding-left: 0; padding-right: 0; font-size: 20px; line-height: 1; }
     .cc-d-open { width: 100%; }
@@ -1299,6 +1314,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     function syncStageFields() {
       const st = String(stageOf());
       document.querySelectorAll('#cc-drawer [data-in]').forEach((el) => { el.hidden = !el.dataset.in.includes(st); });
+      $('cc-drawer').dataset.stage = st;
       $('cc-d-film-wrap').hidden = !((st === '3' || st === '4') && $('cc-d-type').value === 'reel');
     }
     function openDrawer(p) {
@@ -1359,7 +1375,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
            <button type="button" class="mbtn cc-d-unlink" data-act="unlink" aria-label="Take this design off the post" title="Take this design off the post (the design stays in the Studio)">&times;</button></div>
            <button type="button" class="mbtn cc-d-open" data-act="open">Open in the Studio</button></div>`
         : `<div class="cc-thumb is-none">+</div>
-           <div class="cc-d-tpl-b">No design yet
+           <div class="cc-d-tpl-b"><span>No design yet</span>
            <div class="cc-d-tpl-acts cc-d-three"><button type="button" class="mbtn" data-act="pick">Choose a design</button>
            <button type="button" class="mbtn" data-act="copy">Copy a design</button>
            <button type="button" class="mbtn" data-act="new">Create a design</button></div></div>`;
