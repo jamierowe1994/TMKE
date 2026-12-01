@@ -60,17 +60,39 @@ export function monthStart(d) {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-// Every Monday to Friday in the month of `start` ("YYYY-MM-01").
-export function weekdaysOf(start) {
+// The days of the week a month's posts go out on (Danielle, 1 Dec 2026: some
+// calendars are three a week, Monday, Wednesday and Friday). Kept on the month
+// as content_months.post_days, 0 = Sunday to 6 = Saturday; a month without
+// it is Monday to Friday, as every month was before.
+export const WEEK = [
+  { n: 1, short: "Mon", long: "Monday" }, { n: 2, short: "Tue", long: "Tuesday" },
+  { n: 3, short: "Wed", long: "Wednesday" }, { n: 4, short: "Thu", long: "Thursday" },
+  { n: 5, short: "Fri", long: "Friday" }, { n: 6, short: "Sat", long: "Saturday" },
+  { n: 0, short: "Sun", long: "Sunday" },
+];
+export const WEEKDAYS = [1, 2, 3, 4, 5];
+export function postDaysOf(month) {
+  const d = month && Array.isArray(month.post_days) ? month.post_days.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [];
+  return d.length ? d : WEEKDAYS;
+}
+
+// Every date in the month of `start` ("YYYY-MM-01") that falls on one of
+// `days` (0 = Sunday to 6 = Saturday), Monday to Friday if none are given.
+export function postingDatesOf(start, days) {
+  const want = new Set(Array.isArray(days) && days.length ? days : WEEKDAYS);
   const [y, m] = start.split("-").map(Number);
   const out = [];
   for (let d = 1; d <= 31; d++) {
     const dt = new Date(Date.UTC(y, m - 1, d));
     if (dt.getUTCMonth() !== m - 1) break;
-    const wd = dt.getUTCDay();
-    if (wd >= 1 && wd <= 5) out.push(dt.toISOString().slice(0, 10));
+    if (want.has(dt.getUTCDay())) out.push(dt.toISOString().slice(0, 10));
   }
   return out;
+}
+
+// Every Monday to Friday in the month of `start` ("YYYY-MM-01").
+export function weekdaysOf(start) {
+  return postingDatesOf(start, WEEKDAYS);
 }
 
 export const MONTHS_MISSING = /content_months|content_month_posts|relation .* does not exist|schema cache/i;

@@ -302,25 +302,56 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       <div class="cc-modal-body">
         <label class="cc-f"><span>Month</span><input type="month" id="cc-new-m" /></label>
         <label class="cc-f"><span>Edition</span><select id="cc-new-e">{EDITIONS.map((e) => <option value={e.key}>{e.label}</option>)}</select></label>
-        <label class="cc-check"><input type="checkbox" id="cc-new-fill" checked /> Add a blank post for every weekday</label>
+        <label class="cc-check"><input type="checkbox" id="cc-new-fill" checked /> Add a blank post on these days</label>
+        <div class="cc-days" id="cc-new-days" role="group" aria-label="Days posts go out"></div>
+        <p class="cc-days-sum" id="cc-new-sum"></p>
         <div class="cc-modal-foot"><button type="button" class="mbtn primary" id="cc-new-go">Start month</button></div>
       </div>
     </div>
   </div>
 
-  <!-- Bring posts across from another month, to start from (Dani, 9 Nov). -->
+  <!-- Which days a month's posts go out on, and a blank post for each (Danielle, 1 Dec). -->
+  <div class="cc-modal" id="cc-daysbox" hidden>
+    <div class="cc-modal-box">
+      <div class="cc-drawer-bar"><strong>Create calendar template</strong><button type="button" class="cc-x" data-close aria-label="Close">&times;</button></div>
+      <div class="cc-modal-body">
+        <p class="cc-hint">Pick the days this month's posts go out. Each one gets a blank post, ready to fill with your ideas. Posts you've already started aren't touched.</p>
+        <div class="cc-days" id="cc-days-pick" role="group" aria-label="Days posts go out"></div>
+        <p class="cc-days-sum" id="cc-days-sum"></p>
+        <label class="cc-check" id="cc-days-rm-l" hidden><input type="checkbox" id="cc-days-rm" checked /> <span id="cc-days-rm-t"></span></label>
+        <p class="cc-hint" id="cc-days-kept" hidden></p>
+        <p class="cc-hint" id="cc-days-sql" hidden>Run content_calendar_post_days.sql (it's on the SQL to run list) so the month remembers these days. The posts are added either way.</p>
+        <div class="cc-modal-foot"><button type="button" class="mbtn primary" id="cc-days-go">Create calendar template</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bring posts across from another month or edition (Dani, 9 Nov; picked off
+       its calendar, then redated, from 1 Dec). -->
   <div class="cc-modal" id="cc-copybox" hidden>
-    <div class="cc-modal-box cc-modal-mid" data-lenis-prevent>
-      <div class="cc-drawer-bar"><strong>Copy posts from</strong><button type="button" class="cc-x" data-close aria-label="Close">&times;</button></div>
-      <div class="cc-modal-body cc-copy-body">
-        <label class="cc-f"><span>From</span><select id="cc-copy-from"></select></label>
+    <div class="cc-modal-box cc-modal-wide" data-lenis-prevent>
+      <div class="cc-drawer-bar"><strong id="cc-copy-title">Copy posts from</strong><button type="button" class="cc-x" data-close aria-label="Close">&times;</button></div>
+      <div class="cc-copy-body" id="cc-copy-s1">
+        <div class="cc-copy-top">
+          <label class="cc-f"><span>From</span><select id="cc-copy-from"></select></label>
+          <p class="cc-hint">Click the posts you want to bring across. You'll choose their days next.</p>
+        </div>
+        <div id="cc-copy-cal"></div>
+      </div>
+      <div class="cc-copy-body" id="cc-copy-s2" hidden>
         <p class="cc-hint" id="cc-copy-hint"></p>
-        <div class="cc-copy-list" id="cc-copy-list"></div>
-        <label class="cc-check"><input type="checkbox" id="cc-copy-words" /> Also bring across the captions and guidance</label>
+        <div class="cc-redate" id="cc-copy-list"></div>
+        <div class="cc-stack">
+          <label class="cc-check"><input type="checkbox" id="cc-copy-words" /> Also bring across the captions and guidance</label>
+          <label class="cc-check" id="cc-copy-tpl-l" hidden><input type="checkbox" id="cc-copy-tpl" checked /> <span id="cc-copy-tpl-t"></span></label>
+        </div>
       </div>
       <div class="cc-modal-foot cc-copy-foot">
+        <span class="cc-copy-n" id="cc-copy-n"></span>
         <button type="button" class="mbtn" id="cc-copy-all">Tick all</button>
-        <button type="button" class="mbtn primary" id="cc-copy-go">Copy posts</button>
+        <button type="button" class="mbtn" id="cc-copy-back" hidden>Back</button>
+        <button type="button" class="mbtn primary" id="cc-copy-next">Choose the days</button>
+        <button type="button" class="mbtn primary" id="cc-copy-go" hidden>Copy posts</button>
       </div>
     </div>
   </div>
@@ -637,12 +668,40 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-modal-mid { width: min(620px, 100%); }
     .cc-modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
     .cc-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
-    .cc-copy-body { flex: 1; min-height: 0; overflow-y: auto; height: 520px; }
-    .cc-copy-foot { padding: 12px 18px; border-top: 1px solid var(--linen); }
-    .cc-copy-list { display: grid; }
-    .cc-copy-list label { display: grid; grid-template-columns: 18px 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 40px; margin: 0; border-top: 1px solid var(--linen); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; cursor: pointer; }
-    .cc-copy-list span:nth-child(2), .cc-copy-list span:last-child { color: var(--tx); }
-    .cc-copy-list span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* Posting days: seven toggles, Monday first. */
+    .cc-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    #ccb .cc-days button { height: 36px; padding: 0; border: 1px solid var(--stone); border-radius: 4px; background: #fff; color: var(--ink); font-size: 14px; cursor: pointer; }
+    #ccb .cc-days button[aria-pressed="true"] { background: var(--wine); border-color: var(--wine); color: #fff; }
+    .cc-days-sum { margin: 0; color: var(--tx); }
+    /* Copy posts: step 1 is the other month's calendar, step 2 the new days. */
+    .cc-copy-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .cc-copy-top { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: end; }
+    .cc-copy-top .cc-hint { margin: 0 0 9px; }
+    .cc-copy-foot { padding: 12px 18px; border-top: 1px solid var(--linen); align-items: center; }
+    .cc-copy-n { margin-right: auto; color: var(--tx); }
+    .cc-pk-head, .cc-pk-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cc-pk-head { margin-bottom: 6px; color: var(--tx); text-align: center; }
+    .cc-pk-day { position: relative; min-height: 120px; border: 1px solid var(--linen); display: flex; flex-direction: column; gap: 4px; padding: 26px 4px 4px; }
+    .cc-pk-day.other { border-color: transparent; }
+    .cc-pk-num { position: absolute; top: 5px; left: 7px; color: var(--tx); }
+    #ccb .cc-pk-post { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; border: 1px solid var(--linen); border-radius: 2px; background: var(--linen) center / cover no-repeat; cursor: pointer; text-align: left; overflow: hidden; }
+    #ccb .cc-pk-post span { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 6px; background: rgba(255,255,255,.94); color: var(--ink); font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    #ccb .cc-pk-post:not([style]) span { top: 0; background: none; -webkit-line-clamp: 6; }
+    #ccb .cc-pk-post[aria-pressed="true"] { border: 2px solid var(--wine); }
+    #ccb .cc-pk-post[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--wine); color: #fff; font-size: 12px; }
+    .cc-pk-undated { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    #ccb .cc-pk-undated .cc-pk-post { width: 110px; }
+    .cc-redate { display: grid; }
+    .cc-redate-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 220px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linen); }
+    .cc-redate-row:last-child { border-bottom: 1px solid var(--linen); }
+    .cc-redate-pic { width: 44px; aspect-ratio: 4 / 5; background: var(--linen) center / cover no-repeat; border-radius: 2px; }
+    .cc-redate-t { min-width: 0; }
+    .cc-redate-t b { display: block; font-weight: 400; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cc-redate-t small { display: block; font-size: 14px; color: var(--tx); }
+    .cc-redate-t em { display: block; font-style: normal; font-size: 14px; color: var(--wine); }
+    .cc-redate select { width: 100%; height: 36px; padding: 0 8px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; }
+    .cc-redate select:focus { outline: 0; border-color: var(--wine); }
+    @media (max-width: 720px) { .cc-copy-top { grid-template-columns: 1fr; } .cc-redate-row { grid-template-columns: 44px minmax(0, 1fr); } .cc-redate select { grid-column: 1 / -1; } }
     .cc-pick-q { max-width: 240px; }
     #ccb .cc-pick-src { flex: none; }
     .cc-pick-note { padding: 12px 18px 0; }
@@ -703,7 +762,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     import { escapeHtml as esc } from '../../lib/design-preview.js';
     import { upcomingDays } from '../../data/content-calendar.js';
     import {
-      EDITIONS, editionLabel, EDITION_BRAND, POST_TYPES, PLATFORMS, MAX_CAPTIONS, PILLARS, weekdaysOf, MONTHS_MISSING,
+      EDITIONS, editionLabel, EDITION_BRAND, POST_TYPES, PLATFORMS, MAX_CAPTIONS, PILLARS, weekdaysOf, postDaysOf, postingDatesOf, WEEK, MONTHS_MISSING,
     } from '../../lib/content-months.js';
 
     const DEV = import.meta.env.DEV;
@@ -904,7 +963,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       let html;
       if (st === 1) html = box('Initial planning', [item(!!(CUR.intro && CUR.intro.trim()), 'What the month is about'), item(n > 0 && pl === n, `${pl} of ${n} posts planned`)],
         btn('fill', 'Create calendar template') + btn('copy', 'Copy posts from') + btn('add', 'Add a post'),
-        "Create calendar template gives you a blank post for every Monday to Friday, ready to fill with your ideas. Posts you've already started aren't touched.");
+        "Create calendar template asks which days the posts go out, such as Monday, Wednesday and Friday, and gives you a blank post for each, ready to fill with your ideas. Copy posts from brings posts across from another month or edition. Posts you've already started aren't touched.");
       else if (st === 2) html = box('Creation', [item(n > 0 && d === n, `${d} of ${n} designs linked`)], btn('design', 'Create a design') + boards);
       else if (st === 3) html = box('Captioning and guidance', [...(reels ? [item(film === reels, `${film} of ${reels} reels say what to film`)] : []), item(n > 0 && h === n, `${h} of ${n} how to edit written`), item(n > 0 && c === n, `${c} of ${n} captions written`), item(d > 0 && countOf(promptsOk) === d, `${countOf(promptsOk)} of ${d} designs with edit prompts set up`)],
         `<button type="button" class="mbtn primary" data-call="claude-all"${DRAFTING ? ' disabled' : ''}>${DRAFTING ? `Drafting ${DRAFTING.done} of ${DRAFTING.total}` : 'Draft the empty ones with Claude'}</button>` + excel + boards,
@@ -960,7 +1019,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       $('cc-head').innerHTML = LAYOUT[0].map((h, i) => i === 0 ? '<th aria-label="Move"></th>' : h === 'Images required' ? `<th class="cc-w-img" title="Images required" aria-label="Images required">${CAMERA}</th>`
         : `<th class="${st === 2 ? (EVEN.includes(h) ? 'cc-even' : h === 'Date' ? 'cc-w-date' : h === 'Design' ? 'cc-w-design' : '') : ''}">${h}</th>`).join('');
       $('cc-rows').innerHTML = POSTS.map((p) => `<tr data-id="${p.id}" class="${OPEN && OPEN.id === p.id ? 'is-open' : ''}">${LAYOUT[1](p)}</tr>`).join('')
-        || `<tr><td colspan="${LAYOUT[0].length}" class="cc-none">No posts yet. Click <strong style="font-weight:400">Create calendar template</strong> at Initial planning for a post on every Monday to Friday.</td></tr>`;
+        || `<tr><td colspan="${LAYOUT[0].length}" class="cc-none">No posts yet. Click <strong style="font-weight:400">Create calendar template</strong> at Initial planning and pick the days the posts go out.</td></tr>`;
     }
 
     async function setStage(n) {
@@ -1043,7 +1102,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         cells += `<div class="cc-cal-day${img ? ' has' : ''}"><span class="cc-cal-num">${n}</span>${img ? `<button type="button" class="cc-cal-post" data-view-post="${p.id}" aria-label="${esc(p.title || 'Post')}" style="background-image:url('${esc(img)}')"></button>` : ''}</div>`;
       }
       const name = new Date(CUR.month + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
-      b.innerHTML = `<div class="cc-cal-note"><p><strong>${esc(name)}'s posts.</strong> One for each weekday. Click a post to see it full size.</p><span class="chip plain">Preview: what members will see</span></div><div class="cc-cal-in"><div class="cc-cal-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="cc-cal-grid">${cells}</div></div>`;
+      b.innerHTML = `<div class="cc-cal-note"><p><strong>${esc(name)}'s posts.</strong> Click a post to see it full size.</p><span class="chip plain">Preview: what members will see</span></div><div class="cc-cal-in"><div class="cc-cal-head"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="cc-cal-grid">${cells}</div></div>`;
     }
     $('cc-board-b').addEventListener('click', (e) => {
       if (e.target.closest('[data-board-back]')) { BOARD_POST = null; renderBoard(); return; }
@@ -1588,7 +1647,17 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       for (let i = 0; i < 24 && have.has(iso); i++) { d.setMonth(d.getMonth() + 1); iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; }
       $('cc-new-m').value = iso.slice(0, 7);
       $('cc-new-e').value = ed;
+      NEW_DAYS = [...WEEKDAYS_DEFAULT];
+      drawDays('cc-new-days', NEW_DAYS);
+      sumNew();
       $('cc-new').hidden = false;
+    }
+    const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
+    let NEW_DAYS = [...WEEKDAYS_DEFAULT];
+    function sumNew() {
+      const mv = $('cc-new-m').value;
+      $('cc-new-sum').textContent = daysLine(NEW_DAYS, mv ? mv + '-01' : null);
+      $('cc-new-days').hidden = $('cc-new-sum').hidden = !$('cc-new-fill').checked;
     }
     const todayMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
     async function createMonth() {
@@ -1603,21 +1672,79 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (error) { alert(`Couldn't create the month: ${error.message}`); return; }
       MONTHS.push(data);
       await openMonth(data);
-      if ($('cc-new-fill').checked) await fillWeekdays(true);
+      if ($('cc-new-fill').checked && NEW_DAYS.length) await fillDays(NEW_DAYS, false);
     }
 
-    async function fillWeekdays(quiet) {
+    /* ---- Posting days (Danielle, 1 Dec) ----
+       A month's posts go out on the days picked here, Monday to Friday unless
+       it says otherwise (content_months.post_days). Create calendar template
+       adds a blank post on each of those dates; blank posts on other days can
+       go, and anything already started stays where it is. */
+    const isBlankPost = (p) => !p.title && !hasCap(p) && !p.template_id && !p.note && !p.how_to_edit;
+    const dowOf = (iso) => new Date(iso + 'T12:00:00').getDay();
+    function drawDays(id, on) {
+      $(id).innerHTML = WEEK.map((w) => `<button type="button" data-dow="${w.n}" aria-pressed="${on.includes(w.n)}" title="${w.long}">${w.short}</button>`).join('');
+    }
+    function readDays(id) { return [...$(id).querySelectorAll('[aria-pressed="true"]')].map((b) => Number(b.dataset.dow)); }
+    function daysLine(days, month) {
+      if (!days.length) return 'Pick at least one day.';
+      const names = WEEK.filter((w) => days.includes(w.n)).map((w) => w.long);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+      const n = month ? postingDatesOf(month, days).length : 0;
+      return `${days.length} ${days.length === 1 ? 'day' : 'days'} a week: ${list}.` + (month ? ` That's ${n} ${n === 1 ? 'post' : 'posts'} in ${new Date(month + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' })}.` : '');
+    }
+    let DAYS_PICK = [];
+    function openDays() {
       if (!CUR) return;
+      DAYS_PICK = [...postDaysOf(CUR)];
+      drawDays('cc-days-pick', DAYS_PICK);
+      sumDays();
+      $('cc-days-sql').hidden = 'post_days' in CUR;
+      $('cc-daysbox').hidden = false;
+    }
+    function sumDays() {
+      const on = new Set(DAYS_PICK), dates = new Set(postingDatesOf(CUR.month, DAYS_PICK));
+      const dated = POSTS.filter((p) => p.post_date);
+      const have = new Set(dated.map((p) => p.post_date));
+      const toAdd = [...dates].filter((d) => !have.has(d)).length;
+      const off = dated.filter((p) => !on.has(dowOf(p.post_date)));
+      const blankOff = off.filter(isBlankPost), keptOff = off.filter((p) => !isBlankPost(p));
+      $('cc-days-sum').textContent = daysLine(DAYS_PICK, CUR.month) + (DAYS_PICK.length && have.size ? ` ${toAdd ? `${toAdd} to add` : 'Every one already has a post'}.` : '');
+      $('cc-days-rm-l').hidden = !blankOff.length;
+      $('cc-days-rm-t').textContent = `Remove the ${blankOff.length} blank ${blankOff.length === 1 ? 'post' : 'posts'} on other days`;
+      $('cc-days-kept').hidden = !keptOff.length;
+      $('cc-days-kept').textContent = `${keptOff.length} started ${keptOff.length === 1 ? 'post is' : 'posts are'} on other days and will stay where ${keptOff.length === 1 ? 'it is' : 'they are'}. Move ${keptOff.length === 1 ? 'it' : 'them'} in the post if you need to.`;
+      $('cc-days-go').disabled = !DAYS_PICK.length;
+    }
+    async function fillDays(days, removeBlanks) {
+      if (!CUR || !days.length) return false;
+      const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+      // Remembered on the month once content_calendar_post_days.sql has run.
+      if ('post_days' in CUR && !same(postDaysOf(CUR), days)) {
+        const v = same(days, WEEKDAYS_DEFAULT) ? null : [...days].sort();
+        const { error } = await supabase.from('content_months').update({ post_days: v }).eq('id', CUR.id);
+        if (error) { alert(`Couldn't save the days: ${error.message}`); return false; }
+        CUR.post_days = v;
+        const m = MONTHS.find((x) => x.id === CUR.id); if (m) m.post_days = v;
+      }
+      if (removeBlanks) {
+        const gone = POSTS.filter((p) => p.post_date && !days.includes(dowOf(p.post_date)) && isBlankPost(p)).map((p) => p.id);
+        if (gone.length) {
+          const { error } = await supabase.from('content_month_posts').delete().in('id', gone);
+          if (error) { alert(`Couldn't remove the blank posts: ${error.message}`); await loadPosts(); renderMonth(); renderTemplates(); return false; }
+        }
+      }
       const have = new Set(POSTS.map((p) => p.post_date));
-      const days = weekdaysOf(CUR.month).filter((d) => !have.has(d));
-      if (!days.length) { if (!quiet) alert('Every weekday this month already has a post.'); return; }
-      if (!quiet && !confirm(`Add a blank post to ${days.length} weekday${days.length === 1 ? '' : 's'} with nothing on yet? Posts you've already started aren't touched.`)) return;
-      const tied = new Map(occasionsFor(CUR.month).map((o) => [isoOf(o.when), o.name]));
-      const rows = days.map((d, i) => ({ month_id: CUR.id, post_date: d, sort_order: i, occasion: tied.get(d) || null }));
-      const { error } = await supabase.from('content_month_posts').insert(rows);
-      if (error) { alert(`Couldn't add the posts: ${error.message}`); return; }
+      const add = postingDatesOf(CUR.month, days).filter((d) => !have.has(d));
+      if (add.length) {
+        const tied = new Map(occasionsFor(CUR.month).map((o) => [isoOf(o.when), o.name]));
+        const rows = add.map((d, i) => ({ month_id: CUR.id, post_date: d, sort_order: i, occasion: tied.get(d) || null }));
+        const { error } = await supabase.from('content_month_posts').insert(rows);
+        if (error) { alert(`Couldn't add the posts: ${error.message}`); await loadPosts(); renderMonth(); renderTemplates(); return false; }
+      }
       await loadPosts();
       renderMonth(); renderTemplates();
+      return true;
     }
     const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -1686,72 +1813,172 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       await openMonth(null);
     }
 
-    // ---- Copy posts from another month, to start from (Dani, 9 Nov) ----
-    let COPY_SRC = [], COPY_FROM = null;
+    // ---- Copy posts from another month or edition (Dani, 9 Nov; 1 Dec: picked
+    // off that month's calendar, then each given a day in this one) ----
+    let COPY_SRC = [], COPY_FROM = null, COPY_PICK = new Set(), COPY_ROWS = [];
     function openCopy() {
       if (!CUR) return;
-      const others = MONTHS.filter((m) => m.id !== CUR.id && (m.edition === CUR.edition || m.month === CUR.month))
-        .sort((a, b) => (b.edition === CUR.edition) - (a.edition === CUR.edition) || b.month.localeCompare(a.month));
+      // Any month of any edition. The same month in another edition first (the
+      // usual: The Property Experts' January into The Lettings Experts'), then
+      // this edition's own months, newest first.
+      const rank = (m) => (m.month === CUR.month ? 0 : m.edition === CUR.edition ? 1 : 2);
+      const others = MONTHS.filter((m) => m.id !== CUR.id)
+        .sort((a, b) => rank(a) - rank(b) || b.month.localeCompare(a.month) || editionLabel(a.edition).localeCompare(editionLabel(b.edition)));
       if (!others.length) { alert('There are no other months to copy from yet.'); return; }
       $('cc-copy-from').innerHTML = others.map((m) => `<option value="${m.id}">${esc(monthName(m.month))} · ${esc(editionLabel(m.edition))}</option>`).join('');
+      $('cc-copy-words').checked = false;
       $('cc-copybox').hidden = false;
+      copyStep(1);
       loadCopyList();
+    }
+    function copyStep(n) {
+      $('cc-copy-s1').hidden = n !== 1; $('cc-copy-s2').hidden = n !== 2;
+      $('cc-copy-all').hidden = $('cc-copy-next').hidden = n !== 1;
+      $('cc-copy-back').hidden = $('cc-copy-go').hidden = n !== 2;
+      $('cc-copy-title').textContent = n === 1 ? 'Copy posts from' : `Choose their days in ${new Date(CUR.month + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' })}`;
+      countCopy();
+    }
+    function countCopy() {
+      const n = COPY_PICK.size;
+      $('cc-copy-n').textContent = n ? `${n} ${n === 1 ? 'post' : 'posts'} picked` : 'Nothing picked yet';
+      $('cc-copy-next').disabled = !n;
+      $('cc-copy-go').textContent = `Copy ${n} ${n === 1 ? 'post' : 'posts'}`;
     }
     async function loadCopyList() {
       COPY_FROM = MONTHS.find((m) => m.id === $('cc-copy-from').value) || null;
+      COPY_PICK = new Set();
+      countCopy();
       if (!COPY_FROM) return;
-      const sameEd = COPY_FROM.edition === CUR.edition;
-      $('cc-copy-hint').textContent = sameEd
-        ? "Tick the posts to bring across. They land on the same weekday where there's room, and their designs come with them. Opening one in the Studio makes a copy for this month, so the original stays as it was."
-        : "Tick the posts to bring across. Designs don't come across, because each edition has its own.";
-      $('cc-copy-words').checked = COPY_FROM.month === CUR.month;
-      $('cc-copy-list').innerHTML = '<p class="cc-note">Reading the posts.</p>';
+      $('cc-copy-cal').innerHTML = '<p class="cc-note">Reading the posts.</p>';
       const { data, error } = await supabase.from('content_month_posts').select('*').eq('month_id', COPY_FROM.id)
         .order('post_date', { ascending: true }).order('sort_order', { ascending: true });
-      if (error) { $('cc-copy-list').innerHTML = `<p class="cc-note">Couldn't read those posts: ${esc(error.message)}</p>`; return; }
+      if (error) { $('cc-copy-cal').innerHTML = `<p class="cc-note">Couldn't read those posts: ${esc(error.message)}</p>`; return; }
       COPY_SRC = data || [];
-      $('cc-copy-list').innerHTML = COPY_SRC.map((p, i) => { const d = p.post_date ? dayLabel(p.post_date) : null;
-        return `<label><input type="checkbox" data-copy-i="${i}"><span>${d ? esc(d.wd + ' ' + d.day) : 'No date'}</span><span>${esc(p.title || 'Untitled')}</span><span>${esc(typeLabel(p.post_type))}</span></label>`; }).join('') || '<p class="cc-note">That month has no posts.</p>';
-    }
-    async function copyPosts() {
-      const chosen = [...document.querySelectorAll('#cc-copy-list input:checked')].map((c) => COPY_SRC[Number(c.dataset.copyI)]);
-      if (!COPY_FROM || !chosen.length) { alert('Tick at least one post to copy.'); return; }
-      const sameMonth = COPY_FROM.month === CUR.month, sameEd = COPY_FROM.edition === CUR.edition, words = $('cc-copy-words').checked;
-      // Only an empty post can be filled. Anything already started is never touched.
-      const isBlank = (p) => !p.title && !hasCap(p) && !p.template_id && !p.note && !p.how_to_edit;
-      const blanks = new Map(POSTS.filter((p) => p.post_date && isBlank(p)).map((p) => [p.post_date, p]));
-      const taken = new Set(POSTS.filter((p) => p.post_date && !isBlank(p)).map((p) => p.post_date));
-      const srcDays = weekdaysOf(COPY_FROM.month), days = weekdaysOf(CUR.month);
-      const dayFor = (p) => {
-        if (sameMonth && p.post_date && !taken.has(p.post_date)) return p.post_date;
-        const at = Math.max(srcDays.indexOf(p.post_date), 0);
-        return [...days.slice(at), ...days.slice(0, at)].find((d) => !taken.has(d)) || null;
-      };
-      const fields = (p) => ({
-        post_type: p.post_type, title: p.title, pillar: p.pillar, note: p.note, platforms: p.platforms,
-        date_tied: sameMonth ? p.date_tied : false, occasion: sameMonth ? p.occasion : null,
-        ...(sameEd ? { template_id: p.template_id } : {}),
-        ...('image_rule' in p ? { image_rule: p.image_rule } : {}),
-        ...(words ? { captions: p.captions, how_to_edit: p.how_to_edit, reel_prompt: p.reel_prompt } : {}),
-      });
-      const inserts = [];
-      for (const p of chosen) {
-        const d = dayFor(p);
-        if (d) taken.add(d);
-        const blank = d && blanks.get(d);
-        if (blank) {
-          const { error: e } = await supabase.from('content_month_posts').update(fields(p)).eq('id', blank.id);
-          if (e) { alert(`Couldn't copy a post: ${e.message}`); await loadPosts(); renderMonth(); renderTemplates(); return; }
-        } else inserts.push({ ...fields(p), post_date: d, month_id: CUR.id, sort_order: p.sort_order });
+      // Designs from another edition aren't in this page's list yet: fetch their pictures.
+      const need = [...new Set(COPY_SRC.map((p) => p.template_id).filter((id) => id && !TPLS.has(id)))];
+      if (need.length) {
+        const { data: more } = await supabase.from('templates').select('id, name, thumb_url, status, updated_at').in('id', need);
+        (more || []).forEach((t) => TPLS.set(t.id, t));
       }
-      if (inserts.length) {
-        const { error: e } = await supabase.from('content_month_posts').insert(inserts);
-        if (e) { alert(`Couldn't copy the posts: ${e.message}`); await loadPosts(); renderMonth(); renderTemplates(); return; }
+      drawCopyCal();
+    }
+    function drawCopyCal() {
+      if (!COPY_SRC.length) { $('cc-copy-cal').innerHTML = '<p class="cc-note">That month has no posts.</p>'; return; }
+      const tile = (p) => { const img = thumbOf(p);
+        return `<button type="button" class="cc-pk-post" data-pk="${p.id}" aria-pressed="${COPY_PICK.has(p.id)}" title="${esc((p.title || 'Untitled') + ' · ' + typeLabel(p.post_type))}"${img ? ` style="background-image:url('${esc(img)}')"` : ''}><span>${esc(p.title || 'Untitled')}</span></button>`; };
+      const [y, m] = COPY_FROM.month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, last = new Date(y, m, 0).getDate();
+      const byDate = new Map();
+      COPY_SRC.forEach((p) => { if (!p.post_date) return; if (!byDate.has(p.post_date)) byDate.set(p.post_date, []); byDate.get(p.post_date).push(p); });
+      let cells = '<div class="cc-pk-day other"></div>'.repeat(lead);
+      for (let n = 1; n <= last; n++) {
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+        cells += `<div class="cc-pk-day"><span class="cc-pk-num">${n}</span>${(byDate.get(iso) || []).map(tile).join('')}</div>`;
+      }
+      const undated = COPY_SRC.filter((p) => !p.post_date);
+      $('cc-copy-cal').innerHTML = `<div class="cc-pk-head">${WEEK.map((w) => `<span>${w.short}</span>`).join('')}</div><div class="cc-pk-grid">${cells}</div>`
+        + (undated.length ? `<p class="cc-hint" style="margin:14px 0 0">Not on a day yet</p><div class="cc-pk-undated">${undated.map(tile).join('')}</div>` : '');
+    }
+    $('cc-copy-cal').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pk]'); if (!b) return;
+      const id = b.dataset.pk;
+      if (COPY_PICK.has(id)) COPY_PICK.delete(id); else COPY_PICK.add(id);
+      b.setAttribute('aria-pressed', String(COPY_PICK.has(id)));
+      countCopy();
+    });
+
+    // Step 2: each picked post gets a day in this month. Offered: this month's
+    // posting days, plus any other day that already has a post.
+    function copyDays() {
+      const dated = POSTS.filter((p) => p.post_date);
+      return [...new Set([...postingDatesOf(CUR.month, postDaysOf(CUR)), ...dated.map((p) => p.post_date)])].sort();
+    }
+    function startedOn(d) { return POSTS.filter((p) => p.post_date === d && !isBlankPost(p)); }
+    function toRedate() {
+      COPY_ROWS = COPY_SRC.filter((p) => COPY_PICK.has(p.id));
+      const days = copyDays(), used = new Set(), sameMonth = COPY_FROM.month === CUR.month;
+      const free = (d) => !used.has(d) && !startedOn(d).length;
+      // Where each one goes to start with: its own date if it's free (same month),
+      // else the first free posting day on or after the same day of the month,
+      // else the first free one before it. Changeable in the list.
+      const [y, m] = CUR.month.split('-').map(Number), last = new Date(y, m, 0).getDate();
+      COPY_ROWS.forEach((p) => {
+        let d = null;
+        if (p.post_date) {
+          const same = `${CUR.month.slice(0, 8)}${String(Math.min(Number(p.post_date.slice(8, 10)), last)).padStart(2, '0')}`;
+          if (sameMonth && days.includes(p.post_date) && free(p.post_date)) d = p.post_date;
+          else d = days.find((x) => x >= same && free(x)) || [...days].reverse().find((x) => x < same && free(x)) || null;
+        }
+        p._to = d || '';
+        if (d) used.add(d);
+      });
+      const other = COPY_FROM.edition !== CUR.edition;
+      $('cc-copy-hint').textContent = `${COPY_ROWS.length === 1 ? 'It goes' : 'Each goes'} on the day shown. Change any of them here. Only your posting days are offered, ${WEEK.filter((w) => postDaysOf(CUR).includes(w.n)).map((w) => w.short).join(', ')}, plus any day that already has a post.`;
+      $('cc-copy-tpl-l').hidden = !other || !COPY_ROWS.some((p) => p.template_id);
+      $('cc-copy-tpl-t').textContent = `Bring a copy of each design to change for ${editionLabel(CUR.edition)}. The original stays as it is.`;
+      drawRedate();
+      copyStep(2);
+    }
+    function drawRedate() {
+      const days = copyDays();
+      const opt = (d, cur) => { const l = dayLabel(d), st = startedOn(d); return `<option value="${d}"${d === cur ? ' selected' : ''}>${esc(l.wd + ' ' + l.day)}${st.length ? ` · has “${esc((st[0].title || 'a post').slice(0, 28))}”` : ''}</option>`; };
+      $('cc-copy-list').innerHTML = COPY_ROWS.map((p, i) => {
+        const was = p.post_date ? dayLabel(p.post_date) : null, img = thumbOf(p);
+        const twice = p._to && COPY_ROWS.some((q, j) => j !== i && q._to === p._to);
+        const clash = p._to && startedOn(p._to).length;
+        const warn = twice ? 'Two copied posts are on this day.' : clash ? 'This day already has a post, so it would have two.' : '';
+        return `<div class="cc-redate-row"><span class="cc-redate-pic"${img ? ` style="background-image:url('${esc(img)}')"` : ''}></span>
+          <span class="cc-redate-t"><b>${esc(p.title || 'Untitled')}</b><small>${esc(typeLabel(p.post_type))} · was ${was ? esc(was.wd + ' ' + was.day) : 'not on a day'}</small>${warn ? `<em>${warn}</em>` : ''}</span>
+          <select data-to="${i}" aria-label="Day for ${esc(p.title || 'this post')}"><option value=""${p._to ? '' : ' selected'}>Not on a day</option>${days.map((d) => opt(d, p._to)).join('')}</select></div>`;
+      }).join('');
+    }
+    $('cc-copy-list').addEventListener('change', (e) => {
+      const s = e.target.closest('[data-to]'); if (!s) return;
+      COPY_ROWS[Number(s.dataset.to)]._to = s.value;
+      drawRedate();
+    });
+
+    async function copyPosts() {
+      if (!COPY_FROM || !COPY_ROWS.length) return;
+      const sameEd = COPY_FROM.edition === CUR.edition, words = $('cc-copy-words').checked;
+      const copyTpl = !sameEd && !$('cc-copy-tpl-l').hidden && $('cc-copy-tpl').checked;
+      const go = $('cc-copy-go'); go.disabled = true; go.textContent = 'Copying…';
+      // An empty post on the chosen day is filled; otherwise the copy is added.
+      const blanks = new Map(); POSTS.filter((p) => p.post_date && isBlankPost(p)).forEach((p) => { if (!blanks.has(p.post_date)) blanks.set(p.post_date, p); });
+      const fields = (p, to, tpl) => {
+        const stays = !!to && to === p.post_date;   // a day-tied post keeps its day only on the same date
+        return {
+          post_type: p.post_type, title: p.title, pillar: p.pillar, note: p.note, platforms: p.platforms,
+          date_tied: stays ? p.date_tied : false, occasion: p.date_tied && !stays ? null : p.occasion,
+          template_id: tpl,
+          ...('image_rule' in p ? { image_rule: p.image_rule } : {}),
+          ...(words ? { captions: p.captions, how_to_edit: p.how_to_edit, reel_prompt: p.reel_prompt } : {}),
+        };
+      };
+      let done = 0;
+      const fail = async (msg) => { alert(`${done ? `${done} copied, then this went wrong: ` : ''}${msg}`); go.disabled = false; countCopy(); await loadPosts(); renderMonth(); renderTemplates(); };
+      for (const p of COPY_ROWS) {
+        let tpl = null;
+        if (p.template_id && sameEd) tpl = p.template_id;
+        if (p.template_id && copyTpl) {
+          tpl = await copyIntoCalendar(p.template_id, null, [monthName(CUR.month), editionLabel(CUR.edition), p.title || ''].filter(Boolean).join(' – '));
+          if (!tpl) { await fail(`Couldn't copy the design for “${p.title || 'a post'}”.`); return; }
+        }
+        const blank = p._to && blanks.get(p._to);
+        if (blank) {
+          blanks.delete(p._to);
+          const { error: e } = await supabase.from('content_month_posts').update(fields(p, p._to, tpl)).eq('id', blank.id);
+          if (e) { await fail(e.message); return; }
+        } else {
+          const { error: e } = await supabase.from('content_month_posts').insert({ ...fields(p, p._to, tpl), post_date: p._to || null, month_id: CUR.id, sort_order: p.sort_order });
+          if (e) { await fail(e.message); return; }
+        }
+        done++;
       }
       $('cc-copybox').hidden = true;
+      go.disabled = false;
       await loadPosts();
       renderMonth(); renderTemplates();
-      saved($('cc-saved'), `${chosen.length} copied`);
+      saved($('cc-saved'), `${done} copied`);
     }
 
     // ---- Wiring ----
@@ -1903,7 +2130,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const b = e.target.closest('[data-call]');
       if (!b) return;
       const k = b.dataset.call;
-      if (k === 'fill') fillWeekdays(false);
+      if (k === 'fill') openDays();
       if (k === 'copy') openCopy();
       if (k === 'add') addPost();
       if (k === 'design') openNewTemplate(null);
@@ -1982,9 +2209,32 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     $('cc-short').addEventListener('click', (e) => { const b = e.target.closest('[data-short-rm]'); if (b) saveShortlist((CUR.shortlist || []).filter((x) => x !== b.dataset.shortRm)); });
     $('cc-copy-from').addEventListener('change', loadCopyList);
     $('cc-copy-all').addEventListener('click', () => {
-      const boxes = [...document.querySelectorAll('#cc-copy-list input')], on = boxes.some((c) => !c.checked);
-      boxes.forEach((c) => { c.checked = on; });
+      const all = COPY_SRC.every((p) => COPY_PICK.has(p.id));
+      COPY_PICK = all ? new Set() : new Set(COPY_SRC.map((p) => p.id));
+      drawCopyCal(); countCopy();
     });
+    $('cc-copy-next').addEventListener('click', () => { if (COPY_PICK.size) toRedate(); });
+    $('cc-copy-back').addEventListener('click', () => copyStep(1));
+    // Posting days: the toggles in Create calendar template and Start new month.
+    $('cc-days-pick').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-dow]'); if (!b) return;
+      b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+      DAYS_PICK = readDays('cc-days-pick'); sumDays();
+    });
+    $('cc-days-go').addEventListener('click', async () => {
+      if (!DAYS_PICK.length) return;
+      const b = $('cc-days-go'); b.disabled = true;
+      const ok = await fillDays(DAYS_PICK, !$('cc-days-rm-l').hidden && $('cc-days-rm').checked);
+      b.disabled = false;
+      if (ok) { $('cc-daysbox').hidden = true; saved($('cc-saved'), 'Days set'); }
+    });
+    $('cc-new-days').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-dow]'); if (!b) return;
+      b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+      NEW_DAYS = readDays('cc-new-days'); sumNew();
+    });
+    $('cc-new-m').addEventListener('input', sumNew);
+    $('cc-new-fill').addEventListener('change', sumNew);
     $('cc-back').addEventListener('click', async () => { await flushSave(); await saveNotes(); CUR = null; history.replaceState(null, '', location.pathname); await loadMonthsTab(); showTab('months'); });
     $('cc-copy-go').addEventListener('click', copyPosts);
     $('cc-delete-month').addEventListener('click', deleteMonth);
