@@ -109,7 +109,12 @@ export function initMonthInsights({ host, supabase, WORKER }) {
     });
 
     const never = access.filter((p) => !p.opened.size);
+    // The people behind each figure (Danielle, 1 Dec), for the pop-outs.
+    const lastOpened = (p) => [...p.days.entries()].filter(([, d]) => d.opened.size).map(([k]) => k).sort().pop() || "";
+    const person = (p) => ({ name: p.name || "Unnamed member", email: p.email || "", contact_id: p.contact_id || null, brand: p.brand || "", plus: !!p.plus, opened: p.opened.size, copies: p.copies.size, finished: finished(p).size, last: lastOpened(p), visited: p.visited });
+    const lists = { access: access.map(person), used: users.map(person), copies: on.filter((p) => p.copies.size).map(person), never: never.map(person) };
     return {
+      lists,
       access: access.length, accessPlus: access.filter((p) => p.plus).length,
       used: users.length, copies: on.reduce((n, p) => n + p.copies.size, 0), changed: on.reduce((n, p) => n + p.changed.size, 0),
       never: never.length, neverVisited: never.filter((p) => p.visited).length,
@@ -151,7 +156,10 @@ export function initMonthInsights({ host, supabase, WORKER }) {
     svg.addEventListener("mouseleave", () => tip.classList.remove("on"));
   }
   const bars = (rows, max) => rows.map(([label, v]) => `<div class="ci-frow"><span>${esc(label)}</span><div class="ci-tr"><div style="width:${max ? Math.min(100, (v / max) * 100) : 0}%"></div></div><b>${v}<small>${pct(v, max)}%</small></b></div>`).join("");
-  const fig = (cls, v, label, small) => `<div class="ci-fig ${cls}"><b>${v}</b><span>${esc(label)}</span>${small ? `<small>${esc(small)}</small>` : ""}</div>`;
+  // A figure opens the list of the people behind it when it has a list.
+  const fig = (cls, v, label, small, list) => list
+    ? `<button type="button" class="ci-fig ci-fig-btn ${cls}" data-ci-people="${list}" title="See who"><b>${v}</b><span>${esc(label)}</span>${small ? `<small>${esc(small)}</small>` : ""}</button>`
+    : `<div class="ci-fig ${cls}"><b>${v}</b><span>${esc(label)}</span>${small ? `<small>${esc(small)}</small>` : ""}</div>`;
   const thumb = (p) => p.thumb ? `<span class="ci-th" style="background-image:url('${esc(p.thumb)}')"></span>` : `<span class="ci-th is-none"></span>`;
 
   function draw() {
@@ -177,10 +185,10 @@ export function initMonthInsights({ host, supabase, WORKER }) {
       </div>
       <p class="ci-hint"><b>What counts.</b> Opened a post: clicked a day in the calendar and the post popped up. Made a copy: pressed Use This Template. Finished: downloaded it, added it to the planner, or scheduled it. Signing in on its own never counts.</p>
       <div class="ci-figs">
-        ${fig("lin", X.access, `Had access to ${mName}`, S.who === "all" ? `${X.access - X.accessPlus} Content Calendar · ${X.accessPlus} Plus` : "")}
-        ${fig("lin", X.used, "Used it", `Opened at least one post · ${pct(X.used, X.access)}% of those with access`)}
-        ${fig("lin", X.copies, "Copies made", `${X.changed} changed and saved`)}
-        ${fig("dark", X.never, `Never opened a ${mName} post`, `${X.neverVisited} signed in and didn't · ${X.never - X.neverVisited} didn't sign in`)}
+        ${fig("lin", X.access, `Had access to ${mName}`, S.who === "all" ? `${X.access - X.accessPlus} Content Calendar · ${X.accessPlus} Plus` : "", "access")}
+        ${fig("lin", X.used, "Used it", `Opened at least one post · ${pct(X.used, X.access)}% of those with access`, "used")}
+        ${fig("lin", X.copies, "Copies made", `${X.changed} changed and saved`, "copies")}
+        ${fig("dark", X.never, `Never opened a ${mName} post`, `${X.neverVisited} signed in and didn't · ${X.never - X.neverVisited} didn't sign in`, "never")}
       </div>
       <div class="ci-card ci-wide">
         <div class="ci-bar" style="margin:0"><div class="ci-h">Members using it, day by day</div><div class="ci-legend"><span><i></i>Members who opened a post</span></div></div>
@@ -208,6 +216,47 @@ export function initMonthInsights({ host, supabase, WORKER }) {
     const why = ["looked but finished none", "finished one design", "finished 2 to 4", "finished 5 to 9", "finished 10 or more"];
     columns(host.querySelector("#ci-depth"), ["None", "1", "2 to 4", "5 to 9", "10 or more"], X.depth, { w: 470, h: 210, gap: 22, aria: "How many designs each member finished", tip: (i, v) => `${v} member${v === 1 ? "" : "s"} · ${why[i]}` });
     if (S.pop) drawPop(X, mName);
+    else if (S.people) drawPeople(X, mName);
+  }
+
+  /* Who's behind a figure (Danielle, 1 Dec): one row a member, for the
+     people chosen above (Everyone, Content Calendar or Plus). */
+  const PEOPLE_HEAD = { access: (m) => `Had access to ${m}`, used: () => "Used it", copies: () => "Made a copy", never: (m) => `Never opened a ${m} post` };
+  function drawPeople(X, mName) {
+    const key = S.people, list = (X.lists[key] || []).slice();
+    const by = S.psort || (key === "never" || key === "access" ? "name" : "opened");
+    list.sort((a, b) => by === "name" ? a.name.localeCompare(b.name) : by === "brand" ? a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name) : by === "last" ? String(b.last).localeCompare(String(a.last)) : (b[by] - a[by]) || a.name.localeCompare(b.name));
+    const who = { all: "Everyone with access", cc: "Content Calendar", plus: "Content Calendar Plus" }[S.who];
+    const day = (k) => k ? new Date(k + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+    const never = key === "never";
+    const cols = never
+      ? [["name", "Member"], ["brand", "Brand"], ["plan", "Plan"], ["visited", `Signed in during ${mName}`]]
+      : [["name", "Member"], ["brand", "Brand"], ["plan", "Plan"], ["opened", "Posts opened"], ["copies", "Copies"], ["finished", "Finished"], ["last", "Last opened"]];
+    const cell = (p, k) => k === "name" ? `<td class="ci-name">${p.contact_id ? `<a href="/admin/contacts?contact=${esc(p.contact_id)}" target="_blank" rel="noopener">${esc(p.name)}</a>` : esc(p.name)}${p.email ? `<small>${esc(p.email)}</small>` : ""}</td>`
+      : k === "brand" ? `<td class="tx">${esc(p.brand)}</td>`
+      : k === "plan" ? `<td class="tx">${p.plus ? "Plus" : "Content Calendar"}</td>`
+      : k === "visited" ? `<td class="tx">${p.visited ? "Yes" : "No"}</td>`
+      : k === "last" ? `<td class="tx">${esc(day(p.last))}</td>`
+      : `<td class="n">${p[k]}</td>`;
+    host.querySelector("#ci-pop").innerHTML = `<div class="cc-modal" data-ci-scrim><div class="cc-modal-box ci-pop" role="dialog" aria-modal="true" aria-label="${esc(PEOPLE_HEAD[key](mName))}" data-lenis-prevent>
+      <div class="cc-drawer-bar"><strong>${esc(PEOPLE_HEAD[key](mName))} · ${list.length} · ${esc(who)}</strong><button type="button" class="cc-x" data-ci-close aria-label="Close">&times;</button></div>
+      <div class="ci-pop-b"><p class="cc-hint">Click a name to open their contact card in a new tab. Click a heading to sort.</p>
+        ${list.length ? `<div class="tablewrap"><table class="ci-sort"><thead><tr>${cols.map(([k, l]) => `<th data-ci-psort="${k === "plan" || k === "visited" ? "name" : k}" class="${["opened", "copies", "finished"].includes(k) ? "n" : ""}${by === k ? " on" : ""}">${esc(l)}</th>`).join("")}</tr></thead>
+        <tbody>${list.map((p) => `<tr>${cols.map(([k]) => cell(p, k)).join("")}</tr>`).join("")}</tbody></table></div>` : '<p class="cc-note">Nobody here yet.</p>'}
+      </div>
+      <div class="cc-modal-foot ci-pop-f"><button type="button" class="mbtn" data-ci-pcsv>Export</button><button type="button" class="mbtn primary" data-ci-close>Done</button></div>
+    </div></div>`;
+  }
+  function peopleCsv() {
+    const X = work(), D = S.data, key = S.people, list = X.lists[key] || [];
+    const lines = [["Member", "Email", "Brand", "Plan", "Posts opened", "Copies", "Finished", "Last opened", "Signed in during the month"],
+      ...list.map((p) => [p.name, p.email, p.brand, p.plus ? "Plus" : "Content Calendar", p.opened, p.copies, p.finished, p.last, p.visited ? "Yes" : "No"])]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = `Content Calendar ${D.month.month.slice(0, 7)} ${D.month.edition} ${key}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
   const COLS = [["title", "Design"], ["opened", "Opened"], ["copies", "Copies made"], ["changed", "Changed"], ["downloaded", "Downloaded"], ["planned", "Added to planner"], ["scheduled", "Scheduled"], ["posted", "Posted"]];
@@ -243,12 +292,15 @@ export function initMonthInsights({ host, supabase, WORKER }) {
     if (c("[data-ci-retry]")) { load(S.monthId); return; }
     if ((b = c("[data-ci-sort]"))) { S.sort = b.dataset.ciSort; draw(); return; }
     if (c("[data-ci-csv]")) { csv(); return; }
-    if (c("[data-ci-close]") || e.target.matches("[data-ci-scrim]")) { S.pop = false; host.querySelector("#ci-pop").innerHTML = ""; return; }
-    if (c("[data-ci-all]")) { S.pop = true; draw(); }
+    if ((b = c("[data-ci-psort]"))) { S.psort = b.dataset.ciPsort; draw(); return; }
+    if (c("[data-ci-pcsv]")) { peopleCsv(); return; }
+    if (c("[data-ci-close]") || e.target.matches("[data-ci-scrim]")) { S.pop = false; S.people = null; host.querySelector("#ci-pop").innerHTML = ""; return; }
+    if ((b = c("[data-ci-people]"))) { S.pop = false; S.people = b.dataset.ciPeople; S.psort = null; draw(); return; }
+    if (c("[data-ci-all]")) { S.people = null; S.pop = true; draw(); }
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && S.pop) { S.pop = false; const p = host.querySelector("#ci-pop"); if (p) p.innerHTML = ""; } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (S.pop || S.people)) { S.pop = false; S.people = null; const p = host.querySelector("#ci-pop"); if (p) p.innerHTML = ""; } });
 
   return {
-    show(monthId) { if (monthId !== S.monthId || !S.data) { S.data = null; S.pop = false; load(monthId); } else draw(); },
+    show(monthId) { if (monthId !== S.monthId || !S.data) { S.data = null; S.pop = false; S.people = null; load(monthId); } else draw(); },
   };
 }

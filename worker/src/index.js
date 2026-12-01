@@ -10039,13 +10039,31 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           its.push([u, r.details.cc_post_id, r.created_at, !!z && zs !== "failed" && zs !== "cancelled", zs === "posted" || zs === "partial" || r.status === "done"]);
         }
 
+        /* Who each person is (Danielle, 1 Dec): the figures open into lists of
+           names, so each gets their name, email, contact and brand at this
+           edition. Admins only, like the rest of this route. */
+        const uids = [...idx.keys()];
+        for (let i = 0; i < uids.length; i += 100) {
+          const rows = (await sbGet(env, "contacts", `user_id=in.(${uids.slice(i, i + 100).join(",")})&select=id,user_id,first_name,last_name,email`)) || [];
+          const byCid = new Map(rows.map((c) => [c.id, c]));
+          const aps = rows.length && brands.length ? ((await sbGet(env, "agent_profiles", `contact_id=in.(${rows.map((c) => c.id).join(",")})&brand=in.(${encodeURIComponent(quoted(brands))})&left_at=is.null&select=contact_id,brand`)) || []) : [];
+          const brandOf = new Map(aps.map((a) => [a.contact_id, a.brand]));
+          byCid.forEach((c) => {
+            const p = people[idx.get(c.user_id)]; if (!p) return;
+            p.name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || c.email || "";
+            p.email = c.email || "";
+            p.contact_id = c.id;
+            p.brand = brandOf.get(c.id) || "";
+          });
+        }
+
         return json({
           ok: true,
           month: { id: month.id, month: start, edition: month.edition, status: month.status, published_at: month.published_at || null },
           window: { from, to: end },
           teg_live: S.teg_live,
           posts: posts.map((p) => { const t = tpls.get(p.template_id) || {}; return { id: p.id, date: p.post_date, title: p.title || t.name || "Post", thumb: t.thumb_url || null, pillar: p.pillar || null, type: p.post_type || null }; }),
-          people,                 // [{ access, plus }] by number
+          people,                 // [{ access, plus, name, contact, brand }] by number
           events: ev,             // [person, event, post id, at]
           visits: vis,            // [person, at]: Member Hub visits in the window
           items: its,             // [person, post id, planned at, scheduled, posted]
