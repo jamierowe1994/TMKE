@@ -258,6 +258,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         </div>
         <label class="cc-f" id="cc-d-film-wrap"><span>What to film</span><textarea id="cc-d-reel" rows="3" placeholder="What to film and say."></textarea></label>
         <label class="cc-f" data-in="34"><span>How to edit</span><textarea id="cc-d-how" rows="3" placeholder="What the agent changes: the photo, the price, the street…"></textarea></label>
+        {/* What you need (Danielle, 1 Dec): optional. Members get every post's
+            together in a pop-out when they first open the month. */}
+        <label class="cc-f" data-in="34"><span>What you need <em>(optional)</em></span><textarea id="cc-d-need" rows="2" placeholder="e.g. Five photos of local spots for the carousel"></textarea>
+          <span class="cc-hint" id="cc-d-need-hint">Only if the agent has to get something ready. Members see this month's list together when they open the month.</span></label>
         <div class="cc-f" data-in="34">
           <span>Caption</span>
           <div class="cc-tags" id="cc-tags">
@@ -1127,7 +1131,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (BOARD_POST) {
         const p = BOARD_POST, img = thumbOf(p), d = p.post_date ? dayLabel(p.post_date) : null, cap = (p.captions || []).find((c) => c && c.trim());
         const part = (l, v) => (v ? `<p class="lbl">${l}</p><p>${esc(v)}</p>` : '');
-        b.innerHTML = `<div style="margin:0 0 12px"><button type="button" class="mbtn" data-board-back>Back to the calendar</button></div><div class="cc-view-post"><div class="cc-view-pic" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div><div><h3>${esc(p.title || 'Post')}</h3><div class="cc-facts">${d ? `<span class="chip plain">${esc(d.wd + ' ' + d.day)}</span>` : ''}<span class="chip plain">${esc(typeLabel(p.post_type))}</span>${p.pillar ? `<span class="chip plain">${esc(p.pillar)}</span>` : ''}</div>${p.post_type === 'reel' ? part('What to film', p.reel_prompt) : ''}${part('How to edit', p.how_to_edit)}${part('Caption', cap)}</div></div>`;
+        b.innerHTML = `<div style="margin:0 0 12px"><button type="button" class="mbtn" data-board-back>Back to the calendar</button></div><div class="cc-view-post"><div class="cc-view-pic" style="${img ? `background-image:url('${esc(img)}')` : ''}"></div><div><h3>${esc(p.title || 'Post')}</h3><div class="cc-facts">${d ? `<span class="chip plain">${esc(d.wd + ' ' + d.day)}</span>` : ''}<span class="chip plain">${esc(typeLabel(p.post_type))}</span>${p.pillar ? `<span class="chip plain">${esc(p.pillar)}</span>` : ''}</div>${p.post_type === 'reel' ? part('What to film', p.reel_prompt) : ''}${part('How to edit', p.how_to_edit)}${part('What you need', p.need)}${part('Caption', cap)}</div></div>`;
         return;
       }
       const [y, m] = CUR.month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, last = new Date(y, m, 0).getDate();
@@ -1355,6 +1359,12 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       setImgs(p.image_rule || null);
       document.querySelectorAll('.cc-cap').forEach((ta, i) => { ta.value = (p.captions || [])[i] || ''; });
       $('cc-d-how').value = p.how_to_edit || '';
+      const needOk = 'need' in p;
+      $('cc-d-need').value = p.need || '';
+      $('cc-d-need').disabled = !needOk;
+      $('cc-d-need-hint').textContent = needOk
+        ? 'Only if the agent has to get something ready. Members see this month\'s list together when they open the month.'
+        : 'Run content_calendar_need.sql first (it\'s on the SQL to run list), then reload.';
       $('cc-d-reel').value = p.reel_prompt || '';
       requestAnimationFrame(growAll);
       document.querySelectorAll('#cc-d-plats input').forEach((cb) => { cb.checked = (p.platforms || []).includes(cb.value); });
@@ -1431,6 +1441,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         reel_prompt: $('cc-d-reel').value.trim() || null,
         platforms: [...document.querySelectorAll('#cc-d-plats input:checked')].map((cb) => cb.value),
         ...(OPEN && 'image_rule' in OPEN ? { image_rule: imgsNow() } : {}),
+        ...(OPEN && 'need' in OPEN ? { need: $('cc-d-need').value.trim() || null } : {}),
       };
     }
 
@@ -2071,7 +2082,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           date_tied: stays ? p.date_tied : false, occasion: p.date_tied && !stays ? null : p.occasion,
           template_id: tpl,
           ...('image_rule' in p ? { image_rule: p.image_rule } : {}),
-          ...(words ? { captions: p.captions, how_to_edit: p.how_to_edit, reel_prompt: p.reel_prompt } : {}),
+          ...(words ? { captions: p.captions, how_to_edit: p.how_to_edit, reel_prompt: p.reel_prompt, ...('need' in p ? { need: p.need } : {}) } : {}),
         };
       };
       let done = 0;

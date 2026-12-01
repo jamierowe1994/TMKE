@@ -18,6 +18,7 @@
  *   hub_visit     the Member Hub, once a day
  *   month_viewed  a month's posts on the calendar, once a visit per month
  *   post_opened   a post clicked open on the calendar
+ *   month_needs_viewed  the month's What you need pop-out, once a visit per month (1 Dec)
  *   design_opened one of our templates opened in the Studio, once a visit
  *   copy_saved    their own copy of a template saved for the first time
  *   downloaded    a design downloaded

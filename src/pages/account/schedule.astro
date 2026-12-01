@@ -110,6 +110,7 @@ import "../../styles/account-sections.css";
       <div class="cc-ours" id="cc-ours" hidden>
         <div class="cc-ours-head">
           <p class="cc-ours-line"><strong id="cc-ours-name"></strong> <span id="cc-ours-sub">One for each weekday. Click a post to see it full size.</span></p>
+          <button type="button" class="cc-need-btn" id="cc-need-btn" hidden>What you need</button>
           <label class="cc-ours-ed" id="cc-ours-ed" hidden>Edition
             <select id="cc-ours-ed-sel"></select>
           </label>
@@ -189,11 +190,27 @@ import "../../styles/account-sections.css";
         <div class="ccp-scroll">
           <div class="ccp-part" id="ccp-reel-wrap" hidden><p class="ccp-ph">What to film</p><p class="ccp-tx" id="ccp-reel"></p></div>
           <div class="ccp-part" id="ccp-howto-wrap" hidden><p class="ccp-ph">How to edit</p><p class="ccp-tx" id="ccp-howto"></p></div>
+          <div class="ccp-part" id="ccp-need-wrap" hidden><p class="ccp-ph">What you need</p><p class="ccp-tx" id="ccp-need"></p></div>
           <div class="ccp-part" id="ccp-cap-wrap" hidden><p class="ccp-ph">Caption</p><p class="ccp-tx" id="ccp-cap"></p></div>
         </div>
         <p class="ccp-mine" id="ccp-mine" hidden></p>
         <a class="ws-btn ws-btn--primary ccp-use" id="ccp-use" href="#">Use This Template</a>
       </div>
+    </div>
+  </div>
+
+  <!-- What you need this month (Danielle, 1 Dec): every post's "What you
+       need" from the Content Calendar, by week. It opens by itself the first
+       time a member opens a month that has any, and from What you need in the
+       month's header after that. -->
+  <div class="ccp ccn" id="ccn" hidden>
+    <div class="ccn-card ws" role="dialog" aria-modal="true" aria-labelledby="ccn-h">
+      <button type="button" class="ccp-x" id="ccn-x" aria-label="Close">&times;</button>
+      <p class="ccp-k" id="ccn-k"></p>
+      <h3 class="ccp-h" id="ccn-h">What you need</h3>
+      <p class="ccn-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make.</p>
+      <div class="ccn-list" id="ccn-list"></div>
+      <button type="button" class="ws-btn ws-btn--primary ccn-ok" id="ccn-ok">Got It</button>
     </div>
   </div>
 
@@ -1550,6 +1567,21 @@ import "../../styles/account-sections.css";
        scrolls, it was being squashed to fit (Danielle, 23 Nov). The caption
        above scrolls instead. */
     .ccp-use { align-self: flex-start; flex: none; margin-top: 18px; }
+    /* What you need this month. */
+    .cc-need-btn { flex: none; height: 19px; padding: 0 8px; border: 1px solid rgba(var(--violet-rgb), 0.3); border-radius: 3px; background: #fff; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--violet-deep); cursor: pointer; }
+    .cc-need-btn:hover { border-color: var(--violet-deep); }
+    .cc-need-btn[hidden] { display: none; }
+    .ccn-card { position: relative; display: flex; flex-direction: column; width: min(620px, 100%); max-height: min(696px, calc(100vh - 64px)); box-sizing: border-box; padding: 26px 28px 24px; background: #fff; border-radius: 4px; }
+    .ccn-card.ws { min-height: 0; }
+    .ccn-intro { margin: 12px 0 18px; padding-bottom: 16px; border-bottom: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.55; color: rgba(28,29,34,0.78); }
+    .ccn-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
+    .ccn-week + .ccn-week { margin-top: 18px; }
+    .ccn-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid rgba(28,29,34,0.08); background: none; text-align: left; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.5; color: rgba(28,29,34,0.78); cursor: pointer; }
+    .ccn-row:hover .ccn-t b { text-decoration: underline; }
+    .ccn-d { font-weight: 600; color: rgba(28,29,34,0.55); }
+    .ccn-t b { display: block; font-weight: 600; color: var(--violet-deep); }
+    .ccn-t span { white-space: pre-line; }
+    .ccn-ok { align-self: flex-start; flex: none; margin-top: 18px; }
     @media (max-width: 700px) {
       .ccp { padding: 12px; align-items: flex-end; }
       .ccp-card { display: flex; flex-direction: column; height: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -2121,7 +2153,61 @@ import "../../styles/account-sections.css";
         const pic = post ? `<button type="button" class="cc-post${post.post_type === 'reel' ? ' cc-post--reel' : ''}" data-cc-post="${escapeHtml(post.id)}" aria-label="${escapeHtml(post.title || 'Post')}"${m.preview ? ' tabindex="-1" aria-hidden="true"' : ''}>${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ''}${post.date_tied ? '<span class="cc-badge">On this day</span>' : ''}${planned.has(String(post.id)) ? '<span class="cc-mine">On your calendar</span>' : ''}<span class="cc-post-card">${post.pillar ? `<span class="cc-post-k">${escapeHtml(post.pillar)}</span>` : ''}<span class="cc-post-h">${escapeHtml(post.title || (post.template && post.template.name) || 'Post')}</span><span class="cc-post-go">See it full size</span></span></button>` : '<span class="cc-slot" aria-hidden="true"></span>';
         return `<div class="${cls}"><span class="cc-num">${d.getDate()}</span>${pic}</div>`;
       }).join('');
+      ccNeedFor(m);
     }
+    /* What you need (Danielle, 1 Dec). The month's posts with a "What you
+       need", by week. Opens by itself once per month per member, and only for
+       this month or one ahead: looking back at an old month doesn't pop up. */
+    let ccNeedMonth = null;
+    const ccNeeds = (m) => (m && !m.preview ? m.posts.filter((p) => p.post_date && p.need && String(p.need).trim()) : []);
+    function ccNeedSeenKey(m) {
+      let me = '';
+      try { const a = JSON.parse(localStorage.getItem('tmke-member-auth') || 'null'); me = (a && a.user && a.user.id) || ''; } catch (_) {}
+      return 'tmke.cc.need.' + me + '.' + m.month.id;
+    }
+    function ccNeedFor(m) {
+      const list = ccNeeds(m);
+      const btn = document.getElementById('cc-need-btn');
+      btn.hidden = !list.length;
+      ccNeedMonth = list.length ? m : null;
+      if (!list.length || window.__TMKE_TRAINING_WINDOW__) return;
+      if (String(m.month.month).slice(0, 7) < ymd(new Date()).slice(0, 7)) return;
+      let seen = true;
+      try { seen = localStorage.getItem(ccNeedSeenKey(m)) === '1'; } catch (_) {}
+      if (!seen) openCcNeed();
+    }
+    const $ccn = document.getElementById('ccn');
+    function openCcNeed() {
+      const m = ccNeedMonth;
+      if (!m || !$ccn) return;
+      try { localStorage.setItem(ccNeedSeenKey(m), '1'); } catch (_) {}
+      const mName = new Date(String(m.month.month).slice(0, 7) + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });
+      document.getElementById('ccn-k').textContent = monthPostsName(m.month.month);
+      document.getElementById('ccn-h').textContent = `What You Need for ${mName}.`;
+      const weeks = bucketBy(ccNeeds(m), (p) => {
+        const d = new Date(p.post_date + 'T12:00:00');
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+        return ymd(d);
+      });
+      document.getElementById('ccn-list').innerHTML = [...weeks.entries()].map(([wk, posts]) => {
+        const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+        return `<div class="ccn-week"><p class="ccp-ph">Week of ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(String(p.need).trim())}</span></span></button>`).join('')}</div>`;
+      }).join('');
+      logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
+      $ccn.hidden = false;
+      document.body.style.overflow = 'hidden';
+      document.getElementById('ccn-ok').focus({ preventScroll: true });
+    }
+    function closeCcNeed() { if (!$ccn || $ccn.hidden) return; $ccn.hidden = true; document.body.style.overflow = ''; }
+    document.getElementById('cc-need-btn')?.addEventListener('click', openCcNeed);
+    document.getElementById('ccn-x')?.addEventListener('click', closeCcNeed);
+    document.getElementById('ccn-ok')?.addEventListener('click', closeCcNeed);
+    $ccn?.addEventListener('click', (e) => {
+      if (e.target === $ccn) { closeCcNeed(); return; }
+      const r = e.target.closest && e.target.closest('[data-ccn-post]');
+      if (r) { closeCcNeed(); openCcPost(r.getAttribute('data-ccn-post')); }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCcNeed(); });
     // The member's own calendar, as the parts that slide together.
     const mineEls = () => [...$cal.querySelectorAll(':scope > .cal-legend, :scope > .cal-weekhead, :scope > #cal-grid')];
     const SWAP_CLS = ['cc-swap-out-l', 'cc-swap-out-r', 'cc-swap-in-r', 'cc-swap-in-l'];
@@ -2184,6 +2270,7 @@ import "../../styles/account-sections.css";
       set('ccp-type', p.post_type && p.post_type !== 'single' ? POST_TYPE_LABEL[p.post_type] : '').hidden = !(p.post_type && p.post_type !== 'single');
       set('ccp-t', p.date_tied ? (p.occasion ? 'On this day: ' + p.occasion : 'On this day') : '').hidden = !p.date_tied;
       set('ccp-howto', p.how_to_edit); document.getElementById('ccp-howto-wrap').hidden = !p.how_to_edit;
+      set('ccp-need', p.need); document.getElementById('ccp-need-wrap').hidden = !(p.need && String(p.need).trim());
       const cap = (p.captions || []).find((c) => c && c.trim());
       set('ccp-cap', cap); document.getElementById('ccp-cap-wrap').hidden = !cap;
       set('ccp-reel', p.post_type === 'reel' ? p.reel_prompt : ''); document.getElementById('ccp-reel-wrap').hidden = !(p.post_type === 'reel' && p.reel_prompt);
