@@ -1586,29 +1586,35 @@ import { createResizeEngine } from "./resize-engine.js";
     // row of its own.
     "#1c1d22", "#474254", "#B9826A", "#DFDCDE", "#F2EFE9", "#BCB3B9",
   ];
+  /* Gradients are stops from the start, so the one you click is exactly the
+     one the Custom gradient editor opens on, ready to recolour. A fade is the
+     same colour going clear, not the transparent keyword, so it doesn't drag
+     through grey. Nine, three across and big enough to see (Danielle, 1 Dec:
+     the old fifteen were too small, and too many). */
+  function cpFade(hex, angle) { return { type: "linear", angle: angle != null ? angle : 180, stops: [{ color: hex, pos: 0 }, { color: hex, pos: 100, a: 0 }] }; }
+  function cpBlend(a, b, angle) { return { type: "linear", angle: angle != null ? angle : 135, stops: [{ color: a, pos: 0 }, { color: b, pos: 100 }] }; }
   const CP_DEFAULT_GRADS = [
-    { from: "#1c1d22", to: "transparent", angle: 180 },
-    { from: "#371e28", to: "transparent", angle: 180 },
-    { from: "#B9826A", to: "transparent", angle: 180 },
-    { from: "#1c1d22", to: "#474254", angle: 135 },
-    { from: "#B9826A", to: "#F2EFE9", angle: 135 },
-    { from: "#5B6BF0", to: "#16C0C8", angle: 135 },
-    { from: "#F06543", to: "#F0C23B", angle: 135 },
-    { from: "#9B6BE0", to: "#FF7AAE", angle: 135 },
-    { from: "#46C06A", to: "#9BD13E", angle: 135 },
-    { from: "#1C9BD1", to: "#9B6BE0", angle: 135 },
-    { from: "#000000", to: "#5C5C5C", angle: 135 },
-    { from: "#474254", to: "#B9826A", angle: 135 },
-    { from: "#F0913B", to: "#E23B3B", angle: 135 },
-    { from: "#16C0C8", to: "#46C06A", angle: 135 },
-    { from: "#C98BD9", to: "#5B6BF0", angle: 135 },
+    cpFade("#1C1D22"), cpFade("#371E28"), cpFade("#FFFFFF"),
+    cpBlend("#1C1D22", "#474254"), cpBlend("#474254", "#B9826A"), cpBlend("#B9826A", "#F2EFE9"),
+    cpBlend("#5B6BF0", "#16C0C8"), cpBlend("#F06543", "#F0C23B"), cpBlend("#9B6BE0", "#FF7AAE"),
   ];
+  /* From the brand kit: each kit colour fading out, then each one into the
+     next. Six at most, two rows. */
+  function cpBrandGrads(brand) {
+    const out = [];
+    brand.slice(0, 3).forEach(function (c) { out.push(cpFade(c)); });
+    for (let i = 0; i + 1 < brand.length && out.length < 6; i++) out.push(cpBlend(brand[i], brand[i + 1]));
+    return out.slice(0, 6);
+  }
 
   // ---------- Custom gradient editor (Canva-style, multi-stop) ----------
   // Draft: { type:'linear'|'radial', angle, stops:[{color,pos}], sel } where
   // `sel` is the index of the stop currently being edited.
   function cpInitGradDraft(grad, currentSolid) {
-    const g = grad || {};
+    /* A page background keeps its gradient as CSS, not as an object. Read as
+       an object it had no stops, so the editor opened on a default wine fade
+       every time instead of the gradient on the page (Danielle, 1 Dec). */
+    const g = (typeof grad === "string" ? cssToGrad(grad) : grad) || {};
     let stops;
     if (Array.isArray(g.stops) && g.stops.length >= 2) {
       stops = g.stops.map(function (s) {
@@ -1616,8 +1622,13 @@ import { createResizeEngine } from "./resize-engine.js";
         // opacity — same pixels, but now it can be edited rather than being a
         // yes/no. Anything else keeps its colour and its own alpha.
         const wasKeyword = s.color === "transparent";
-        const c = wasKeyword ? "#000000" : (normHex(s.color) || "#371E28");
-        return { color: c, pos: s.pos != null ? s.pos : 0, a: wasKeyword ? 0 : (s.a != null ? s.a : 1) };
+        // rgba() is how CSS carries a part-clear stop: back to hex + opacity.
+        const rgba = !wasKeyword && /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(String(s.color || ""));
+        const c = wasKeyword ? "#000000" : rgba
+          ? "#" + [rgba[1], rgba[2], rgba[3]].map(function (n) { return (+n).toString(16).padStart(2, "0"); }).join("").toUpperCase()
+          : (normHex(s.color) || "#371E28");
+        const a = wasKeyword ? 0 : rgba && rgba[4] != null ? +rgba[4] : (s.a != null ? s.a : 1);
+        return { color: c, pos: s.pos != null ? s.pos : 0, a: a };
       });
     } else {
       const from = normHex(g.from) || normHex(currentSolid) || "#371E28";
@@ -1766,6 +1777,11 @@ import { createResizeEngine } from "./resize-engine.js";
   function colorPanelInUse() {
     const p = document.getElementById("ed-colorpanel");
     if (!p || p.hidden) return false;
+    /* The custom gradient's stop colour opens its own pop-out, which sits
+       outside the panel. Choosing a colour there redraws the design, and with
+       nothing selected (the page background) that redraw shut the panel, so
+       the gradient you were building vanished (Danielle, 1 Dec). */
+    if (_cpop && _cpop.key === "cpg-stop") return true;
     return p.contains(document.activeElement) || (p.matches && p.matches(":hover"));
   }
   function closeColorPanel() {
@@ -1801,7 +1817,8 @@ import { createResizeEngine } from "./resize-engine.js";
     const current = normHex(opts.current);
 
     const swHtml = (c) => '<button class="ed-cp-sw' + (c === current ? " is-current" : "") + '" data-hex="' + c + '" style="background:' + c + '" title="' + c + '"></button>';
-    const gradHtml = (g) => '<button class="ed-cp-sw" data-grad=\'' + JSON.stringify(g) + '\' style="background:linear-gradient(' + (g.angle || 135) + 'deg,' + g.from + ',' + g.to + ')" title="Gradient"></button>';
+    // Over a chequerboard, so a fade reads as a fade.
+    const gradHtml = (g) => '<button class="ed-cp-sw" data-grad=\'' + JSON.stringify(g) + '\' style="background:' + gradCss(g) + ',' + CPG_CHECKER + '" title="Gradient"></button>';
 
     const brand = (BRAND && Array.isArray(BRAND.colors)) ? BRAND.colors.map((c) => normHex(c.hex)).filter(Boolean) : [];
     const brandName = (BRAND && BRAND.company) ? (BRAND.company + "’s kit") : "Brand colours";
@@ -1840,6 +1857,7 @@ import { createResizeEngine } from "./resize-engine.js";
               : []).concat(CP_DEFAULT_SOLIDS.map(swHtml)))) +
             sec("Add a colour", '<div data-mount="picker"></div>')
           : "") +
+        (panel._onGradient && brand.length ? sec(BRAND && BRAND.company ? escapeHtml(BRAND.company) + "’s gradients" : "Brand gradients", grid(cpBrandGrads(brand).map(gradHtml), " ed-cp-grid--grad")) : "") +
         (panel._onGradient ? sec("Gradients", grid(CP_DEFAULT_GRADS.map(gradHtml), " ed-cp-grid--grad")) : "") +
         // Folded away until asked for, and left as you last left it.
         (panel._onGradient ? '<details class="ed-cp-sec ed-cp-drop"' + (_cpGradOpen ? " open" : "") + '><summary><h5>Custom gradient</h5></summary>' + cpGradEditorHtml(panel._gradDraft) + '</details>' : "") +
