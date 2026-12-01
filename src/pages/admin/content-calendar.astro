@@ -276,9 +276,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       <div class="cc-drawer-bar">
         <strong id="cc-pick-title">Choose a design</strong>
         <div class="chips cc-pick-src" id="cc-pick-src">
-          <button type="button" data-src="calendar" aria-pressed="true">Content Calendar</button>
-          <button type="button" data-src="all" aria-pressed="false">All templates</button>
-          <button type="button" data-src="month" aria-pressed="false">From a calendar</button>
+          <button type="button" data-src="month" aria-pressed="true">Content calendars</button>
+          <button type="button" data-src="all" aria-pressed="false">Design studio</button>
         </div>
         <input type="search" id="cc-pick-q" class="cc-pick-q" placeholder="Search…" />
         <button type="button" class="cc-x" data-close aria-label="Close">&times;</button>
@@ -660,7 +659,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-d-tpl-b { display: flex; flex-direction: column; gap: 8px; }
     .cc-d-tpl-acts { display: flex; gap: 8px; flex-wrap: wrap; }
     /* Change and the X on one row, Open in the Studio under them (Danielle, 17 Nov). */
-    .cc-d-tpl-acts .mbtn[data-act="pick"] { flex: 1; }
+    .cc-d-tpl-acts .mbtn[data-act="pick"], .cc-d-tpl-acts .mbtn[data-act="copy"] { flex: 1; }
+    /* Choose, Copy, Create (Danielle, 1 Dec): one under another, full width. */
+    .cc-d-tpl-acts.cc-d-three { flex-direction: column; }
+    .cc-pick-sec { grid-column: 1 / -1; margin: 4px 0 -4px; color: var(--tx); }
     .cc-d-unlink { flex: 0 0 auto; width: 44px; padding-left: 0; padding-right: 0; font-size: 20px; line-height: 1; }
     .cc-d-open { width: 100%; }
     .cc-modal { position: fixed; inset: 0; z-index: 90; background: rgba(55,30,40,.45); display: flex; align-items: center; justify-content: center; padding: 20px 20px 20px calc(var(--ash-side-w, 0px) + 20px); }
@@ -1352,14 +1354,15 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       $('cc-d-tpl').innerHTML = t
         ? `<div class="cc-thumb" style="${t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"></div>
            <div class="cc-d-tpl-b"><span>${esc(t.name || 'Untitled')}</span>
-           <div class="cc-d-tpl-acts"><button type="button" class="mbtn" data-act="pick">Change</button>
+           <div class="cc-d-tpl-acts"><button type="button" class="mbtn" data-act="pick">Choose</button>
+           <button type="button" class="mbtn" data-act="copy">Copy</button>
            <button type="button" class="mbtn cc-d-unlink" data-act="unlink" aria-label="Take this design off the post" title="Take this design off the post (the design stays in the Studio)">&times;</button></div>
            <button type="button" class="mbtn cc-d-open" data-act="open">Open in the Studio</button></div>`
         : `<div class="cc-thumb is-none">+</div>
            <div class="cc-d-tpl-b">No design yet
-           <div class="cc-d-tpl-acts"><button type="button" class="mbtn" data-act="pick">Choose a design</button>
-           <button type="button" class="mbtn" data-act="new">Create a design</button>
-           ${monthDesigns().length ? '<button type="button" class="mbtn" data-act="dupe">Duplicate one from this month</button>' : ''}</div></div>`;
+           <div class="cc-d-tpl-acts cc-d-three"><button type="button" class="mbtn" data-act="pick">Choose a design</button>
+           <button type="button" class="mbtn" data-act="copy">Copy a design</button>
+           <button type="button" class="mbtn" data-act="new">Create a design</button></div></div>`;
     }
 
     /* A design used in another month gets its own copy the first time it's
@@ -1509,13 +1512,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     /* The rest of the Studio's templates, for a post whose design already
        exists (Danielle, 28 Oct). Picking one copies it into the calendar, so
        the original never leaves its pack or the Templates tab. */
-    let PICK_SRC = 'calendar';
+    let PICK_SRC = 'month';
     let ALL_TPLS = null;
     const PRINT_SIZES = new Set(['2551x3579', '3579x2551', '1819x2551', '2551x1819', '1075x720', '1311x1819']);
     async function loadAllTemplates() {
       if (ALL_TPLS) return;
       $('cc-pick-grid').innerHTML = '<p class="cc-note">Loading the templates…</p>';
-      const { data } = await supabase.from('templates').select('id, name, thumb_url, canvas, kind, status, collection, updated_at')
+      const { data } = await supabase.from('templates').select('id, name, thumb_url, canvas, kind, status, collection, pack_id, updated_at')
         .neq('status', 'archived').order('updated_at', { ascending: false }).range(0, 1999);
       ALL_TPLS = (data || []).filter((t) => !t.collection && t.kind !== 'block' && !(t.canvas && t.canvas.mockup)
         && !PRINT_SIZES.has(Math.round((t.canvas || {}).width) + 'x' + Math.round((t.canvas || {}).height)));
@@ -1540,15 +1543,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       document.querySelectorAll('#cc-pick-src [data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       pickNote();
       if (PICK_SRC === 'all') await loadAllTemplates();
-      $('cc-pick-q').hidden = PICK_SRC === 'month';
+      $('cc-pick-q').hidden = PICK_MODE === 'copy' && PICK_SRC === 'month';
       renderPicker();
     });
 
-    /* ---- From a calendar (Danielle, 1 Dec) ----
-       Choose a design off another month's calendar, any edition: The Property
-       Experts' January for The Lettings Experts' January. From the same edition
-       the design is linked, as anywhere else in the picker; from another it's a
-       copy for this edition, so the original is never changed. */
+    /* ---- Copy a design › Content calendars (Danielle, 1 Dec) ----
+       Any month of any edition, shown as its calendar: The Property Experts'
+       January for The Lettings Experts' January. Always a copy, named for this
+       month and edition, so the original is never changed. */
     let PICKCAL = null, PICKCAL_POSTS = [];
     function pickcalMonths() {
       const rank = (m) => (m.month === CUR.month && m.id !== CUR.id ? 0 : m.edition === CUR.edition ? 1 : 2);
@@ -1559,7 +1561,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!PICKCAL || !months.some((m) => m.id === PICKCAL)) PICKCAL = months.length ? months[0].id : null;
       const from = months.find((m) => m.id === PICKCAL);
       const head = `<div class="cc-copy-top"><label class="cc-f"><span>Calendar</span><select id="cc-pickcal-m">${months.map((m) => `<option value="${m.id}"${m.id === PICKCAL ? ' selected' : ''}>${esc(monthName(m.month))} · ${esc(editionLabel(m.edition))}${m.id === CUR.id ? ' (this month)' : ''}</option>`).join('')}</select></label>
-        <p class="cc-hint">${from && from.edition !== CUR.edition ? `Click a post to use its design. It comes across as a copy for ${esc(editionLabel(CUR.edition))}, so the original stays as it is.` : 'Click a post to use its design.'}</p></div>`;
+        <p class="cc-hint">Click a post to copy its design onto this one. The original stays as it is.</p></div>`;
       if (!from) { $('cc-pick-grid').innerHTML = `<div class="cc-pickcal">${head}<p class="cc-note">No months yet.</p></div>`; return; }
       $('cc-pick-grid').innerHTML = `<div class="cc-pickcal">${head}<div id="cc-pickcal-cal"><p class="cc-note">Reading the posts.</p></div></div>`;
       const { data, error } = await supabase.from('content_month_posts').select('id, post_date, title, post_type, template_id, sort_order').eq('month_id', from.id)
@@ -1595,7 +1597,6 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     async function useCalDesign(postId) {
       const src = PICKCAL_POSTS.find((p) => p.id === postId), from = MONTHS.find((m) => m.id === PICKCAL);
       if (!src || !src.template_id || !from || !OPEN) return;
-      if (from.edition === CUR.edition) { await setTemplate(src.template_id); return; }
       const name = [monthName(CUR.month), editionLabel(CUR.edition), OPEN.title || src.title || ''].filter(Boolean).join(' – ');
       const id = await copyIntoCalendar(src.template_id, null, name);
       if (id) { await setTemplate(id); renderTemplates(); }
@@ -1609,19 +1610,27 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     function pickNote() {
       const dupe = PICK_MODE === 'dupe';
       $('cc-pick-note').textContent = dupe ? DUPE_NOTE : PICK_NOTE;
-      $('cc-pick-note').hidden = !dupe && (PICK_MODE !== 'post' || PICK_SRC !== 'all');
+      $('cc-pick-note').hidden = !dupe && !(PICK_MODE === 'post' || (PICK_MODE === 'copy' && PICK_SRC === 'all'));
     }
-    function openPicker(mode = 'post') {
+    /* Three ways to give a post its design (Danielle, 1 Dec):
+       Choose a design: one from the Design studio that isn't in a pack (plus
+         this month's shortlist first). It comes in as a calendar copy, so the
+         Design studio's own stays as it is.
+       Copy a design: from any content calendar, shown as its calendar, or from
+         anywhere in the Design studio, packs included. Always a copy.
+       Create a design: a new blank one. */
+    async function openPicker(mode = 'post') {
       PICK_MODE = mode;
-      if (mode === 'short' || mode === 'image') PICK_SRC = 'calendar';
-      $('cc-pick-title').textContent = { post: 'Choose a design', dupe: 'Duplicate a design from this month', short: 'Add to the shortlist', image: 'Choose a month image' }[mode];
-      $('cc-pick-src').hidden = mode !== 'post';
-      $('cc-pick-q').hidden = mode === 'post' && PICK_SRC === 'month';
+      if (mode === 'copy') { PICK_SRC = 'month'; document.querySelectorAll('#cc-pick-src [data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.src === 'month'))); }
+      $('cc-pick-title').textContent = { post: 'Choose a design', copy: 'Copy a design', dupe: 'Duplicate a design from this month', short: 'Add to the shortlist', image: 'Choose a month image' }[mode];
+      $('cc-pick-src').hidden = mode !== 'copy';
+      $('cc-pick-q').hidden = mode === 'copy' && PICK_SRC === 'month';
       pickNote();
       $('cc-pick-q').value = '';
-      renderPicker();
       $('cc-pick').hidden = false;
-      $('cc-pick-q').focus();
+      if (mode === 'post') await loadAllTemplates();
+      renderPicker();
+      if (!$('cc-pick-q').hidden) $('cc-pick-q').focus();
     }
     function renderPicker() {
       const q = $('cc-pick-q').value.trim().toLowerCase();
@@ -1637,7 +1646,21 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           || `<p class="cc-note">${q ? 'No design in this month matches that.' : 'No post in this month has a design yet. Once one does, you can duplicate it from here.'}</p>`;
         return;
       }
-      if (PICK_MODE === 'post' && PICK_SRC === 'month') { renderPickCal(); return; }
+      const tileOf = (t, copy) => tile(t, `data-pick="${esc(t.id)}"${copy ? ' data-copy' : ''}`, OPEN && OPEN.template_id === t.id);
+      if (PICK_MODE === 'copy') {
+        if (PICK_SRC === 'month') { renderPickCal(); return; }
+        const list = (ALL_TPLS || []).filter((t) => !q || (t.name || '').toLowerCase().includes(q));
+        $('cc-pick-grid').innerHTML = list.map((t) => tileOf(t, true)).join('') || `<p class="cc-note">${q ? 'No design matches that.' : 'No designs in the Design studio yet.'}</p>`;
+        return;
+      }
+      if (PICK_MODE === 'post') {
+        const shortIds = (CUR && CUR.shortlist) || [];
+        const short = shortIds.map((id) => TPLS.get(id)).filter((t) => t && (!q || (t.name || '').toLowerCase().includes(q)));
+        const free = (ALL_TPLS || []).filter((t) => !t.pack_id && (!q || (t.name || '').toLowerCase().includes(q)));
+        $('cc-pick-grid').innerHTML = (short.length ? `<p class="cc-pick-sec">Shortlisted for this month</p>${short.map((t) => tileOf(t, false)).join('')}<p class="cc-pick-sec">Design studio, not in a pack</p>` : '')
+          + (free.map((t) => tileOf(t, true)).join('') || `<p class="cc-note">${q ? 'No design matches that.' : 'Every Design studio design is in a pack. Copy a design can use those.'}</p>`);
+        return;
+      }
       const short = (CUR && CUR.shortlist) || [];
       const all = PICK_MODE === 'post' && PICK_SRC === 'all';
       const pool = all ? (ALL_TPLS || []) : [...TPLS.values()].filter((t) => t.calendar);
@@ -2070,6 +2093,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!a) return;
       if (a.dataset.act === 'pick') openPicker();
       if (a.dataset.act === 'dupe') openPicker('dupe');
+      if (a.dataset.act === 'copy') openPicker('copy');
       if (a.dataset.act === 'new') { flushSave(); openNewTemplate(OPEN); }
       if (a.dataset.act === 'unlink') setTemplate(null);
       if (a.dataset.act === 'open') openDesign(OPEN);
