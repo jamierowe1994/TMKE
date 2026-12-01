@@ -6,10 +6,10 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 - [ ] supabase/designers.sql (24 Nov): brand designers. Lets you add someone from a brand's own marketing team in Settings › Access, who gets the Catalogue and the Design studio only, makes packs for the brands you tick, and can't put anything live. Also closes an old gap: until it runs, any signed-in account could change designs through the database's own address (no screen allowed it). Until it runs, Settings says designers aren't set up and nobody can be added. It ends by listing the rules on designs and packs: send Claude that list.
 - [ ] supabase/guides_kind_article.sql (23 Nov): Guides › Details › Type gains Article beside Guide and Course. Until it runs, saving a guide as an Article is refused and the editor says so.
-- [ ] supabase/content_calendar_post_days.sql (1 Dec): posting days per month, such as Monday, Wednesday and Friday for a three-a-week calendar. Until it runs, Create calendar template still adds posts on the days you pick, but the month doesn't remember them.
 
 ## Done
 
+- [x] supabase/content_calendar_post_days.sql (1 Dec): posting days per month, such as Monday, Wednesday and Friday for a three-a-week calendar. Ran 1 Dec; column checked on the live database.
 - [x] supabase/dfy_month_complete.sql (30 Nov): Done For You › a client › Month complete. Keeps which months are marked complete. Until it runs, the button says it needs this file. Ran 30 Nov.
 - [x] supabase/dfy_clients_cover.sql (30 Nov): Done For You › a client › Change header. Keeps the header picture you choose. Until it runs, choosing one says it needs this file. Ran 30 Nov.
 - [x] supabase/dfy_posts.sql (30 Nov): Done For You part 2. The ten picked at Final checks in the calendar builder, each client's months and their ten posts, and a client's own copies of the designs. Until it runs, Months, The 10 and Download say they need it, and Pick the ten says so too. Ran 30 Nov.
