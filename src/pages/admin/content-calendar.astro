@@ -278,6 +278,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         <div class="chips cc-pick-src" id="cc-pick-src">
           <button type="button" data-src="calendar" aria-pressed="true">Content Calendar</button>
           <button type="button" data-src="all" aria-pressed="false">All templates</button>
+          <button type="button" data-src="month" aria-pressed="false">From a calendar</button>
         </div>
         <input type="search" id="cc-pick-q" class="cc-pick-q" placeholder="Search…" />
         <button type="button" class="cc-x" data-close aria-label="Close">&times;</button>
@@ -725,6 +726,11 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     #ccb .cc-pick-grid .cc-pick-dupe { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--stone); border-radius: 4px; background: #fff; color: var(--wine); box-shadow: none; }
     #ccb .cc-pick-grid .cc-pick-dupe:hover, #ccb .cc-pick-grid .cc-pick-dupe:focus-visible { background: var(--wine); border-color: var(--wine); color: #fff; box-shadow: none; }
     .cc-pick-dupe svg { width: 15px; height: 15px; display: block; }
+    /* From a calendar (Danielle, 1 Dec): another month's posts, on its calendar. */
+    .cc-pickcal { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; }
+    #ccb .cc-pick-grid .cc-pk-post { border: 1px solid var(--linen); background: var(--linen) center / cover no-repeat; }
+    #ccb .cc-pick-grid .cc-pk-post:disabled { cursor: default; opacity: .45; box-shadow: none; border-color: var(--linen); }
+    #ccb .cc-pick-grid .cc-pk-post.is-on { border: 2px solid var(--wine); }
     #ccb .cc-pick-grid .cc-pick-new { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 5; border-style: dashed; color: var(--wine); text-align: center; padding: 8px; }
 
     /* The Instagram grid and Client calendar. Three rows of squares in view. */
@@ -1534,8 +1540,66 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       document.querySelectorAll('#cc-pick-src [data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       pickNote();
       if (PICK_SRC === 'all') await loadAllTemplates();
+      $('cc-pick-q').hidden = PICK_SRC === 'month';
       renderPicker();
     });
+
+    /* ---- From a calendar (Danielle, 1 Dec) ----
+       Choose a design off another month's calendar, any edition: The Property
+       Experts' January for The Lettings Experts' January. From the same edition
+       the design is linked, as anywhere else in the picker; from another it's a
+       copy for this edition, so the original is never changed. */
+    let PICKCAL = null, PICKCAL_POSTS = [];
+    function pickcalMonths() {
+      const rank = (m) => (m.month === CUR.month && m.id !== CUR.id ? 0 : m.edition === CUR.edition ? 1 : 2);
+      return [...MONTHS].sort((a, b) => rank(a) - rank(b) || b.month.localeCompare(a.month) || editionLabel(a.edition).localeCompare(editionLabel(b.edition)));
+    }
+    async function renderPickCal() {
+      const months = pickcalMonths();
+      if (!PICKCAL || !months.some((m) => m.id === PICKCAL)) PICKCAL = months.length ? months[0].id : null;
+      const from = months.find((m) => m.id === PICKCAL);
+      const head = `<div class="cc-copy-top"><label class="cc-f"><span>Calendar</span><select id="cc-pickcal-m">${months.map((m) => `<option value="${m.id}"${m.id === PICKCAL ? ' selected' : ''}>${esc(monthName(m.month))} · ${esc(editionLabel(m.edition))}${m.id === CUR.id ? ' (this month)' : ''}</option>`).join('')}</select></label>
+        <p class="cc-hint">${from && from.edition !== CUR.edition ? `Click a post to use its design. It comes across as a copy for ${esc(editionLabel(CUR.edition))}, so the original stays as it is.` : 'Click a post to use its design.'}</p></div>`;
+      if (!from) { $('cc-pick-grid').innerHTML = `<div class="cc-pickcal">${head}<p class="cc-note">No months yet.</p></div>`; return; }
+      $('cc-pick-grid').innerHTML = `<div class="cc-pickcal">${head}<div id="cc-pickcal-cal"><p class="cc-note">Reading the posts.</p></div></div>`;
+      const { data, error } = await supabase.from('content_month_posts').select('id, post_date, title, post_type, template_id, sort_order').eq('month_id', from.id)
+        .order('post_date', { ascending: true }).order('sort_order', { ascending: true });
+      if (PICKCAL !== from.id || PICK_SRC !== 'month') return;   // changed while reading
+      if (error) { $('cc-pickcal-cal').innerHTML = `<p class="cc-note">Couldn't read those posts: ${esc(error.message)}</p>`; return; }
+      PICKCAL_POSTS = data || [];
+      const need = [...new Set(PICKCAL_POSTS.map((p) => p.template_id).filter((id) => id && !TPLS.has(id)))];
+      if (need.length) {
+        const { data: more } = await supabase.from('templates').select('id, name, thumb_url, status, updated_at').in('id', need);
+        (more || []).forEach((t) => TPLS.set(t.id, t));
+      }
+      const tile = (p) => { const img = thumbOf(p), on = OPEN && p.template_id && OPEN.template_id === p.template_id;
+        return `<button type="button" class="cc-pk-post${on ? ' is-on' : ''}" data-cal-pick="${p.id}"${p.template_id ? '' : ' disabled'} title="${esc((p.title || 'Untitled') + (p.template_id ? '' : ' · no design yet'))}"${img ? ` style="background-image:url('${esc(img)}')"` : ''}><span>${esc(p.title || 'Untitled')}</span></button>`; };
+      const [y, m] = from.month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, last = new Date(y, m, 0).getDate();
+      const byDate = new Map();
+      PICKCAL_POSTS.forEach((p) => { if (!p.post_date) return; if (!byDate.has(p.post_date)) byDate.set(p.post_date, []); byDate.get(p.post_date).push(p); });
+      let cells = '<div class="cc-pk-day other"></div>'.repeat(lead);
+      for (let n = 1; n <= last; n++) {
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+        cells += `<div class="cc-pk-day"><span class="cc-pk-num">${n}</span>${(byDate.get(iso) || []).map(tile).join('')}</div>`;
+      }
+      const undated = PICKCAL_POSTS.filter((p) => !p.post_date);
+      $('cc-pickcal-cal').innerHTML = PICKCAL_POSTS.length
+        ? `<div class="cc-pk-head">${WEEK.map((w) => `<span>${w.short}</span>`).join('')}</div><div class="cc-pk-grid">${cells}</div>`
+          + (undated.length ? `<p class="cc-hint" style="margin:14px 0 0">Not on a day yet</p><div class="cc-pk-undated">${undated.map(tile).join('')}</div>` : '')
+        : '<p class="cc-note">That month has no posts.</p>';
+    }
+    $('cc-pick-grid').addEventListener('change', (e) => {
+      if (e.target.id !== 'cc-pickcal-m') return;
+      PICKCAL = e.target.value; renderPickCal();
+    });
+    async function useCalDesign(postId) {
+      const src = PICKCAL_POSTS.find((p) => p.id === postId), from = MONTHS.find((m) => m.id === PICKCAL);
+      if (!src || !src.template_id || !from || !OPEN) return;
+      if (from.edition === CUR.edition) { await setTemplate(src.template_id); return; }
+      const name = [monthName(CUR.month), editionLabel(CUR.edition), OPEN.title || src.title || ''].filter(Boolean).join(' – ');
+      const id = await copyIntoCalendar(src.template_id, null, name);
+      if (id) { await setTemplate(id); renderTemplates(); }
+    }
 
     /* One picker, four jobs: a design for a post, a duplicate of one from this
        month, the month's shortlist, the month's image. */
@@ -1552,6 +1616,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (mode === 'short' || mode === 'image') PICK_SRC = 'calendar';
       $('cc-pick-title').textContent = { post: 'Choose a design', dupe: 'Duplicate a design from this month', short: 'Add to the shortlist', image: 'Choose a month image' }[mode];
       $('cc-pick-src').hidden = mode !== 'post';
+      $('cc-pick-q').hidden = mode === 'post' && PICK_SRC === 'month';
       pickNote();
       $('cc-pick-q').value = '';
       renderPicker();
@@ -1572,6 +1637,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           || `<p class="cc-note">${q ? 'No design in this month matches that.' : 'No post in this month has a design yet. Once one does, you can duplicate it from here.'}</p>`;
         return;
       }
+      if (PICK_MODE === 'post' && PICK_SRC === 'month') { renderPickCal(); return; }
       const short = (CUR && CUR.shortlist) || [];
       const all = PICK_MODE === 'post' && PICK_SRC === 'all';
       const pool = all ? (ALL_TPLS || []) : [...TPLS.values()].filter((t) => t.calendar);
@@ -2092,6 +2158,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         renderMonth();
         return;
       }
+      if (b.hasAttribute('data-cal-pick')) { $('cc-pick').hidden = true; useCalDesign(b.dataset.calPick); return; }
+      if (b.closest('.cc-pickcal')) return;
       $('cc-pick').hidden = true;
       if (b.hasAttribute('data-dupe')) { dupeAndOpen(b.dataset.dupe); return; }
       if (b.hasAttribute('data-new')) { flushSave(); openNewTemplate(OPEN); return; }
