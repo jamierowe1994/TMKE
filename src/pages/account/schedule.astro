@@ -1786,6 +1786,20 @@ import "../../styles/account-sections.css";
     try { const v = localStorage.getItem('tmke.calendar.view'); if (v === 'posts') calView = v; } catch (_) {}
     // ?view=posts opens on the Content Calendar (the content plan's links back).
     { const v = new URLSearchParams(location.search).get('view'); if (v === 'posts' || v === 'all') calView = v; }
+    /* A Content Calendar subscriber's Calendar opens on the Content Calendar,
+       the month's posts, every time (the brief; Danielle, 1 Dec: members
+       were landing on the Marketing Planner). Whether they subscribe is the
+       answer that names their tab Calendar (src/lib/plan-tab.js): this
+       browser's copy first, so it opens right, then /access/me to confirm.
+       A link that names a view, or a switch made on the page, still wins. */
+    const viewAsked = new URLSearchParams(location.search).has('view');
+    let viewSwitchedHere = false;
+    if (!viewAsked) {
+      try {
+        const a = JSON.parse(localStorage.getItem('tmke-member-auth') || 'null'), c = JSON.parse(localStorage.getItem('tmke.navCalendar') || 'null');
+        if (c && c.v && a && a.user && c.uid === a.user.id) calView = 'posts';
+      } catch (_) {}
+    }
     const isPostItem = (it) => !(it && it.activity && it.activity !== 'social_post');
     /* Each view its own (Dani, 18 Oct): the Marketing Planner is the
        marketing, the Content Calendar the posts. A day's posts show in the
@@ -1814,14 +1828,18 @@ import "../../styles/account-sections.css";
       renderCalendar();
       if (openDayDate && !$dayModal.hidden) openDay(openDayDate);
     }
-    document.querySelectorAll('.cal-view-btn').forEach((b) => b.addEventListener('click', () => setCalView(b.dataset.view)));
+    document.querySelectorAll('.cal-view-btn').forEach((b) => b.addEventListener('click', () => { viewSwitchedHere = true; setCalView(b.dataset.view); }));
+    // Confirmed by the server once it answers (this browser may not know yet).
+    if (!viewAsked) memberAccess(supabase).then((a) => {
+      if (a && a.calendar && !viewSwitchedHere && calView !== 'posts') setCalView('posts');
+    }).catch(() => {});
     document.querySelector('.cal')?.setAttribute('data-cal-view', calView);
     document.querySelectorAll('.cal-view-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === calView)));
     paintViewHead();
     document.addEventListener('click', (e) => {
       if (!e.target.closest) return;
-      if (e.target.closest('[data-view-all]')) setCalView('all');
-      else if (e.target.closest('[data-view-posts]')) setCalView('posts');
+      if (e.target.closest('[data-view-all]')) { viewSwitchedHere = true; setCalView('all'); }
+      else if (e.target.closest('[data-view-posts]')) { viewSwitchedHere = true; setCalView('posts'); }
     });
 
     // ====== Date helpers ======
