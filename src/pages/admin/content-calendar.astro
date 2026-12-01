@@ -235,7 +235,17 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           <label class="cc-f"><span>Post</span><input id="cc-d-title" placeholder="e.g. Five things buyers notice first" /></label>
           <label class="cc-f"><span>Pillar</span><select id="cc-d-pillar"></select></label>
         </div>
-        <label class="cc-f" data-in="1234"><span>Note <em>(team only)</em></span><textarea id="cc-d-note" rows="3" placeholder="Anything the team needs to know about this post"></textarea></label>
+        {/* Format on Creation (Danielle, 1 Dec): plans change, so the format can be
+            switched here without going back a step. It sets the Type select. */}
+        <div class="cc-d-r1">
+          <div class="cc-f" data-in="2">
+            <span>Format</span>
+            <div class="chips cc-imgs" id="cc-d-fmt" role="group" aria-label="Format">
+              {POST_TYPES.map((t) => <button type="button" data-fmt={t.key} aria-pressed="false">{t.label}</button>)}
+            </div>
+          </div>
+          <label class="cc-f" data-in="1234"><span>Note <em>(team only)</em></span><textarea id="cc-d-note" rows="3" placeholder="Anything the team needs to know about this post"></textarea></label>
+        </div>
         {/* Pictures in the design (Danielle, 18 Nov): set at planning, and Draft with Claude
             writes How to edit to it. Not set = Claude decides from the post. */}
         <div class="cc-f" id="cc-d-imgs-wrap" data-in="1234">
@@ -673,7 +683,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-drawer[data-stage="2"] .cc-d-tpl-b > span { grid-column: 1; grid-row: 2; }
     .cc-drawer[data-stage="2"] .cc-d-tpl-acts { grid-column: 1; grid-row: 3; align-self: start; }
     .cc-drawer[data-stage="2"] .cc-d-open { grid-column: 1; grid-row: 4; }
-    #ccb .cc-drawer[data-stage="2"] label:has(#cc-d-note) { display: grid; align-self: stretch; margin: 0; grid-column: 2; grid-row: 1; grid-template-rows: auto minmax(0, 1fr); }
+    .cc-d-r1 { display: contents; }
+    #ccb .cc-drawer[data-stage="2"] .cc-d-r1 { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1; align-self: stretch; min-height: 0; }
+    #ccb .cc-drawer[data-stage="2"] .cc-d-r1 > .cc-f { margin: 0; }
+    #ccb .cc-drawer[data-stage="2"] label:has(#cc-d-note) { display: grid; flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
     .cc-drawer[data-stage="2"] #cc-d-note { height: auto !important; align-self: stretch; min-height: 0; resize: none; overflow-y: auto; }
     .cc-drawer[data-stage="2"] #cc-d-imgs-wrap > span { grid-column: 2; grid-row: 2; color: var(--tx); }
     .cc-drawer[data-stage="2"] #cc-d-imgs { grid-column: 2; grid-row: 3; align-self: start; }
@@ -1329,6 +1342,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       $('cc-d-date').min = CUR.month; $('cc-d-date').max = last;
       $('cc-d-date').value = p.post_date || '';
       $('cc-d-type').value = p.post_type || 'single';
+      setFmt();
       $('cc-d-tied').checked = !!p.date_tied;
       $('cc-d-occ').value = p.occasion || '';
       $('cc-occasions').innerHTML = occasionsFor(CUR.month).map((d) => `<option value="${esc(d.name)}">${esc(d.when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</option>`).join('');
@@ -1400,6 +1414,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
 
     // Read the drawer into a patch for the open post.
+    function setFmt() { const v = $('cc-d-type').value; document.querySelectorAll('#cc-d-fmt [data-fmt]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fmt === v))); }
     const imgsNow = () => (document.querySelector('#cc-d-imgs [aria-pressed="true"]') || {}).dataset?.img || null;
     function setImgs(v) { document.querySelectorAll('#cc-d-imgs [data-img]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.img === v))); }
     function drawerPatch() {
@@ -2101,7 +2116,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       queueSave();
     });
     $('cc-drawer').addEventListener('input', (e) => {
-      if (e.target.closest('.cc-drawer-body')) { if (e.target.id === 'cc-d-occ' || e.target.id === 'cc-d-tied') syncTied(); if (e.target.id === 'cc-d-type') syncStageFields(); queueSave(); }
+      if (e.target.closest('.cc-drawer-body')) { if (e.target.id === 'cc-d-occ' || e.target.id === 'cc-d-tied') syncTied(); if (e.target.id === 'cc-d-type') { syncStageFields(); setFmt(); } queueSave(); }
     });
     $('cc-drawer').addEventListener('change', (e) => { if (e.target.id === 'cc-d-tied') syncTied(); queueSave(); });
     $('cc-d-tpl').addEventListener('click', (e) => {
@@ -2170,6 +2185,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         return;
       }
       p.images_required = want;
+    });
+    $('cc-d-fmt').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-fmt]');
+      if (!b || !OPEN || $('cc-d-type').value === b.dataset.fmt) return;
+      $('cc-d-type').value = b.dataset.fmt;
+      setFmt();
+      syncStageFields();
+      flushSave();
     });
     // Click a choice to set it; click it again to clear it.
     $('cc-d-imgs').addEventListener('click', (e) => {
