@@ -7286,6 +7286,23 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         return !error;
       } catch (_) { return false; }
     };
+    /* A new starter's Studio Day photos, once the shoot is sent and paid
+       (Worker /studio/shoot-photos, Danielle, 2 Dec): editor.js shows each
+       shoot as a folder in Uploads that nobody has to make. Members only;
+       the admin Studio's uploads are the shared team library. Null when it
+       can't be read, so a failure isn't taken for "no shoots". */
+    window.__TMKE_SHOOT_PHOTOS__ = UPLOADS_SHARED ? null : async () => {
+      try {
+        const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
+        if (!WORKER) return null;
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return [];
+        const r = await fetch(WORKER + '/studio/shoot-photos', { headers: { Authorization: 'Bearer ' + session.access_token } });
+        if (!r.ok) return null;
+        const j = await r.json();
+        return Array.isArray(j && j.shoots) ? j.shoots : null;
+      } catch (_) { return null; }
+    };
 
     /* A Done For You client's copy (?mode=admin&dfy=, Danielle, 30 Nov):
        Uploads is that client's saved photos (dfy_clients.photos, the ones on
@@ -7310,6 +7327,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         window.__TMKE_UPLOADS_SHARED__ = false;
         window.__TMKE_UPLOAD_IS_MINE__ = () => false;
         window.__TMKE_UPLOAD_DELETE__ = async () => false;
+        window.__TMKE_SHOOT_PHOTOS__ = null;
         // A picture uploaded in the copy, stored at once under the client.
         const storeIt = async (dataUrl) => {
           const c = await clientP;

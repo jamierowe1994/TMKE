@@ -5923,6 +5923,64 @@ async function unsubscribeContact(env, contact, source) {
 // (open) and links routed through the Worker (click). Both are HMAC-signed so
 // events can't be forged and the click redirect can't be abused as an open
 // relay. p = b64url JSON {e,a,n,m}; the click sig also covers the raw URL.
+/* ---- A member's own shoot photos in the Studio (Danielle, 2 Dec 2026) ----
+   A new starter's Studio Day photos show in the Studio as a folder in their
+   Uploads, without anyone filing them. Only once the shoot is done, by the
+   same test as a portal folder (sent and paid, or nothing to pay): nothing is
+   released before it's paid. Photos only, no films, at the preview size
+   (1,800px, about what an upload is kept at, 2,000px).
+   The links are signed to the year 2100, so a design that uses one keeps
+   working; each names one of this person's own released photos and nothing else.
+   Whose: bookings on their account, or under any address on their contact
+   (work or personal), compared exactly. */
+const STUDIO_SHOOT_LINK_EXP = Date.UTC(2100, 0, 1);
+function isStarterShoot(b) { return /induction|new.?starter/i.test(`${b.service_type || ""} ${b.service || ""}`); }
+async function studioShootPhotos(env, who, base) {
+  const uid = String(who.id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(uid)) return [];
+  const addrs = new Set();
+  if (who.email) addrs.add(String(who.email).trim().toLowerCase());
+  const cs = await sbGet(env, "contacts", `user_id=eq.${uid}&select=email,secondary_email`);
+  if (!cs) return null;
+  cs.forEach((c) => [c.email, c.secondary_email].forEach((a) => { if (a) addrs.add(String(a).trim().toLowerCase()); }));
+  const ors = [`account_user_id.eq.${uid}`, ...[...addrs].filter((a) => /^[^\s"(),]+@[^\s"(),]+$/.test(a)).map((a) => `client_email.ilike."${a}"`)];
+  const found = await sbGet(env, "videography_bookings", `or=(${encodeURIComponent(ors.join(","))})&select=*&order=shoot_date.desc`);
+  if (!found) return null;
+  // ilike treats _ as any one letter, so the match is checked again exactly.
+  const mine = found.filter((b) => (b.account_user_id === uid || addrs.has(String(b.client_email || "").trim().toLowerCase()))
+    && isStarterShoot(b) && b.archive_folder && archivePrefix(b.archive_folder) !== `${PART_PREFIX}/`);
+  const bks = await withInvoicesDue(env, mine);
+  if (!bks) return null;
+  const sign = async (key, thumb) => {
+    const sig = await mediaSig(env, key, STUDIO_SHOOT_LINK_EXP);
+    return sig ? `${base}/preview?key=${encodeURIComponent(key)}&exp=${STUDIO_SHOOT_LINK_EXP}&sig=${encodeURIComponent(sig)}${thumb ? "&size=thumb" : ""}` : "";
+  };
+  const out = [], seen = new Set();
+  for (const b of bks.filter(shootDoneForPortal)) {
+    const prefix = archivePrefix(b.archive_folder);
+    if (seen.has(prefix)) continue;
+    seen.add(prefix);
+    // The shoot's own files and one level of folders inside it, as the portal shows them.
+    const top = await listArchive(env, prefix);
+    const files = [...top.files];
+    for (const sub of top.folders || []) files.push(...(await listArchive(env, sub)).files);
+    const photos = [];
+    for (const f of files) {
+      if (!PREVIEWABLE.test(f.name)) continue;
+      const url = await sign(f.key, false);
+      if (!url) continue;
+      photos.push({
+        url, thumb: url + "&size=thumb",
+        // Uploads get a timestamp on the front ("1730…-IMG_1234.jpg"); the name is the rest.
+        name: f.name.split("/").pop().replace(/^\d{10,}-/, "").replace(/\.[a-z0-9]+$/i, ""),
+      });
+    }
+    if (!photos.length) continue;
+    out.push({ id: b.id, date: b.shoot_date || "", service: b.service || "", photos });
+  }
+  return out;
+}
+
 // A link to one archive object that stands on its own for a few hours: signed
 // over the key and the expiry, so it cannot be edited into a link to something
 // else, and it dies on its own.
@@ -16385,6 +16443,19 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         if (!key) return json({ error: "Missing key" }, 400, request, env);
         await env.BUCKET.delete(key);
         return json({ ok: true }, 200, request, env);
+      }
+
+      // ---- Studio: this member's released shoot photos, for their Uploads ----
+      // Admins can look as a member with ?as=<their user id> (no sign-in email
+      // then: their account and contact addresses only), to check what shows.
+      if (path.endsWith("/studio/shoot-photos") && request.method === "GET") {
+        const me = await getUser(request, env);
+        if (!me) return json({ error: "Unauthorised" }, 401, request, env);
+        const as = url.searchParams.get("as");
+        const who = as && isAdminEmail(me) ? { id: as } : me;
+        const shoots = await studioShootPhotos(env, who, String(env.WORKER_PUBLIC_URL || url.origin).replace(/\/+$/, ""));
+        if (!shoots) return json({ error: "Couldn't read your shoots just now." }, 502, request, env);
+        return json({ shoots }, 200, request, env);
       }
 
       // ---- Download / preview an object ----
