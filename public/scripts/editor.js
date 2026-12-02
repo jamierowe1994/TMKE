@@ -1693,7 +1693,7 @@ import { createResizeEngine } from "./resize-engine.js";
         ? "linear-gradient(" + stopCss(s) + "," + stopCss(s) + ")," + CPG_CHECKER
         : s.color;
       return '<button type="button" class="ed-cpg-stop' + (i === sel ? " is-sel" : "") +
-        '" data-stop="' + i + '" style="background:' + bg + '" title="' + s.color + '"></button>';
+        '" data-stop="' + i + '" data-cpop-key="cpg-stop" style="background:' + bg + '" title="' + s.color + '"></button>';
     }).join("");
     const styleBtns = CPG_STYLES.map(function (st) {
       const on = st.type === d.type && (st.type === "radial" || st.angle === d.angle);
@@ -1730,6 +1730,7 @@ import { createResizeEngine } from "./resize-engine.js";
       '<div class="ed-cpg-row' + (isLin ? "" : " is-hidden") + '" data-cpg="angleRow"><span class="ed-cpg-lbl">Angle</span>' +
         '<input type="range" min="0" max="360" class="ed-cpg-range" data-cpg="angle" value="' + (d.angle != null ? d.angle : 135) + '">' +
         '<span class="ed-cpg-val" data-out="angle">' + (d.angle != null ? d.angle : 135) + '°</span></div>' +
+      '<button type="button" class="ed-cpg-save" data-cpg="save">Save to your gradients</button>' +
     '</div>';
   }
 
@@ -1767,6 +1768,30 @@ import { createResizeEngine } from "./resize-engine.js";
     list.unshift(h);
     list = list.slice(0, 12);
     try { localStorage.setItem("tmke.recentColors", JSON.stringify(list)); } catch (_) {}
+  }
+
+  /* Your own gradients (Danielle, 2 Dec): saved from the Custom gradient
+     editor, kept on this computer like Recently used, newest first. */
+  const SAVED_GRADS_KEY = "tmke.savedGradients";
+  function loadSavedGrads() {
+    try { const a = JSON.parse(localStorage.getItem(SAVED_GRADS_KEY) || "[]"); return Array.isArray(a) ? a.filter(function (g) { return g && Array.isArray(g.stops); }) : []; }
+    catch (_) { return []; }
+  }
+  function storeSavedGrads(list) { try { localStorage.setItem(SAVED_GRADS_KEY, JSON.stringify(list.slice(0, 12))); } catch (_) {} }
+  function addSavedGrad(g) {
+    const clean = { type: g.type || "linear", angle: g.angle != null ? g.angle : 135, stops: g.stops };
+    const sig = JSON.stringify(clean);
+    storeSavedGrads([clean].concat(loadSavedGrads().filter(function (x) { return JSON.stringify(x) !== sig; })));
+  }
+  function savedGradsHtml() {
+    const list = loadSavedGrads();
+    const CHK = "repeating-conic-gradient(#cfcfcf 0% 25%, #fff 0% 50%) 50% / 9px 9px";
+    return '<h5>Your gradients</h5>' + (list.length
+      ? '<div class="ed-cp-grid ed-cp-grid--grad">' + list.map(function (g, i) {
+          return '<span class="ed-cp-mine"><button class="ed-cp-sw" data-grad=\'' + JSON.stringify(g) + '\' style="background:' + gradCss(g) + ',' + CHK + '" title="Gradient"></button>' +
+            '<button type="button" class="ed-cp-mine-x" data-del-grad="' + i + '" title="Remove from your gradients" aria-label="Remove">&times;</button></span>';
+        }).join("") + '</div>'
+      : '<p class="ed-cp-empty">Build one under Custom gradient, then Save to your gradients.</p>');
   }
 
   let _cpGradOpen = false;     // the Custom gradient drop-down, open or shut
@@ -1857,6 +1882,7 @@ import { createResizeEngine } from "./resize-engine.js";
               : []).concat(CP_DEFAULT_SOLIDS.map(swHtml)))) +
             sec("Add a colour", '<div data-mount="picker"></div>')
           : "") +
+        (panel._onGradient ? '<div class="ed-cp-sec" data-sec="mine">' + savedGradsHtml() + '</div>' : "") +
         (panel._onGradient && brand.length ? sec(BRAND && BRAND.company ? escapeHtml(BRAND.company) + "’s gradients" : "Brand gradients", grid(cpBrandGrads(brand).map(gradHtml), " ed-cp-grid--grad")) : "") +
         (panel._onGradient ? sec("Gradients", grid(CP_DEFAULT_GRADS.map(gradHtml), " ed-cp-grid--grad")) : "") +
         // Folded away until asked for, and left as you last left it.
@@ -1932,11 +1958,9 @@ import { createResizeEngine } from "./resize-engine.js";
       const d = panel._gradDraft;
       // The selected stop's colour: the pop-out, with the hex field beside
       // it kept in step (it was the system picker).
-      const stopColor = e.target.closest('[data-cpg="selColor"]');
-      if (stopColor && d) {
-        e.stopPropagation();
+      function openStopPop(anchor) {
         const st0 = cpSelStop();
-        toggleColorPop(stopColor, {
+        toggleColorPop(anchor, {
           key: "cpg-stop", current: st0 && st0.color !== "transparent" ? st0.color : "#000000",
           onChange: function (hex) {
             const stop = cpSelStop(); if (!stop) return;
@@ -1944,12 +1968,31 @@ import { createResizeEngine } from "./resize-engine.js";
             const root = cpRoot();
             const hx = root && root.querySelector('[data-cpg="selHex"]'); if (hx) hx.value = stop.color;
             const sel = root && root.querySelector(".ed-cpg-stop.is-sel"); if (sel) sel.style.background = stop.color;
-            stopColor.style.background = stop.color;
+            const sq = root && root.querySelector('[data-cpg="selColor"]'); if (sq) sq.style.background = stop.color;
             cpRefresh();
           },
           // Onto the design once per choice, as the system picker's release did.
           onCommit: function () { cpCommit(); },
         });
+      }
+      const stopColor = e.target.closest('[data-cpg="selColor"]');
+      if (stopColor && d) {
+        e.stopPropagation();
+        openStopPop(stopColor);
+        return;
+      }
+      // Save the gradient being built, or take one of yours out.
+      const delMine = e.target.closest("[data-del-grad]");
+      if (e.target.closest('[data-cpg="save"]') && d) {
+        cpReadAll(); addSavedGrad(cpDraftToGrad(d));
+        const mine = panel.querySelector('[data-sec="mine"]'); if (mine) mine.innerHTML = savedGradsHtml();
+        toast("Saved to your gradients.");
+        return;
+      }
+      if (delMine) {
+        e.stopPropagation();
+        const list = loadSavedGrads(); list.splice(+delMine.dataset.delGrad, 1); storeSavedGrads(list);
+        const mine = panel.querySelector('[data-sec="mine"]'); if (mine) mine.innerHTML = savedGradsHtml();
         return;
       }
       // Style preset thumbnail → set type + angle.
@@ -1965,7 +2008,17 @@ import { createResizeEngine } from "./resize-engine.js";
       }
       // Select a stop swatch to edit it.
       const stopBtn = e.target.closest(".ed-cpg-stop");
-      if (stopBtn && d) { d.sel = +stopBtn.dataset.stop; cpRerender(); return; }
+      /* A colour circle opens the picker too, the same as the square by the
+         hex box (Danielle, 2 Dec). The open one again shuts it. */
+      if (stopBtn && d) {
+        e.stopPropagation();
+        const i = +stopBtn.dataset.stop;
+        const again = _cpop && _cpop.key === "cpg-stop" && d.sel === i;
+        closeColorPop();
+        d.sel = i; cpRerender();
+        if (!again) { const nb = cpRoot() && cpRoot().querySelector('.ed-cpg-stop[data-stop="' + i + '"]'); if (nb) openStopPop(nb); }
+        return;
+      }
       // Add a stop (midpoint, interpolated-ish colour) and select it.
       if (e.target.closest('[data-cpg="add"]') && d) {
         const sorted = d.stops.slice().sort(function (a, b) { return a.pos - b.pos; });
@@ -3741,6 +3794,10 @@ import { createResizeEngine } from "./resize-engine.js";
     canvasEl.style.width = state.canvas.width + "px";
     canvasEl.style.height = state.canvas.height + "px";
     canvasEl.style.background = state.canvas.background;
+    /* Paper white under a gradient, as the download draws it. A fade to clear
+       let the Studio behind the page show through, which split the page down
+       the middle (Danielle, 2 Dec). */
+    if (typeof state.canvas.background === "string" && state.canvas.background.indexOf("gradient(") !== -1) canvasEl.style.backgroundColor = "#ffffff";
     // A Christmas pattern on the background, over its colour (xpTile).
     const _xpBg = state.canvas.bgPattern && xpTile(state.canvas.bgPattern, xpScaleK(state.canvas.bgPattern, state.canvas), state.canvas);
     if (_xpBg) {
