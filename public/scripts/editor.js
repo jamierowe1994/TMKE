@@ -9612,6 +9612,16 @@ import { createResizeEngine } from "./resize-engine.js";
         if (!inner || !tnode || tnode.nodeType !== 3) return;
         const box = node.getBoundingClientRect();
         const cs = getComputedStyle(inner);
+        /* The background behind the words (Effects › Background), exactly
+           where the browser put it: one rect per line when it wraps inline,
+           one block otherwise. It was never drawn from here, so thumbnails
+           and downloads lost it while the Studio showed it (Danielle, 2 Dec). */
+        let bgRects = null;
+        if (e.textBg && e.textBg.enabled && !(e.textGradient && e.textGradient.enabled)) {
+          bgRects = Array.prototype.map.call(inner.getClientRects(), function (r) {
+            return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+          }).filter(function (r) { return r.w > 0 && r.h > 0; });
+        }
         const text = tnode.nodeValue || "";
         const range = document.createRange();
 
@@ -9690,6 +9700,7 @@ import { createResizeEngine } from "./resize-engine.js";
         out.set(e.id, {
           font: _sty + _wt + " " + _sizePx + "px " + _fam,
           letterSpacing: (isFinite(_ls) ? _ls : 0) + "px",
+          bg: bgRects && bgRects.length ? { rects: bgRects, color: e.textBg.color || "#FFE066", radius: parseFloat(cs.borderTopLeftRadius) || 0 } : null,
           lines: lines.map(function (ln) {
             return { text: ln.text, x: ln.left - box.left, baseline: ln.baseline, words: ln.words || null };
           }),
@@ -10007,6 +10018,14 @@ import { createResizeEngine } from "./resize-engine.js";
     const measured = _domText && _domText.get(el.id);
     if (measured && measured.lines.length) {
       ctx.save();
+      // The background pill first, under the words and without their shadow.
+      if (measured.bg) {
+        ctx.fillStyle = measured.bg.color;
+        measured.bg.rects.forEach(function (r) {
+          roundedRect(ctx, r.x, r.y, r.w, r.h, Math.min(measured.bg.radius, r.w / 2, r.h / 2));
+          ctx.fill();
+        });
+      }
       ctx.font = measured.font;
       try { ctx.letterSpacing = measured.letterSpacing; } catch (_) {}
       ctx.textBaseline = "alphabetic";
