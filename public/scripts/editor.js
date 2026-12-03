@@ -17406,18 +17406,61 @@ import { createResizeEngine } from "./resize-engine.js";
     const c = state.pages && state.pages[0] && state.pages[0].canvas;
     return (c && c.ccPost) || null;
   };
+  /* What's off the members' list, and the way back (Danielle, 3 Dec): the
+     button opens the list of what's off it, each with its own Put back, so
+     one can come back without bringing all five and hiding four again. Put
+     them all back is still there under it. Stays open while they work down it. */
+  var _restoreOpen = false;
   function fieldsRestoreButton(gone) {
+    const wrap = document.createElement("div");
+    wrap.className = "ed-fields-restore-wrap";
     const back = document.createElement("button");
     back.type = "button";
     back.className = "ed-fields-restore";
-    back.textContent = gone === 1 ? "1 item is off this list — put it back" : gone + " items are off this list — put them back";
-    back.addEventListener("click", function () {
-      state.elements.forEach(function (el) { if (el) delete el.fieldHidden; });
-      delete state.canvas.bgFieldHidden;
-      pushHistory();
-      renderFieldsPane();
+    back.setAttribute("aria-expanded", _restoreOpen ? "true" : "false");
+    back.textContent = (gone === 1 ? "1 item is off this list" : gone + " items are off this list") + (_restoreOpen ? " ▴" : " — choose what to put back");
+    wrap.appendChild(back);
+    const done = function () { pushHistory(); renderFieldsPane(); };
+    back.addEventListener("click", function () { _restoreOpen = !_restoreOpen; renderFieldsPane(); });
+    if (!_restoreOpen) return wrap;
+
+    const list = document.createElement("div");
+    list.className = "ed-fields-restore-list";
+    const row = function (label, putBack) {
+      const r = document.createElement("div");
+      r.className = "ed-fields-restore-row";
+      const name = document.createElement("span");
+      name.className = "ed-fields-restore-name";
+      name.textContent = label;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ed-fields-restore-one";
+      b.textContent = "Put back";
+      b.addEventListener("click", function () { putBack(); if (hiddenFieldCount() === 0) _restoreOpen = false; done(); });
+      r.appendChild(name); r.appendChild(b);
+      list.appendChild(r);
+    };
+    state.elements.forEach(function (el) {
+      if (!el || el.hidden || !el.fieldHidden) return;
+      if (isPrintDesign() && lockState(el) !== "light") return;
+      row(fieldLabelFor(el), function () { delete el.fieldHidden; });
     });
-    return back;
+    if (state.canvas.bgFieldHidden) row("Background", function () { delete state.canvas.bgFieldHidden; });
+    if (gone > 1) {
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "ed-fields-restore-all";
+      all.textContent = "Put them all back";
+      all.addEventListener("click", function () {
+        state.elements.forEach(function (el) { if (el) delete el.fieldHidden; });
+        delete state.canvas.bgFieldHidden;
+        _restoreOpen = false;
+        done();
+      });
+      list.appendChild(all);
+    }
+    wrap.appendChild(list);
+    return wrap;
   }
 
   /* The caption prompt (Dani, 22 Oct): on a design that is mostly a title,
