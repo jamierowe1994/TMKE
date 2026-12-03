@@ -3,6 +3,8 @@
    ============================================================= */
 
 import { createResizeEngine } from "./resize-engine.js";
+// Letter spacing on the canvas for an older Safari (3 Dec): see the file.
+import "./canvas-letter-spacing.js";
 
 (function () {
   "use strict";
@@ -9700,13 +9702,25 @@ import { createResizeEngine } from "./resize-engine.js";
 
         /* One rect per line, and the TEXT of each line: step through the
            characters and start a new line wherever the rect's top moves. */
+        /* A hard return always ends a line, whatever the rects say. And a
+           letter's own rect, not the range's bounding box: Safari can add an
+           empty rect at the end of the line before, so the first letter after
+           a return reported that line's top and was drawn up there on its own
+           ("S" / "ection 21…", Rhiannon Dodge, 3 Dec 2026). */
+        const charRect = function (rg) {
+          const rs = rg.getClientRects();
+          for (let k = rs.length - 1; k >= 0; k--) if (rs[k].width > 0) return rs[k];
+          return rg.getBoundingClientRect();
+        };
         const lines = [];
-        let cur = null;
+        let cur = null, broke = false;
         for (let i = 0; i < text.length; i++) {
+          if (text[i] === "\n") { if (cur) cur.text += "\n"; broke = true; continue; }
           range.setStart(tnode, i); range.setEnd(tnode, i + 1);
-          const r = range.getBoundingClientRect();
+          const r = charRect(range);
           if (!r || (!r.width && !r.height)) { if (cur) cur.text += text[i]; continue; }
-          if (!cur || Math.abs(r.top - cur.top) > 1) {
+          if (!cur || broke || Math.abs(r.top - cur.top) > 1) {
+            broke = false;
             cur = { top: r.top, left: r.left, right: r.right, text: text[i], start: i };
             lines.push(cur);
           } else {
@@ -9763,7 +9777,7 @@ import { createResizeEngine } from "./resize-engine.js";
             if (/\s/.test(ch)) { w = null; continue; }
             if (!w) {
               range.setStart(tnode, i); range.setEnd(tnode, i + 1);
-              const r = range.getBoundingClientRect();
+              const r = charRect(range);
               w = { text: "", x: r.left - box.left };
               ln.words.push(w);
             }
