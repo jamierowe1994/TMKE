@@ -10375,6 +10375,12 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         // The team stays in the admin section, a member out of it.
         // A client's copy goes back to that client in Done For You.
         if (isDfy && (window as any).__TMKE_DFY_BACK__) return (window as any).__TMKE_DFY_BACK__;
+        /* A design started from a pack goes back to that pack's designs, not
+           the start of the Studio (Danielle, 3 Dec): the pack's own address
+           opens its list again. Somewhere other than the Studio (the Planner)
+           still wins. */
+        const fromPack = (window as any).__TMKE_FROM_PACK__;
+        if (!isAdmin && fromPack && (!from || /^\/account\/studio(\/|\?|$)/.test(from))) return "/account/editor?pack=" + encodeURIComponent(fromPack);
         if (from && isAdmin === /^\/admin(\/|$)/.test(from)) return from;
         if (!isAdmin) return "/account/studio";
         const w = window as any;
@@ -11249,7 +11255,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       if (scroller) scroller.scrollTop = 0;
     }
     function showStep2() { showView("pack"); }
-    function showHome() { showView("home"); }
+    function showHome() { (window as any).__TMKE_FROM_PACK__ = null; showView("home"); }
     /* "All packs" goes back to the Studio home, where the packs are now --
        not to Your Designs, which is what this page's home view became
        (Dani, 13 Oct). The Studio remembers Social or Print. The admin Studio
@@ -11707,6 +11713,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       if (!selectedPack) return;
       try { sessionStorage.setItem("tmke.studio.pack", JSON.stringify({ id: selectedPack.id, title: selectedPack.title })); }
       catch (_) { /* ignore */ }
+      // The back arrow returns here, to this pack's designs (Danielle, 3 Dec).
+      (window as any).__TMKE_FROM_PACK__ = selectedPack.id;
       /* A pack drawn for one brand says which brand its designs are. Without
          this a dual-brand agent opening a Property Experts pack got whichever
          brand they happened to be designing as -- so a TPE pack came up
