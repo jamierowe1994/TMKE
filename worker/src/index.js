@@ -9944,6 +9944,29 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
          pack and packs bought or gifted, and what was done with them. The
          Content Calendar's own designs are left out: they have their own
          Insights. The page works out every figure from these rows. Admins only. */
+      /* A member's saved designs, to look at, never to change (Danielle, 3 Dec:
+         "Can I see her designs?", after a member's download had something on
+         it nobody could explain). ?user=<id> lists them; ?id=<design id> gives
+         one in full. Admins only; read with the service key, as members'
+         designs are locked to their own login. */
+      if (path.endsWith("/admin/member-designs") && request.method === "GET") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const uid = url.searchParams.get("user") || "", id = url.searchParams.get("id") || "";
+        const okId = (v) => /^[0-9a-f-]{36}$/i.test(v);
+        if (id) {
+          if (!okId(id)) return json({ error: "That isn't a design id." }, 400, request, env);
+          const rows = await sbGet(env, "user_designs", `id=eq.${id}&select=*`);
+          if (!rows) return json({ error: "Couldn't read the design." }, 502, request, env);
+          if (!rows.length) return json({ error: "No such design." }, 404, request, env);
+          return json({ ok: true, design: rows[0] }, 200, request, env);
+        }
+        if (!okId(uid)) return json({ error: "Say whose designs: ?user=<id>." }, 400, request, env);
+        const rows = await sbGet(env, "user_designs", `user_id=eq.${uid}&select=id,name,source_template_id,created_at,updated_at&order=updated_at.desc&limit=200`);
+        if (!rows) return json({ error: "Couldn't read the designs." }, 502, request, env);
+        return json({ ok: true, designs: rows }, 200, request, env);
+      }
+
       if (path.endsWith("/admin/studio-report") && request.method === "GET") {
         const user = await getUser(request, env);
         if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
