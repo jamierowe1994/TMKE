@@ -20912,7 +20912,7 @@ import { createResizeEngine } from "./resize-engine.js";
   }
   function upLegacyKey(k) { return k ? k.split("/").pop() : null; }
   /* A new starter's Studio Day photos (Danielle, 2 Dec): from 3 Dec in a
-     Your photo shoot tab of their own (renderShootTab), there once the shoot is sent
+     TMKE shoots tab of their own (renderShootTab), there once the shoot is sent
      and paid (editor.astro's __TMKE_SHOOT_PHOTOS__). They aren't in storage
      or the notes: nothing here can rename, move or delete them, and they
      aren't in state.uploads, so the other picture choosers stay as they were. */
