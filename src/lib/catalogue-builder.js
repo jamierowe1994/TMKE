@@ -190,7 +190,40 @@ export function initBuilder(ctx) {
       }
     }
     if (MISSING) ROWS = [...TPL.values()].filter((t) => t.pack_id === id).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((t, i) => ({ id: "v" + i, template_id: t.id, idea: t.name, post_type: "single" }));
+    else if (ROWS.length) await adoptStrays(id);
     drawPack();
+  }
+  /* Designs put in this pack from the Design studio (Danielle, 3 Dec: TLE
+     Canvassing Cards had 13 designs, the Catalogue showed 5). The Studio sets
+     a design's pack_id but knows nothing of the pack's rows, so once a pack
+     had rows a design added that way never showed here. Any design in the
+     pack without a row gets one: an empty planned row first, else a new one
+     at the end, unticked so Final checks asks for it to be looked at. */
+  async function adoptStrays(id) {
+    const have = new Set(ROWS.map((r) => r.template_id).filter(Boolean));
+    const strays = [...TPL.values()].filter((t) => t.pack_id === id && !have.has(t.id) && t.status !== "archived")
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    if (!strays.length) return;
+    const readOnly = D() && P.status !== "draft";
+    const empties = ROWS.filter((r) => !r.template_id && !(r.idea && r.idea.trim()));
+    const add = [];
+    for (const t of strays) {
+      const r = empties.shift();
+      if (r) {
+        if (!readOnly) {
+          const { error } = await supabase.from("pack_plan_rows").update({ template_id: t.id, idea: t.name }).eq("id", r.id);
+          if (error) { toast("A design in this pack couldn't be added to its list: " + error.message); continue; }
+        }
+        r.template_id = t.id; r.idea = t.name;
+      } else add.push(t);
+    }
+    if (!add.length) return;
+    const base = ROWS.reduce((m, r) => Math.max(m, r.sort_order ?? 0), -1) + 1;
+    const ins = add.map((t, i) => ({ pack_id: id, sort_order: base + i, idea: t.name, post_type: "single", template_id: t.id }));
+    if (readOnly) { ROWS.push(...ins.map((r, i) => ({ ...r, id: "s" + i }))); return; }
+    const { data, error } = await supabase.from("pack_plan_rows").insert(ins).select("*");
+    if (error) { toast("Designs in this pack couldn't be added to its list: " + error.message); ROWS.push(...ins.map((r, i) => ({ ...r, id: "s" + i }))); return; }
+    ROWS.push(...(data || []));
   }
   async function loadTemplates() {
     TPL = new Map();
