@@ -8317,6 +8317,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
             await applyKit(opens.target, true);
           }
           pick.addEventListener('change', () => { applyKit(pick.value); });
+          // The second brand kit check (below): the kit for the brand on show, again, once the sync has changed it.
+          (window as any).__TMKE_REAPPLY_KIT__ = () => applyKit(pick.value, true);
         }
       }
     } catch (_) { /* no switcher is the right failure: one brand is the norm */ }
@@ -8369,6 +8371,39 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         const run = syncBrandKit(supabase).catch(() => null);
         if (localStorage.getItem('tmke.brand')) await Promise.race([run, new Promise((r) => setTimeout(r, 2500))]);
         else await run;
+
+        /* The second check (Danielle, 3 Dec). People don't log out, and a
+           Studio tab can stay open for days without reloading, so the check
+           above may not run again for a long time. It also runs:
+             - when a design is opened inside the Studio (editor.js loadTemplate),
+             - when they come back to this tab after 5 minutes or more away,
+             - every 30 minutes while the Studio is on screen.
+           Never more than once in 2 minutes. When it changes their kit, the
+           kit on screen is swapped for the new one (the brand on show, for
+           someone in two brands), and a design they've only just opened is
+           opened again in it. Resolves true when something changed. */
+        let last = Date.now(), running: Promise<boolean> | null = null;
+        const recheck = (why?: string): Promise<boolean> => {
+          if (running) return running;
+          if (Date.now() - last < 2 * 60 * 1000) return Promise.resolve(false);
+          last = Date.now();
+          running = (async () => {
+            const s = await syncBrandKit(supabase).catch(() => null);
+            if (!s || !(s.state === 'updated' || s.photoChanged)) return false;
+            const w = window as any;
+            if (typeof w.__TMKE_REAPPLY_KIT__ === 'function') await w.__TMKE_REAPPLY_KIT__();
+            else if (typeof w.__TMKE_RELOAD_BRAND__ === 'function') w.__TMKE_RELOAD_BRAND__();
+            return true;
+          })().catch(() => false).finally(() => { running = null; });
+          return running;
+        };
+        (window as any).__TMKE_BRAND_RECHECK__ = recheck;
+        let hiddenAt = 0;
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) { hiddenAt = Date.now(); return; }
+          if (hiddenAt && Date.now() - hiddenAt >= 5 * 60 * 1000) recheck('back');
+        });
+        setInterval(() => { if (!document.hidden) recheck('timer'); }, 30 * 60 * 1000);
       }
     } catch (_) {}
     // Only this login's kit may stay cached, and the server's copy wins unless

@@ -3076,6 +3076,7 @@ import { createResizeEngine } from "./resize-engine.js";
   }
 
   // ---------- Load template ----------
+  var _bkReopening = false;   // reopening a design in a brand kit that just changed (below)
   function loadTemplate(tplId, fresh) {
     let tpl = TEMPLATES.find((t) => t.id === tplId);
     /* A list entry without its contents (the admin switcher list) is
@@ -3124,9 +3125,24 @@ import { createResizeEngine } from "./resize-engine.js";
     /* Counted as an open for the pack's results (Danielle, 28 Oct): one of our
        templates opened, by whichever route. editor.astro records it; until
        its script is up, the id waits in a queue. Not a stored draft. */
-    if (!draftRaw) {
+    if (!draftRaw && !_bkReopening) {
       if (typeof window.__TMKE_TEMPLATE_OPENED__ === "function") { try { window.__TMKE_TEMPLATE_OPENED__(tpl.id); } catch (_) {} }
       else (window.__TMKE_OPENED_Q__ = window.__TMKE_OPENED_Q__ || []).push(tpl.id);
+    }
+    /* The second brand kit check (Danielle, 3 Dec): a Studio left open for
+       days never reloads, so opening a design here asks again whether their
+       brand kit has changed (editor.astro, at most every 2 minutes). If it
+       has, and this design hasn't been touched yet, it's opened again in the
+       new kit; once they've started on it, their work is left alone and the
+       next design gets it. */
+    if (!draftRaw && !_bkReopening && typeof window.__TMKE_BRAND_RECHECK__ === "function") {
+      const openedId = tpl.id;
+      const before = JSON.stringify(state.pages || null);
+      Promise.resolve(window.__TMKE_BRAND_RECHECK__("design")).then(function (changed) {
+        if (!changed || state.templateId !== openedId || JSON.stringify(state.pages || null) !== before) return;
+        _bkReopening = true;
+        try { loadTemplate(openedId, fresh); } finally { _bkReopening = false; }
+      }).catch(function () {});
     }
 
     /* A member opening a template gets the template as it is NOW. A copy of
@@ -23128,15 +23144,19 @@ import { createResizeEngine } from "./resize-engine.js";
   filenameEl.addEventListener("blur", save);
 
   // Re-pull brand kit if user updates it in another tab.
+  function reloadBrandFromCache() {
+    BRAND = loadBrand();
+    FONTS = buildFonts();
+    renderBrandPane();
+    seedBrandIntoBackgroundPane();
+    if (state.selectedIds.length === 1) renderContextBar();
+  }
   window.addEventListener("storage", function (e) {
-    if (e.key === "tmke.brand") {
-      BRAND = loadBrand();
-      FONTS = buildFonts();
-      renderBrandPane();
-      seedBrandIntoBackgroundPane();
-      if (state.selectedIds.length === 1) renderContextBar();
-    }
+    if (e.key === "tmke.brand") reloadBrandFromCache();
   });
+  // The Studio's second brand kit check (editor.astro) uses this when the
+  // kit changed under an open Studio, so the next design is drawn in it.
+  window.__TMKE_RELOAD_BRAND__ = reloadBrandFromCache;
 
   /* The member's own colours, at the top of the Background pane. TMKE's house
      palette used to sit below them under a second "Brand" heading, which to a
