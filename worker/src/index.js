@@ -3110,6 +3110,76 @@ const KIT_ABOUT = ["name", "role", "phone", "email"];
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+/* TEG agents' kits are locked (Danielle, 3 Dec 2026): everything in them
+   comes from their brand's records, so they can't change it, and the Brand
+   Kit page tells them to ask their agent support team if something's wrong.
+   Their own headshot and review link stay theirs. Fine & Country is its own
+   network and isn't locked. Same list as src/lib/brand-lock.js. */
+const KIT_LOCKED_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts", "The Letting Experts Scotland", "The Recruitment Experts"];
+function kitLockedBrand(brand) {
+  const b = String(brand || "").trim().toLowerCase();
+  return !!b && KIT_LOCKED_BRANDS.some((x) => x.toLowerCase() === b);
+}
+
+/* What a kit field says, not how it was stored (3 Dec). The Brand Kit page
+   saves a logo as { url, src, primary } where the brand gave { url }, a
+   website without https://, colours upper case, and blanks as "". Compared
+   raw, every member who had ever saved that page looked as if they had
+   changed every field, and no brand change reached them again. */
+function kitFieldKey(f, v) {
+  const t = (x) => (x == null ? "" : String(x).trim());
+  if (f === "website") return t(v).replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  if (f === "colors") return (Array.isArray(v) ? v : []).map((c) => t(c && typeof c === "object" ? c.hex : c).toUpperCase().replace(/^#?/, "#")).filter((h) => h !== "#").join(",");
+  if (f === "logos") return (Array.isArray(v) ? v : []).map((l) => t(typeof l === "string" ? l : l && (l.src || l.url))).filter(Boolean).sort().join(",");
+  if (v && typeof v === "object") return t(v.family || v.name || JSON.stringify(v));
+  return t(v);
+}
+const kitSays = (f, a, b) => kitFieldKey(f, a) === kitFieldKey(f, b);
+
+/* One brand's kit brought up to date. `locked`: everything the brand holds
+   is put on, whatever they had. Otherwise the three-way merge: a field
+   follows the brand only where theirs still says what we last gave them
+   (`base`). With no base for this brand (a kit kept from before bases were
+   kept per brand) only their blanks are filled, and the base starts now.
+   Their headshot, review link and anything else not listed are never touched. */
+function kitBroughtUp(theirs, fresh, base, locked) {
+  const next = JSON.parse(JSON.stringify(theirs || {}));
+  const changed = [];
+  const put = (f, val, where) => {
+    if (where) next[where] = Object.assign({}, next[where], { [f]: val });
+    else next[f] = val;
+    changed.push(where ? where + "." + f : f);
+  };
+  const decide = (f, mine, now, was, key) => {
+    if (kitSays(key, mine, now)) return false;                    // already says it
+    // Locked, but a blank on the brand's side never blanks theirs: a missing
+    // phone number on the record shouldn't take one off every design.
+    if (locked) return kitFieldKey(key, now) !== "";
+    if (!base) return kitFieldKey(key, mine) === "" && kitFieldKey(key, now) !== "";
+    if (kitSays(key, now, was)) return false;                     // the brand didn't change it
+    return kitSays(key, mine, was);                               // they didn't either
+  };
+  KIT_FIELDS.forEach((f) => { if (decide(f, next[f], fresh[f], (base || {})[f], f)) put(f, fresh[f]); });
+  KIT_FONTS.forEach((f) => {
+    const now = (fresh.fonts || {})[f];
+    if (decide(f, (next.fonts || {})[f], now, ((base || {}).fonts || {})[f], "font")) put(f, now, "fonts");
+  });
+  KIT_ABOUT.forEach((f) => {
+    const now = (fresh.about || {})[f];
+    if (decide(f, (next.about || {})[f], now, ((base || {}).about || {})[f], "about")) put(f, now, "about");
+  });
+  // The brand's photograph of them follows the brand, always.
+  if (!same(next.brandPhoto || null, fresh.brandPhoto || null)) { next.brandPhoto = fresh.brandPhoto || null; changed.push("brandPhoto"); }
+  return { next, changed };
+}
+/* What we last gave them, per brand. Older rows hold one kit, for base_brand. */
+function kitBaseFor(row, brand) {
+  const b = row && row.base;
+  if (!b) return null;
+  if (b.v === 2) return (b.byBrand && b.byBrand[brand]) || null;
+  return (!row.base_brand || row.base_brand === brand) ? b : null;
+}
+
 /* Are they still wearing the kit their brand supplied?
 
    Only the fields the brand owns count. Their name, headshot, job title and
@@ -3121,17 +3191,10 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
    changed anything. */
 function kitIsBrands(mine, brandKit) {
   if (!mine || !brandKit) return false;
-  const n = (v) => (v === "" || v === undefined ? null : v);
-  /* The brand kit page stores a website bare, so a template can print it the
-     way it is written on a card; a brand profile often holds the same address
-     with its protocol on the front. Same website, and it must not read as a
-     member who has gone their own way. */
-  const web = (v) => (typeof v === "string"
-    ? v.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "")
-    : v);
-  const eq = (f, a, b) => (f === "website" ? same(n(web(a)), n(web(b))) : same(n(a), n(b)));
-  return KIT_FIELDS.every((f) => eq(f, mine[f], brandKit[f]))
-      && KIT_FONTS.every((f) => eq(f, (mine.fonts || {})[f], (brandKit.fonts || {})[f]));
+  /* By what each field says (kitFieldKey): a website with or without
+     https://, logos in either shape, blank or missing. */
+  return KIT_FIELDS.every((f) => kitSays(f, mine[f], brandKit[f]))
+      && KIT_FONTS.every((f) => kitSays("font", (mine.fonts || {})[f], (brandKit.fonts || {})[f]));
 }
 
 async function syncBrandKit(env, { userId, email }) {
@@ -3153,79 +3216,77 @@ async function syncBrandKit(env, { userId, email }) {
     return { ok: true, state: "seeded", brand, brands };
   }
 
-  /* The brand photo, before anything else can return early.
+  /* Each kit they hold, brought up to date with its own brand (3 Dec). The
+     kit on show is for activeBrand (the Brand Kit page's pick), or their main
+     brand if they have never switched; the others sit under byBrand. It used
+     to compare only the main brand with the kit on show, whichever brand that
+     was, and never looked under byBrand: a second brand's kit, once looked
+     at, never heard about a change again. */
+  const theirs = row.kit || {};
+  const live = Array.isArray(brands) && brands.length ? brands : [brand];
+  const shownBrand = theirs.activeBrand && live.includes(theirs.activeBrand) ? theirs.activeBrand
+    : (!theirs.activeBrand ? brand : null);   // a brand they've left: that kit is left alone
+  const freshFor = { [brand]: fresh };
+  const kitOf = async (b) => {
+    if (!freshFor[b]) freshFor[b] = (await brandKitFor(env, { userId, email, brand: b })).kit || null;
+    return freshFor[b];
+  };
+  const locked = live.some(kitLockedBrand);
+  /* Built their own before brand kits existed, and not in a locked brand:
+     ask, never assume. Only the brand photo follows meanwhile. */
+  const offer = !row.base && !locked;
 
-     Every other field in a kit can become theirs. This one cannot: it is the
-     brand's photograph of them and the only picture print will take. So it
-     follows the brand in EVERY state -- including for somebody who kept their
-     own kit when asked, who was previously skipped by the return below and
-     therefore never received a photo at all. */
+  const next = JSON.parse(JSON.stringify(theirs));
+  const bases = {};
+  const changed = [];
   let photoChanged = false;
-  if (!same((row.kit || {}).brandPhoto, fresh.brandPhoto)) {
-    const withPhoto = Object.assign({}, row.kit, { brandPhoto: fresh.brandPhoto, updatedAt: Date.now() });
-    await sbPatch(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(userId)}`, {
-      kit: withPhoto, updated_at: new Date().toISOString(),
-    });
-    row.kit = withPhoto;
-    photoChanged = true;
+  const bringUp = async (b, kit) => {
+    const now = await kitOf(b);
+    if (!now) return kit;
+    const lockedHere = kitLockedBrand(b);
+    const base = kitBaseFor(row, b);
+    const out = offer
+      ? kitBroughtUp(kit, Object.assign({}, kit, { brandPhoto: now.brandPhoto }), kit, false)
+      : kitBroughtUp(kit, now, base, lockedHere);
+    out.changed.forEach((c) => { changed.push(b + ": " + c); if (c === "brandPhoto") photoChanged = true; });
+    bases[b] = now;
+    return out.next;
+  };
+  if (shownBrand) {
+    const top = await bringUp(shownBrand, Object.fromEntries(Object.entries(next).filter(([k]) => k !== "byBrand" && k !== "activeBrand")));
+    Object.keys(top).forEach((k) => { next[k] = top[k]; });
+  }
+  if (next.byBrand && typeof next.byBrand === "object") {
+    for (const b of Object.keys(next.byBrand)) {
+      if (!live.includes(b) || b === shownBrand || !next.byBrand[b]) continue;
+      next.byBrand[b] = await bringUp(b, next.byBrand[b]);
+    }
   }
 
-  // Built their own before brand kits existed. Ask, never assume.
-  if (!row.base) {
+  if (offer) {
+    if (photoChanged) {
+      next.updatedAt = Date.now();
+      await sbPatch(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(userId)}`, { kit: next, updated_at: new Date().toISOString() });
+    }
     return { ok: true, state: "offer", brand, brands, kit: fresh, photoChanged };
   }
 
-  const theirs = row.kit || {};
-  const base = row.base || {};
-  const next = JSON.parse(JSON.stringify(theirs));
-  const changed = [];
-
-  /* The brand photo is the one field that is NOT three-way merged. It is
-     supplied, it is the only picture print will accept, and nobody at a brand
-     wants last year's photograph going out because a member once edited their
-     kit. So it follows the brand, always, and a stale one heals itself the
-     next time they turn up. Their own headshot is untouched. */
-  if (!same(theirs.brandPhoto, fresh.brandPhoto)) {
-    next.brandPhoto = fresh.brandPhoto;
-    changed.push("brandPhoto");
-  }
-
-  KIT_FIELDS.forEach((f) => {
-    if (same(fresh[f], base[f])) return;          // the brand did not change it
-    if (!same(theirs[f], base[f])) return;        // they did — it is theirs now
-    next[f] = fresh[f];
-    changed.push(f);
-  });
-
-  KIT_FONTS.forEach((f) => {
-    const a = (fresh.fonts || {})[f], b = (base.fonts || {})[f], c = (theirs.fonts || {})[f];
-    if (same(a, b) || !same(c, b)) return;
-    next.fonts = Object.assign({}, next.fonts, { [f]: a });
-    changed.push("fonts." + f);
-  });
-
-  KIT_ABOUT.forEach((f) => {
-    const a = (fresh.about || {})[f], b = (base.about || {})[f], c = (theirs.about || {})[f];
-    if (same(a, b) || !same(c, b)) return;
-    next.about = Object.assign({}, next.about, { [f]: a });
-    changed.push("about." + f);
-  });
-
+  // What we gave them, per brand, for next time. A brand not looked at this
+  // time keeps its old base.
+  const prevBases = (row.base && row.base.v === 2 && row.base.byBrand) || (row.base ? { [row.base_brand || brand]: row.base } : {});
+  const base = { v: 2, byBrand: Object.assign({}, prevBases, bases) };
   if (!changed.length) {
-    // Still worth moving the base on, so a field they changed BACK to the
-    // brand's value counts as theirs no longer.
     await sbPatch(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(userId)}`, {
-      base: fresh, base_brand: brand, synced_at: new Date().toISOString(),
+      base, base_brand: brand, synced_at: new Date().toISOString(),
     });
-    return { ok: true, state: "current", brand, brands, photoChanged };
+    return { ok: true, state: "current", brand, brands, locked, photoChanged };
   }
-
   next.updatedAt = Date.now();
   await sbPatch(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(userId)}`, {
-    kit: next, base: fresh, base_brand: brand,
+    kit: next, base, base_brand: brand,
     synced_at: new Date().toISOString(), updated_at: new Date().toISOString(),
   });
-  return { ok: true, state: "updated", brand, brands, changed, photoChanged };
+  return { ok: true, state: "updated", brand, brands, locked, changed, photoChanged };
 }
 
 /* Fill the blanks in a member's existing kit from their brand and record.
@@ -17076,6 +17137,8 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           ok: true, brand, brands, kit,
           hasKit: !!(mine && Object.keys(mine).length),
           matches: kitIsBrands(mine, kit),
+          // TEG agents' kits come from their brand's records and can't be edited (3 Dec).
+          locked: (Array.isArray(brands) && brands.length ? brands : [brand]).some(kitLockedBrand),
         }, 200, request, env);
       }
 

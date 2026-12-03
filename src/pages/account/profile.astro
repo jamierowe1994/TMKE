@@ -61,7 +61,7 @@ import "../../styles/account-sections.css";
     <section class="bk-brands" id="bk-brands" hidden>
       <div class="bk-brands-tx">
         <p class="bk-brands-l">Your brand kits</p>
-        <p class="bk-brands-n">You work for two brands, so you have a kit for each. Pick one to see and edit it.</p>
+        <p class="bk-brands-n">You work for two brands, so you have a kit for each. Pick one to see it.</p>
       </div>
       <div class="bk-brands-pills" id="bk-brands-pills"></div>
     </section>
@@ -79,6 +79,15 @@ import "../../styles/account-sections.css";
         <button type="button" class="btn btn--solid" id="brand-switch-go">Switch to it</button>
         <button type="button" class="btn brand-switch-no" id="brand-switch-no" hidden>Cancel</button>
       </div>
+    </section>
+
+    <!-- A TEG agent's kit is locked (Danielle, 3 Dec 2026): it comes from
+         their brand's records, so it's shown, not edited. Their own headshot
+         and review link stay theirs. Shown by script when the Worker says so. -->
+    <section class="bk-locked" id="bk-locked" hidden>
+      <h2>Your kit comes from <span id="bk-locked-brand">your brand</span>.</h2>
+      <p>Your colours, logos, fonts and details come straight from your brand's records, so they can't be changed here. If anything is wrong or out of date, let your agent support team know. Once they've updated it, it'll change here and in the Studio for you.</p>
+      <p>Your own photo and review link are still yours to change.</p>
     </section>
 
     <div class="brand-grid">
@@ -569,6 +578,21 @@ import "../../styles/account-sections.css";
     .brand-switch strong { color: var(--ink); font-weight: 600; }
     .brand-switch-acts { display: flex; gap: 8px; flex: none; }
     .brand-switch-no[hidden] { display: none; }
+    /* A TEG agent's locked kit (Danielle, 3 Dec): the note, then the kit as
+       it is, with nothing on it that looks like it can be changed. */
+    .bk-locked {
+      background: #fff; border: 1px solid rgba(28,29,34,0.13); border-left: 3px solid var(--english-violet);
+      border-radius: 8px; padding: 14px 18px; margin: 0 0 18px;
+    }
+    .bk-locked[hidden] { display: none; }
+    .bk-locked h2 { font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ink); margin: 0 0 6px; }
+    .bk-locked p { font-family: var(--sans); font-size: 14px; line-height: 1.55; color: rgba(28,29,34,0.68); margin: 0 0 4px; max-width: 75%; }
+    .bk-locked p:last-child { margin-bottom: 0; }
+    @media (max-width: 700px) { .bk-locked p { max-width: none; } }
+    .is-locked .logo-drop, .is-locked .logo-tile-overlay, .is-locked .colour-clear, .is-locked .font-picker-caret { display: none; }
+    .is-locked .colour-tile, .is-locked .font-picker-btn { pointer-events: none; cursor: default; }
+    .is-locked input:disabled, .is-locked textarea:disabled, .is-locked button:disabled { cursor: default; opacity: 1; -webkit-text-fill-color: currentColor; }
+    .is-locked input:disabled, .is-locked textarea:disabled { background: rgba(28,29,34,0.03); }
     /* The page's own button, at panel size. */
     .brand-ask .btn { padding: 10px 18px; font-size: 12.5px; border-radius: 6px; }
     .brand-switch .btn { padding: 8px 16px; font-size: 12px; border-radius: 6px; }
@@ -1570,7 +1594,7 @@ import "../../styles/account-sections.css";
         // However many brands they're in, not always "two" (Danielle, 12 Nov).
         const WORDS = ["", "one", "two", "three", "four", "five", "six"];
         const nEl = card.querySelector(".bk-brands-n");
-        if (nEl) nEl.textContent = `You work for ${WORDS[brands.length] || brands.length} brands, so you have a kit for each. Pick one to see and edit it.`;
+        if (nEl) nEl.textContent = `You work for ${WORDS[brands.length] || brands.length} brands, so you have a kit for each. Pick one to see it.`;
         pills.innerHTML = brands.map((b) =>
           '<button type="button" class="bk-brand-pill' + (b === active ? " is-on" : "") + '" data-brand="' + b.replace(/"/g, "&quot;") + '">' + b.replace(/</g, "&lt;") + "</button>").join("");
         card.hidden = false;
@@ -1619,6 +1643,25 @@ import "../../styles/account-sections.css";
       } catch (_) { /* one brand, or the Worker is quiet: no card, no harm */ }
     })();
     import { supabase } from "../../lib/supabase.js";
+    /* Locks a TEG agent's kit (Danielle, 3 Dec): everything that comes from
+       their brand's records is shown, not edited, and the note says who to ask.
+       Their own headshot and review link stay open. The fields are disabled,
+       so nothing on them can change or save; the sync puts the brand's values
+       back on anyway the next time they open the Studio or this page. */
+    function lockBrandKit(brand) {
+      const form = document.getElementById("brand-form");
+      if (!form) return;
+      form.classList.add("is-locked");
+      const note = document.getElementById("bk-locked");
+      const name = document.getElementById("bk-locked-brand");
+      if (name && brand) name.textContent = brand;
+      if (note) note.hidden = false;
+      ["brand-switch", "brand-ask", "profile-firstrun"].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = true; });
+      const keep = new Set(["about_review"]);
+      form.querySelectorAll("#sec-company input, #sec-logos input, #sec-about .profile-field input, #sec-colours input, #sec-colours button, #sec-fonts button, #sec-fonts input, #sec-tone textarea")
+        .forEach((el) => { if (!keep.has(el.name)) { el.disabled = true; el.setAttribute("aria-disabled", "true"); } });
+    }
+    window.__BK_LOCK__ = lockBrandKit;   // for checking the locked look on a test copy
     // The header's boxes wait for the brand check below; a page that never
     // makes it (signed out, a demo) answers "no brand" straight away.
     const noBrandCheck = () => { window.__BK_BRAND_DONE__ = true; window.dispatchEvent(new CustomEvent("bk-brand")); };
@@ -1823,6 +1866,28 @@ import "../../styles/account-sections.css";
             headers: { Authorization: "Bearer " + token },
           });
           let out = await res.json().catch(() => null);
+          /* A TEG agent's kit is locked (Danielle, 3 Dec): what's on screen is
+             their brand's records, put on by the sync. Bring it up to date
+             first, so the page never shows a kit the brand has since changed,
+             then lock it. Reloads once at most, when the sync changed it. */
+          if (out && out.ok && out.locked) {
+            try {
+              const { syncBrandKit } = await import("../../lib/brand-sync.js");
+              const s = await syncBrandKit(supabase);
+              const tried = sessionStorage.getItem("tmke.bk.synced");
+              if (s && (s.state === "updated" || s.photoChanged) && !tried) {
+                sessionStorage.setItem("tmke.bk.synced", "1");
+                location.reload();
+                return;
+              }
+              sessionStorage.removeItem("tmke.bk.synced");
+            } catch (_) {}
+            lockBrandKit(out.brand);
+            window.__BK_BRAND__ = { brand: out.brand, locked: true };
+            window.__BK_BRAND_DONE__ = true;
+            window.dispatchEvent(new CustomEvent("bk-brand"));
+            return;
+          }
           const several = !!(out && Array.isArray(out.brands) && out.brands.length > 1);
           // A brand they're no longer in: about their main one instead.
           if (shown && out && (!out.ok || (several && !out.brands.includes(shown)))) {
@@ -1970,7 +2035,13 @@ import "../../styles/account-sections.css";
       const brand = window.__BK_BRAND__;
       const todo = CHECKS.filter((c) => !c[3](kit));
       const out = [];
-      if (brand) {
+      if (brand && brand.locked) {
+        // Locked: nothing to confirm or fix here; only their own photo and review link.
+        out.push(box("brand", "brand", `${brand.brand} brand kit`, "kept up to date by your brand", ""));
+        const mine = todo.filter((c) => c[0] === "Your photo" || c[0] === "Review link");
+        out.push(mine[0] ? box("todo", "todo", mine[0][0], mine[0][1], mine[0][2]) : box("done", "done", "All set up", "nothing left to add", ""));
+        out.push(box("todo", "todo", "Something wrong?", "tell your agent support team", "#bk-locked"));
+      } else if (brand) {
         out.push(box("brand", "brand", `${brand.brand} brand kit`, "supplied by your brand", ""));
         const when = kit.confirmedAt ? new Date(Number(kit.confirmedAt)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
         out.push(when

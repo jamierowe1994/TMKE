@@ -8355,10 +8355,20 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
        dashboard is where their brand's kit used to be handed over. Asked here
        too, only while this browser holds no kit, so it costs nothing after
        the first time (Danielle, 12 Nov: "it just automatically appears"). */
+    /* And every time after that (Danielle, 3 Dec): a brand kit re-saved by
+       the team reaches them the next time they open the Studio, not only
+       once they've been back to the dashboard. The Worker brings each kit
+       they hold up to date with its brand (a TEG agent's whole kit; anyone
+       else's fields they haven't changed themselves). With a kit already
+       here it waits up to 2.5 seconds, so a slow answer never holds the
+       Studio up; it is then in place from the next visit. */
     try {
-      if (!wantAdmin && !localStorage.getItem('tmke.brand') && !localStorage.getItem('tmke_demo')) {
+      const { wearingSomebodyElsesKit } = await import('../../lib/training.js');
+      if (!wantAdmin && !wearingSomebodyElsesKit()) {
         const { syncBrandKit } = await import('../../lib/brand-sync.js');
-        await syncBrandKit(supabase);
+        const run = syncBrandKit(supabase).catch(() => null);
+        if (localStorage.getItem('tmke.brand')) await Promise.race([run, new Promise((r) => setTimeout(r, 2500))]);
+        else await run;
       }
     } catch (_) {}
     // Only this login's kit may stay cached, and the server's copy wins unless
