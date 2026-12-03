@@ -20911,8 +20911,8 @@ import { createResizeEngine } from "./resize-engine.js";
     return m ? decodeURIComponent(m[1]) : null;
   }
   function upLegacyKey(k) { return k ? k.split("/").pop() : null; }
-  /* A new starter's Studio Day photos (Danielle, 2 Dec): each shoot is a
-     folder of its own, there without anyone making it, once the shoot is sent
+  /* A new starter's Studio Day photos (Danielle, 2 Dec): from 3 Dec in a
+     TMKE photos tab of their own (renderShootTab), there once the shoot is sent
      and paid (editor.astro's __TMKE_SHOOT_PHOTOS__). They aren't in storage
      or the notes: nothing here can rename, move or delete them, and they
      aren't in state.uploads, so the other picture choosers stay as they were. */
@@ -21097,7 +21097,6 @@ import { createResizeEngine } from "./resize-engine.js";
     const open = () => { upFolder = f.id; if (upQ) upQ.value = ""; renderUploads(); };
     t.addEventListener("click", open);
     t.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
-    if (f.shoot) { t.title = "Photos from your TMKE shoot"; return t; }   // nothing to rename, delete or drop in
     t.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("application/x-tmke-upload")) { e.preventDefault(); t.classList.add("is-drop"); } });
     t.addEventListener("dragleave", () => t.classList.remove("is-drop"));
     t.addEventListener("drop", (e) => {
@@ -21180,7 +21179,7 @@ import { createResizeEngine } from "./resize-engine.js";
   function renderUploads() {
     if (!uploadGridEl) return;
     const q = ((upQ && upQ.value) || "").trim().toLowerCase();
-    const open = upFolder && (upMeta.folders.find((f) => f.id === upFolder) || upShoots.find((f) => f.id === upFolder));
+    const open = upFolder && upMeta.folders.find((f) => f.id === upFolder);
     if (upFolder && !open) upFolder = null;
     /* "local" is a Studio with nobody signed in (or a demo hiding who is):
        there is nowhere to keep folders. They used to be made anyway and gone
@@ -21198,7 +21197,6 @@ import { createResizeEngine } from "./resize-engine.js";
     const naming = upFoldersEl.querySelector(".is-naming");
     [...upFoldersEl.children].forEach((c) => { if (c !== naming) c.remove(); });
     if (!open && !q) {
-      upShoots.forEach((f) => upFoldersEl.appendChild(upFolderTile(f, f.photos.length)));
       upMeta.folders.forEach((f) => {
         if (naming && naming.dataset.folder === f.id) return;
         upFoldersEl.appendChild(upFolderTile(f, state.uploads.filter((s2) => upFolderOf(s2) === f.id).length));
@@ -21207,11 +21205,10 @@ import { createResizeEngine } from "./resize-engine.js";
     upFoldersEl.hidden = !upFoldersEl.children.length;
     // Then the pictures: the open folder's, or those in no folder; a search
     // looks through all of them, by name and by folder.
-    const pool = upShoots.length ? state.uploads.concat(...upShoots.map((s) => s.photos.map((p) => p.url))) : state.uploads;
-    const list = pool.filter((src) => {
+    const list = state.uploads.filter((src) => {
       if (q) {
         const it = upItem(src), f = upFolderOf(src);
-        const fname = f ? (upMeta.folders.find((x) => x.id === f) || upShoots.find((x) => x.id === f) || {}).name || "" : "";
+        const fname = f ? (upMeta.folders.find((x) => x.id === f) || {}).name || "" : "";
         return (it.name || "").toLowerCase().includes(q) || fname.toLowerCase().includes(q);
       }
       return open ? upFolderOf(src) === open.id : !upFolderOf(src);
@@ -21223,7 +21220,7 @@ import { createResizeEngine } from "./resize-engine.js";
     else if (upMetaState === "local" && !q && !open) msg = "Folders can only be saved when you're signed in, so they're switched off here." + (state.uploads.length ? "" : " Nothing uploaded yet.");
     else if (q && !list.length) msg = "Nothing in your uploads matches “" + q + "”. Images uploaded before 3 November have no name to search by.";
     else if (open && !list.length) msg = "This folder is empty. Drag an image onto it, or use the … on an image to move it here.";
-    else if (!state.uploads.length && !upShoots.length) msg = DFY_COPY ? "No photos saved for this client yet. Add them on their profile in Done For You, or upload one here." : "Nothing uploaded yet.";
+    else if (!state.uploads.length) msg = DFY_COPY ? "No photos saved for this client yet. Add them on their profile in Done For You, or upload one here." : "Nothing uploaded yet.";
     upEmpty.hidden = !msg; upEmpty.textContent = msg;
   }
   let _upRenderT = 0;
@@ -21377,20 +21374,38 @@ import { createResizeEngine } from "./resize-engine.js";
       upSetShoots(shoots);
     }
   })();
-  function upShootName(s, many) {
+  /* Their TMKE shoot has a tab of its own beside Search and Uploads
+     (Danielle, 3 Dec: "better than having a little folder"). It shows only
+     when they have one; each shoot is headed by its date. */
+  function upShootName(s) {
     const d = s.date ? new Date(String(s.date).slice(0, 10) + "T12:00:00") : null;
     const when = d && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-    return many && when ? "TMKE shoot, " + when : "Your TMKE shoot";
+    return when ? "Your shoot, " + when : "Your shoot";
+  }
+  function renderShootTab() {
+    const tab = $("ed-shoot-tab"), list = $("ed-shoot-list");
+    if (!tab || !list) return;
+    tab.hidden = !upShoots.length;
+    list.innerHTML = "";
+    upShoots.forEach((f) => {
+      const head = document.createElement("div");
+      head.className = "ed-up-where ed-shoot-when";
+      head.textContent = f.name;
+      const grid = document.createElement("div");
+      grid.className = "ed-photo-grid ed-up-grid";
+      f.photos.forEach((p) => grid.appendChild(upTile(p.url)));
+      list.appendChild(head); list.appendChild(grid);
+    });
   }
   function upSetShoots(shoots) {
     if (!Array.isArray(shoots) || !shoots.length) return;
     upShoots = shoots.filter((s) => s && Array.isArray(s.photos) && s.photos.length).map((s) => ({
-      id: "shoot-" + s.id, shoot: true, name: upShootName(s, shoots.length > 1),
+      id: "shoot-" + s.id, shoot: true, name: upShootName(s),
       photos: s.photos.filter((p) => p && typeof p.url === "string"),
     }));
     upShootPhoto.clear();
     upShoots.forEach((f) => f.photos.forEach((p) => upShootPhoto.set(p.url, { folder: f.id, thumb: p.thumb || "", name: p.name || "" })));
-    renderUploads();
+    renderShootTab();
   }
   // For testing the folder with a member's real shoot (the Worker's ?as=): display only.
   window.__TMKE_SET_SHOOT_PHOTOS__ = upSetShoots;
