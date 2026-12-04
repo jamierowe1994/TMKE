@@ -53,8 +53,11 @@ export const STUDIO_SIZES = [
     // most designs are drawn for; the wide shapes below them ask more of a
     // resize, which is what the admin size check is for.
     sizes: [
-      { name: "Instagram Portrait", w: 1080, h: 1440 },
+      // 1080 x 1350 (4:5) first: the size every new design starts at since
+      // 4 Dec 2026, as Meta Business Suite crops taller posts to 4:5. The
+      // first size here is also the admin's default for a new template.
       { name: "Facebook Portrait", w: 1080, h: 1350 },
+      { name: "Instagram Portrait", w: 1080, h: 1440 },
       { name: "Square", w: 1080, h: 1080 },
       { name: "Story / Reel / TikTok", w: 1080, h: 1920 },
       { name: "Landscape", w: 1920, h: 1080 },

@@ -377,7 +377,7 @@ import "./canvas-letter-spacing.js";
   // ---------- State ----------
   const state = {
     templateId: null,
-    canvas: { width: 1080, height: 1440, background: "#F2EFE9" },
+    canvas: { width: 1080, height: 1350, background: "#F2EFE9" },
     elements: [],
     selectedIds: [],
     zoom: 1,
@@ -3315,6 +3315,11 @@ import "./canvas-letter-spacing.js";
   // "Start building here" hint is DOM-only (see fullRender), so it never lands
   // in an export.
   function loadBlank(w, h, fold) {
+    /* A new design with no size asked for starts at 1080 x 1350, member or
+       admin (Danielle, 4 Dec: Meta Business Suite crops a 1080 x 1440 post to
+       4:5, so 4:5 is the standard from now on). Passed as a chosen size, so
+       the old 1350-to-1440 upgrade leaves it alone. */
+    if (!(w > 0 && h > 0)) { w = 1080; h = 1350; }
     resetToSinglePage("#ffffff", w, h);
     /* A folded card (?fold=1, Dani 17 Nov) starts with both its sides: the
        outside, back on the left and front on the right, and the inside. Each
@@ -3345,9 +3350,9 @@ import "./canvas-letter-spacing.js";
   // Collapse back to a single page (used whenever a whole template/blank is
   // loaded — that's a one-page design until the user adds more).
   function resetToSinglePage(bg, w, h) {
-    // 1080×1440 is the house standard (Instagram portrait). The onboarding size
-    // chooser can pass an explicit w/h; anyone can also resize later from the
-    // Resize panel. This is just where a blank starts.
+    // A template or saved design replaces this page with its own straight
+    // after; a blank passes its size (1080×1350 unless one was picked, see
+    // loadBlank). Anyone can resize later from the Resize panel.
     const cw = Math.round(w) > 0 ? Math.round(w) : 1080;
     const ch = Math.round(h) > 0 ? Math.round(h) : 1440;
     state.pages = [{
