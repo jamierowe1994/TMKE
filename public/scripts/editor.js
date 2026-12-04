@@ -5548,7 +5548,12 @@ import "./canvas-letter-spacing.js";
     }
     hideGroupBar();
     if (state.selectedIds.length !== 1) { hideFloatBar(); return; }
-    const el = getEl(state.selectedIds[0]);
+    /* Words in a shape are one thing with it (Danielle, 4 Dec): while the
+       words are picked, the outline, the size handles and the turn handle
+       are the shape's, so pulling one down takes the box down with it and
+       the words follow. */
+    let el = getEl(state.selectedIds[0]);
+    if (el && el.type === "text" && shapeOfText(el)) el = shapeOfText(el);
     if (!el || isPinned(el)) {
       // A field (light lock) gets an outline so you can see what you picked,
       // but no handles: it stays where it is.
@@ -5708,7 +5713,15 @@ import "./canvas-letter-spacing.js";
       handle.style.top = (cy + ry) + "px";
       handlesEl.appendChild(handle);
 
-      handle.addEventListener("pointerdown", (ev) => startResize(ev, el, h));
+      handle.addEventListener("pointerdown", (ev) => {
+        // A double-click on a shape's handle fits the shape to its words.
+        const now = Date.now(), tap = _handleTap;
+        _handleTap = { id: el.id, h: h, t: now };
+        if (tap && tap.id === el.id && tap.h === h && now - tap.t < 450 && fitShapeToWords(el, h)) {
+          ev.preventDefault(); ev.stopPropagation(); _handleTap = null; return;
+        }
+        startResize(ev, el, h);
+      });
     });
 
     // Rotation handle
@@ -7177,6 +7190,39 @@ import "./canvas-letter-spacing.js";
     }
     t.y = Math.round(sh.y + (sh.h - t.h) / 2);
     if (node) applyElementStyles(node, t);
+  }
+  /* Fit a shape to its words (Danielle, 4 Dec): double-click one of its
+     handles. A side handle makes it as wide as the words' longest line plus
+     its margin; every handle then makes it just tall enough, the same room
+     above and below, so the words sit dead centre. It keeps its middle, and
+     unlike growing as you type, this one can shrink it. */
+  var _handleTap = null;
+  function fitShapeToWords(sh, h) {
+    const t = sh && SHAPE_TEXT_TYPES.indexOf(sh.type) !== -1 ? shapeTextFor(sh) : null;
+    if (!t || memberLock(sh) || lockState(t) === "light") return false;
+    const node = canvasEl.querySelector('.ed-element[data-id="' + t.id + '"]');
+    const inner = node && node.querySelector(".ed-text-inner");
+    if (!inner) return false;
+    if (h === "e" || h === "w") {
+      const was = node.style.width;
+      node.style.width = "max-content";
+      const content = Math.ceil(inner.offsetWidth) + 2;
+      node.style.width = was;
+      if (content > 2) {
+        const share = sh.type === "ellipse" ? 0.7 : sh.type === "star" ? 0.4 : 0.84;   // the width left for words
+        const w = Math.max(40, Math.ceil(Math.max(content / share, content + 12)));
+        sh.x = Math.round(sh.x - (w - sh.w) / 2);
+        sh.w = w;
+      }
+    }
+    seatShapeText(t);                       // the words at the new width (grows the shape if they need it)
+    const need = shapeHeightFor(sh, t);
+    sh.y = Math.round(sh.y - (need - sh.h) / 2);
+    sh.h = need;
+    seatShapeText(t);
+    pushHistory();
+    fullRender();
+    return true;
   }
   // How tall a shape must be for its words, with room above and below.
   function shapeHeightFor(sh, t) {
