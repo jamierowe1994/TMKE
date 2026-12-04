@@ -3272,6 +3272,8 @@ import "./canvas-letter-spacing.js";
     pushHistory();
     fullRender();
     fitZoom();
+    // A template that goes two ways asks which (Two routes, 4 Dec).
+    if (!isAdminMode() && pagesHaveRoutes(state.pages)) askRoute(tpl.id);
   }
 
   // ---------- Load a member's saved design (their own copy) ----------
@@ -3432,6 +3434,123 @@ import "./canvas-letter-spacing.js";
       elements: deep(src.elements),
     });
     loadPage(i + 1);
+  }
+
+  /* ---------- Two routes (Danielle, 4 Dec 2026) ----------
+     One template that goes two ways, such as a property to list or a
+     lifestyle post. In the admin Studio the routes are named (Routes, in the
+     page strip) and each page is marked Both, 1 or 2 (the chip on its tile).
+     A member opening the template is asked which it's for, and gets the
+     pages marked Both and those for their route, in order. Kept on each
+     page's canvas, so it saves and copies with the page: canvas.routes is
+     the two names (on every page), canvas.route is 1 or 2 (none = both). */
+  function designRoutes(pages) {
+    const pg = (pages || state.pages || []).find(function (p) { return p && p.canvas && Array.isArray(p.canvas.routes) && p.canvas.routes.length === 2; });
+    return pg ? pg.canvas.routes : null;
+  }
+  function pageRoute(p) { const r = p && p.canvas && p.canvas.route; return r === 1 || r === 2 ? r : 0; }
+  function pagesHaveRoutes(pages) { return !!designRoutes(pages) && (pages || []).some(function (p) { return pageRoute(p) > 0; }); }
+  let _routeFor = null;   // the last choice, so a brand-kit reopen of the same template doesn't ask again
+  function keepRoute(route) {
+    const kept = state.pages.filter(function (p) { const r = pageRoute(p); return !r || r === route; });
+    if (!kept.length) return;   // every page is the other route's: leave it all rather than open nothing
+    state.pages.splice(0, state.pages.length, ...kept);
+    state.pages.forEach(function (p, i) {
+      if (/^Page \d+$/.test(p.name || "")) p.name = "Page " + (i + 1);
+      if (p.canvas) { delete p.canvas.route; delete p.canvas.routes; }
+    });
+    state.currentPage = 0;
+    state.selectedIds = [];
+    // The design as it opened, for undo and for saving: the route's pages.
+    state.history = [];
+    state.historyIndex = -1;
+    pushHistory();
+    fullRender();
+    fitZoom();
+    if (typeof refreshPageThumbs === "function") refreshPageThumbs();
+  }
+  function askRoute(tplId) {
+    const names = designRoutes(state.pages);
+    if (!names) return;
+    if (_bkReopening && _routeFor && _routeFor.id === tplId) { keepRoute(_routeFor.route); return; }
+    const old = document.getElementById("ed-route-ask"); if (old) old.remove();
+    const m = document.createElement("div");
+    m.className = "ed-modal ed-route-modal";
+    m.id = "ed-route-ask";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    m.setAttribute("aria-labelledby", "ed-route-h");
+    const card = document.createElement("div");
+    card.className = "ed-modal-card ed-route-card";
+    card.innerHTML = '<p class="ed-sched-eyebrow">Before you start</p><h3 id="ed-route-h">What&rsquo;s this design for?</h3><p class="ed-route-sub">We&rsquo;ll give you the pages for that, ready to fill in.</p><div class="ed-route-opts"></div>';
+    const opts = card.querySelector(".ed-route-opts");
+    [1, 2].forEach(function (n) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ed-route-opt";
+      const count = state.pages.filter(function (p) { const r = pageRoute(p); return !r || r === n; }).length;
+      b.innerHTML = "<strong></strong><small>" + count + (count === 1 ? " page" : " pages") + "</small>";
+      b.querySelector("strong").textContent = names[n - 1] || ("Route " + n);
+      b.addEventListener("click", function () { _routeFor = { id: tplId, route: n }; m.remove(); keepRoute(n); });
+      opts.appendChild(b);
+    });
+    m.appendChild(card);
+    document.body.appendChild(m);
+    const first = card.querySelector(".ed-route-opt"); if (first) first.focus();
+  }
+  // Admin: name the two routes, or take them off.
+  function editRoutes() {
+    const names = designRoutes(state.pages) || ["A property to list", "A lifestyle post"];
+    const on = !!designRoutes(state.pages);
+    const old = document.getElementById("ed-route-edit"); if (old) old.remove();
+    const m = document.createElement("div");
+    m.className = "ed-modal ed-route-modal";
+    m.id = "ed-route-edit";
+    m.setAttribute("role", "dialog");
+    m.setAttribute("aria-modal", "true");
+    const card = document.createElement("div");
+    card.className = "ed-modal-card ed-route-card";
+    card.innerHTML = '<p class="ed-sched-eyebrow">Two routes</p><h3>One design, two ways</h3>' +
+      '<p class="ed-route-sub">Members are asked which they&rsquo;re making when they open this design, and get the pages marked Both plus the pages for their route. Mark each page with the chip on its tile.</p>' +
+      '<label class="ed-route-field"><span>Route 1</span><input type="text" maxlength="40" data-r="0"></label>' +
+      '<label class="ed-route-field"><span>Route 2</span><input type="text" maxlength="40" data-r="1"></label>' +
+      '<div class="ed-route-acts">' + (on ? '<button type="button" class="ed-route-off">Turn off</button>' : "") +
+      '<span></span><button type="button" class="ed-route-cancel">Cancel</button><button type="button" class="ed-route-save">' + (on ? "Save" : "Turn on") + "</button></div>";
+    const ins = card.querySelectorAll("input");
+    ins[0].value = names[0]; ins[1].value = names[1];
+    const close = function () { m.remove(); };
+    const write = function (fn) {
+      const before = snapshotPages(), cur = state.currentPage;
+      state.pages.forEach(function (p) { if (p.canvas) fn(p.canvas); });
+      pushDesignHistory(before, cur);
+      renderPageStrip();
+      close();
+    };
+    card.querySelector(".ed-route-cancel").addEventListener("click", close);
+    card.querySelector(".ed-route-save").addEventListener("click", function () {
+      const a = ins[0].value.trim(), b = ins[1].value.trim();
+      if (!a || !b) { toast("Give both routes a name.", 2200); return; }
+      write(function (c) { c.routes = [a, b]; });
+      toast(on ? "Routes saved." : "Routes on. Mark each page with the chip on its tile: Both, 1 or 2.", 3500);
+    });
+    const off = card.querySelector(".ed-route-off");
+    if (off) off.addEventListener("click", function () {
+      write(function (c) { delete c.routes; delete c.route; });
+      toast("Routes off. Members get every page again.", 3000);
+    });
+    m.addEventListener("click", function (e) { if (e.target === m) close(); });
+    m.appendChild(card);
+    document.body.appendChild(m);
+    ins[0].focus(); ins[0].select();
+  }
+  // Admin: a page's chip goes Both → 1 → 2 → Both.
+  function cycleRoute(i) {
+    const p = state.pages[i]; if (!p || !p.canvas) return;
+    const before = snapshotPages(), cur = state.currentPage;
+    const next = (pageRoute(p) + 1) % 3;
+    if (next) p.canvas.route = next; else delete p.canvas.route;
+    pushDesignHistory(before, cur);
+    renderPageStrip();
   }
 
   /* A print design they were given keeps the sides it came with: a
@@ -3616,6 +3735,17 @@ import "./canvas-letter-spacing.js";
       num.className = "ed-page-num";
       num.textContent = i + 1;
       tile.appendChild(num);
+      // Two routes (admin): which route this page is for.
+      const routeNames = isAdminMode() && designRoutes(state.pages);
+      if (routeNames) {
+        const r = pageRoute(pg);
+        const chip = document.createElement("span");
+        chip.className = "ed-page-route" + (r ? " is-r" + r : "");
+        chip.textContent = r ? String(r) : "Both";
+        chip.title = (r ? "Only for " + routeNames[r - 1] : "For both routes") + ". Click to change.";
+        chip.addEventListener("click", (e) => { e.stopPropagation(); cycleRoute(i); });
+        tile.appendChild(chip);
+      }
 
       const acts = document.createElement("span");
       acts.className = "ed-page-acts";
@@ -3640,6 +3770,17 @@ import "./canvas-letter-spacing.js";
     add.innerHTML = '<span>+</span><small>Add page</small>';
     add.addEventListener("click", addPage);
     strip.appendChild(add);
+
+    // Two routes (admin, a design of more than one page).
+    if (isAdminMode() && multi) {
+      const rb = document.createElement("button");
+      rb.type = "button";
+      rb.className = "ed-page-add ed-page-routes" + (designRoutes(state.pages) ? " is-on" : "");
+      rb.title = designRoutes(state.pages) ? "Two routes: " + designRoutes(state.pages).join(" / ") : "Make this design go two ways, such as a listing or a lifestyle post";
+      rb.innerHTML = '<span>&#8645;</span><small>' + (designRoutes(state.pages) ? "Routes" : "Two routes") + "</small>";
+      rb.addEventListener("click", editRoutes);
+      strip.appendChild(rb);
+    }
 
     /* The way out, on every screen and whatever the page count: if the strip
        is open at all — opened by us or by the rail button — there has to be
