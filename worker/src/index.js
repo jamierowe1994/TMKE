@@ -5681,6 +5681,52 @@ async function notifyAdmins(env, { area, event, title, body = null, href = null,
   } catch (_) { return false; }
 }
 
+/* ── New members' genders, checked once a month (4 Dec 2026) ────────────────
+   Gender is guessed from first names (supabase/contact_gender.sql) so Studio
+   reporting can split Studio use by it. On the 1st, from 9am UK, the hub gets
+   one notification about the members who joined the month before, linking to
+   just them in Studio reporting, to check the guesses make sense and fill in
+   the ones that couldn't be guessed. Hourly tick; the notification's key makes
+   it once a month. An admin notification only: no email. */
+async function runGenderCheck(env) {
+  try {
+    const part = (o) => parseInt(new Date().toLocaleString("en-GB", Object.assign({ timeZone: "Europe/London" }, o)), 10);
+    if (part({ day: "numeric" }) !== 1 || ukHourNow() < 9) return;
+    let y = part({ year: "numeric" }), m = part({ month: "numeric" }) - 1;
+    if (m < 1) { m = 12; y -= 1; }
+    const mm = String(m).padStart(2, "0");
+    const key = `gender-check-${y}-${mm}`;
+    const told = await sbGet(env, "admin_notifications", `select=id&event=eq.gender_check&meta->>key=eq.${key}&limit=1`);
+    if (!told || told.length) return;   // couldn't look, or already told
+    const from = `${y}-${mm}-01`, to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+    const admins = new Set(((await sbGet(env, "admins", "select=user_id")) || []).map((r) => r.user_id));
+    const test = new Set(((await ccSettings(env, true)) || {}).test_user_ids || []);
+    const H = { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` };
+    const joined = [];
+    for (let page = 1; page <= 100; page++) {
+      const res = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=1000`, { headers: H });
+      if (!res.ok) return;
+      const list = ((await res.json().catch(() => ({}))) || {}).users || [];
+      list.forEach((u) => { const c = String(u.created_at || ""); if (c >= from && c < to && !admins.has(u.id) && !test.has(u.id)) joined.push(u.id); });
+      if (list.length < 1000) break;
+    }
+    if (!joined.length) return;
+    const cards = (await sbGet(env, "contacts", `user_id=in.(${joined.join(",")})&select=user_id,gender,gender_source`)) || [];
+    const of = new Map(); cards.forEach((c) => { if (!of.has(c.user_id)) of.set(c.user_id, c); });
+    let guessed = 0, own = 0, team = 0, unknown = 0;
+    joined.forEach((id) => { const c = of.get(id); const s = c && c.gender ? c.gender_source : null; if (s === "guess") guessed++; else if (s === "member") own++; else if (s === "team") team++; else unknown++; });
+    const n = joined.length, monthName = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+    const bits = [guessed && `${guessed} guessed from first names`, unknown && `${unknown} couldn't be guessed`, own && `${own} set by the member`, team && `${team} already set by the team`].filter(Boolean);
+    await notifyAdmins(env, {
+      area: "hub", event: "gender_check", key,
+      title: n === 1 ? "Check the gender of 1 new member" : `Check the genders of ${n} new members`,
+      body: `${n} joined in ${monthName}: ${bits.join(", ")}. Check they make sense in Studio reporting.`,
+      href: "/admin/studio-reporting?fig=gnew",
+      meta: { month: `${y}-${mm}`, members: n, guessed, unknown },
+    });
+  } catch (e) { console.error("gender check", String((e && e.message) || e).slice(0, 200)); }
+}
+
 /* ── A contact that may be a duplicate ─────────────────────────────────────
    upsert_contact (supabase/contact_dedup_review.sql) keeps a newcomer apart,
    flagged for review, when their email is already on a contact with a
@@ -9459,6 +9505,8 @@ export default {
       ctx.waitUntil(pollSmmInbox(env));
       let mins = 0; try { mins = new Date(event.scheduledTime).getUTCMinutes(); } catch (_) {}
       if (mins === 0) ctx.waitUntil(runAiCreditCheck(env));
+      // New members' genders to check, on the 1st (not behind morning_jobs_on: a notification only).
+      if (mins === 0) ctx.waitUntil(runGenderCheck(env));
       // Scheduled posts an hour past their time with no word from Zernio (Phase 4, step 5).
       if (mins === 0) ctx.waitUntil(runZernioStuckCheck(env).catch((e) => console.error("zernio stuck check", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
@@ -9993,8 +10041,9 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const P = (uid) => people.get(uid);
         const add = (arr, v) => { if (v && !arr.includes(v)) arr.push(v); };
 
-        const [contacts, profs, packs, tpls, months, orders, gp, designs, logDl, oldDl] = await Promise.all([
-          sbGetAll(env, "contacts", "user_id=not.is.null&select=id,user_id,first_name,last_name,email,company,tags"),
+        let [contacts, profs, packs, tpls, months, orders, gp, designs, logDl, oldDl] = await Promise.all([
+          // Gender (4 Dec, supabase/contact_gender.sql). Before that has run the columns aren't there, so it's read again without them.
+          sbGetAll(env, "contacts", "user_id=not.is.null&select=id,user_id,first_name,last_name,email,company,tags,gender,gender_source"),
           sbGetAll(env, "agent_profiles", "select=contact_id,brand,left_at"),
           sbGetAll(env, "packs", "select=id,title,slug,kind,access,brands,demo,status,price_pence"),
           sbGetAll(env, "templates", "pack_id=not.is.null&select=id,pack_id"),
@@ -10006,6 +10055,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           // Before the usage log began (17 Nov) downloads were only recorded with the analytics cookie; after it, the usage log has them all, so none count twice.
           sbGetAll(env, "site_events", "name=eq.design_downloaded&user_id=not.is.null&created_at=lt.2026-11-17&select=user_id,template_id:props->>template,design_id:props->>design_id,created_at"),
         ]);
+        const genderReady = !!contacts;
+        if (!contacts) contacts = await sbGetAll(env, "contacts", "user_id=not.is.null&select=id,user_id,first_name,last_name,email,company,tags");
         if (!contacts || !designs) return json({ error: "Couldn't read the Studio's records." }, 502, request, env);
 
         // Live brands, and the brands of anyone marked as left (Danielle, 19 Nov:
@@ -10018,6 +10069,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           const r = P(c.user_id); if (!r) return;
           if (!r.name) r.name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || null;
           if (!r.company) r.company = c.company || null;
+          // The first contact card linked to the account holds its gender.
+          if (!r.contact_id) { r.contact_id = c.id; r.gender = c.gender || null; r.gender_source = c.gender_source || null; }
           // As Contacts has it: management or support by tag (Danielle, 18 Nov).
           if ((c.tags || []).includes("TEG-Role: Management-or-Support")) r.support = true;
           (brandsOfContact.get(c.id) || []).forEach((b) => add(r.brands, b));
@@ -10087,7 +10140,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         });
 
         return json({
-          ok: true, at: new Date().toISOString(), activity_ready: activityReady,
+          ok: true, at: new Date().toISOString(), activity_ready: activityReady, gender_ready: genderReady,
           // groups: each CRM agent's brands, no names, so combined brands count each person once.
           crm: { any: crm.any.size, by: Object.fromEntries(Object.entries(crm.by).map(([b, set]) => [b, set.size])), groups: [...crm.of.values()].map((b) => b.sort().join("|")) },
           packs: (packs || []).map((p) => ({ id: p.id, title: p.title, kind: p.kind || "social", access: p.access || "buy", brands: p.brands || [], demo: !!p.demo, status: p.status, price_pence: p.price_pence || 0 })),

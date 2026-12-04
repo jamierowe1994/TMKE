@@ -241,6 +241,26 @@ import "../../styles/account-sections.css";
             </label>
           </div>
           <p class="profile-hint">Designs that sign off with a person fill these in for you. Leave any of them blank and those designs simply won&rsquo;t ask.</p>
+          <!-- Gender (4 Dec 2026): for Studio reporting, so the people in our
+               template photos look like the people who use them. Saved on
+               their contact card by set_my_gender (supabase/contact_gender.sql),
+               where it beats the first-name guess and the team's setting. Not
+               part of the brand kit, so a locked kit leaves it open. -->
+          <div class="profile-row" id="about-gender-row" hidden>
+            <label class="profile-field">
+              <span>Gender <span class="profile-optional">optional</span></span>
+              <div class="field-wrap">
+                <select id="about-gender">
+                  <option value="">Not said</option>
+                  <option value="woman">Woman</option>
+                  <option value="man">Man</option>
+                  <option value="unsaid">Prefer not to say</option>
+                </select>
+                <span class="field-ok" id="about-gender-ok" hidden><span class="field-ok-tick" aria-hidden="true">&#10003;</span> Saved</span>
+              </div>
+            </label>
+          </div>
+          <p class="profile-hint" id="about-gender-hint" hidden>It helps us choose who appears in our template photos, so they look more like the people using them. Only our team sees it.</p>
         </section>
       </div>
 
@@ -2074,6 +2094,43 @@ import "../../styles/account-sections.css";
       }
     });
     tryDraw();
+  </script>
+
+  <!-- Gender, in About you (4 Dec 2026). Shown only to a signed-in member on
+       their own kit, once supabase/contact_gender.sql has run; saved the
+       moment it changes, and "Saved" only when the database says so. -->
+  <script>
+    import { supabase } from "../../lib/supabase.js";
+    import { wearingSomebodyElsesKit } from "../../lib/training.js";
+    (async () => {
+      const row = document.getElementById("about-gender-row");
+      const hint = document.getElementById("about-gender-hint");
+      const sel = document.getElementById("about-gender") as HTMLSelectElement | null;
+      const ok = document.getElementById("about-gender-ok");
+      if (!row || !sel || wearingSomebodyElsesKit()) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data, error } = await supabase.rpc("my_gender");
+      if (error) return;   // the SQL hasn't run yet
+      sel.value = data || "";
+      row.hidden = false;
+      if (hint) hint.hidden = false;
+      let shown = sel.value, t = 0;
+      sel.addEventListener("change", async () => {
+        const want = sel.value;
+        sel.disabled = true;
+        const res = await supabase.rpc("set_my_gender", { g: want || null });
+        sel.disabled = false;
+        if (res.error) { sel.value = shown; alert("That didn't save. Please try again."); return; }
+        shown = want;
+        if (ok) {
+          ok.hidden = false;
+          requestAnimationFrame(() => ok.classList.add("is-show"));
+          clearTimeout(t);
+          t = window.setTimeout(() => { ok.classList.remove("is-show"); setTimeout(() => { ok.hidden = true; }, 260); }, 2200);
+        }
+      });
+    })();
   </script>
 
   <!-- First-time login tour — resumes here (the final leg) only if in progress. -->

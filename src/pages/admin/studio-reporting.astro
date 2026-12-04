@@ -50,6 +50,9 @@ import "../../styles/money-os.css";
     .sr .sr-filter p { margin: 0; }
     .sr td.dim { color: var(--tx); }
     .sr .fig span { line-height: 1.3; }
+    .sr .sr-g { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .sr .sr-g select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--stone); border-radius: 4px; padding: 3px 6px; }
+    .sr .sr-gsrc { color: var(--tx); }
   </style>
 
   <script>
@@ -71,6 +74,7 @@ import "../../styles/money-os.css";
     const n0 = (n) => Number(n || 0).toLocaleString("en-GB");
     const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
     const one = (n) => (Math.round(n * 10) / 10).toLocaleString("en-GB");
+    const localMonth = (iso) => { const x = new Date(iso); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"); };
 
     // PICK: the brands chosen, combined (Danielle, 18 Nov); empty is everyone. "ext" is External.
     // "left" is Left. ADMIN: admin accounts in the figures or not (Danielle, 19 Nov).
@@ -88,7 +92,11 @@ import "../../styles/money-os.css";
         $("sr-state").hidden = true;
         $("sr-main").hidden = false;
         $("sr-xlsx").disabled = false;
+        // A link to a figure (the monthly gender check: ?fig=gnew) opens on its people.
+        const want = new URLSearchParams(location.search).get("fig");
+        if (want && figOf(want)) FILTER = want;
         draw();
+        if (FILTER) document.querySelector(".sr-filter")?.scrollIntoView({ block: "start" });
       } catch (e) {
         $("sr-state").textContent = e.message;
         $("sr-state").classList.add("bad");
@@ -149,6 +157,15 @@ import "../../styles/money-os.css";
         ["dlown", "Downloaded from their pack", dlOwn, OF_PACK],
         ["unused", "Have a pack, not used it", (r) => hasPack(r) && !usedOwn(r), OF_PACK],
       ],
+      // Gender (4 Dec 2026): which gender uses the Studio more, so the people in
+      // our stock and placeholder photos can follow. From contacts.gender
+      // (supabase/contact_gender.sql): guessed from the first name unless the
+      // team or the member set it.
+      gender: [
+        ["gw", "Women", (r) => r.gender === "woman"],
+        ["gm", "Men", (r) => r.gender === "man"],
+        ["gx", "Not known", (r) => r.gender !== "woman" && r.gender !== "man"],
+      ],
       training: [
         ["tstart", "Started a course", started],
         ["tdone", "Finished a course", done],
@@ -156,6 +173,9 @@ import "../../styles/money-os.css";
       ],
     };
     const ALLFIGS = Object.values(FIGS).flat();
+    // The monthly gender check's link (?fig=gnew): everyone who joined last month.
+    const LAST_MONTH = (() => { const t = new Date(); const x = new Date(t.getFullYear(), t.getMonth() - 1, 1); return { key: x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), name: x.toLocaleDateString("en-GB", { month: "long" }) }; })();
+    ALLFIGS.push(["gnew", `Joined in ${LAST_MONTH.name}`, (r) => !!r.joined && localMonth(r.joined) === LAST_MONTH.key]);
     COURSES.forEach((c) => {
       ALLFIGS.push([`c-${c.slug}-done`, `Finished ${c.title}`, (r) => !!(course(r, c.slug) || {}).completed]);
       ALLFIGS.push([`c-${c.slug}-part`, `Part-way through ${c.title}`, (r) => { const x = course(r, c.slug); return !!x && !x.completed && x.furthest > 0; }]);
@@ -212,6 +232,8 @@ import "../../styles/money-os.css";
         return often + signupChart(rows);
       })());
 
+      html += genderSection(rows);
+
       // The Studio: designs, print, downloads, the demo.
       html += section("Designs and downloads", "Content Calendar designs left out", figs(FIGS.studio, rows) +
         `<p class="sr-note">Downloads before 17 November were only recorded for members who accepted analytics cookies, so earlier ones are undercounted.</p>`);
@@ -229,6 +251,26 @@ import "../../styles/money-os.css";
       // The people behind whichever figure is picked.
       html += peopleSection(rows);
       $("sr-body").innerHTML = html;
+    }
+
+    // Gender: the three figures, then what each does in the Studio, so "who
+    // uses it more" is about use and not just accounts.
+    const GLABEL = { woman: "Woman", man: "Man", unsaid: "Prefer not to say" };
+    const GSOURCE = { guess: "guessed", team: "set by us", member: "their answer" };
+    function genderSection(rows) {
+      if (!D.gender_ready) return section("Gender", "", `<p class="sr-note">The gender split shows here once <b>supabase/contact_gender.sql</b> has run.</p>`);
+      const groups = FIGS.gender.map(([k, l, who]) => ({ k, l, rows: rows.filter(who) }));
+      const sum = (list, f) => list.reduce((a, r) => a + (f(r) || 0), 0);
+      const totD = sum(rows, (r) => r.designs) || 0, totDl = sum(rows, (r) => r.downloads) || 0;
+      const share = (n, of) => (of ? `(${Math.round((n / of) * 100)}%)` : "");
+      const tr = groups.map(({ k, l, rows: g }) => {
+        const dz = sum(g, (r) => r.designs), dl = sum(g, (r) => r.downloads);
+        return `<tr><td>${esc(l)}</td><td class="num">${n0(g.length)}</td><td class="num">${n0(g.filter((r) => ago(lastSeen(r)) <= 30).length)}</td><td class="num">${n0(g.filter((r) => r.designs > 0).length)}</td><td class="num">${n0(dz)} <span class="dim">${share(dz, totD)}</span></td><td class="num">${n0(dl)} <span class="dim">${share(dl, totDl)}</span></td></tr>`;
+      }).join("");
+      const guessed = rows.filter((r) => r.gender_source === "guess").length;
+      return section("Gender", `${n0(guessed)} guessed from first names`, figs(FIGS.gender, rows) +
+        `<div class="tablewrap" data-lenis-prevent><table><thead><tr><th>Gender</th><th class="num">Signed up</th><th class="num">Active in the last 30 days</th><th class="num">Made a design</th><th class="num">Designs</th><th class="num">Downloads</th></tr></thead><tbody>${tr}</tbody></table></div>` +
+        `<p class="sr-note">Guessed from first names unless we or the member set it. A name that could be either, like Sam or Alex, isn't guessed. Change anyone's in the Gender column of People below; a member's own answer, from their Brand kit, always wins. Designs and downloads show each gender's share of the total.</p>`);
     }
 
     function signupChart(rows) {
@@ -276,6 +318,7 @@ import "../../styles/money-os.css";
     const COLS = [
       ["name", "Name", (r) => r.name || r.email || "", (r) => r.name || ""],
       ["email", "Email", (r) => r.email || ""],
+      ["gender", "Gender", (r) => (GLABEL[r.gender] || "Not known") + (r.gender && r.gender_source ? ` (${GSOURCE[r.gender_source] || r.gender_source})` : "")],
       ["brand", "Brand", (r) => [r.admin ? "Admin" : "", r.brands.map(short).join(" + "), r.left ? `Left (was ${r.left_brands.map(short).join(" + ")})` : ""].filter(Boolean).join(" · ")],
       ["joined", "Joined", (r) => r.joined || "", (r) => d(r.joined)],
       ["last_active", "Last active", (r) => lastSeen(r) || "", (r) => (lastSeen(r) ? d(lastSeen(r)) : "Never")],
@@ -303,9 +346,28 @@ import "../../styles/money-os.css";
     function peopleSection(rows) {
       const { f, list } = shown(rows);
       const head = COLS.map(([k, l]) => `<th data-sort="${k}"${isNum(k) ? ' class="num"' : ""}${SORT.key === k ? ` aria-sort="${SORT.dir < 0 ? "descending" : "ascending"}"` : ""}>${esc(l)}</th>`).join("");
-      const body = list.slice(0, 500).map((r) => `<tr${r.admin ? ' class="is-admin"' : ""}>${COLS.map(([k, , v, show]) => `<td class="${isNum(k) ? "num" : "tx"}">${esc(String((show || v)(r)))}</td>`).join("")}</tr>`).join("");
+      const body = list.slice(0, 500).map((r) => `<tr${r.admin ? ' class="is-admin"' : ""}>${COLS.map(([k, , v, show]) => k === "gender" ? genderCell(r, v) : `<td class="${isNum(k) ? "num" : "tx"}">${esc(String((show || v)(r)))}</td>`).join("")}</tr>`).join("");
       const intro = `<div class="sr-filter"><p>${f ? `Showing the ${n0(list.length)} ${list.length === 1 ? "person" : "people"} who: <b>${esc(f[1].charAt(0).toLowerCase() + f[1].slice(1))}</b>.` : `Everyone, ${n0(list.length)} ${list.length === 1 ? "person" : "people"}. Click any figure above to see just those people.`}</p>${f ? '<button type="button" class="mbtn" data-fig="">Show everyone</button>' : ""}</div>`;
       return section("People", list.length > 500 ? "The first 500; Download for Excel has them all" : "", intro + (list.length ? `<div class="tablewrap" data-lenis-prevent><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '<div class="empty">Nobody here.</div>'));
+    }
+
+    // The team sets it here. A member's own answer is theirs, so it's shown, not offered to change.
+    function genderCell(r, v) {
+      if (!D.gender_ready || !r.contact_id || r.gender_source === "member") return `<td class="tx">${esc(v(r))}</td>`;
+      const cur = r.gender === "woman" || r.gender === "man" ? r.gender : "";
+      const opt = (val, l) => `<option value="${val}"${val === cur ? " selected" : ""}>${l}</option>`;
+      const how = r.gender && r.gender_source ? `<small class="sr-gsrc">${esc(GSOURCE[r.gender_source] || "")}</small>` : "";
+      return `<td class="tx"><span class="sr-g"><select data-gender="${esc(r.id)}" aria-label="Gender of ${esc(r.name || r.email || "")}">${opt("", "Not known")}${opt("woman", "Woman")}${opt("man", "Man")}</select>${how}</span></td>`;
+    }
+    async function saveGender(sel) {
+      const r = D.rows.find((x) => x.id === sel.dataset.gender); if (!r) return;
+      const g = sel.value || null;
+      sel.disabled = true;
+      const { data, error } = await supabase.from("contacts").update({ gender: g, gender_source: "team" }).eq("id", r.contact_id).select("gender, gender_source").maybeSingle();
+      sel.disabled = false;
+      if (error || !data) { sel.value = r.gender === "woman" || r.gender === "man" ? r.gender : ""; alert("That didn't save. Please try again."); return; }
+      r.gender = data.gender; r.gender_source = data.gender_source;
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
     }
 
     async function download() {
@@ -339,6 +401,7 @@ import "../../styles/money-os.css";
       if (s) { const k = s.dataset.sort; SORT = { key: k, dir: SORT.key === k ? -SORT.dir : (isNum(k) || ["joined", "last_active", "last_sign_in", "last_design"].includes(k) ? -1 : 1) }; draw(); document.querySelector(".sr-filter")?.scrollIntoView({ block: "start" }); return; }
       if (e.target.closest("#sr-xlsx")) download();
     });
+    document.addEventListener("change", (e) => { const g = e.target.closest("select[data-gender]"); if (g) saveGender(g); });
 
     (async () => {
       const session = await requireAdmin();
