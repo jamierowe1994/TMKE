@@ -1068,7 +1068,7 @@ import "./canvas-letter-spacing.js";
         box.appendChild(_spacingRow("Line spacing", "", 0.8, 3, 0.05,
           function () { return el.lineHeight != null ? el.lineHeight : 1.3; },
           function (v) { el.lineHeight = v; }, el));
-        box.appendChild(_valignRow(el));
+        if (!shapeOfText(el)) box.appendChild(_valignRow(el));   // a shape centres its words
         return box;
       },
     });
@@ -6136,6 +6136,7 @@ import "./canvas-letter-spacing.js";
     const inner = node.querySelector(".ed-text-inner");
     if (!inner) return;
     if (el.curve) return;   // a curve's box is its own shape (curveFitBox)
+    if (shapeOfText(el)) { seatShapeText(el); return; }   // words in a shape: the shape places them and grows for them
     // A light-locked or merge-filled box keeps its height; the words fit it instead.
     if (fitsItsBox(el)) { fitLockedText(el, inner, true); return; }
     const h = Math.ceil(inner.offsetHeight);
@@ -7163,12 +7164,39 @@ import "./canvas-letter-spacing.js";
       const h = inner ? Math.ceil(inner.offsetHeight) : 0;
       if (h > 0 && lockState(t) !== "light") t.h = h;
     }
+    /* The shape grows to hold its words (Danielle, 4 Dec: "the box doesn't
+       auto-size with the text"), keeping its middle where it was. It never
+       shrinks on its own: a roomy button stays roomy. */
+    // Not for a fixed template box (its words shrink instead) or a shape the template fixed.
+    const need = lockState(t) === "light" || memberLock(sh) ? 0 : shapeHeightFor(sh, t);
+    if (need > sh.h) {
+      sh.y = Math.round(sh.y - (need - sh.h) / 2);
+      sh.h = need;
+      const sNode = canvasEl.querySelector('.ed-element[data-id="' + sh.id + '"]');
+      if (sNode) applyElementStyles(sNode, sh);
+    }
     t.y = Math.round(sh.y + (sh.h - t.h) / 2);
     if (node) applyElementStyles(node, t);
+  }
+  // How tall a shape must be for its words, with room above and below.
+  function shapeHeightFor(sh, t) {
+    const th = Number(t.h) || 0, edge = Math.max(12, Math.round((t.size || 16) * 0.5));
+    if (sh.type === "ellipse") return Math.ceil(th * 1.45 + edge * 2);   // an oval is narrower at the top and bottom
+    if (sh.type === "star") return Math.ceil(th * 2.5);                // only the middle holds words
+    return Math.ceil(th + edge * 2);
   }
   function seatShapeTexts() {
     state.elements.forEach((e) => { if (e.type === "text" && e.inShape) seatShapeText(e); });
   }
+  /* A web font that arrives after the words were measured reflows them, so
+     their shape is measured again then, or the words spill out of it. */
+  try {
+    document.fonts.addEventListener("loadingdone", function () {
+      if (!state.elements.some((e) => e.type === "text" && e.inShape)) return;
+      seatShapeTexts();
+      renderHandles();
+    });
+  } catch (_) {}
   function isDarkFill(c) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "").trim());
     if (!m) return false;
@@ -7241,7 +7269,7 @@ import "./canvas-letter-spacing.js";
         // Words in a shape stay centred top to bottom as lines come and go;
         // anywhere else the box keeps its top, middle or bottom (Position in box).
         const sh = shapeOfText(el);
-        if (sh) { el.h = h; el.y = Math.round(sh.y + (sh.h - el.h) / 2); }
+        if (sh) seatShapeText(el);
         else anchorTextHeight(el, h);
         applyElementStyles(node, el);
         renderHandles();
@@ -15897,7 +15925,10 @@ import "./canvas-letter-spacing.js";
     ctxEl.innerHTML = "";
     _reopenPopoverKey = reopen;
 
-    if (el.type === "text") {
+    /* The text controls: for a text box, and for the words in a shape when
+       the shape is picked (Danielle, 4 Dec: "it should become one whole
+       thing", no double-click to reach the font). */
+    function textControls(el) {
       // Row order: font · size · colour. Weight now lives in the Text side panel
       // (click the font name), so it's off the toolbar entirely. A roomier gap
       // here gives these three controls space to breathe.
@@ -16008,6 +16039,9 @@ import "./canvas-letter-spacing.js";
       g3.appendChild(alignBtn);
       g3.appendChild(spacingPopover(el));
       if (!ccLocked()) ctxEl.appendChild(g3);
+    }
+    if (el.type === "text") {
+      textControls(el);
     } else if (el.type === "screen") {
       /* A screen's own controls live in the Selection panel on the left, not
          up here. There are enough of them - colour, fit, angle, zoom, position
@@ -16117,6 +16151,9 @@ import "./canvas-letter-spacing.js";
         });
         ctxEl.appendChild(radiusWrap);
       }
+      // Words in this shape: their controls follow the shape's own.
+      const words = SHAPE_TEXT_TYPES.indexOf(el.type) !== -1 && el.role !== "gradient" && shapeTextFor(el);
+      if (words && !memberLock(words)) textControls(words);
     } else if (el.type === "image") {
       const g = group();
 
