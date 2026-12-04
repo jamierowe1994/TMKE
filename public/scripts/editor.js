@@ -2880,7 +2880,8 @@ import "./canvas-letter-spacing.js";
          a photo in the empty frames and then takes the photo out again, and
          every save after that redrew it empty (13 Oct). */
       if (!keepsHandMadePreview()) try {
-        state.currentPage = 0;
+        // A two-route design's cover is its first page that isn't route 2's (4 Dec).
+        state.currentPage = designRoutes(state.pages) ? Math.max(0, state.pages.findIndex(function (p) { return pageRoute(p) !== 2; })) : 0;
         ({ thumb, render } = await _renderPreviewPair());
       } catch (_) {} finally { state.currentPage = _onPage; }
       stampCcLock(); stampShareItem();
