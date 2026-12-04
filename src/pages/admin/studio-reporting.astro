@@ -53,6 +53,9 @@ import "../../styles/money-os.css";
     .sr .sr-g { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
     .sr .sr-g select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--stone); border-radius: 4px; padding: 3px 6px; }
     .sr .sr-gsrc { color: var(--tx); }
+    .sr .sr-review { margin: 0 0 22px; }
+    .sr .sr-review select { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--stone); border-radius: 4px; padding: 3px 6px; }
+    .sr .sr-review .tablewrap { max-height: 420px; overflow: auto; }
   </style>
 
   <script>
@@ -97,6 +100,8 @@ import "../../styles/money-os.css";
         if (want && figOf(want)) FILTER = want;
         draw();
         if (FILTER) document.querySelector(".sr-filter")?.scrollIntoView({ block: "start" });
+        // The monthly gender check's link (?review=gender) opens on the list to review.
+        if (new URLSearchParams(location.search).get("review") === "gender") document.getElementById("sr-review")?.scrollIntoView({ block: "start" });
       } catch (e) {
         $("sr-state").textContent = e.message;
         $("sr-state").classList.add("bad");
@@ -268,9 +273,46 @@ import "../../styles/money-os.css";
         return `<tr><td>${esc(l)}</td><td class="num">${n0(g.length)}</td><td class="num">${n0(g.filter((r) => ago(lastSeen(r)) <= 30).length)}</td><td class="num">${n0(g.filter((r) => r.designs > 0).length)}</td><td class="num">${n0(dz)} <span class="dim">${share(dz, totD)}</span></td><td class="num">${n0(dl)} <span class="dim">${share(dl, totDl)}</span></td></tr>`;
       }).join("");
       const guessed = rows.filter((r) => r.gender_source === "guess").length;
-      return section("Gender", `${n0(guessed)} guessed from first names`, figs(FIGS.gender, rows) +
+      return section("Gender", `${n0(guessed)} guessed from first names`, genderReview() + figs(FIGS.gender, rows) +
         `<div class="tablewrap" data-lenis-prevent><table><thead><tr><th>Gender</th><th class="num">Signed up</th><th class="num">Active in the last 30 days</th><th class="num">Made a design</th><th class="num">Designs</th><th class="num">Downloads</th></tr></thead><tbody>${tr}</tbody></table></div>` +
-        `<p class="sr-note">Guessed from first names unless we or the member set it. A name that could be either, like Sam or Alex, isn't guessed. Change anyone's in the Gender column of People below; a member's own answer, from their Brand kit, always wins. Designs and downloads show each gender's share of the total.</p>`);
+        `<p class="sr-note">Guessed from first names unless we or the member set it. A name that could be either, like Sam or Alex, isn't guessed. Confirm them in the list above, or change anyone's in the Gender column of People below; a member's own answer, from their Brand kit, always wins. Designs and downloads show each gender's share of the total.</p>`);
+    }
+
+    /* To review (4 Dec): every account whose gender is only a first-name
+       guess, or couldn't be guessed. Change it or leave it, then Confirm: it
+       becomes the team's answer and leaves the list for good. New accounts
+       join the list as they come in. A member's own answer never shows here.
+       All accounts, whatever brand is picked, so nobody is missed. */
+    const who = (r) => r.name || r["email"] || "";
+    const toReview = () => D.rows.filter((r) => r.contact_id && r.gender_source !== "team" && r.gender_source !== "member")
+      .sort((a, b) => String(b.joined || "").localeCompare(String(a.joined || "")));
+    function genderReview() {
+      const list = toReview();
+      if (!list.length) return `<div class="sr-review" id="sr-review"><p class="sr-note">Gender to review: none. Everyone's has been confirmed or set by the member.</p></div>`;
+      const opt = (cur, val, l) => `<option value="${val}"${val === cur ? " selected" : ""}>${l}</option>`;
+      const body = list.slice(0, 300).map((r) => {
+        const cur = r.gender === "woman" || r.gender === "man" ? r.gender : "";
+        return `<tr><td>${esc(who(r))}</td><td class="tx">${esc([r.admin ? "Admin" : "", r.brands.map(short).join(" + ")].filter(Boolean).join(" · ") || "External")}</td><td class="tx">${esc(d(r.joined))}</td>` +
+          `<td class="tx"><select data-review="${esc(r.id)}" aria-label="Gender of ${esc(who(r))}">${opt(cur, "", "Not known")}${opt(cur, "woman", "Woman")}${opt(cur, "man", "Man")}</select> <small class="sr-gsrc">${r.gender_source === "guess" ? "suggested" : "couldn't guess"}</small></td>` +
+          `<td class="num"><button type="button" class="mbtn primary" data-confirm="${esc(r.id)}">Confirm</button></td></tr>`;
+      }).join("");
+      return `<div class="sr-review" id="sr-review"><div class="sr-filter"><p><b>Gender to review: ${n0(list.length)}.</b> Suggested from first names. Change any that are wrong, then Confirm. Confirmed ones don't come back.</p><button type="button" class="mbtn" data-confirm-all>Confirm all ${n0(Math.min(list.length, 300))} as shown</button></div>` +
+        `<div class="tablewrap" data-lenis-prevent><table><thead><tr><th>Name</th><th>Brand</th><th>Joined</th><th>Gender</th><th class="num"></th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+    }
+    async function confirmGender(ids) {
+      const sel = (id) => document.querySelector(`select[data-review="${CSS.escape(id)}"]`);
+      const groups = new Map();   // one save per answer
+      ids.forEach((id) => { const r = D.rows.find((x) => x.id === id); const s = sel(id); if (!r || !s) return; const k = s.value || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+      document.querySelectorAll("[data-confirm], [data-confirm-all]").forEach((b) => { b.disabled = true; });
+      let failed = false;
+      for (const [k, list] of groups) {
+        const { data, error } = await supabase.from("contacts").update({ gender: k || null, gender_source: "team" }).in("id", list.map((r) => r.contact_id)).select("id");
+        if (error || !data) { failed = true; continue; }
+        const done = new Set(data.map((x) => x.id));
+        list.forEach((r) => { if (done.has(r.contact_id)) { r.gender = k || null; r.gender_source = "team"; } else failed = true; });
+      }
+      const y = window.scrollY; draw(); window.scrollTo(0, y);
+      if (failed) alert("Some didn't save. They're still on the list: please try again.");
     }
 
     function signupChart(rows) {
@@ -400,6 +442,9 @@ import "../../styles/money-os.css";
       const s = e.target.closest("th[data-sort]");
       if (s) { const k = s.dataset.sort; SORT = { key: k, dir: SORT.key === k ? -SORT.dir : (isNum(k) || ["joined", "last_active", "last_sign_in", "last_design"].includes(k) ? -1 : 1) }; draw(); document.querySelector(".sr-filter")?.scrollIntoView({ block: "start" }); return; }
       if (e.target.closest("#sr-xlsx")) download();
+      const c1 = e.target.closest("[data-confirm]");
+      if (c1) { confirmGender([c1.dataset.confirm]); return; }
+      if (e.target.closest("[data-confirm-all]")) confirmGender(toReview().slice(0, 300).map((r) => r.id));
     });
     document.addEventListener("change", (e) => { const g = e.target.closest("select[data-gender]"); if (g) saveGender(g); });
 

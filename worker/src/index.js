@@ -5685,8 +5685,8 @@ async function notifyAdmins(env, { area, event, title, body = null, href = null,
    Gender is guessed from first names (supabase/contact_gender.sql) so Studio
    reporting can split Studio use by it. On the 1st, from 9am UK, the hub gets
    one notification about the members who joined the month before, linking to
-   just them in Studio reporting, to check the guesses make sense and fill in
-   the ones that couldn't be guessed. Hourly tick; the notification's key makes
+   Studio reporting's "Gender to review" list, where suggested ones are
+   confirmed (or changed) and leave the list for good. Hourly tick; the notification's key makes
    it once a month. An admin notification only: no email. */
 async function runGenderCheck(env) {
   try {
@@ -5721,7 +5721,7 @@ async function runGenderCheck(env) {
       area: "hub", event: "gender_check", key,
       title: n === 1 ? "Check the gender of 1 new member" : `Check the genders of ${n} new members`,
       body: `${n} joined in ${monthName}: ${bits.join(", ")}. Check they make sense in Studio reporting.`,
-      href: "/admin/studio-reporting?fig=gnew",
+      href: "/admin/studio-reporting?review=gender",
       meta: { month: `${y}-${mm}`, members: n, guessed, unknown },
     });
   } catch (e) { console.error("gender check", String((e && e.message) || e).slice(0, 200)); }
