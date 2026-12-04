@@ -3935,6 +3935,35 @@ import "./canvas-letter-spacing.js";
   function xpBgSig() { return state.currentPage + "|" + JSON.stringify(state.canvas.bgPattern || null); }
   // A plain colour or a gradient picked for the page replaces a texture (a pattern stays, as before).
   function dropTexture() { if (isTexture(state.canvas.bgPattern)) { delete state.canvas.bgPattern; _xpBgSig = null; syncBgPatterns(true); } }
+  /* Change all (Danielle, 4 Dec): a colour or gradient picked for this
+     page's background is offered for every other page too, when any of them
+     differs. One undo step. A page with a background picture keeps it; a
+     texture gives way to the colour, as it does on this page. */
+  function offerBgToAll() {
+    if (!state.pages || state.pages.length < 2) return;
+    const bg = state.canvas.background, cur = state.currentPage;
+    if (!bg || state.canvas.backgroundImage) return;
+    const others = state.pages.filter(function (pg, i) {
+      return i !== cur && pg.canvas && !pg.canvas.backgroundImage &&
+        (pg.canvas.background !== bg || isTexture(pg.canvas.bgPattern));
+    });
+    if (!others.length) return;
+    const pics = state.pages.some(function (pg, i) { return i !== cur && pg.canvas && pg.canvas.backgroundImage; });
+    toastAction("Use this background on every page?" + (pics ? " Pages with a background picture keep it." : ""), "Change all", function () {
+      const before = snapshotPages();
+      state.pages.forEach(function (pg, i) {
+        if (i === cur || !pg.canvas || pg.canvas.backgroundImage) return;
+        pg.canvas.background = bg;
+        if (isTexture(pg.canvas.bgPattern)) delete pg.canvas.bgPattern;
+      });
+      _xpBgSig = null;
+      pushDesignHistory(before, cur);
+      retoneLogos(function () { fullRender(); });
+      fullRender();
+      if (typeof refreshPageThumbs === "function") refreshPageThumbs();
+      toast(pics ? "Done. Every page without a picture has this background." : "Done. Every page has this background.", 3000);
+    }, 9000);
+  }
   function bgPatGet() { return state.canvas.bgPattern ? JSON.parse(JSON.stringify(state.canvas.bgPattern)) : null; }
   function bgPatSet(v, live) {
     const was = state.canvas.bgPattern;
@@ -16735,6 +16764,7 @@ import "./canvas-letter-spacing.js";
       retoneLogos(function () { fullRender(); }); 
       pushHistory();
       fullRender();
+      offerBgToAll();
       return;
     }
     sel.forEach(function (el) {
@@ -17727,6 +17757,7 @@ import "./canvas-letter-spacing.js";
         fullRender();
         pushHistory();
         if (!live) { if (typeof refreshPageThumbs === "function") refreshPageThumbs(); renderFieldsPane(); }
+        offerBgToAll();
       }));
       return row;
     }
@@ -18942,6 +18973,7 @@ import "./canvas-letter-spacing.js";
       retoneLogos(function () { fullRender(); }); 
       pushHistory();
       fullRender();
+      offerBgToAll();
     });
   });
   // Background "Custom" circle → the rich hex colour panel (which also hosts the
@@ -18959,7 +18991,7 @@ import "./canvas-letter-spacing.js";
       openColorPanel({
         title: "Background colour",
         current: isGradient(bg) ? "#F4F2F1" : bg,
-        onSolid: function (hex) { dropTexture(); state.canvas.background = hex; retoneLogos(function () { fullRender(); }); fullRender(); pushHistory(); },   // the swatch stays the spectrum
+        onSolid: function (hex) { dropTexture(); state.canvas.background = hex; retoneLogos(function () { fullRender(); }); fullRender(); pushHistory(); offerBgToAll(); },   // the swatch stays the spectrum
       });
     });
   })();
@@ -18984,6 +19016,7 @@ import "./canvas-letter-spacing.js";
           gwrap.style.background = css;
           fullRender();
           pushHistory();
+          offerBgToAll();
         },
       });
     });
@@ -23214,6 +23247,7 @@ import "./canvas-letter-spacing.js";
         retoneLogos(function () { fullRender(); }); 
         pushHistory();
         fullRender();
+        offerBgToAll();
       });
       row.appendChild(b);
     });
