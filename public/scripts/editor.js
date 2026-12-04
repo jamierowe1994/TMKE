@@ -467,6 +467,58 @@ import "./canvas-letter-spacing.js";
     toastEl.classList.add("has-action");
   }
 
+  /* A notice at the foot of the left panel (Danielle, 4 Dec): the bottom of
+     the page is often busy, so a question about what you're doing in the
+     panel is asked there. Pinned to the panel's visible bottom whatever its
+     scroll; with the panel folded away (or on a phone) it's the usual toast.
+     label + fn give it a button; without them it's a short "Done" note. */
+  let _panelNoteEl = null, _panelNoteT = 0;
+  function hidePanelNotice() {
+    clearTimeout(_panelNoteT);
+    if (_panelNoteEl) { _panelNoteEl.classList.remove("is-show"); _panelNoteEl.hidden = true; }
+  }
+  function panelNotice(msg, label, fn, durationMs) {
+    const panel = document.getElementById("ed-panel");
+    const r = panel && panel.getBoundingClientRect();
+    if (!r || r.width < 240 || r.height < 200 || window.innerWidth <= 760) {
+      if (label) toastAction(msg, label, fn, durationMs); else toast(msg, durationMs);
+      return;
+    }
+    if (!_panelNoteEl) {
+      _panelNoteEl = document.createElement("div");
+      _panelNoteEl.className = "ed-panel-note";
+      _panelNoteEl.setAttribute("role", "status");
+      _panelNoteEl.hidden = true;
+      document.body.appendChild(_panelNoteEl);
+    }
+    const n = _panelNoteEl;
+    n.textContent = "";
+    const p = document.createElement("p");
+    p.className = "ed-panel-note-msg";
+    p.textContent = msg;
+    n.appendChild(p);
+    if (label) {
+      const row = document.createElement("div");
+      row.className = "ed-panel-note-row";
+      const go = document.createElement("button");
+      go.type = "button"; go.className = "ed-panel-note-go"; go.textContent = label;
+      go.addEventListener("click", function () { hidePanelNotice(); fn(); });
+      const no = document.createElement("button");
+      no.type = "button"; no.className = "ed-panel-note-no"; no.textContent = "Not now";
+      no.addEventListener("click", hidePanelNotice);
+      row.appendChild(go); row.appendChild(no);
+      n.appendChild(row);
+    }
+    n.style.left = Math.round(r.left + 14) + "px";
+    n.style.width = Math.round(r.width - 28) + "px";
+    n.style.bottom = Math.round(Math.max(0, window.innerHeight - r.bottom) + 14) + "px";
+    n.hidden = false;
+    void n.offsetWidth;
+    n.classList.add("is-show");
+    clearTimeout(_panelNoteT);
+    _panelNoteT = setTimeout(hidePanelNotice, durationMs || (label ? 12000 : 3000));
+  }
+
   // ---------- Context-bar helpers ----------
   // Admin mode detection: the page-level admin-mode bootstrap (in
   // editor.astro) installs `window.__TMKE_ADMIN_SAVE__` when a signed-in
@@ -3340,6 +3392,7 @@ import "./canvas-letter-spacing.js";
      Adding or duplicating a page goes through loadPage too, and still saves. */
   function goToPage(i) {
     if (i === state.currentPage) return;
+    hidePanelNotice();
     _pageTurnOnly = true;
     try { loadPage(i); } finally { _pageTurnOnly = false; }
   }
@@ -3949,7 +4002,7 @@ import "./canvas-letter-spacing.js";
     });
     if (!others.length) return;
     const pics = state.pages.some(function (pg, i) { return i !== cur && pg.canvas && pg.canvas.backgroundImage; });
-    toastAction("Use this background on every page?" + (pics ? " Pages with a background picture keep it." : ""), "Change all", function () {
+    panelNotice("Use this background on every page?" + (pics ? " Pages with a background picture keep it." : ""), "Change all", function () {
       const before = snapshotPages();
       state.pages.forEach(function (pg, i) {
         if (i === cur || !pg.canvas || pg.canvas.backgroundImage) return;
@@ -3961,8 +4014,8 @@ import "./canvas-letter-spacing.js";
       retoneLogos(function () { fullRender(); });
       fullRender();
       if (typeof refreshPageThumbs === "function") refreshPageThumbs();
-      toast(pics ? "Done. Every page without a picture has this background." : "Done. Every page has this background.", 3000);
-    }, 9000);
+      panelNotice(pics ? "Done. Every page without a picture has this background." : "Done. Every page has this background.", null, null, 3500);
+    }, 12000);
   }
   function bgPatGet() { return state.canvas.bgPattern ? JSON.parse(JSON.stringify(state.canvas.bgPattern)) : null; }
   function bgPatSet(v, live) {
@@ -7181,7 +7234,7 @@ import "./canvas-letter-spacing.js";
        auto-size with the text"), keeping its middle where it was. It never
        shrinks on its own: a roomy button stays roomy. */
     // Not for a fixed template box (its words shrink instead) or a shape the template fixed.
-    const need = lockState(t) === "light" || memberLock(sh) ? 0 : shapeHeightFor(sh, t);
+    const need = lockState(t) === "light" || memberLock(sh) ? 0 : shapeHeightFor(sh, t, true);
     if (need > sh.h) {
       sh.y = Math.round(sh.y - (need - sh.h) / 2);
       sh.h = need;
@@ -7225,8 +7278,14 @@ import "./canvas-letter-spacing.js";
     return true;
   }
   // How tall a shape must be for its words, with room above and below.
-  function shapeHeightFor(sh, t) {
-    const th = Number(t.h) || 0, edge = Math.max(12, Math.round((t.size || 16) * 0.5));
+  /* The height a shape needs for its words. The double-click fit (roomy) has
+     half the text size above and below; as a floor, when the shape is pulled
+     smaller by hand, it may go to a fifth (Danielle, 4 Dec: the old floor was
+     the roomy fit, too big for a tight label). */
+  function shapeHeightFor(sh, t, floor) {
+    const th = Number(t.h) || 0, sz = t.size || 16;
+    const edge = floor ? Math.max(3, Math.round(sz * 0.2)) : Math.max(12, Math.round(sz * 0.5));
+    if (floor && sh.type === "ellipse") return Math.ceil(th * 1.3 + edge * 2);
     if (sh.type === "ellipse") return Math.ceil(th * 1.45 + edge * 2);   // an oval is narrower at the top and bottom
     if (sh.type === "star") return Math.ceil(th * 2.5);                // only the middle holds words
     return Math.ceil(th + edge * 2);
