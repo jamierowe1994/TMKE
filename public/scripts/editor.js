@@ -598,6 +598,22 @@ import "./canvas-letter-spacing.js";
     if (!el || el.type !== "text" || el.curve) return false;
     return lockState(el) === "light" || el.mergeSrc != null;
   }
+  /* Position in box: top, middle or bottom, as in Canva (Danielle, 4 Dec).
+     el.valign holds it; the older el.vcenter (an icon's label) reads as
+     middle. In a box taller than its words, the words sit there. In a box
+     that grows and shrinks with its words, that edge stays put: a bottom
+     heading grows upwards when a line is added, so a one-line and a two-line
+     title end on the same line without a blank line typed above. */
+  function textVAlign(el) {
+    if (el && (el.valign === "middle" || el.valign === "bottom" || el.valign === "top")) return el.valign;
+    return el && el.vcenter ? "middle" : "top";
+  }
+  function anchorTextHeight(el, h) {
+    const old = Number(el.h) || h, va = textVAlign(el);
+    if (va === "bottom") el.y = (Number(el.y) || 0) + (old - h);
+    else if (va === "middle") el.y = (Number(el.y) || 0) + (old - h) / 2;
+    el.h = h;
+  }
   // The rows a merge-filled box may use: as many as it held as drawn, or as the words' own line breaks ask for.
   function fitRowsFor(el) {
     if (el.mergeSrc == null || !el.h) return Infinity;
@@ -999,115 +1015,43 @@ import "./canvas-letter-spacing.js";
   }
 
   // Combined Letter spacing + Line spacing popover (one tab, Canva-style).
-  /* Matching a height from Canva.
-     Canva and this editor disagree about how tall a line of type is. Canva
-     builds its line box from the font's own metrics; this editor uses the CSS
-     rule, height = font size x line spacing, which is why the same 46px with
-     the same 1.4 spacing comes out 64 here and 76.7 there.
-
-     Their exact algorithm is not published, and it is not simply the font's
-     metrics either — The Seasons reports 1.285 for both its hhea and typo
-     tables and 1.63 for win, while Canva's number implies 1.191. So rather
-     than guess at it, this works backwards from the answer: you type the
-     height Canva gave you and it solves for the line spacing that produces
-     exactly that height here.
-
-       line spacing = target height / (font size x lines)
-
-     Exact, and it needs to know nothing about Canva — the arithmetic is this
-     editor's own. Admin only: it is an authoring aid for rebuilding a Canva
-     draft, not something a customer has any use for. */
-  /* Measured, not derived. Canva's line box is taller than the CSS one by a
-     factor that depends on the font, and it is not any of the font's own
-     metric tables — The Seasons reports 1.285 (hhea and typo) and 1.63 (win)
-     where Canva behaves as 1.191, and Montserrat's browser font box is 1.22
-     where Canva behaves as 1.140. So these come from comparing real heights:
-
-       Montserrat   24/60/100px at 1.4  ->  1.119 / 1.143 / 1.138   (~1.140)
-       The Seasons  46px at 1.4         ->  1.191
-
-     The 24px reading is the loose one — small sizes round harder — so the
-     figure follows the two larger samples. A font that isn't listed has no
-     measured factor; the height box below covers it exactly. */
-  const CANVA_LINE_FACTOR = { "Montserrat": 1.140, "The Seasons": 1.191 };
-
-  function textLineCount(el) {
-    const node = canvasEl.querySelector('[data-id="' + el.id + '"] .ed-text-inner');
-    const lh = (el.size || 16) * (el.lineHeight || 1.3);
-    if (!node || !lh) return 1;
-    return Math.max(1, Math.round(node.offsetHeight / lh));
-  }
-
-  function _canvaHeightRow(el) {
+  /* Position in box (Danielle, 4 Dec): top, middle or bottom, as in Canva.
+     It replaced "Match a Canva height", an admin aid for rebuilding Canva
+     drafts that is no longer used. */
+  function _valignRow(el) {
     const wrap = document.createElement("div");
-    wrap.style.cssText = "border-top:1px solid rgba(28,29,34,0.1);padding-top:14px;display:flex;flex-direction:column;gap:8px;";
-    const lines = textLineCount(el);
-    wrap.innerHTML =
-      '<div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(28,29,34,0.55)">Match a Canva height</div>' +
-      '<div style="display:flex;gap:8px;align-items:center">' +
-        '<input type="number" id="ed-canva-h" placeholder="76.7" step="0.1" min="1" ' +
-          'style="flex:1;min-width:0;padding:7px 9px;border:1px solid rgba(28,29,34,0.18);border-radius:6px;font-family:var(--sans);font-size:13px">' +
-        '<button type="button" id="ed-canva-go" style="flex:none;padding:7px 14px;cursor:pointer;' +
-          'font-family:var(--sans);font-size:12px;font-weight:700;color:#fff;' +
-          'background:var(--english-violet);border:0;border-radius:6px">Set</button>' +
-      '</div>' +
-      '<p style="margin:0;font-size:11.5px;line-height:1.45;color:rgba(28,29,34,0.55)">' +
-        'This text is <strong>' + lines + '</strong> line' + (lines === 1 ? "" : "s") + ' at ' + (el.size || 0) + 'px. ' +
-        'Type the height Canva shows and the line spacing is solved to match it.</p>' +
-      '<p style="margin:0;font-size:11.5px;color:#a3372b" id="ed-canva-warn" hidden></p>';
-
-    // If we have measured this font against Canva, the far easier route: type
-    // the line spacing off the Canva panel rather than reading a height.
-    const factor = CANVA_LINE_FACTOR[el.font];
-    if (factor) {
-      const conv = document.createElement("div");
-      conv.style.cssText = "display:flex;flex-direction:column;gap:8px;margin-top:4px;";
-      conv.innerHTML =
-        '<div style="font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(28,29,34,0.55)">Or Canva line spacing</div>' +
-        '<div style="display:flex;gap:8px;align-items:center">' +
-          '<input type="number" id="ed-canva-ls" placeholder="1.4" step="0.05" min="0.5" ' +
-            'style="flex:1;min-width:0;padding:7px 9px;border:1px solid rgba(28,29,34,0.18);border-radius:6px;font-family:var(--sans);font-size:13px">' +
-          '<button type="button" id="ed-canva-ls-go" style="flex:none;padding:7px 14px;cursor:pointer;' +
-            'font-family:var(--sans);font-size:12px;font-weight:700;color:#fff;' +
-            'background:var(--english-violet);border:0;border-radius:6px">Set</button>' +
-        '</div>' +
-        '<p style="margin:0;font-size:11.5px;line-height:1.45;color:rgba(28,29,34,0.55)">' +
-          escapeHtml(el.font) + ' measures &times;' + factor + ' against Canva, so 1.4 there is ' +
-          (Math.round(1.4 * factor * 100) / 100) + ' here.</p>';
-      conv.querySelector("#ed-canva-ls-go").addEventListener("click", function () {
-        const v = parseFloat(conv.querySelector("#ed-canva-ls").value);
-        if (!isFinite(v) || v <= 0) return;
-        const lh = Math.round(v * factor * 100) / 100;
-        if (lh < 0.8 || lh > 3) return;
-        el.lineHeight = lh;
-        fitTextHeight(el);
-        fullRender();
+    const lab = document.createElement("div");
+    lab.style.cssText = "font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:rgba(28,29,34,0.55);margin:0 0 7px;";
+    lab.textContent = "Position in box";
+    const row = document.createElement("div");
+    row.className = "ed-valign";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "Position in box");
+    const bar = function (y) { return '<path d="M4 ' + y + 'h16"/>'; };
+    [
+      ["top", "Top", bar(4) + '<path d="M8 9h8M8 13h8"/>'],
+      ["middle", "Middle", '<path d="M8 8h8M8 16h8"/>' + bar(12)],
+      ["bottom", "Bottom", bar(20) + '<path d="M8 11h8M8 15h8"/>'],
+    ].forEach(function (o) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.title = o[1];
+      b.setAttribute("aria-pressed", textVAlign(el) === o[0] ? "true" : "false");
+      b.classList.toggle("is-on", textVAlign(el) === o[0]);
+      b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + o[2] + '</svg><span>' + o[1] + '</span>';
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        el.valign = o[0];
+        delete el.vcenter;
+        row.querySelectorAll("button").forEach(function (x) { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+        partialRenderElement(el);
+        renderHandles();
         pushHistory();
-        toast("Line spacing " + lh + " — Canva's " + v + " for " + el.font);
       });
-      wrap.appendChild(conv);
-    }
-
-    wrap.querySelector("#ed-canva-go").addEventListener("click", function () {
-      const target = parseFloat(wrap.querySelector("#ed-canva-h").value);
-      const warn = wrap.querySelector("#ed-canva-warn");
-      const n = textLineCount(el);
-      if (!isFinite(target) || target <= 0 || !el.size || !n) return;
-      const lh = target / (el.size * n);
-      // The slider's own range. Outside it the answer would not stick.
-      if (lh < 0.8 || lh > 3) {
-        warn.hidden = false;
-        warn.textContent = "That needs a line spacing of " + lh.toFixed(2)
-          + ", outside the 0.8–3 range. Change the font size first.";
-        return;
-      }
-      warn.hidden = true;
-      el.lineHeight = Math.round(lh * 100) / 100;
-      fitTextHeight(el);
-      fullRender();
-      pushHistory();
-      toast("Line spacing " + el.lineHeight + " — height now " + Math.round(el.size * el.lineHeight * n) + "px");
+      row.appendChild(b);
     });
+    wrap.appendChild(lab);
+    wrap.appendChild(row);
     return wrap;
   }
 
@@ -1124,7 +1068,7 @@ import "./canvas-letter-spacing.js";
         box.appendChild(_spacingRow("Line spacing", "", 0.8, 3, 0.05,
           function () { return el.lineHeight != null ? el.lineHeight : 1.3; },
           function (v) { el.lineHeight = v; }, el));
-        if (isAdminMode()) box.appendChild(_canvaHeightRow(el));
+        box.appendChild(_valignRow(el));
         return box;
       },
     });
@@ -4190,7 +4134,7 @@ import "./canvas-letter-spacing.js";
       const inner = node.querySelector(".ed-text-inner");
       if (!inner) return;
       const h = Math.ceil(inner.offsetHeight);
-      if (h > 0 && h > el.h + 1) { el.h = h; node.style.height = h + "px"; }
+      if (h > 0 && h > el.h + 1) { anchorTextHeight(el, h); applyElementStyles(node, el); }
     });
   }
 
@@ -5150,7 +5094,6 @@ import "./canvas-letter-spacing.js";
       node.appendChild(ph);
     }
     if (el.hidden) node.classList.add("is-hidden");
-    if (el.type === "text" && el.vcenter) node.classList.add("ed-text-vcenter");
 
     // Comment badge — visible even when the element isn't selected.
     const openCmts = el.comments ? el.comments.filter((c) => !c.resolved).length : 0;
@@ -5188,6 +5131,12 @@ import "./canvas-letter-spacing.js";
     const sy = el.flipY ? -1 : 1;
     node.style.transform = "rotate(" + (el.rotation || 0) + "deg) scale(" + sx + ", " + sy + ")";
     node.style.opacity = el.opacity != null ? el.opacity : 1;
+    // Position in box (top / middle / bottom), here so a repaint picks it up.
+    if (el.type === "text") {
+      const va = textVAlign(el);
+      node.classList.toggle("ed-text-vcenter", va === "middle");
+      node.classList.toggle("ed-text-vbottom", va === "bottom");
+    }
 
     if (el.type === "rect" || el.type === "ellipse") {
       const grad = (el.fillGradient && el.fillGradient.enabled) ? textGradientCss(el.fillGradient) : null;
@@ -6161,7 +6110,7 @@ import "./canvas-letter-spacing.js";
     // A light-locked or merge-filled box keeps its height; the words fit it instead.
     if (fitsItsBox(el)) { fitLockedText(el, inner, true); return; }
     const h = Math.ceil(inner.offsetHeight);
-    if (h > 0) { el.h = h; node.style.height = h + "px"; }
+    if (h > 0) { anchorTextHeight(el, h); applyElementStyles(node, el); }
   }
 
   /* Dragging one corner of a screen. Only that corner moves - the other three
@@ -7260,11 +7209,12 @@ import "./canvas-letter-spacing.js";
       if (fitsItsBox(el)) { fitLockedText(el, inner, true); return; }
       const h = Math.ceil(inner.offsetHeight);
       if (h > 0 && h !== el.h) {
-        el.h = h;
-        node.style.height = h + "px";
-        // Words in a shape stay centred top to bottom as lines come and go.
+        // Words in a shape stay centred top to bottom as lines come and go;
+        // anywhere else the box keeps its top, middle or bottom (Position in box).
         const sh = shapeOfText(el);
-        if (sh) { el.y = Math.round(sh.y + (sh.h - el.h) / 2); applyElementStyles(node, el); }
+        if (sh) { el.h = h; el.y = Math.round(sh.y + (sh.h - el.h) / 2); }
+        else anchorTextHeight(el, h);
+        applyElementStyles(node, el);
         renderHandles();
       }
     }
@@ -10167,7 +10117,8 @@ import "./canvas-letter-spacing.js";
        goes on the background pill, the outline and the fill, so they stay
        together. Dani, 10 Oct. */
     const vOffsetFor = function (n) {
-      return el.vcenter ? Math.max(0, (el.h - n * lh) / 2) : 0;
+      const va = textVAlign(el), spare = Math.max(0, el.h - n * lh);
+      return va === "middle" ? spare / 2 : va === "bottom" ? spare : 0;
     };
 
     // Background pill — drawn first so the text sits on top. We measure each
