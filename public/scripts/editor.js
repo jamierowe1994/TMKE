@@ -6784,6 +6784,20 @@ import "./canvas-letter-spacing.js";
   }
   const edgePts = (a, b, c) => [{ k: "s", v: a }, { k: "m", v: b }, { k: "e", v: c }];
 
+  /* What lines up and what's spaced is the box you SEE (Danielle, 4 Dec). A
+     line drawn upright is a 320 x 4 line turned 90 degrees, so its own box
+     lay across the middle, and lining up and equal gaps measured that: the
+     spacing never showed and the line jumped to one side of the gap. Turned
+     things are measured by the upright box around them; unturned ones are
+     returned as they are. */
+  function visBox(o) {
+    const r = (((Number(o.rotation) || 0) % 180) + 180) % 180;
+    if (!r) return o;
+    const a = r * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    const w = o.w * c + o.h * s, h = o.w * s + o.h * c;
+    return { id: o.id, hidden: o.hidden, x: o.x + o.w / 2 - w / 2, y: o.y + o.h / 2 - h / 2, w: w, h: h };
+  }
+
   function snapTargets(el, skipIds) {
     const W = state.canvas.width, H = state.canvas.height;
     /* Each target says which edge it is, so a snap can prefer like for like:
@@ -6810,8 +6824,9 @@ import "./canvas-letter-spacing.js";
     state.elements.forEach((o) => {
       if (o.hidden) return;
       if (skipIds ? skipIds.has(o.id) : (el && o.id === el.id)) return;
-      [o.x, o.x + o.w / 2, o.x + o.w].forEach((v, i) => xs.push({ v: v, o: o, k: EDGE[i] }));
-      [o.y, o.y + o.h / 2, o.y + o.h].forEach((v, i) => ys.push({ v: v, o: o, k: EDGE[i] }));
+      const b = visBox(o);
+      [b.x, b.x + b.w / 2, b.x + b.w].forEach((v, i) => xs.push({ v: v, o: b, k: EDGE[i] }));
+      [b.y, b.y + b.h / 2, b.y + b.h].forEach((v, i) => ys.push({ v: v, o: b, k: EDGE[i] }));
     });
     return { xs: xs, ys: ys };
   }
@@ -6820,14 +6835,16 @@ import "./canvas-letter-spacing.js";
     if (!guidesEl.style.width) { guidesEl.style.width = state.canvas.width + "px"; guidesEl.style.height = state.canvas.height + "px"; }
     const tol = snapTol();
     const t = snapTargets(el);
-    // The single nearest match on each axis decides the snap.
-    const dx = nearestEdge(edgePts(el.x, el.x + el.w / 2, el.x + el.w), t.xs, tol);
+    // The single nearest match on each axis decides the snap, measured on the
+    // box you see (visBox), and moves the element by as much.
+    let b = visBox(el);
+    const dx = nearestEdge(edgePts(b.x, b.x + b.w / 2, b.x + b.w), t.xs, tol);
     if (dx !== null) el.x = Math.round(el.x + dx);
-    const dy = nearestEdge(edgePts(el.y, el.y + el.h / 2, el.y + el.h), t.ys, tol);
+    const dy = nearestEdge(edgePts(b.y, b.y + b.h / 2, b.y + b.h), t.ys, tol);
     if (dy !== null) el.y = Math.round(el.y + dy);
     // Then every alignment that now holds gets its line: across the page for
     // the page's own lines, from one element to the other for an element's.
-    drawAlignFor(el, t);
+    drawAlignFor(visBox(el), t);
   }
 
   // Every alignment that holds gets its line: across the page for the page's
@@ -6890,7 +6907,8 @@ import "./canvas-letter-spacing.js";
      its own shape while its edges and centres line up. */
   function groupBoxOf(els) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    els.forEach((e) => {
+    els.forEach((e0) => {
+      const e = visBox(e0);
       minX = Math.min(minX, e.x); minY = Math.min(minY, e.y);
       maxX = Math.max(maxX, e.x + e.w); maxY = Math.max(maxY, e.y + e.h);
     });
@@ -6923,7 +6941,7 @@ import "./canvas-letter-spacing.js";
   function drawDistancesGroup(els, box) {
     if (!box) return;
     const skip = new Set(els.map((e) => e.id));
-    const others = state.elements.filter((o) => !skip.has(o.id) && !o.hidden);
+    const others = state.elements.filter((o) => !skip.has(o.id) && !o.hidden).map(visBox);
     const x0 = box.x, y0 = box.y;
     if (!onPageLine(box, "x")) spacingOnAxis(box, others, "x");
     if (!onPageLine(box, "y")) spacingOnAxis(box, others, "y");
@@ -6962,9 +6980,14 @@ import "./canvas-letter-spacing.js";
     return (axis === "x" ? t.xs : t.ys).some((tg) => tg.page && pts.some((v) => Math.abs(tg.v - v) <= 0.5));
   }
   function drawDistances(el) {
-    const others = state.elements.filter((o) => o.id !== el.id && !o.hidden);
-    if (!onPageLine(el, "x")) spacingOnAxis(el, others, "x");
-    if (!onPageLine(el, "y")) spacingOnAxis(el, others, "y");
+    // Measured on the boxes you see (visBox); a move found on the turned
+    // element's box is passed back to the element.
+    const others = state.elements.filter((o) => o.id !== el.id && !o.hidden).map(visBox);
+    const b = visBox(el), box = b === el ? el : Object.assign({}, b);
+    const x0 = box.x, y0 = box.y;
+    if (!onPageLine(box, "x")) spacingOnAxis(box, others, "x");
+    if (!onPageLine(box, "y")) spacingOnAxis(box, others, "y");
+    if (box !== el) { el.x = Math.round(el.x + box.x - x0); el.y = Math.round(el.y + box.y - y0); }
   }
   function spacingOnAxis(el, others, axis) {
     const S = axis === "x" ? "x" : "y", Z = axis === "x" ? "w" : "h";
