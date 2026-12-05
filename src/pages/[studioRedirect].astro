@@ -6,6 +6,14 @@
 // The inline script carries the query string and hash across — /studio?id=abc has
 // to still open that item, which a bare meta-refresh would silently drop. The
 // meta tag is the no-JavaScript fallback.
+//
+// TMKE only (5 Dec 2026): The Marketing Experts build has its own /studio page,
+// src/pages/[studioPage].astro, and this file makes no page there. Two files,
+// so neither build carries the other's styles.
+import { SITE } from "../data/site-brand.mjs";
+export function getStaticPaths() {
+  return SITE.key === "tme" ? [] : [{ params: { studioRedirect: "studio" } }];
+}
 ---
 <!doctype html>
 <html lang="en">

@@ -1,0 +1,172 @@
+---
+// The Marketing Experts' /studio page (Danielle, 5 Dec 2026): what the Studio
+// is, for agents in The Experts Group, ending with sign up or sign in. Minimal
+// and spacious, in the About page's manner. Only The Marketing Experts build
+// renders this; TMKE's /studio stays the redirect to /account/studio.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { memberHref } from "../../data/site-brand.mjs";
+
+// The Content Calendar card shows a real post from the live Property month,
+// read at build time like the home page's calendar section. No month, no build.
+const base = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
+if (!base) throw new Error("PUBLIC_R2_WORKER_URL isn't set, so the Studio page's calendar picture can't be built.");
+const res = await fetch(`${base}/calendar/showcase?edition=property`);
+const data = res.ok ? await res.json() : null;
+const calPost = data && data.posts && data.posts.find((p) => p.image);
+if (!calPost) throw new Error("The Studio page needs a live Property month with at least one designed post.");
+
+const joinHref = memberHref("/join");
+const signInHref = memberHref("/login?next=" + encodeURIComponent("/account/studio"));
+
+const inside = [
+  { name: "Design Studio", img: "/hub-tour/editor-templates.jpg", pos: "left top",
+    text: "Design social posts and print materials from a ready-made template or from scratch, using the colours, fonts and logos in your brand kit." },
+  { name: "Content Calendar", img: calPost.image, pos: "center", contain: true,
+    text: "Each month brings a calendar of ready-made posts for your brand, each with its design and a caption to edit and share.",
+    note: "Live now for The Property Experts, with other brands to follow." },
+  { name: "Marketing Planner", img: "/hub-tour/still-planner-day.jpg", pos: "right top",
+    text: "See what to post and when, with ideas and prompts you can turn straight into a design." },
+  { name: "Training Studio", img: "/hub-tour/learn-courses.jpg", pos: "center top",
+    text: "Work through short courses and guides on social media and marketing, written for estate agency, at your own pace." },
+  { name: "Exclusive Blog Content", img: "/hub-tour/blog-phone.jpg", pos: "center top",
+    text: "Read articles that are only available to members." },
+  { name: "Community", img: "/assets/signup/5.webp", pos: "center",
+    text: "Start a conversation with other members." },
+];
+---
+
+<BaseLayout
+  title="The Studio — The Marketing Experts"
+  description="The Studio gives you a clearer way to do your marketing. It's yours to use as part of The Experts Group."
+>
+  <section class="sp-lede">
+    <div class="sp-lede-grid">
+      <div class="sp-lede-copy">
+        <h1 class="sp-title">The Studio</h1>
+        <div>
+          <p class="sp-lede-text">The Studio gives you a clearer way to do your marketing. It&rsquo;s yours to use as part of The Experts Group.</p>
+          <a href="#sp-inside" class="sp-btn sp-btn--line">What&rsquo;s inside <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+      <figure class="sp-lede-media">
+        <img src="/assets/signup/2.webp" alt="A laptop resting on a cream armchair" loading="eager" />
+      </figure>
+    </div>
+  </section>
+
+  <section class="sp-intro">
+    <div class="sp-intro-copy">
+      <h2 class="sp-h">From an Idea to a Finished Post</h2>
+      <p>The Studio is our member area at tmke.co.uk. Rather than handing you more tools to work out, it gives you a route to follow: an idea for what to post, a design to start from, and training for when you want to go further.</p>
+      <p>Being part of The Experts Group gives you access to the Studio, so it&rsquo;s already there for you to use. If you haven&rsquo;t signed in before, all you need is an account. It works on desktop and on your phone.</p>
+    </div>
+    <figure class="sp-wide">
+      <img src="/hub-tour/studio.jpg" alt="The Design Studio page in the Studio, with packs of templates to start from" loading="lazy" />
+    </figure>
+  </section>
+
+  <section class="sp-inside" id="sp-inside">
+    <h2 class="sp-h">What&rsquo;s Inside</h2>
+    <p class="sp-inside-intro">Here&rsquo;s what you&rsquo;ll find when you sign in:</p>
+    <div class="sp-grid">
+      {inside.map((c) => (
+        <article class="sp-card">
+          <div class:list={["sp-card-media", c.contain && "is-contain"]}>
+            <img src={c.img} alt="" loading="lazy" style={`object-position:${c.pos}`} />
+          </div>
+          <h3 class="sp-card-name">{c.name}</h3>
+          <p class="sp-card-text">{c.text}</p>
+          {c.note && <p class="sp-card-note">{c.note}</p>}
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section class="sp-cta">
+    <h2 class="sp-cta-h">Your Studio Is Waiting</h2>
+    <div class="sp-cta-pair">
+      <div class="sp-cta-col">
+        <p>If you don&rsquo;t have an account yet, create one to get started.</p>
+        <a href={joinHref} class="sp-btn sp-btn--solid">Create Your Account <span aria-hidden="true">&rarr;</span></a>
+      </div>
+      <div class="sp-cta-col">
+        <p>If you&rsquo;re already a member, sign in at tmke.co.uk.</p>
+        <a href={signInHref} class="sp-btn sp-btn--line">Sign In <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  /* Palette only: wine #371e28, taupe #7e6765, stone #c9bcb7, linen #eae5e1. */
+  .sp-lede, .sp-intro, .sp-inside, .sp-cta { background: var(--paper); padding-left: var(--page-gutter); padding-right: var(--page-gutter); }
+
+  /* Hero: the About page's lede. Title top left, words at the foot, a
+     picture held to the right margin. */
+  .sp-lede { padding-top: clamp(84px, 10vh, 106px); }
+  .sp-lede-grid { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 5vw, 80px); align-items: stretch; }
+  .sp-lede-copy { max-width: 480px; display: flex; flex-direction: column; justify-content: space-between; }
+  .sp-title { font-family: var(--serif); font-weight: 300; font-size: clamp(40px, 4.6vw, 66px); line-height: 0.98; letter-spacing: -0.03em; margin: 0; color: #371e28; }
+  .sp-lede-text { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: rgba(28,29,34,0.78); margin: 0; max-width: 44ch; }
+  .sp-lede-media { margin: 0; justify-self: end; }
+  .sp-lede-media img { display: block; height: clamp(300px, 36vh, 372px); width: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
+
+  /* Buttons: the site's thin-line and solid wine, small caps. */
+  .sp-btn { display: inline-flex; align-items: center; gap: 10px; margin-top: 20px; padding: 10px 24px; border: 1px solid #371e28; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; transition: background 0.3s, color 0.3s; }
+  .sp-btn span { transition: transform 0.3s; }
+  .sp-btn:hover span { transform: translateX(4px); }
+  .sp-btn--line { color: #371e28; background: transparent; }
+  .sp-btn--line:hover { background: #371e28; color: #eae5e1; }
+  .sp-btn--solid { color: #eae5e1; background: #371e28; }
+  .sp-btn--solid:hover { background: #7e6765; border-color: #7e6765; }
+
+  /* Section headings: the About page's small bold heading. */
+  .sp-h { font-family: var(--sans); font-size: 16px; font-weight: 700; color: var(--gunmetal); margin: 0 0 12px; letter-spacing: 0; line-height: normal; }
+
+  .sp-intro { padding-top: 96px; }
+  .sp-intro-copy { max-width: 620px; }
+  .sp-intro-copy p { font-family: var(--sans); font-size: 14px; line-height: 1.75; color: rgba(28,29,34,0.72); margin: 0 0 14px; }
+  .sp-wide { margin: 56px 0 0; }
+  .sp-wide img { display: block; width: 100%; height: auto; border-radius: 2px; box-shadow: 0 0 0 1px rgba(55,30,40,0.08); }
+
+  .sp-inside { padding-top: 112px; }
+  .sp-inside-intro { font-family: var(--sans); font-size: 14px; line-height: 1.75; color: rgba(28,29,34,0.72); margin: 0 0 40px; }
+  .sp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 56px 28px; }
+  .sp-card-media { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 2px; background: #eae5e1; box-shadow: 0 0 0 1px rgba(55,30,40,0.06); }
+  .sp-card-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* The calendar post is a whole 4:5 design: shown entire on linen. */
+  .sp-card-media.is-contain { padding: 22px 0; box-sizing: border-box; }
+  .sp-card-media.is-contain img { object-fit: contain; }
+  .sp-card-name { font-family: var(--sans); font-size: 16px; font-weight: 700; color: var(--gunmetal); margin: 20px 0 6px; letter-spacing: 0; line-height: normal; }
+  .sp-card-text { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: rgba(28,29,34,0.72); margin: 0; max-width: 40ch; }
+  .sp-card-note { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: #7e6765; margin: 6px 0 0; max-width: 40ch; }
+
+  /* The close: one heading, two paths side by side. */
+  .sp-cta { padding-top: 128px; padding-bottom: clamp(96px, 14vh, 150px); text-align: center; }
+  .sp-cta-h { font-family: var(--serif); font-weight: 300; font-size: clamp(30px, 3vw, 44px); line-height: 1.1; letter-spacing: -0.02em; color: #371e28; margin: 0 0 40px; }
+  .sp-cta-pair { display: grid; grid-template-columns: 1fr 1fr; max-width: 760px; margin: 0 auto; }
+  .sp-cta-col { padding: 8px 40px; }
+  .sp-cta-col + .sp-cta-col { border-left: 1px solid #c9bcb7; }
+  .sp-cta-col p { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: rgba(28,29,34,0.72); margin: 0; }
+
+  @media (max-width: 980px) {
+    .sp-grid { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 860px) {
+    .sp-lede-grid { grid-template-columns: 1fr; gap: 32px; }
+    .sp-lede-copy { display: flex; gap: 26px; }
+    .sp-lede-media { justify-self: stretch; }
+    .sp-lede-media img { width: 100%; height: auto; aspect-ratio: 16 / 10; }
+  }
+  @media (max-width: 600px) {
+    .sp-lede, .sp-intro, .sp-inside, .sp-cta { padding-left: 22px; padding-right: 22px; }
+    .sp-intro { padding-top: 64px; }
+    .sp-wide { margin-top: 36px; }
+    .sp-inside { padding-top: 72px; }
+    .sp-grid { grid-template-columns: 1fr; gap: 44px; }
+    .sp-cta { padding-top: 88px; }
+    .sp-cta-pair { grid-template-columns: 1fr; }
+    .sp-cta-col { padding: 22px 0; }
+    .sp-cta-col + .sp-cta-col { border-left: 0; border-top: 1px solid #c9bcb7; }
+  }
+</style>

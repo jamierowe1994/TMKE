@@ -83,6 +83,7 @@ const BRANDS = {
       { label: "About", href: "/about" },
       { label: "Videography & Photography", href: "/videography" },
       { label: "Social Media", href: "/services" },
+      { label: "The Studio", href: "/studio" },
       { label: "Insights", href: "/blog" },
       { label: "Contact", href: "/contact" },
     ],
@@ -99,7 +100,7 @@ const BRANDS = {
     /* The pages this site keeps (first path segment; "" is the home page).
        Every other page becomes a forward to tmke.co.uk. Step 2 adds the
        booking, portal and delivery pages as they move across. */
-    pages: ["", "about", "services", "videography", "blog", "contact", "privacy", "cookies"],
+    pages: ["", "about", "services", "videography", "studio", "blog", "contact", "privacy", "cookies"],
   },
 };
 
