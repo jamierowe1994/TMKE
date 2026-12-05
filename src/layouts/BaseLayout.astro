@@ -7,6 +7,7 @@ import LoginState from "../components/LoginState.astro";
 import UpdateNotice from "../components/UpdateNotice.astro";
 import ResizeFallback from "../components/ResizeFallback.astro";
 import { DEMO_BRAND } from "../data/demo-brand.js";
+import { SITE } from "../data/site-brand.mjs";
 import "../styles/global.css";
 
 interface Props {
@@ -52,8 +53,8 @@ const pwa = _p.startsWith("/admin")
   : null;
 
 const {
-  title = "TMKE — The Marketing Experts",
-  description = "A specialist social media and marketing agency for the UK property sector. Premium templates, fully managed channels, structured content.",
+  title = SITE.title,
+  description = SITE.description,
   canonical = Astro.url.href,
   ogImage = "/assets/hero.png",
   hideNav = false,
@@ -90,7 +91,9 @@ const enableTransition = !isBackend && !isEditing && (pageTransition ?? !hideNav
 // blocked in robots.txt: a blocked page is never read, so this tag would never
 // be seen and any already-known URL would linger in the results.
 const privateArea = /^\/(account|admin|deliver)(\/|$)/.test(path);
-const hideFromSearch = noindex || privateArea;
+// The Marketing Experts build is a private preview until it goes live
+// (src/data/site-brand.mjs): every page hidden, and no analytics.
+const hideFromSearch = noindex || privateArea || SITE.preview;
 // The number of the rebuild this copy of the site came from. Publishing from
 // the admin changes the service's PUBLISH_REV and rebuilds; the blog editor
 // reads this tag back to tell whether its rebuild has gone live yet. Absent
@@ -99,11 +102,11 @@ const publishRev = process.env.PUBLISH_REV || "";
 ---
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-site-preview={SITE.preview ? "" : undefined}>
   <head>
     <meta charset="UTF-8" />
     <!-- Meta Business: proves tmke.co.uk is ours (Brand safety › Domains, 29 Nov 2026). -->
-    <meta name="facebook-domain-verification" content="h3ducpa8ulw1ijd7hj4xxnto9kve7w" />
+    {SITE.facebookDomainVerification && <meta name="facebook-domain-verification" content={SITE.facebookDomainVerification} />}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
     <!-- Listening before the page's own code runs: "We've updated the site" -->
@@ -968,16 +971,18 @@ const publishRev = process.env.PUBLISH_REV || "";
       import { getConsent, setConsent, consentCurrent } from "../lib/consent.js";
       import { pixelPageview } from "../lib/meta-pixel.js";
 
+      // The Marketing Experts preview counts nothing: it's the team looking.
+      const sitePreview = document.documentElement.hasAttribute("data-site-preview");
       // Arrived from one of our emails: counted whatever the cookie choice, anonymously without consent.
-      countEmailArrival();
+      if (!sitePreview) countEmailArrival();
       // Arrived from one of our Meta ads: likewise, one anonymous row without consent.
-      countAdArrival();
+      if (!sitePreview) countAdArrival();
       const banner = document.getElementById("cc-banner");
       const show = () => { if (banner) banner.hidden = false; };
       const hide = () => { if (banner) banner.hidden = true; };
 
       const choice = getConsent();
-      if (choice === "granted") trackPageview();
+      if (choice === "granted" && !sitePreview) trackPageview();
       // Undecided → ask. Accepted on the banner before it named advertising
       // (29 Nov) → ask again, since that yes was to analytics only. Denied → stay quiet.
       if (choice === null || (choice === "granted" && !consentCurrent())) show();
@@ -985,6 +990,7 @@ const publishRev = process.env.PUBLISH_REV || "";
       document.getElementById("cc-accept")?.addEventListener("click", () => {
         const counted = getConsent() === "granted"; // this page's visit is already recorded
         setConsent("granted"); hide();
+        if (sitePreview) return;
         if (counted) pixelPageview(); else trackPageview();
       });
       document.getElementById("cc-reject")?.addEventListener("click", () => {

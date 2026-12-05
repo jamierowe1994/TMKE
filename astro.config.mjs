@@ -1,9 +1,11 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { SITE, sitePageKept } from './src/data/site-brand.mjs';
 
 export default defineConfig({
-  site: 'https://tmke.co.uk',
+  // tmke.co.uk unless this is The Marketing Experts build (src/data/site-brand.mjs).
+  site: SITE.site,
   integrations: [
     sitemap({
       // Keep work-in-progress + private areas out of the public sitemap. Still
@@ -11,6 +13,8 @@ export default defineConfig({
       // pages carry a noindex meta while they're pending sign-off, so keep them
       // out of the sitemap too (don't advertise a noindexed page).
       filter: (page) =>
+        // The TME build lists only the pages it keeps; the rest forward to tmke.co.uk.
+        sitePageKept(new URL(page).pathname) &&
         !/\/estate-agency(\/|$)/.test(page) &&
         !/\/deliver(\/|$)/.test(page) &&
         // The blog editor's Preview page: a placeholder until someone opens it

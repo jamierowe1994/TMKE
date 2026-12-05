@@ -1,0 +1,85 @@
+# Two sites: TMKE and The Marketing Experts
+
+Agreed 5 December 2026.
+
+## What we're doing
+
+We're splitting what we offer into two websites that share one Studio and one admin centre.
+
+**The Marketing Experts (themarketingexperts.co.uk)** is for TEG members only. It covers videography, photography and social media management, with bookings, the client portal and deliveries.
+
+**TMKE (tmke.co.uk)** is for external members. It covers The Edit and the Content Calendar. It may mention that we do videography and social media, but only by enquiry, with no direct bookings.
+
+## What stays the same
+
+- **The company.** Both trade as The Marketing Experts. TMKE is the brand name, so invoices, payments and Stripe don't change. Money still goes to the Property Experts account.
+- **The Studio and member area.** Nothing changes inside. TEG members keep the access they have now. Both sites' Log in buttons go to the one member area.
+- **The admin centre.** One admin centre runs both sites.
+
+## How it's built
+
+There's one codebase with a brand switch. Each page knows which brand it's built for: the name, logo, navigation, footer, which pages exist, and small style differences.
+
+The site is built twice, once for each address. A fix to the blog or the About page lands on both, so the two can't drift apart.
+
+The member area lives at one address, tmke.co.uk. A sign-in only belongs to the address it was made on, so one home for the member area is the dependable choice.
+
+## The order
+
+### 1. Split them out (live site unchanged)
+
+- Add the brand switch. TMKE stays the default, so tmke.co.uk builds exactly as it does today. **Done 5 Dec.**
+- Set up a private preview of The Marketing Experts site on a Railway address. It's hidden from Google, so the TME pages can be built and reviewed without anything going live. **Code done 5 Dec; the Railway service is Danielle's to add.**
+
+How the switch works:
+- `src/data/site-brand.mjs` holds each site's name, mark, menu, footer links, contact address and the pages it keeps.
+- A build with `PUBLIC_SITE_BRAND=tme` makes The Marketing Experts site. Nothing set makes TMKE.
+- Until `PUBLIC_SITE_LIVE=1` is set on it, the TME site has noindex on every page and counts no visits.
+- On the TME build, every page it doesn't keep becomes a forward to the same address on tmke.co.uk. That includes Log in, Create account, the hub, the Studio, admin and The Edit.
+- Locally: `npm run dev:tme` or `npm run build:tme`.
+
+To add the preview on Railway:
+1. Open the TMKE project on Railway and add a new service from the same GitHub repo (main).
+2. Under Variables, add `PUBLIC_SITE_BRAND` = `tme`. Don't add `PUBLIC_SITE_LIVE`.
+3. Under Settings › Networking, generate a Railway domain. That address is the preview.
+
+It redeploys on every push to main. Saving a blog post or pack only rebuilds tmke.co.uk for now.
+
+### 2. Build The Marketing Experts site
+
+The pages are:
+- home
+- videography and booking
+- photography
+- social media management
+- client portal, deliveries and reviews
+- About (the shared page, restyled)
+- blog
+- contact
+- legal pages
+
+### 3. Reshape TMKE
+
+- The home page leads with The Edit and the Content Calendar.
+- Videography and social media become enquiry only.
+
+### 4. Email from two domains
+
+- The admin Email studio gets a From choice: TMKE or The Marketing Experts.
+- Booking, delivery and portal emails to TEG clients come from The Marketing Experts.
+- Ian needs to add the sending records to themarketingexperts.co.uk, so Resend can send from it.
+
+### 5. Go live (with Ian)
+
+- themarketingexperts.co.uk is pointed at the new site, and HighLevel is retired.
+- Old videography and social media pages on tmke.co.uk redirect to their new home, so links and Google rankings carry over.
+- The second domain is added to Google Search Console, the Meta Pixel domain check and cookie consent.
+
+## Decided
+
+- **Blog (5 Dec).** Each post picks its site: TMKE, The Marketing Experts or both. A post on both names one site as its original, so Google doesn't treat the other as a copy.
+
+## Still to decide
+
+- **What's on TME's footer.** Its contact address and social accounts are TMKE's for now, and the mark reads "TME" until the home pages are agreed.
+- **What each site's home page looks like.** We'll agree this on a clickable mock-up of both, side by side, before building.

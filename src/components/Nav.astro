@@ -1,5 +1,6 @@
 ---
 import NavDrawer from "./NavDrawer.astro";
+import { SITE, memberHref } from "../data/site-brand.mjs";
 
 /* drawer=false for a page that renders <NavDrawer /> itself. The .pf deck pages
    (/services, /videography) put this bar inside a wrapper that is display:none
@@ -15,22 +16,12 @@ const isActive = (href: string) => {
   return pathname === href || pathname.startsWith(href + "/");
 };
 
-const links: { label: string; href: string }[] = [
-  { label: "About", href: "/about" },
-  { label: "Social Media", href: "/services" },
-  /* One line for the one page (Danielle, 26 Nov). It was two, Property
-     Videography and Property Photography, from 7 Oct, so agents looking for
-     stills had a way in; both went to the same place, which read as a
-     mistake in the menu. "Property Marketing" covers both. */
-  { label: "Property Marketing", href: "/videography" },
-  { label: "The Edit", href: "/edit" },
-  { label: "Insights", href: "/blog" },
-  { label: "Contact", href: "/contact" },
-];
+// The menu is per site (src/data/site-brand.mjs).
+const links: { label: string; href: string }[] = SITE.nav;
 ---
 
 <nav class="nav" id="nav">
-  <a href="/" class="nav-logo">TMKE</a>
+  <a href="/" class="nav-logo">{SITE.mark}</a>
   <div class="nav-links">
     {
       links.map((l) => (
@@ -45,7 +36,7 @@ const links: { label: string; href: string }[] = [
         Members share one edge) brought it up against this link. It lives in the Menu
         drawer, which opens on desktop as well as mobile, so /join is still one click
         from every page. */}
-    <a href="/login" id="nav-login" class="nav-cta js-nav-login" aria-label="Login to your TMKE account"><span>Login</span></a>
+    <a href={memberHref("/login")} id="nav-login" class="nav-cta js-nav-login" aria-label="Login to your TMKE account"><span>Login</span></a>
     <button
       type="button"
       class="nav-menu-btn"

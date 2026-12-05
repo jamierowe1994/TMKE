@@ -1,0 +1,117 @@
+/* Which website this build is for (two-sites plan, docs/two-sites-plan.md).
+
+   One codebase, built twice:
+   - "tmke" (the default): tmke.co.uk, the external site and the member area.
+   - "tme": themarketingexperts.co.uk, TEG's own site.
+
+   The build picks one with the PUBLIC_SITE_BRAND variable. Nothing set means
+   TMKE, so tmke.co.uk builds exactly as it always has.
+
+   The TME site stays hidden from search (noindex on every page, no analytics)
+   until PUBLIC_SITE_LIVE=1 is set on its service, which is the go-live step
+   with Ian. Until then it's a private preview on a Railway address.
+
+   The member area (sign in, the Studio, the hub, admin) only lives at
+   tmke.co.uk: a sign-in belongs to the address it was made on. So TME's Log in
+   and Create account go there, and any TMKE-only page on the TME build is
+   replaced by a forward to the same address on tmke.co.uk
+   (scripts/site-brand-postbuild.mjs). */
+
+const env = (typeof import.meta !== "undefined" && import.meta.env) || {};
+const proc = typeof process !== "undefined" ? process.env : {};
+const read = (k) => env[k] || proc[k] || "";
+
+const KEY = read("PUBLIC_SITE_BRAND").trim().toLowerCase() === "tme" ? "tme" : "tmke";
+const LIVE = read("PUBLIC_SITE_LIVE") === "1";
+
+/* The member area's home. Absolute on TME so its links leave the site. */
+export const MEMBER_ORIGIN = "https://tmke.co.uk";
+
+const BRANDS = {
+  tmke: {
+    key: "tmke",
+    name: "TMKE",
+    fullName: "TMKE — The Marketing Experts",
+    site: "https://tmke.co.uk",
+    mark: "TMKE",
+    title: "TMKE — The Marketing Experts",
+    description:
+      "A specialist social media and marketing agency for the UK property sector. Premium templates, fully managed channels, structured content.",
+    /* Same-site paths: the member area is here. */
+    member: "",
+    nav: [
+      { label: "About", href: "/about" },
+      { label: "Social Media", href: "/services" },
+      /* One line for the one page (Danielle, 26 Nov). It was two, Property
+         Videography and Property Photography, from 7 Oct, so agents looking for
+         stills had a way in; both went to the same place, which read as a
+         mistake in the menu. "Property Marketing" covers both. */
+      { label: "Property Marketing", href: "/videography" },
+      { label: "The Edit", href: "/edit" },
+      { label: "Insights", href: "/blog" },
+      { label: "Contact", href: "/contact" },
+    ],
+    footerServices: [
+      { label: "Social Media Management", href: "/services" },
+      { label: "The Edit", href: "/edit" },
+      { label: "Memberships", href: "/memberships" },
+      { label: "Brand Looks", href: "/#brand-looks" },
+      { label: "Estate Agency Websites", href: "/estate-agency" },
+    ],
+    freeAssets: true,
+    email: "hello@tmke.co.uk",
+    facebookDomainVerification: "h3ducpa8ulw1ijd7hj4xxnto9kve7w",
+    /* Every page is built and kept. */
+    pages: null,
+  },
+
+  tme: {
+    key: "tme",
+    name: "The Marketing Experts",
+    fullName: "The Marketing Experts",
+    site: "https://themarketingexperts.co.uk",
+    /* Placeholder until the home pages are agreed on the side-by-side mock-up. */
+    mark: "TME",
+    title: "The Marketing Experts",
+    description:
+      "Property videography, photography and social media management for The Experts Group.",
+    member: MEMBER_ORIGIN,
+    nav: [
+      { label: "About", href: "/about" },
+      { label: "Videography & Photography", href: "/videography" },
+      { label: "Social Media", href: "/services" },
+      { label: "Insights", href: "/blog" },
+      { label: "Contact", href: "/contact" },
+    ],
+    footerServices: [
+      { label: "Property Videography", href: "/videography" },
+      { label: "Property Photography", href: "/videography" },
+      { label: "Social Media Management", href: "/services" },
+    ],
+    freeAssets: false,
+    /* Still to decide with Ian: TME's own contact address and social accounts.
+       Until then these are TMKE's. */
+    email: "hello@tmke.co.uk",
+    facebookDomainVerification: "",
+    /* The pages this site keeps (first path segment; "" is the home page).
+       Every other page becomes a forward to tmke.co.uk. Step 2 adds the
+       booking, portal and delivery pages as they move across. */
+    pages: ["", "about", "services", "videography", "blog", "contact", "privacy", "cookies"],
+  },
+};
+
+export const SITE = {
+  ...BRANDS[KEY],
+  /* Hidden from search, with analytics off: TME until it goes live. */
+  preview: KEY === "tme" && !LIVE,
+};
+
+/* A member-area link (/login, /join, /account, /admin) for this site. */
+export const memberHref = (path) => SITE.member + path;
+
+/* Is this path one of the pages this site keeps? */
+export const sitePageKept = (pathname) => {
+  if (!SITE.pages) return true;
+  const first = String(pathname || "/").replace(/^\/+/, "").split("/")[0];
+  return SITE.pages.includes(first);
+};

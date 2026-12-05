@@ -10,38 +10,29 @@
 // that is display:none on a desktop. The burger opened a drawer nobody could
 // see. One drawer, one id, one script.
 // Styling lives in global.css (.nav-drawer*).
+import { SITE, memberHref } from "../data/site-brand.mjs";
 const pathname = Astro.url.pathname;
 const isActive = (href: string) => {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(href + "/");
 };
 
-const links: { label: string; href: string }[] = [
-  { label: "About", href: "/about" },
-  { label: "Social Media", href: "/services" },
-  /* One line for the one page (Danielle, 26 Nov). It was two, Property
-     Videography and Property Photography, from 7 Oct, so agents looking for
-     stills had a way in; both went to the same place, which read as a
-     mistake in the menu. "Property Marketing" covers both. */
-  { label: "Property Marketing", href: "/videography" },
-  { label: "The Edit", href: "/edit" },
-  { label: "Insights", href: "/blog" },
-  { label: "Contact", href: "/contact" },
-];
+// The menu is per site (src/data/site-brand.mjs).
+const links: { label: string; href: string }[] = SITE.nav;
 ---
 
 <div class="nav-drawer" id="nav-drawer" aria-hidden="true">
   <div class="nav-drawer-scrim" data-nav-close></div>
   <aside class="nav-drawer-panel" role="dialog" aria-modal="true" aria-label="Site menu">
     <div class="nav-drawer-head">
-      <a href="/" class="nav-drawer-mark" aria-label="TMKE — home">TMKE</a>
+      <a href="/" class="nav-drawer-mark" aria-label={`${SITE.name} — home`}>{SITE.mark}</a>
       <button type="button" class="nav-drawer-close" data-nav-close aria-label="Close menu">&times;</button>
     </div>
-    <a href="/login" class="nav-drawer-login js-nav-login" aria-label="Login to your TMKE account">
+    <a href={memberHref("/login")} class="nav-drawer-login js-nav-login" aria-label="Login to your TMKE account">
       <span class="nav-drawer-login-label">Login</span>
       <span class="nav-drawer-login-arrow" aria-hidden="true">&rarr;</span>
     </a>
-    <a href="/join" class="nav-drawer-signup js-nav-signup" aria-label="Create a TMKE member account">
+    <a href={memberHref("/join")} class="nav-drawer-signup js-nav-signup" aria-label="Create a TMKE member account">
       <span class="nav-drawer-login-label">Create account</span>
       <span class="nav-drawer-login-arrow" aria-hidden="true">&rarr;</span>
     </a>
@@ -57,7 +48,7 @@ const links: { label: string; href: string }[] = [
       }
     </nav>
     <div class="nav-drawer-foot">
-      <a href="mailto:hello@tmke.co.uk" class="nav-drawer-mail">hello@tmke.co.uk</a>
+      <a href={`mailto:${SITE.email}`} class="nav-drawer-mail">{SITE.email}</a>
       <div class="nav-drawer-meta">London &middot; Est. MMXXIV</div>
     </div>
   </aside>
