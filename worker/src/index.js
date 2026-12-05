@@ -7171,6 +7171,43 @@ async function ccTemplatesById(env, ids, full) {
   if (!rows && full) rows = await sbGet(env, "templates", `id=in.(${encodeURIComponent(list)})&select=id,name,category,thumb_url,canvas,elements`);
   return new Map((rows || []).map((t) => [t.id, t]));
 }
+/* Short labels for the home page's calendar tiles (Danielle, 5 Dec): each
+   post title summed up to fit one line, 18 characters at most. Claude (the
+   help model) writes them once per title; they're kept in R2 so a title is
+   only ever summed up once. A label that comes back too long isn't kept or
+   used: the site leaves that post out rather than cut it short. */
+const CC_LABEL_MAX = 18;
+const CC_LABELS_KEY = "showcase/calendar-labels.json";
+async function ccShowcaseLabels(env, titles) {
+  let have = {};
+  try { const o = await env.BUCKET.get(CC_LABELS_KEY); if (o) have = (await o.json()) || {}; } catch (_) { have = {}; }
+  const want = [...new Set(titles.filter((t) => t && !have[t]))];
+  if (want.length && env.ANTHROPIC_API_KEY) {
+    const schema = {
+      type: "object", additionalProperties: false, required: ["labels"],
+      properties: { labels: { type: "array", items: { type: "array", items: { type: "string" } } } },
+    };
+    const system = `You write short labels for social media post titles, shown in small capitals under each post picture on an estate agency website. For each title, in the same order, give three label options, best first, each ${CC_LABEL_MAX} characters or fewer counting spaces (count carefully; shorter is fine). Each must make sense on its own and say what the post is about, as a complete phrase, never a sentence cut off part way. Use only words and ideas from the title: never add a year, a number, a place or any detail it doesn't have. British English, title case, no full stop, no quotation marks, no emoji. Drop placeholders in square brackets such as [Location]. Examples: "Hello December" stays "Hello December"; "Expert Insight: What Does Sold STC Mean?" becomes "Sold STC Explained"; "What Happens During a Property Survey?" becomes "Surveys Explained"; "A Morning Before Appointments" becomes "Morning Routine".`;
+    try {
+      const r = await aiFetch(env, "help", {
+        max_tokens: 1500, system,
+        output_config: { format: { type: "json_schema", schema } },
+        messages: [{ role: "user", content: want.map((t, i) => `${i + 1}. ${t}`).join("\n") }],
+      });
+      const out = r.ok ? await r.json().catch(() => null) : null;
+      const text = ((out && out.content) || []).find((c) => c.type === "text");
+      const got = text ? (JSON.parse(text.text).labels || []) : [];
+      let added = 0;
+      want.forEach((t, i) => {
+        const opts = (Array.isArray(got[i]) ? got[i] : [got[i]]).map((x) => String(x || "").replace(/\s+/g, " ").trim());
+        const l = opts.find((x) => x && x.length <= CC_LABEL_MAX);
+        if (l) { have[t] = l; added++; }
+      });
+      if (added) await env.BUCKET.put(CC_LABELS_KEY, JSON.stringify(have), { httpMetadata: { contentType: "application/json" } });
+    } catch (_) { /* no new labels this time; those posts are left out */ }
+  }
+  return have;
+}
 // A published month row this member may open, or null.
 /* ---- The Done For You waitlist (Danielle, 11 Nov 2026; dfy_waitlist.sql) ----
    Done For You opens in January. In December the website's waitlist page
@@ -10430,6 +10467,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const tpls = await ccTemplatesById(env, rows.map((p) => p.template_id));
         const posts = rows.map((p) => ({ post_date: p.post_date, title: p.title || "", post_type: p.post_type, pillar: p.pillar || "", image: (tpls.get(p.template_id) || {}).thumb_url || null }))
           .filter((p) => p.image);
+        const labels = await ccShowcaseLabels(env, posts.map((p) => p.title));
+        posts.forEach((p) => { p.label = labels[p.title] || null; });
         return json({ ok: true, month: { month: m.month, edition: m.edition, intro: m.intro || "" }, posts }, 200, request, env);
       }
 

@@ -34,6 +34,9 @@ if (ctaIdx !== -1) editCells[ctaIdx] = { cta: true };
    Still to decide: how it shows more brands as they go live (a different one
    on each visit, or swipe between them). */
 const isCal = SITE.key === "tme";
+// The Marketing Experts' own copy for Chapters 02, 03 and 05 (Danielle,
+// 5 Dec). Same layout as TMKE's; only the words change.
+const isTME = SITE.key === "tme";
 let calMonthName = "";
 let calHref = "";
 if (isCal) {
@@ -41,9 +44,11 @@ if (isCal) {
   if (!base) throw new Error("PUBLIC_R2_WORKER_URL isn't set, so the Content Calendar section can't be built.");
   const res = await fetch(`${base}/calendar/showcase?edition=property`);
   const data = res.ok ? await res.json() : null;
-  const posts = (data && data.posts) || [];
+  // Only posts with a short label (one line under the picture; the Worker
+  // has Claude sum each title up once). The post type isn't shown.
+  const posts = ((data && data.posts) || []).filter((p) => p.label);
   if (!data || !data.month || posts.length < 13) {
-    throw new Error(`The Content Calendar section needs a live Property month with 13 or more posts (got ${data && data.month ? posts.length : "no month"}).`);
+    throw new Error(`The Content Calendar section needs a live Property month with 13 or more labelled posts (got ${data && data.month ? posts.length : "no month"}).`);
   }
   const ym = String(data.month.month).slice(0, 7);
   calMonthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
@@ -51,8 +56,7 @@ if (isCal) {
   calHref = memberHref("/login?next=" + encodeURIComponent(`/account/schedule?view=posts&focus=${ym}`));
   // Thirteen posts spread across the month, in date order.
   const pick = Array.from({ length: 13 }, (_, i) => posts[Math.round(i * (posts.length - 1) / 12)]);
-  const TYPE = { single: "Static", carousel: "Carousel", reel: "Reel" };
-  const cells = pick.map((p) => ({ src: p.image, name: p.title, fmt: TYPE[p.post_type] || "Static" }));
+  const cells = pick.map((p) => ({ src: p.image, name: p.label, title: p.title }));
   cells.splice(2, 0, { brand: true });
   cells.splice(13, 0, { cta: true });
   editCells.splice(0, editCells.length, ...cells);
@@ -142,6 +146,32 @@ if (isCal) {
        "We don't do generic marketing" block with its own heading. The
        bottom padding below buys breathing room before Chapter 04 pins. -->
   <section id="about" class="editorial wrap" data-reveal-root>
+    {isTME ? (
+    <>
+    <div class="chapter reveal" data-reveal data-reveal-dir="left">Chapter 02 &mdash; Our Partnership</div>
+    <div class="editorial-phone">
+      <p class="editorial-phone-lead">We&rsquo;re here to help you build your business, strengthen your presence and make more of your marketing.</p>
+      <p>As the dedicated marketing partner to The Experts Group, we provide the resources, tools and creative services to help you market yourself with confidence.</p>
+      <p>From your everyday marketing materials and monthly social media content to professional videography and fully managed social media, we&rsquo;re here to support you at every stage of your business.</p>
+      <p>Whether you&rsquo;re just getting started, finding your feet with marketing or looking to take things further, we&rsquo;ll help you make the most of what&rsquo;s available to you.</p>
+      <p class="editorial-phone-note">Your business. Our expertise.</p>
+    </div>
+    <div class="editorial-grid editorial-grid--stack">
+      <div class="editorial-lead-col">
+        <p class="editorial-lead split" data-reveal data-reveal-dir="up">
+          <span class="split-line"><span>We&rsquo;re here to help you build your business, strengthen your presence and make more of your marketing.</span></span>
+        </p>
+        <p class="editorial-lead-sub" data-reveal data-reveal-dir="up">As the dedicated marketing partner to The Experts Group, we provide the resources, tools and creative services to help you market yourself with confidence.</p>
+      </div>
+      <aside class="editorial-side editorial-side--below" data-reveal data-reveal-dir="up">
+        <h3 class="editorial-side-heading">Your business. Our expertise.</h3>
+        <p>From your everyday marketing materials and monthly social media content to professional videography and fully managed social media, we&rsquo;re here to support you at every stage of your business.</p>
+        <p>Whether you&rsquo;re just getting started, finding your feet with marketing or looking to take things further, we&rsquo;ll help you make the most of what&rsquo;s available to you.</p>
+      </aside>
+    </div>
+    </>
+    ) : (
+    <>
     <div class="chapter reveal" data-reveal data-reveal-dir="left">Chapter 02 &mdash; Philosophy</div>
     <!-- Phones read this in place of the grid below (Dani, 9 Sep). -->
     <div class="editorial-phone">
@@ -163,6 +193,8 @@ if (isCal) {
         <p>And because great marketing shouldn&rsquo;t only be available to agencies with big budgets, we&rsquo;ve built two ways to work with us, so every agent can access the same quality of thinking, at the level that works for them right now.</p>
       </aside>
     </div>
+    </>
+    )}
   </section>
 
   <!-- ============================== APPROACH — zoom-takeover (v3)
@@ -191,37 +223,37 @@ if (isCal) {
             <div class="ch4-cell">
               <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%201.png" alt="" />
               <div class="ch4-label ch4-label--first">
-                <span class="ch4-label-chapter">Chapter 03 &mdash; Approach</span>
-                <span class="ch4-label-heading">More Than Just Property Posts</span>
-                <span class="ch4-label-sub">Every piece of content has a purpose, built around a clear strategy so your social works together, not as a series of disconnected posts.</span>
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href="/services" data-cta-label="Explore Social Media Management">Discover more <span aria-hidden="true">&rarr;</span></button>
+                <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
+                {isTME ? <span class="ch4-label-heading">Everything You Need to Get Started</span> : <span class="ch4-label-heading">More Than Just Property Posts</span>}
+                {isTME ? <span class="ch4-label-sub">Access professional digital and print marketing resources, designed specifically for your brand and ready to personalise for your business.</span> : <span class="ch4-label-sub">Every piece of content has a purpose, built around a clear strategy so your social works together, not as a series of disconnected posts.</span>}
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? memberHref("/login?next=" + encodeURIComponent("/account/studio")) : "/services"} data-cta-label={isTME ? "Open the Studio" : "Explore Social Media Management"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
             <div class="ch4-cell">
               <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%205.png" alt="" />
               <div class="ch4-label">
-                <span class="ch4-label-chapter">Chapter 03 &mdash; Approach</span>
-                <span class="ch4-label-heading">Templates That Mean Business</span>
-                <span class="ch4-label-sub">Fully editable in our online Studio, professional, polished and designed to reflect the standard of your agency, not just fill your feed.</span>
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href="/edit" data-cta-label="Shop The Edit">Discover more <span aria-hidden="true">&rarr;</span></button>
+                <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
+                {isTME ? <span class="ch4-label-heading">Know What to Post, and When</span> : <span class="ch4-label-heading">Templates That Mean Business</span>}
+                {isTME ? <span class="ch4-label-sub">Monthly social media calendars, editable content and fresh ideas to help you build a consistent presence without having to start from scratch.</span> : <span class="ch4-label-sub">Fully editable in our online Studio, professional, polished and designed to reflect the standard of your agency, not just fill your feed.</span>}
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? calHref : "/edit"} data-cta-label={isTME ? "Open your calendar" : "Shop The Edit"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
             <div class="ch4-cell">
               <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%203.png" alt="" />
               <div class="ch4-label">
-                <span class="ch4-label-chapter">Chapter 03 &mdash; Approach</span>
-                <span class="ch4-label-heading">Made For Agents, Not Anyone</span>
-                <span class="ch4-label-sub">We work exclusively in property, so we understand the market and audience. No generic content or paying for someone else&rsquo;s learning curve.</span>
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href="/about" data-cta-label="Meet the team">Discover more <span aria-hidden="true">&rarr;</span></button>
+                <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
+                {isTME ? <span class="ch4-label-heading">Get in Front of the Camera</span> : <span class="ch4-label-heading">Made For Agents, Not Anyone</span>}
+                {isTME ? <span class="ch4-label-sub">From personal branding to property videography, we help you create professional content that showcases who you are and what you do best.</span> : <span class="ch4-label-sub">We work exclusively in property, so we understand the market and audience. No generic content or paying for someone else&rsquo;s learning curve.</span>}
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? "/videography" : "/about"} data-cta-label={isTME ? "Explore videography" : "Meet the team"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
             <div class="ch4-cell">
               <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%207.png" alt="" />
               <div class="ch4-label">
-                <span class="ch4-label-chapter">Chapter 03 &mdash; Approach</span>
-                <span class="ch4-label-heading">Done With You Or Done For You</span>
-                <span class="ch4-label-sub">From The Edit to fully managed social media, choose the level of support that fits your business and where you are right now.</span>
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href="/services" data-cta-label="Get started">Discover more <span aria-hidden="true">&rarr;</span></button>
+                <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
+                {isTME ? <span class="ch4-label-heading">Leave the Marketing to Us</span> : <span class="ch4-label-heading">Done With You Or Done For You</span>}
+                {isTME ? <span class="ch4-label-sub">When you need a little more hands-on support, our social media management services take care of the planning, creation and posting for you.</span> : <span class="ch4-label-sub">From The Edit to fully managed social media, choose the level of support that fits your business and where you are right now.</span>}
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? "/services" : "/services"} data-cta-label={isTME ? "Explore Social Media Management" : "Get started"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
           </div>
@@ -240,10 +272,10 @@ if (isCal) {
       <!-- MOBILE-ONLY: bubble picker — one thumbnail per approach; tapping a
            bubble floods its photo across the frame. display:none on desktop. -->
       <div class="ch4-bubbles" aria-label="Choose an approach">
-        <button type="button" class="ch4-bubble is-on" data-ch4-go="0" aria-label="More than just property posts" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%201.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="1" aria-label="Templates that mean business" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%205.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="2" aria-label="Made for agents" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%203.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="3" aria-label="Done with you or for you" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%207.png')"></button>
+        <button type="button" class="ch4-bubble is-on" data-ch4-go="0" aria-label={isTME ? "Everything you need to get started" : "More than just property posts"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%201.png')"></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="1" aria-label={isTME ? "Know what to post, and when" : "Templates that mean business"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%205.png')"></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="2" aria-label={isTME ? "Get in front of the camera" : "Made for agents"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%203.png')"></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="3" aria-label={isTME ? "Leave the marketing to us" : "Done with you or for you"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%207.png')"></button>
       </div>
     </div>
   </section>
@@ -318,9 +350,13 @@ if (isCal) {
           </a>
           )
         ) : (
-          <a class="edit-cell" href={isCal ? calHref : "/edit"} aria-label={isCal ? `${calMonthName} Content Calendar — ${c.name}` : `The Edit — ${c.name}`}>
+          <a class="edit-cell" href={isCal ? calHref : "/edit"} aria-label={isCal ? `${calMonthName} Content Calendar — ${c.title}` : `The Edit — ${c.name}`}>
             <div class="edit-cell-img" style={`background-image:url('${c.src}')`}></div>
+            {isCal ? (
+              <div class="edit-cell-label edit-cell-label--one"><span>{c.name}</span></div>
+            ) : (
             <div class="edit-cell-label"><span>{c.fmt}</span><span>{c.name}</span></div>
+            )}
           </a>
         )
       ))}
@@ -367,6 +403,9 @@ if (isCal) {
       font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
       color: var(--english-violet);
     }
+    /* The Content Calendar tiles (The Marketing Experts site): one short
+       label, kept to one line. */
+    .edit-cell-label--one span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     /* Brand cell — a tile-sized box (same as the image tiles) with the chapter
        above "The Edit" and no image inside. */
     .edit-cell--brand { display: block; }
@@ -591,19 +630,44 @@ if (isCal) {
       <div class="quote-left">
         <div class="chapter reveal" data-reveal data-reveal-dir="left">Chapter 05 &mdash; Social Media<span class="ch5-mgmt"> Management</span></div>
         <div class="quote-mark" aria-hidden="true">&ldquo;</div>
+        {isTME ? (
+        <blockquote class="quote-text split" data-reveal data-reveal-dir="up">
+          <span class="split-line"><span>Your audience wants to see more</span></span>
+          <span class="split-line"><span>than what you do. They want to</span></span>
+          <span class="split-line"><span>see who you are.</span></span>
+        </blockquote>
+        ) : (
         <blockquote class="quote-text split" data-reveal data-reveal-dir="up">
           <span class="split-line"><span>We work with agents who know their</span></span>
           <span class="split-line"><span>marketing matters, they just don&rsquo;t have</span></span>
           <span class="split-line"><span>the time or headspace to do it properly.</span></span>
         </blockquote>
+        )}
 
         <!-- SMM coda — on the left, in line with the bleeding table photo. -->
         <div class="quote-coda">
+          {isTME ? (
+          <>
+          <p class="quote-coda-copy">Building a personal brand takes more than the occasional post. It takes consistency, personality and content that gives people a reason to remember you.</p>
+          <p class="quote-coda-copy">That&rsquo;s where we come in.</p>
+          <p class="quote-coda-copy">With Shot and Scheduled, our in-house videographer works with you to capture regular, professional video content. We take care of the editing, captions and scheduling, so you can focus on running your business.</p>
+          <p class="quote-coda-copy">And if you&rsquo;re looking for something more comprehensive, our wider social media management services can take care of your content from planning to posting.</p>
+          <p class="quote-coda-copy">Your personality. Your expertise. Our creative team.</p>
+          <p class="quote-coda-copy quote-coda-copy--phone">Building a personal brand takes more than the occasional post. It takes consistency, personality and content that gives people a reason to remember you.</p>
+          <p class="quote-coda-copy quote-coda-copy--phone">That&rsquo;s where we come in.</p>
+          <p class="quote-coda-copy quote-coda-copy--phone">With Shot and Scheduled, our in-house videographer works with you to capture regular, professional video content. We take care of the editing, captions and scheduling, so you can focus on running your business.</p>
+          <p class="quote-coda-copy quote-coda-copy--phone">And if you&rsquo;re looking for something more comprehensive, our wider social media management services can take care of your content from planning to posting.</p>
+          <p class="quote-coda-copy quote-coda-copy--phone">Your personality. Your expertise. Our creative team.</p>
+          </>
+          ) : (
+          <>
           <p class="quote-coda-copy">If you care about how your brand shows up but don&rsquo;t want to manage it day to day, this is where we step in.</p>
           <p class="quote-coda-copy">TMKE plan, create and deliver consistent, on-brand content that reflects your business and supports long-term growth, without adding to your workload.</p>
           <p class="quote-coda-copy">One point of contact, one calendar, one brand that finally looks like the service you deliver.</p>
           <p class="quote-coda-copy quote-coda-copy--phone">If you care about how your brand shows up but don&rsquo;t want to manage it day to day, this is where we step in.</p>
           <p class="quote-coda-copy quote-coda-copy--phone">We plan, create and manage consistent, on-brand content that reflects your business and supports long-term growth. One point of contact, one calendar, and one less thing on your list.</p>
+          </>
+          )}
           <a href="/services" class="btn btn--solid">Get Started <span class="btn-arrow">&rarr;</span></a>
         </div>
       </div>
