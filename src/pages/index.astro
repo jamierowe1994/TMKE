@@ -254,7 +254,7 @@ if (isCal) {
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Know What to Post, and When</span> : <span class="ch4-label-heading">Templates That Mean Business</span>}
                 {isTME ? <span class="ch4-label-sub">Monthly social media calendars, editable content and fresh ideas to help you build a consistent presence without having to start from scratch.</span> : <span class="ch4-label-sub">Fully editable in our online Studio, professional, polished and designed to reflect the standard of your agency, not just fill your feed.</span>}
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? calHref : "/edit"} data-cta-label={isTME ? "Open your calendar" : "Shop The Edit"}>Discover more <span aria-hidden="true">&rarr;</span></button>
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? calHref : "/edit"} data-cta-label={isTME ? `Open your ${calMonthName} templates` : "Shop The Edit"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
             <div class="ch4-cell">
@@ -344,17 +344,15 @@ if (isCal) {
         c.brand ? (
           <div class="edit-cell edit-cell--brand">
             <div class="edit-brand-box">
-              <span class="edit-brand-title">{isCal ? "Content Calendar" : "The Edit"}</span>
+              {isCal ? <span class="edit-brand-title edit-brand-title--cal">Content<br />Calendar</span> : <span class="edit-brand-title">The Edit</span>}
               <span class="edit-brand-chapter">{isCal ? calMonthName : "Chapter 04"}</span>
             </div>
           </div>
         ) : c.cta ? (
           isCal ? (
-            <a class="edit-cell edit-cell--cta" href={calHref} aria-label="Open your Content Calendar">
-              <div class="edit-cta-box">
-                <span class="edit-cta-link">Open your calendar <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
-                <span class="edit-brand-title edit-cta-title">Open</span>
-                <span class="edit-brand-chapter edit-cta-chapter">Calendar <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
+            <a class="edit-cell edit-cell--cta" href={calHref} aria-label={`Open your ${calMonthName} templates`}>
+              <div class="edit-cta-box edit-cta-box--cal">
+                <span class="edit-cta-link edit-cta-link--cal">Open your<br />{calMonthName} templates</span>
               </div>
             </a>
           ) : (
@@ -425,6 +423,11 @@ if (isCal) {
     /* The Content Calendar tiles (The Marketing Experts site): one short
        label, kept to one line. */
     .edit-cell-label--one span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    /* Its brand cell and link cell (Danielle, 5 Dec): "Content Calendar" over
+       two lines a little smaller, and "Open your December templates" over two
+       lines, right-aligned, with no arrow. */
+    .edit-brand-title--cal { font-size: clamp(20px, 1.9vw, 34px); line-height: 1.02; }
+    .edit-cta-link--cal { display: block; text-align: right; line-height: 1.35; }
     /* Brand cell — a tile-sized box (same as the image tiles) with the chapter
        above "The Edit" and no image inside. */
     .edit-cell--brand { display: block; }
@@ -532,6 +535,8 @@ if (isCal) {
       .edit-cta-chapter { width: 100%; }
       .edit-cta-chapter .edit-cta-arrow { margin-left: auto; }
       .edit-cta-link { display: none; }
+      .edit-cta-link--cal { display: block; text-align: left; font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; line-height: 1.2; }
+      .edit-cta-box--cal { padding: 0 12px 14px 12px; }
       .edit-cta-title { display: block; }
       .edit-cta-chapter { display: flex; }
       .edit-cta-chapter .edit-cta-arrow { margin-left: 2px; }
