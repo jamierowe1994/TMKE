@@ -715,15 +715,17 @@ if (isCal) {
   <!-- Five & Live now lives exclusively in the floating Free Assets tab on the left edge. -->
 
   <!-- ============================== NEWS / SUBSCRIBE -->
-  <section id="news" class="news" data-reveal-root>
+  <section id="news" class:list={["news", isTME && "news--boxed"]} data-reveal-root>
     <div class="news-bg" style={`background-image:url('${newsImg}')`}></div>
     <!-- Top-left: chapter line -->
-    <div class="news-tl">
+    {!isTME && <div class="news-tl">
       <div class="chapter chapter--light news-chapter">Chapter 06 &mdash; News</div>
-    </div>
+    </div>}
 
-    <!-- Bottom-right: line + subtext + newsletter form -->
+    <!-- Bottom-right: line + subtext + newsletter form. On The Marketing
+         Experts it's a paper box like Chapter 03's, chapter line inside. -->
     <div class="news-br">
+      {isTME && <div class="chapter news-box-chapter">Chapter 06 &mdash; News</div>}
       <p class="news-lead"><span class="news-lead-desk">For the days you know you should post but don&rsquo;t know what.</span><span class="news-lead-phone">For the days when you should post,<br />but don&rsquo;t know what.</span></p>
       <p class="news-copy">Get clear, structured marketing insights for estate agents, <br class="news-copy-br" />straight to your inbox every month.</p>
       <form class="news-form" id="news-form">
@@ -771,6 +773,22 @@ if (isCal) {
     .msheet-scrim[hidden], .msheet[hidden], .mtoast[hidden] { display: none; }
     .npanel-scrim[hidden], .npanel[hidden] { display: none; }
     /* Mobile-only subscribe button (hidden on desktop, where the inline form shows). */
+    /* The Marketing Experts (Danielle, 5 Dec): the newsletter words in a
+       paper box like Chapter 03's, so they read over a busy photo. */
+    .news--boxed .news-br { right: 30px; bottom: 30px; width: min(520px, 46vw); box-sizing: border-box;
+      text-align: left; background: var(--paper); border-radius: 8px; color: var(--ink);
+      box-shadow: inset 0 2px 8px rgba(28,29,34,0.10), inset 0 1px 3px rgba(28,29,34,0.06);
+      padding: 20px 30px 30px 20px; }
+    .news--boxed .news-box-chapter { margin-bottom: 12px; }
+    .news--boxed .news-lead { font-size: clamp(18px, 1.5vw, 24px); font-weight: 600; line-height: 1.14; letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance; }
+    .news--boxed .news-copy { font-size: 16px; line-height: 1.4; color: rgba(28,29,34,0.72); opacity: 1; max-width: none; margin: 0 0 22px; }
+    .news--boxed .news-copy-br { display: none; }
+    .news--boxed .news-form { max-width: none; margin-left: 0; }
+    @media (max-width: 600px) {
+      #news.news--boxed .news-br { left: 22px; right: 22px; bottom: 22px; padding: 18px 20px 22px; }
+      #news.news--boxed .news-lead { font-size: clamp(16px, 4.4vw, 22px); }
+      #news.news--boxed .news-copy { font-size: 15px; }
+    }
     .news-sub-btn { display: none; align-items: center; gap: 9px; width: fit-content;
       background: var(--english-violet); color: var(--paper);
       border: 1.5px solid var(--english-violet); border-radius: 8px; cursor: pointer;
