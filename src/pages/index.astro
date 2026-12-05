@@ -37,6 +37,15 @@ const isCal = SITE.key === "tme";
 // The Marketing Experts' own copy for Chapters 02, 03 and 05 (Danielle,
 // 5 Dec). Same layout as TMKE's; only the words change.
 const isTME = SITE.key === "tme";
+// Chapter 03's four pairs, in stage order: [left picture, right picture].
+// TMKE keeps its sliders; The Marketing Experts has Danielle's own set
+// (5 Dec, a+ai, b+bi, c+ci, d+di). The right column runs in reverse.
+const H = "https://assets.tmke.co.uk/TMKE%20Home%20Page/";
+const ch3Pairs = isTME
+  ? ["a", "b", "c", "d"].map((l) => [`/assets/tme-home/ch3-${l}-dec26.webp`, `/assets/tme-home/ch3-${l}i-dec26.webp`])
+  : [[1, 2], [5, 6], [3, 4], [7, 8]].map(([l, r]) => [`${H}Slider%20${l}.png`, `${H}Slider%20${r}.png`]);
+const heroImg = isTME ? "/assets/tme-home/hero-camera-dec26.webp" : "https://assets.tmke.co.uk/camera%20view.jpg";
+const newsImg = isTME ? "/assets/tme-home/newsletter-dec26.webp" : `${H}Homepage%20footer.png`;
 let calMonthName = "";
 let calHref = "";
 if (isCal) {
@@ -79,7 +88,7 @@ if (isCal) {
        the name on the left, three quick links on the right. -->
   <section id="top" class="hero-static tme-hero" aria-label="The Marketing Experts">
     <div class="tme-hero-frame">
-      <span class="tme-hero-img" style="background-image:url('https://assets.tmke.co.uk/camera%20view.jpg')" aria-hidden="true"></span>
+      <span class="tme-hero-img" style={`background-image:url('${heroImg}')`} aria-hidden="true"></span>
       <div class="tme-hero-line">
         <h1 class="tme-hero-name">The Marketing Experts</h1>
         <nav class="tme-hero-nav" aria-label="Quick links">
@@ -240,7 +249,7 @@ if (isCal) {
         <div class="ch4-col ch4-col--left">
           <div class="ch4-strip" data-ch4="left">
             <div class="ch4-cell">
-              <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%201.png" alt="" />
+              <img src={ch3Pairs[0][0]} alt="" />
               <div class="ch4-label ch4-label--first">
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Everything You Need to Get Started</span> : <span class="ch4-label-heading">More Than Just Property Posts</span>}
@@ -249,7 +258,7 @@ if (isCal) {
               </div>
             </div>
             <div class="ch4-cell">
-              <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%205.png" alt="" />
+              <img src={ch3Pairs[1][0]} alt="" />
               <div class="ch4-label">
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Know What to Post, and When</span> : <span class="ch4-label-heading">Templates That Mean Business</span>}
@@ -258,7 +267,7 @@ if (isCal) {
               </div>
             </div>
             <div class="ch4-cell">
-              <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%203.png" alt="" />
+              <img src={ch3Pairs[2][0]} alt="" />
               <div class="ch4-label">
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Get in Front of the Camera</span> : <span class="ch4-label-heading">Made For Agents, Not Anyone</span>}
@@ -267,7 +276,7 @@ if (isCal) {
               </div>
             </div>
             <div class="ch4-cell">
-              <img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%207.png" alt="" />
+              <img src={ch3Pairs[3][0]} alt="" />
               <div class="ch4-label">
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Leave the Marketing to Us</span> : <span class="ch4-label-heading">Done With You Or Done For You</span>}
@@ -280,10 +289,10 @@ if (isCal) {
         <div class="ch4-col ch4-col--right">
           <!-- reversed order so this column travels DOWN as the left goes up -->
           <div class="ch4-strip" data-ch4="right">
-            <div class="ch4-cell"><img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%208.png" alt="" /></div>
-            <div class="ch4-cell"><img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%204.png" alt="" /></div>
-            <div class="ch4-cell"><img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%206.png" alt="" /></div>
-            <div class="ch4-cell"><img src="https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%202.png" alt="" /></div>
+            <div class="ch4-cell"><img src={ch3Pairs[3][1]} alt="" /></div>
+            <div class="ch4-cell"><img src={ch3Pairs[2][1]} alt="" /></div>
+            <div class="ch4-cell"><img src={ch3Pairs[1][1]} alt="" /></div>
+            <div class="ch4-cell"><img src={ch3Pairs[0][1]} alt="" /></div>
           </div>
         </div>
       </div>
@@ -291,10 +300,10 @@ if (isCal) {
       <!-- MOBILE-ONLY: bubble picker — one thumbnail per approach; tapping a
            bubble floods its photo across the frame. display:none on desktop. -->
       <div class="ch4-bubbles" aria-label="Choose an approach">
-        <button type="button" class="ch4-bubble is-on" data-ch4-go="0" aria-label={isTME ? "Everything you need to get started" : "More than just property posts"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%201.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="1" aria-label={isTME ? "Know what to post, and when" : "Templates that mean business"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%205.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="2" aria-label={isTME ? "Get in front of the camera" : "Made for agents"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%203.png')"></button>
-        <button type="button" class="ch4-bubble" data-ch4-go="3" aria-label={isTME ? "Leave the marketing to us" : "Done with you or for you"} style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Slider%207.png')"></button>
+        <button type="button" class="ch4-bubble is-on" data-ch4-go="0" aria-label={isTME ? "Everything you need to get started" : "More than just property posts"} style={`background-image:url('${ch3Pairs[0][0]}')`}></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="1" aria-label={isTME ? "Know what to post, and when" : "Templates that mean business"} style={`background-image:url('${ch3Pairs[1][0]}')`}></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="2" aria-label={isTME ? "Get in front of the camera" : "Made for agents"} style={`background-image:url('${ch3Pairs[2][0]}')`}></button>
+        <button type="button" class="ch4-bubble" data-ch4-go="3" aria-label={isTME ? "Leave the marketing to us" : "Done with you or for you"} style={`background-image:url('${ch3Pairs[3][0]}')`}></button>
       </div>
     </div>
   </section>
@@ -707,7 +716,7 @@ if (isCal) {
 
   <!-- ============================== NEWS / SUBSCRIBE -->
   <section id="news" class="news" data-reveal-root>
-    <div class="news-bg" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Home%20Page/Homepage%20footer.png')"></div>
+    <div class="news-bg" style={`background-image:url('${newsImg}')`}></div>
     <!-- Top-left: chapter line -->
     <div class="news-tl">
       <div class="chapter chapter--light news-chapter">Chapter 06 &mdash; News</div>
