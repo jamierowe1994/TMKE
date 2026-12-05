@@ -66,6 +66,7 @@ The pages are:
 
 - The home page leads with The Edit and the Content Calendar.
 - Videography and social media become enquiry only.
+- Inspiration saved for it (5 Dec): https://www.awwwards.com/inspiration/loading-studio-olimpo (a loading screen).
 
 ### 4. Email from two domains
 
