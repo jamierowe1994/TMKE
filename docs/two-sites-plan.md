@@ -83,7 +83,12 @@ The pages are:
 
 - **Blog (5 Dec).** Each post picks its site: TMKE, The Marketing Experts or both. A post on both names one site as its original, so Google doesn't treat the other as a copy.
 
+- **Content Calendar on The Marketing Experts home page (5 Dec).** The Edit section there becomes the Content Calendar, showing the live month's Property Experts posts (the Property edition), read from the Worker when the site is built. Its buttons open the member's calendar on tmke.co.uk at that month, via sign-in if needed. TMKE's home page keeps The Edit until an external calendar is ready.
+
 ## Still to decide
+
+- **More brands on the calendar section.** When more TEG brands' calendars go live: a different brand on each visit, or swipe between them.
+- **A rebuild on the 1st.** The section shows the month that was live when the site was last built, so at go-live it needs a rebuild on the 1st of each month.
 
 - **What's on The Marketing Experts footer.** Its contact address and social accounts are TMKE's for now. The logo is the name set in type until the home pages are agreed.
 - **What each site's home page looks like.** We'll agree this on a clickable mock-up of both, side by side, before building.

@@ -10415,6 +10415,24 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         }, 200, request, env);
       }
 
+      // ---- The month on show, for The Marketing Experts home page (Danielle, 5 Dec) ----
+      // No sign-in: the site reads it when it's built. Only what an advert
+      // shows: the live month's post pictures, titles and types for one
+      // edition (Property, the Property Experts' calendar). Never captions,
+      // designs or drafts, and nothing before its go-live date.
+      if (path.endsWith("/calendar/showcase") && request.method === "GET") {
+        const ed = CC_EDITION_ORDER.includes(url.searchParams.get("edition")) ? url.searchParams.get("edition") : "property";
+        const today = londonParts(new Date()).ymd;
+        const months = (await sbGet(env, "content_months", `edition=eq.${ed}&status=eq.published&month=lte.${today.slice(0, 7)}-01&select=id,month,edition,intro,goes_live_on&order=month.desc&limit=3`)) || [];
+        const m = months.find((x) => !x.goes_live_on || String(x.goes_live_on).slice(0, 10) <= today) || null;
+        if (!m) return json({ ok: true, month: null, posts: [] }, 200, request, env);
+        const rows = (await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&template_id=not.is.null&select=post_date,title,post_type,pillar,template_id&order=post_date.asc,sort_order.asc`)) || [];
+        const tpls = await ccTemplatesById(env, rows.map((p) => p.template_id));
+        const posts = rows.map((p) => ({ post_date: p.post_date, title: p.title || "", post_type: p.post_type, pillar: p.pillar || "", image: (tpls.get(p.template_id) || {}).thumb_url || null }))
+          .filter((p) => p.image);
+        return json({ ok: true, month: { month: m.month, edition: m.edition, intro: m.intro || "" }, posts }, 200, request, env);
+      }
+
       // ---- The Content Calendar month, for members (Danielle, 11 Nov) ----
       if (path.includes("/calendar/") && request.method === "GET"
           && /\/calendar\/(month|months|post|templates|template)$/.test(path)) {

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE, memberHref } from "../data/site-brand.mjs";
 
 // Chapter 05 — The Edit gallery. Template mockup images from Cloudflare assets.
 // The centre cell (index 2 → top row, middle column) is the "The Edit" brand cell.
@@ -23,6 +24,39 @@ editCells.splice(2, 0, { brand: true });
 // near the bottom that sends people through to The Edit.
 const ctaIdx = editCells.findIndex((c) => c.name === "Tip Tuesday");
 if (ctaIdx !== -1) editCells[ctaIdx] = { cta: true };
+
+/* The Marketing Experts site: this section is the Content Calendar, not The
+   Edit (Danielle, 5 Dec). Every TEG brand gets a calendar, so it shows the
+   live month's posts - for now the Property Experts' (the Property edition),
+   the only brand live. Read from the Worker when the site is built; the
+   Worker only gives out a month that's published and past its go-live date.
+   No month, no build: never The Edit's tiles in its place. TMKE is untouched.
+   Still to decide: how it shows more brands as they go live (a different one
+   on each visit, or swipe between them). */
+const isCal = SITE.key === "tme";
+let calMonthName = "";
+let calHref = "";
+if (isCal) {
+  const base = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
+  if (!base) throw new Error("PUBLIC_R2_WORKER_URL isn't set, so the Content Calendar section can't be built.");
+  const res = await fetch(`${base}/calendar/showcase?edition=property`);
+  const data = res.ok ? await res.json() : null;
+  const posts = (data && data.posts) || [];
+  if (!data || !data.month || posts.length < 13) {
+    throw new Error(`The Content Calendar section needs a live Property month with 13 or more posts (got ${data && data.month ? posts.length : "no month"}).`);
+  }
+  const ym = String(data.month.month).slice(0, 7);
+  calMonthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+  // Signed in or not, /login sends them on to their calendar at that month.
+  calHref = memberHref("/login?next=" + encodeURIComponent(`/account/schedule?view=posts&focus=${ym}`));
+  // Thirteen posts spread across the month, in date order.
+  const pick = Array.from({ length: 13 }, (_, i) => posts[Math.round(i * (posts.length - 1) / 12)]);
+  const TYPE = { single: "Static", carousel: "Carousel", reel: "Reel" };
+  const cells = pick.map((p) => ({ src: p.image, name: p.title, fmt: TYPE[p.post_type] || "Static" }));
+  cells.splice(2, 0, { brand: true });
+  cells.splice(13, 0, { cta: true });
+  editCells.splice(0, editCells.length, ...cells);
+}
 ---
 
 <BaseLayout
@@ -225,11 +259,19 @@ if (ctaIdx !== -1) editCells[ctaIdx] = { cta: true };
          grid below is for larger screens. -->
     <div class="chapter edit-swipe-chapter">Chapter 04 &mdash; What We Offer</div>
     <div class="edit-swipe" aria-label="What we offer">
+      {isCal ? (
+        <a class="edit-swipe-card" href={calHref}>
+          <span class="edit-swipe-img" style={`background-image:url('${editCells[0].src}')`}></span>
+          <span class="edit-swipe-title">Content Calendar</span>
+          <span class="edit-swipe-line">{calMonthName}&rsquo;s posts, ready to go</span>
+        </a>
+      ) : (
       <a class="edit-swipe-card" href="/edit">
         <span class="edit-swipe-img" style={`background-image:url('${EDIT_IMGS[0]}')`}></span>
         <span class="edit-swipe-title">The Edit</span>
         <span class="edit-swipe-line">Ready-made content</span>
       </a>
+      )}
       <a class="edit-swipe-card" href="/memberships">
         <span class="edit-swipe-img" style="background-image:url('https://assets.tmke.co.uk/TMKE%20Member%20Hub/Training.png')"></span>
         <span class="edit-swipe-title">Member Hub</span>
@@ -251,11 +293,20 @@ if (ctaIdx !== -1) editCells[ctaIdx] = { cta: true };
         c.brand ? (
           <div class="edit-cell edit-cell--brand">
             <div class="edit-brand-box">
-              <span class="edit-brand-title">The Edit</span>
-              <span class="edit-brand-chapter">Chapter 04</span>
+              <span class="edit-brand-title">{isCal ? "Content Calendar" : "The Edit"}</span>
+              <span class="edit-brand-chapter">{isCal ? calMonthName : "Chapter 04"}</span>
             </div>
           </div>
         ) : c.cta ? (
+          isCal ? (
+            <a class="edit-cell edit-cell--cta" href={calHref} aria-label="Open your Content Calendar">
+              <div class="edit-cta-box">
+                <span class="edit-cta-link">Open your calendar <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
+                <span class="edit-brand-title edit-cta-title">Open</span>
+                <span class="edit-brand-chapter edit-cta-chapter">Calendar <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
+              </div>
+            </a>
+          ) : (
           <a class="edit-cell edit-cell--cta" href="/edit" aria-label="Shop The Edit">
             <div class="edit-cta-box">
               <span class="edit-cta-link">Shop The Edit <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
@@ -265,8 +316,9 @@ if (ctaIdx !== -1) editCells[ctaIdx] = { cta: true };
               <span class="edit-brand-chapter edit-cta-chapter">Edit <em class="edit-cta-arrow" aria-hidden="true">&rarr;</em></span>
             </div>
           </a>
+          )
         ) : (
-          <a class="edit-cell" href="/edit" aria-label={`The Edit — ${c.name}`}>
+          <a class="edit-cell" href={isCal ? calHref : "/edit"} aria-label={isCal ? `${calMonthName} Content Calendar — ${c.name}` : `The Edit — ${c.name}`}>
             <div class="edit-cell-img" style={`background-image:url('${c.src}')`}></div>
             <div class="edit-cell-label"><span>{c.fmt}</span><span>{c.name}</span></div>
           </a>
