@@ -13,7 +13,7 @@ export default defineConfig({
       // pages carry a noindex meta while they're pending sign-off, so keep them
       // out of the sitemap too (don't advertise a noindexed page).
       filter: (page) =>
-        // The TME build lists only the pages it keeps; the rest forward to tmke.co.uk.
+        // The Marketing Experts build lists only the pages it keeps; the rest forward to tmke.co.uk.
         sitePageKept(new URL(page).pathname) &&
         !/\/estate-agency(\/|$)/.test(page) &&
         !/\/deliver(\/|$)/.test(page) &&

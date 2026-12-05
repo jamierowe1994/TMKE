@@ -1,8 +1,8 @@
 /* After `astro build`, for The Marketing Experts build only
    (PUBLIC_SITE_BRAND=tme; see src/data/site-brand.mjs).
 
-   The two sites share one codebase, so the TME build makes every page. The
-   ones TME doesn't keep (the member area, The Edit, memberships and the rest)
+   The two sites share one codebase, so The Marketing Experts build makes every page. The
+   ones it doesn't keep (the member area, The Edit, memberships and the rest)
    are replaced by a forward to the same address on tmke.co.uk, query and #
    included, so a sign-in link or an old bookmark still lands in the right
    place. On the TMKE build this does nothing. */

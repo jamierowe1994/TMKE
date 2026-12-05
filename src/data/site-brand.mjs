@@ -7,13 +7,13 @@
    The build picks one with the PUBLIC_SITE_BRAND variable. Nothing set means
    TMKE, so tmke.co.uk builds exactly as it always has.
 
-   The TME site stays hidden from search (noindex on every page, no analytics)
+   The Marketing Experts site stays hidden from search (noindex on every page, no analytics)
    until PUBLIC_SITE_LIVE=1 is set on its service, which is the go-live step
    with Ian. Until then it's a private preview on a Railway address.
 
    The member area (sign in, the Studio, the hub, admin) only lives at
-   tmke.co.uk: a sign-in belongs to the address it was made on. So TME's Log in
-   and Create account go there, and any TMKE-only page on the TME build is
+   tmke.co.uk: a sign-in belongs to the address it was made on. So its Log in
+   and Create account go there, and any TMKE-only page on its build is
    replaced by a forward to the same address on tmke.co.uk
    (scripts/site-brand-postbuild.mjs). */
 
@@ -24,7 +24,7 @@ const read = (k) => env[k] || proc[k] || "";
 const KEY = read("PUBLIC_SITE_BRAND").trim().toLowerCase() === "tme" ? "tme" : "tmke";
 const LIVE = read("PUBLIC_SITE_LIVE") === "1";
 
-/* The member area's home. Absolute on TME so its links leave the site. */
+/* The member area's home. Absolute on The Marketing Experts site so its links leave the site. */
 export const MEMBER_ORIGIN = "https://tmke.co.uk";
 
 const BRANDS = {
@@ -70,8 +70,11 @@ const BRANDS = {
     name: "The Marketing Experts",
     fullName: "The Marketing Experts",
     site: "https://themarketingexperts.co.uk",
-    /* Placeholder until the home pages are agreed on the side-by-side mock-up. */
-    mark: "TME",
+    /* Always the name in full, never "TME" (Danielle, 5 Dec). The name set in
+       type until the home pages are agreed on the side-by-side mock-up. */
+    mark: "The Marketing Experts",
+    /* Set in Darker Grotesque for now (Danielle, 5 Dec), not the TMKE wordmark face. */
+    markClass: "site-mark-text",
     title: "The Marketing Experts",
     description:
       "Property videography, photography and social media management for The Experts Group.",
@@ -89,7 +92,7 @@ const BRANDS = {
       { label: "Social Media Management", href: "/services" },
     ],
     freeAssets: false,
-    /* Still to decide with Ian: TME's own contact address and social accounts.
+    /* Still to decide with Ian: its own contact address and social accounts.
        Until then these are TMKE's. */
     email: "hello@tmke.co.uk",
     facebookDomainVerification: "",
@@ -102,7 +105,7 @@ const BRANDS = {
 
 export const SITE = {
   ...BRANDS[KEY],
-  /* Hidden from search, with analytics off: TME until it goes live. */
+  /* Hidden from search, with analytics off: The Marketing Experts until it goes live. */
   preview: KEY === "tme" && !LIVE,
 };
 

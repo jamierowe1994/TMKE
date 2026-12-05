@@ -16,6 +16,10 @@ We're splitting what we offer into two websites that share one Studio and one ad
 - **The Studio and member area.** Nothing changes inside. TEG members keep the access they have now. Both sites' Log in buttons go to the one member area.
 - **The admin centre.** One admin centre runs both sites.
 
+## Naming
+
+The site is always called **The Marketing Experts** in full, never "TME". (`tme` is only the build setting's value.)
+
 ## How it's built
 
 There's one codebase with a brand switch. Each page knows which brand it's built for: the name, logo, navigation, footer, which pages exist, and small style differences.
@@ -29,13 +33,13 @@ The member area lives at one address, tmke.co.uk. A sign-in only belongs to the 
 ### 1. Split them out (live site unchanged)
 
 - Add the brand switch. TMKE stays the default, so tmke.co.uk builds exactly as it does today. **Done 5 Dec.**
-- Set up a private preview of The Marketing Experts site on a Railway address. It's hidden from Google, so the TME pages can be built and reviewed without anything going live. **Code done 5 Dec; the Railway service is Danielle's to add.**
+- Set up a private preview of The Marketing Experts site on a Railway address. It's hidden from Google, so its pages can be built and reviewed without anything going live. **Done 5 Dec:** its own Railway project, at the-marketing-experts-preview-production.up.railway.app.
 
 How the switch works:
 - `src/data/site-brand.mjs` holds each site's name, mark, menu, footer links, contact address and the pages it keeps.
 - A build with `PUBLIC_SITE_BRAND=tme` makes The Marketing Experts site. Nothing set makes TMKE.
-- Until `PUBLIC_SITE_LIVE=1` is set on it, the TME site has noindex on every page and counts no visits.
-- On the TME build, every page it doesn't keep becomes a forward to the same address on tmke.co.uk. That includes Log in, Create account, the hub, the Studio, admin and The Edit.
+- Until `PUBLIC_SITE_LIVE=1` is set on it, The Marketing Experts site has noindex on every page and counts no visits.
+- On The Marketing Experts build, every page it doesn't keep becomes a forward to the same address on tmke.co.uk. That includes Log in, Create account, the hub, the Studio, admin and The Edit.
 - Locally: `npm run dev:tme` or `npm run build:tme`.
 
 To add the preview on Railway:
@@ -81,5 +85,5 @@ The pages are:
 
 ## Still to decide
 
-- **What's on TME's footer.** Its contact address and social accounts are TMKE's for now, and the mark reads "TME" until the home pages are agreed.
+- **What's on The Marketing Experts footer.** Its contact address and social accounts are TMKE's for now. The logo is the name set in type until the home pages are agreed.
 - **What each site's home page looks like.** We'll agree this on a clickable mock-up of both, side by side, before building.
