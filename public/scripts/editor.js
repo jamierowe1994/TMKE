@@ -2395,11 +2395,14 @@ import "./canvas-letter-spacing.js";
   // detach button, which is non-obvious when the image is taking up
   // the whole canvas.
   function showBgOnlyContextMenu(x, y) {
-    if (!state.canvas.backgroundImage) return;
-    const items = [{
+    const items = [
+      { label: "Copy background", action: copyBackground },
+      { label: "Paste background", action: pasteBackgroundOnly },
+    ];
+    if (state.canvas.backgroundImage) items.push({
       label: "Detach background image",
       action: function () { setCanvasBackgroundImage(null); },
-    }];
+    });
     ctxMenu.innerHTML = items.map(function (it) {
       return '<button type="button" class="ed-rclick-item"><span>' + it.label + '</span></button>';
     }).join("");
@@ -2427,10 +2430,8 @@ import "./canvas-letter-spacing.js";
     canvasEl.addEventListener("contextmenu", function (e) {
       const target = e.target.closest(".ed-element");
       if (!target) {
-        if (state.canvas.backgroundImage) {
-          e.preventDefault();
-          showBgOnlyContextMenu(e.clientX, e.clientY);
-        }
+        e.preventDefault();
+        showBgOnlyContextMenu(e.clientX, e.clientY);
         return;
       }
       e.preventDefault();
@@ -9149,10 +9150,11 @@ import "./canvas-letter-spacing.js";
       }
     } catch (_) {}
     // The elements, carrying the source page's size as .page.
-    const tag = function (els, page) { if (els) els.page = page || null; return els; };
-    if (!shared) return tag(state.clipboard, state.clipboardPage);
-    if (!state.clipboard || !state.clipboard.length) return tag(shared.els, shared.page);
-    return (shared.at || 0) > (state.clipboardAt || 0) ? tag(shared.els, shared.page) : tag(state.clipboard, state.clipboardPage);
+    // .at is when it was copied, so a paste can tell it from a newer background copy.
+    const tag = function (els, page, at) { if (els) { els.page = page || null; els.at = at || 0; } return els; };
+    if (!shared) return tag(state.clipboard, state.clipboardPage, state.clipboardAt);
+    if (!state.clipboard || !state.clipboard.length) return tag(shared.els, shared.page, shared.at);
+    return (shared.at || 0) > (state.clipboardAt || 0) ? tag(shared.els, shared.page, shared.at) : tag(state.clipboard, state.clipboardPage, state.clipboardAt);
   }
 
   /* A shape is copied with its words (Danielle, 24 Nov), like Duplicate. */
@@ -9169,6 +9171,58 @@ import "./canvas-letter-spacing.js";
     writeSharedClipboard(state.clipboard);
     toast("Copied " + picked.length + " element(s)");
   }
+
+  /* Copying a page's background (Danielle, 5 Dec): click the background so
+     nothing is picked, Ctrl/Cmd+C, go to another page (or another design, in
+     another tab) and Ctrl/Cmd+V. The whole background goes across: colour or
+     gradient, picture with its zoom, position, rotation, blur and fade, and
+     any pattern or texture. Kept apart from the elements' clipboard; a paste
+     takes whichever was copied last. Also on the right-click menu. */
+  const BG_KEYS = ["background", "backgroundImage", "backgroundOpacity", "bgPosX", "bgPosY", "bgScale", "bgFit", "bgRotate", "bgBlur", "bgPattern", "bgNatW", "bgNatH"];
+  const BG_CLIP_KEY = "tmke.studio.bgclipboard";
+  function copyBackground() {
+    const c = state.canvas || {};
+    const bg = {};
+    BG_KEYS.forEach(function (k) { if (c[k] != null) bg[k] = deep(c[k]); });
+    const rec = { at: Date.now(), bg: bg };
+    state.bgClipboard = rec;
+    clipIdb("readwrite", function (st) { return st.put(rec, "bgclipboard"); }).catch(function () {});
+    try {
+      const payload = JSON.stringify(rec);
+      if (payload.length <= CLIP_MAX) localStorage.setItem(BG_CLIP_KEY, payload);
+      else localStorage.removeItem(BG_CLIP_KEY);
+    } catch (_) {}
+    const key = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "\u2318" : "Ctrl+";
+    toast("Background copied. Go to another page and press " + key + "V to paste it.");
+  }
+  async function readBgClipboard() {
+    let best = state.bgClipboard || null;
+    const newer = function (r) { if (r && r.bg && (!best || (r.at || 0) > (best.at || 0))) best = r; };
+    try { newer(await clipIdb("readonly", function (st) { return st.get("bgclipboard"); })); } catch (_) {}
+    try { const raw = localStorage.getItem(BG_CLIP_KEY); if (raw) newer(JSON.parse(raw)); } catch (_) {}
+    return best;
+  }
+  function pasteBackground(rec) {
+    if (!rec || !rec.bg) return;
+    BG_KEYS.forEach(function (k) { delete state.canvas[k]; });
+    Object.assign(state.canvas, deep(rec.bg));
+    if (state.canvas.bgPattern && !isAdminMode()) state.canvas.bgPattern.memberPicked = true;
+    _xpBgSig = null;
+    try {
+      const btn = document.getElementById("ed-bg-detach");
+      if (btn) btn.hidden = !state.canvas.backgroundImage;
+    } catch (_) {}
+    pushHistory();
+    retoneLogos(function () { fullRender(); });   // light logo on a dark background, dark on a light one
+    fullRender();
+    if (typeof refreshPageThumbs === "function") refreshPageThumbs();
+    toast("Background pasted");
+  }
+  async function pasteBackgroundOnly() {
+    const rec = await readBgClipboard();
+    if (!rec) { toast("Copy a background first: click a page's background, then " + (/Mac|iPhone|iPad/.test(navigator.platform || "") ? "\u2318" : "Ctrl+") + "C."); return; }
+    pasteBackground(rec);
+  }
   /* Pasted where it was copied from. It used to land 20px right and down
      every time, which only makes sense on top of the original; pasted onto
      another page, or into a design in another tab, it should stay exactly
@@ -9177,6 +9231,8 @@ import "./canvas-letter-spacing.js";
      cascades as before. */
   async function paste() {
     const clip = await readClipboard();
+    const bgRec = await readBgClipboard();
+    if (bgRec && (!clip || !clip.length || (bgRec.at || 0) > (clip.at || 0))) { pasteBackground(bgRec); return; }
     if (!clip || !clip.length) return;
     if (ccLocked() && clip.some((c) => c && c.type === "text")) { ccRefuse("New text boxes"); return; }
     /* Dani's rule (3 Nov): copied off a design the same size as this one,
@@ -22937,7 +22993,8 @@ import "./canvas-letter-spacing.js";
     if (ctrl && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
     if (ctrl && e.key.toLowerCase() === "s") { e.preventDefault(); guardedSave(); return; }
     if (ctrl && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); return; }
-    if (ctrl && e.key.toLowerCase() === "c") { e.preventDefault(); copySelected(); return; }
+    // Nothing picked (the background was clicked): copy the page's background.
+    if (ctrl && e.key.toLowerCase() === "c") { e.preventDefault(); if (!state.selectedIds.length) copyBackground(); else copySelected(); return; }
     if (ctrl && e.key.toLowerCase() === "v") { e.preventDefault(); paste(); return; }
     if (ctrl && e.key.toLowerCase() === "a") {
       e.preventDefault();
