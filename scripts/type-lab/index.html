@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Type Tuner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Palette only: wine #371e28, taupe #7e6765, stone #c9bcb7, linen #eae5e1. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Darker Grotesque", system-ui, sans-serif; font-size: 14px; color: #371e28; background: #eae5e1; display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+
+  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #371e28; color: #eae5e1; }
+  .bar h1 { margin: 0 8px 0 0; font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+  .bar select, .bar input { background: rgba(234,229,225,0.1); border: 1px solid rgba(234,229,225,0.3); color: #eae5e1; border-radius: 4px; padding: 5px 8px; }
+  .bar select option { color: #371e28; }
+  .bar input { width: 190px; }
+  .seg { display: inline-flex; border: 1px solid rgba(234,229,225,0.3); border-radius: 4px; overflow: hidden; }
+  .seg button { background: none; border: 0; padding: 5px 12px; cursor: pointer; color: #eae5e1; }
+  .seg button + button { border-left: 1px solid rgba(234,229,225,0.3); }
+  .seg button.on { background: #eae5e1; color: #371e28; }
+  .bar .grow { flex: 1; }
+  .pill { background: #eae5e1; color: #371e28; border: 0; border-radius: 4px; padding: 6px 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; cursor: pointer; }
+  .pill.off { background: rgba(234,229,225,0.15); color: #eae5e1; }
+  .saved { font-size: 12px; opacity: 0.75; min-width: 70px; text-align: right; }
+
+  .main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .stage { position: relative; overflow: hidden; background: #c9bcb7; }
+  .stage iframe { position: absolute; top: 0; left: 50%; border: 0; background: #fff; transform-origin: top center; box-shadow: 0 0 0 1px rgba(55,30,40,0.25); }
+
+  .panel { background: #f4f2f1; border-left: 1px solid #c9bcb7; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid #c9bcb7; }
+  .tabs button { flex: 1; background: none; border: 0; padding: 12px 6px; cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #7e6765; border-bottom: 2px solid transparent; }
+  .tabs button.on { color: #371e28; border-bottom-color: #371e28; }
+  .pane { overflow: auto; padding: 18px; display: none; }
+  .pane.on { display: block; }
+  .muted { color: #7e6765; }
+  .empty { color: #7e6765; line-height: 1.6; }
+
+  .crumb { font-size: 12px; color: #7e6765; word-break: break-all; margin-bottom: 6px; }
+  .sample { font-size: 15px; line-height: 1.4; margin: 0 0 14px; padding: 10px 12px; background: #eae5e1; border-radius: 4px; max-height: 84px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .row label { font-weight: 600; }
+  .row .pair { display: grid; grid-template-columns: 1fr 74px; gap: 8px; align-items: center; }
+  .row input[type=number], .row select { width: 100%; padding: 6px 8px; border: 1px solid #c9bcb7; border-radius: 4px; background: #fff; }
+  .row input[type=range] { width: 100%; accent-color: #371e28; }
+  .scope { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 12px; border: 1px solid #c9bcb7; border-radius: 4px; background: #fff; }
+  .scope strong { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #7e6765; }
+  .scope label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+  .scope label span.n { color: #7e6765; font-size: 12px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .btn { background: #371e28; color: #eae5e1; border: 1px solid #371e28; border-radius: 4px; padding: 7px 14px; cursor: pointer; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .btn.line { background: transparent; color: #371e28; }
+  .btn:hover { background: #7e6765; border-color: #7e6765; color: #eae5e1; }
+  hr { border: 0; border-top: 1px solid #c9bcb7; margin: 16px 0; }
+
+  table { width: 100%; border-collapse: collapse; }
+  .styles td { padding: 8px 6px; border-bottom: 1px solid #e0d8d4; vertical-align: top; cursor: pointer; }
+  .styles tr:hover td { background: #eae5e1; }
+  .styles .spec { font-size: 12px; color: #7e6765; }
+  .styles .ex { display: block; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rules .r { padding: 10px 0; border-bottom: 1px solid #e0d8d4; }
+  .rules .r b { display: block; }
+  .rules .r .spec { font-size: 12px; color: #7e6765; }
+  .rules .r button { float: right; background: none; border: 0; color: #7e6765; cursor: pointer; text-decoration: underline; }
+  textarea { width: 100%; height: 180px; font: 12px/1.5 ui-monospace, Menlo, monospace; border: 1px solid #c9bcb7; border-radius: 4px; padding: 8px; background: #fff; }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <h1>Type Tuner</h1>
+    <select id="page" aria-label="Page">
+      <option value="/">Home</option>
+      <option value="/about/">About</option>
+      <option value="/services/">Social Media</option>
+      <option value="/videography/">Videography</option>
+      <option value="/studio/">The Studio</option>
+      <option value="/blog/">Insights</option>
+      <option value="/contact/">Contact</option>
+    </select>
+    <input id="path" aria-label="Address" spellcheck="false" />
+    <div class="seg" id="widths">
+      <button data-w="1440" class="on">Desktop</button>
+      <button data-w="1280">Laptop</button>
+      <button data-w="390">Phone</button>
+    </div>
+    <span class="grow"></span>
+    <button class="pill" id="pick" title="When on, clicking text selects it instead of following links">Selecting text</button>
+    <span class="saved" id="saved"></span>
+  </header>
+
+  <div class="main">
+    <div class="stage" id="stage"><iframe id="frame" title="The site"></iframe></div>
+    <aside class="panel">
+      <nav class="tabs">
+        <button data-tab="sel" class="on">Selected</button>
+        <button data-tab="styles">On this page</button>
+        <button data-tab="rules">Your changes</button>
+      </nav>
+      <section class="pane on" id="tab-sel"><p class="empty">Click any text on the page to select it. Then change its font, size, weight, line height and letter spacing here.<br /><br />You can change just that one piece of text, or every piece that shares its style. Choose that under <b>What to change</b>.</p></section>
+      <section class="pane" id="tab-styles"></section>
+      <section class="pane" id="tab-rules"></section>
+    </aside>
+  </div>
+
+<script>
+(() => {
+  const FONTS = [
+    ["Site fonts", [
+      ["Fraunces Light (site headings)", '"TMKE Serif", Georgia, serif'],
+      ["The Seasons (site sub-headings)", '"The Seasons", "Cormorant Garamond", Georgia, serif'],
+      ["Darker Grotesque (site body)", '"Darker Grotesque", sans-serif'],
+      ["Cormorant Garamond (TMKE wordmark)", '"Cormorant Garamond", Georgia, serif'],
+      ["Arimo (print heading stand-in)", '"TMKE Heading", Arial, sans-serif'],
+    ]],
+    ["Others to try", [
+      "Nunito Sans", "Jost", "Poppins", "Questrial", "Outfit", "Figtree", "Manrope", "Plus Jakarta Sans", "Space Grotesk",
+      "Bricolage Grotesque", "Archivo", "Syne", "DM Sans", "Fraunces", "Instrument Serif",
+    ].map((n) => [n, `"${n}", ${/Serif|Fraunces/.test(n) ? "serif" : "sans-serif"}`])],
+  ];
+  const GOOGLE = "https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@300;400;600;700;800;900&family=Jost:wght@300;400;500;600;700&family=Poppins:wght@300;400;500;600;700&family=Questrial&family=Outfit:wght@300..700&family=Figtree:wght@300..800&family=Manrope:wght@300..800&family=Plus+Jakarta+Sans:wght@300..800&family=Space+Grotesk:wght@300..700&family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Archivo:wght@300..700&family=Syne:wght@400..800&family=DM+Sans:opsz,wght@9..40,300..700&family=Fraunces:opsz,wght@9..144,300..700&family=Instrument+Serif:ital@0;1&family=Cormorant+Garamond:wght@400;500;600;700&family=Darker+Grotesque:wght@400;500;600;700;800&display=swap";
+  const NICE = { "TMKE Serif": "Fraunces Light", "TMKE Heading": "Arimo", "The Seasons": "The Seasons", "Darker Grotesque": "Darker Grotesque", "Cormorant Garamond": "Cormorant Garamond" };
+  const SCREENS = { all: "All screens", desktop: "Laptop and desktop only", phone: "Phones only" };
+  const MEDIA = { desktop: "@media (min-width: 601px)", phone: "@media (max-width: 600px)" };
+
+  const $ = (s) => document.querySelector(s);
+  const frame = $("#frame"), stage = $("#stage");
+  let width = 1440, picking = true, sel = null, doc = null, hoverBox = null;
+  let state = { rules: [] };
+  let cur = { selector: "", label: "", scope: "all" };
+
+  /* ---------- saving ---------- */
+  let saveT = 0;
+  function save() {
+    localStorage.setItem("typelab", JSON.stringify(state));
+    $("#saved").textContent = "Saving…";
+    clearTimeout(saveT);
+    saveT = setTimeout(async () => {
+      try {
+        await fetch("/__typelab/save", { method: "POST", body: JSON.stringify({ ...state, css: cssText(), savedAt: new Date().toISOString() }, null, 2) });
+        $("#saved").textContent = "Saved";
+      } catch (_) { $("#saved").textContent = "Not saved"; }
+    }, 400);
+  }
+  async function load() {
+    try {
+      const r = await fetch("/__typelab/load", { cache: "no-store" });
+      const j = await r.json();
+      if (j && Array.isArray(j.rules)) { state = { rules: j.rules }; return; }
+    } catch (_) {}
+    try { const j = JSON.parse(localStorage.getItem("typelab") || "null"); if (j && j.rules) state = j; } catch (_) {}
+  }
+
+  /* ---------- the frame ---------- */
+  function fit() {
+    const sw = stage.clientWidth - 32, sh = stage.clientHeight;
+    const scale = Math.min(1, sw / width);
+    frame.style.width = width + "px";
+    frame.style.height = Math.ceil(sh / scale) + "px";
+    frame.style.transform = `translateX(-50%) scale(${scale})`;
+  }
+  window.addEventListener("resize", fit);
+  $("#widths").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-w]"); if (!b) return;
+    width = Number(b.dataset.w);
+    document.querySelectorAll("#widths button").forEach((x) => x.classList.toggle("on", x === b));
+    fit();
+  });
+  function go(path) { frame.src = path; }
+  $("#page").addEventListener("change", (e) => go(e.target.value));
+  $("#path").addEventListener("keydown", (e) => { if (e.key === "Enter") go(e.target.value || "/"); });
+  $("#pick").addEventListener("click", () => {
+    picking = !picking;
+    $("#pick").classList.toggle("off", !picking);
+    $("#pick").textContent = picking ? "Selecting text" : "Browsing (links work)";
+    if (!picking && hoverBox) hoverBox.style.display = "none";
+  });
+
+  frame.addEventListener("load", () => {
+    try { doc = frame.contentDocument; } catch (_) { doc = null; }
+    if (!doc) return;
+    const p = frame.contentWindow.location.pathname;
+    $("#path").value = p;
+    const opt = [...$("#page").options].find((o) => o.value === p);
+    if (opt) $("#page").value = p;
+    const link = doc.createElement("link"); link.rel = "stylesheet"; link.href = GOOGLE; doc.head.appendChild(link);
+    const st = doc.createElement("style"); st.id = "typelab-rules"; doc.head.appendChild(st);
+    const ui = doc.createElement("style");
+    ui.textContent = ".typelab-box{position:absolute;pointer-events:none;z-index:2147483646;outline:2px solid #7e6765;outline-offset:2px;border-radius:2px;display:none}.typelab-sel{outline:2px solid #371e28 !important;outline-offset:3px !important}.typelab-mark{outline:2px dashed #7e6765 !important;outline-offset:2px !important}";
+    doc.head.appendChild(ui);
+    hoverBox = doc.createElement("div"); hoverBox.className = "typelab-box"; doc.body.appendChild(hoverBox);
+    // Show everything that animates in, so the whole page can be read.
+    doc.querySelectorAll("[data-reveal],[data-reveal-root]").forEach((el) => el.classList.add("in"));
+    applyRules();
+    doc.addEventListener("mouseover", (e) => {
+      if (!picking) return;
+      const el = textEl(e.target); if (!el) return;
+      const r = el.getBoundingClientRect(), w = doc.defaultView;
+      Object.assign(hoverBox.style, { display: "block", left: r.left + w.scrollX + "px", top: r.top + w.scrollY + "px", width: r.width + "px", height: r.height + "px" });
+    }, true);
+    doc.addEventListener("click", (e) => {
+      if (!picking) return;
+      e.preventDefault(); e.stopPropagation();
+      const el = textEl(e.target); if (el) select(el);
+    }, true);
+    sel = null;
+    renderStyles();
+    renderRules();
+  });
+
+  // The element whose text was clicked: the nearest one with its own words.
+  function textEl(t) {
+    let el = t && t.nodeType === 1 ? t : t && t.parentElement;
+    while (el && el !== doc.body) {
+      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return el;
+      if (el.children.length > 1) break;
+      el = el.parentElement;
+    }
+    return t && t.nodeType === 1 && t !== doc.body ? t : null;
+  }
+
+  /* ---------- selectors ---------- */
+  const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : s);
+  const goodClass = (c) => c && !/^(typelab-|astro-|is-|in$|on$|reveal)/.test(c) && !/^data-astro-cid/.test(c);
+  function pathSel(el) {
+    const parts = [];
+    while (el && el.nodeType === 1 && el !== doc.body && parts.length < 7) {
+      if (el.id) { parts.unshift("#" + esc(el.id)); break; }
+      const tag = el.tagName.toLowerCase();
+      const cls = [...el.classList].filter(goodClass).slice(0, 2).map((c) => "." + esc(c)).join("");
+      const sibs = [...el.parentElement.children].filter((x) => x.tagName === el.tagName);
+      parts.unshift(tag + cls + (sibs.length > 1 ? `:nth-of-type(${sibs.indexOf(el) + 1})` : ""));
+      el = el.parentElement;
+    }
+    return parts.join(" > ");
+  }
+  function scopes(el) {
+    const out = [{ selector: pathSel(el), label: "Just this text", n: 1 }];
+    [...el.classList].filter(goodClass).forEach((c) => {
+      const s = "." + esc(c);
+      out.push({ selector: s, label: `Everything styled .${c}`, n: doc.querySelectorAll(s).length });
+    });
+    const tag = el.tagName.toLowerCase();
+    if (/^h[1-6]$|^p$|^blockquote$/.test(tag)) out.push({ selector: tag, label: `Every ${tag} on the site`, n: doc.querySelectorAll(tag).length });
+    return out;
+  }
+
+  /* ---------- rules ---------- */
+  const PROPS = ["font-family", "font-weight", "font-size", "line-height", "letter-spacing", "text-transform", "font-style"];
+  function cssText() {
+    const blocks = { all: [], desktop: [], phone: [] };
+    state.rules.forEach((r) => {
+      const body = PROPS.filter((p) => r.props[p] != null && r.props[p] !== "").map((p) => `${p}: ${r.props[p]} !important;`).join(" ");
+      if (body) blocks[r.scope || "all"].push(`${r.selector} { ${body} }  /* ${r.label}${r.page ? " — " + r.page : ""} */`);
+    });
+    let out = blocks.all.join("\n");
+    ["desktop", "phone"].forEach((k) => { if (blocks[k].length) out += `\n${MEDIA[k]} {\n  ${blocks[k].join("\n  ")}\n}`; });
+    return out.trim();
+  }
+  function applyRules() { const st = doc && doc.getElementById("typelab-rules"); if (st) st.textContent = cssText(); }
+  function ruleFor(selector, scope) { return state.rules.find((r) => r.selector === selector && (r.scope || "all") === scope); }
+
+  /* ---------- selected text ---------- */
+  function select(el) {
+    if (sel) sel.classList.remove("typelab-sel");
+    sel = el; sel.classList.add("typelab-sel");
+    const sc = scopes(el);
+    const keep = sc.find((s) => s.selector === cur.selector) || sc[1] || sc[0];
+    cur = { selector: keep.selector, label: keep.label, scope: cur.scope || "all" };
+    tab("sel");
+    renderSel();
+  }
+  function family(cs) { const f = cs.fontFamily.split(",")[0].replace(/["']/g, "").trim(); return NICE[f] || f; }
+  function renderSel() {
+    const pane = $("#tab-sel");
+    if (!sel) return;
+    const cs = doc.defaultView.getComputedStyle(sel);
+    const sc = scopes(sel);
+    const fs = parseFloat(cs.fontSize);
+    const lh = cs.lineHeight === "normal" ? 1.2 : +(parseFloat(cs.lineHeight) / fs).toFixed(2);
+    const ls = cs.letterSpacing === "normal" ? 0 : +(parseFloat(cs.letterSpacing) / fs).toFixed(3);
+    const fam = cs.fontFamily;
+    const famOpts = FONTS.map(([g, list]) => `<optgroup label="${g}">${list.map(([n, v]) => `<option value='${v}'>${n}</option>`).join("")}</optgroup>`).join("");
+    pane.innerHTML = `
+      <div class="crumb">${sel.tagName.toLowerCase()}${[...sel.classList].filter(goodClass).map((c) => "." + c).join("")}</div>
+      <p class="sample">${(sel.textContent || "").trim().slice(0, 160).replace(/</g, "&lt;")}</p>
+      <div class="scope"><strong>What to change</strong>
+        ${sc.map((s, i) => `<label><input type="radio" name="sc" value="${i}" ${s.selector === cur.selector ? "checked" : ""}/> ${s.label} <span class="n">${s.n > 1 ? s.n + " on this page" : ""}</span></label>`).join("")}
+      </div>
+      <div class="scope"><strong>On which screens</strong>
+        ${Object.entries(SCREENS).map(([k, v]) => `<label><input type="radio" name="scr" value="${k}" ${cur.scope === k ? "checked" : ""}/> ${v}</label>`).join("")}
+      </div>
+      <div class="row"><label>Font</label><select id="f-family"><option value="">${family(cs)} (as now)</option>${famOpts}</select></div>
+      <div class="row"><label>Weight</label><select id="f-weight">${[300, 400, 500, 600, 700, 800].map((w) => `<option ${String(w) === cs.fontWeight ? "selected" : ""}>${w}</option>`).join("")}</select></div>
+      <div class="row"><label>Size (px)</label><div class="pair"><input type="range" id="r-size" min="8" max="140" step="0.5" value="${fs}"/><input type="number" id="f-size" min="6" max="200" step="0.5" value="${+fs.toFixed(1)}"/></div></div>
+      <div class="row"><label>Line height</label><div class="pair"><input type="range" id="r-lh" min="0.8" max="2.6" step="0.01" value="${lh}"/><input type="number" id="f-lh" min="0.5" max="3" step="0.01" value="${lh}"/></div></div>
+      <div class="row"><label>Letter spacing (em)</label><div class="pair"><input type="range" id="r-ls" min="-0.1" max="0.4" step="0.005" value="${ls}"/><input type="number" id="f-ls" min="-0.2" max="0.6" step="0.005" value="${ls}"/></div></div>
+      <div class="row"><label>Case</label><select id="f-tt">${["none", "uppercase", "capitalize", "lowercase"].map((v) => `<option ${cs.textTransform === v ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="row"><label>Italic</label><select id="f-style">${["normal", "italic"].map((v) => `<option ${cs.fontStyle === v ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="btns"><button class="btn line" id="b-parent">Select the box around it</button><button class="btn line" id="b-reset">Undo changes to this</button></div>
+      <p class="muted" style="margin-top:14px;font-size:12px">Now: ${family(cs)} · ${+fs.toFixed(1)}px · ${cs.fontWeight} · line ${lh} · spacing ${ls}em${cs.textTransform !== "none" ? " · " + cs.textTransform : ""}</p>`;
+    const r = ruleFor(cur.selector, cur.scope);
+    if (r && r.props["font-family"]) $("#f-family").value = r.props["font-family"];
+    pane.querySelectorAll('input[name=sc]').forEach((x) => x.addEventListener("change", () => { const s = sc[+x.value]; cur.selector = s.selector; cur.label = s.label; mark(); renderSel(); }));
+    pane.querySelectorAll('input[name=scr]').forEach((x) => x.addEventListener("change", () => { cur.scope = x.value; renderSel(); }));
+    const set = (prop, val) => {
+      let rule = ruleFor(cur.selector, cur.scope);
+      if (!rule) { rule = { selector: cur.selector, scope: cur.scope, label: cur.label, page: cur.label === "Just this text" ? frame.contentWindow.location.pathname : "", props: {} }; state.rules.push(rule); }
+      rule.props[prop] = val;
+      applyRules(); save(); renderRules();
+      const c2 = doc.defaultView.getComputedStyle(sel);
+      pane.querySelector(".muted").textContent = `Now: ${family(c2)} · ${(+parseFloat(c2.fontSize)).toFixed(1)}px · ${c2.fontWeight}`;
+    };
+    const link = (a, b, prop, unit) => {
+      const A = $(a), B = $(b);
+      A.addEventListener("input", () => { B.value = A.value; set(prop, A.value + unit); });
+      B.addEventListener("input", () => { A.value = B.value; set(prop, B.value + unit); });
+    };
+    link("#r-size", "#f-size", "font-size", "px");
+    link("#r-lh", "#f-lh", "line-height", "");
+    link("#r-ls", "#f-ls", "letter-spacing", "em");
+    $("#f-family").addEventListener("change", (e) => set("font-family", e.target.value || null));
+    $("#f-weight").addEventListener("change", (e) => set("font-weight", e.target.value));
+    $("#f-tt").addEventListener("change", (e) => set("text-transform", e.target.value));
+    $("#f-style").addEventListener("change", (e) => set("font-style", e.target.value));
+    $("#b-parent").addEventListener("click", () => { if (sel.parentElement && sel.parentElement !== doc.body) select(sel.parentElement); });
+    $("#b-reset").addEventListener("click", () => { state.rules = state.rules.filter((x) => !(x.selector === cur.selector && (x.scope || "all") === cur.scope)); applyRules(); save(); renderRules(); renderSel(); });
+    mark();
+  }
+  function mark() {
+    doc.querySelectorAll(".typelab-mark").forEach((x) => x.classList.remove("typelab-mark"));
+    if (cur.label !== "Just this text") try { doc.querySelectorAll(cur.selector).forEach((x) => x !== sel && x.classList.add("typelab-mark")); } catch (_) {}
+  }
+
+  /* ---------- the styles on this page ---------- */
+  function renderStyles() {
+    const groups = new Map();
+    const w = doc.defaultView;
+    doc.body.querySelectorAll("*").forEach((el) => {
+      if (/^(SCRIPT|STYLE|NOSCRIPT|SVG|PATH)$/i.test(el.tagName)) return;
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+      if (!own) return;
+      const cs = w.getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return;
+      const fs = parseFloat(cs.fontSize);
+      const lh = cs.lineHeight === "normal" ? "normal" : +(parseFloat(cs.lineHeight) / fs).toFixed(2);
+      const ls = cs.letterSpacing === "normal" ? 0 : +(parseFloat(cs.letterSpacing) / fs).toFixed(3);
+      const key = [family(cs), +fs.toFixed(1), cs.fontWeight, lh, ls, cs.textTransform, cs.fontStyle].join("|");
+      if (!groups.has(key)) groups.set(key, { fam: family(cs), fs: +fs.toFixed(1), wt: cs.fontWeight, lh, ls, tt: cs.textTransform, it: cs.fontStyle, els: [], ex: own });
+      groups.get(key).els.push(el);
+    });
+    const rows = [...groups.values()].sort((a, b) => b.fs - a.fs || b.els.length - a.els.length);
+    const fams = [...new Set(rows.map((r) => r.fam))];
+    $("#tab-styles").innerHTML = `
+      <p class="muted" style="margin-top:0">${rows.length} text styles on this page at ${width === 390 ? "phone" : width + "px"} width, in ${fams.length} fonts: ${fams.join(", ")}. Click a row to see where it's used and select it.</p>
+      <table class="styles"><tbody>${rows.map((r, i) => `<tr data-i="${i}"><td><span class="ex" style="font-family:${r.fam === "Fraunces Light" ? "Georgia" : "inherit"}">${r.ex.slice(0, 60).replace(/</g, "&lt;")}</span><span class="spec">${r.fam} · ${r.fs}px · ${r.wt} · line ${r.lh} · spacing ${r.ls}em${r.tt !== "none" ? " · " + r.tt : ""}${r.it === "italic" ? " · italic" : ""} · ${r.els.length} use${r.els.length > 1 ? "s" : ""}</span></td></tr>`).join("")}</tbody></table>
+      <hr/><button class="btn line" id="b-copy-styles">Copy this list</button>`;
+    $("#tab-styles").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => {
+      const g = rows[+tr.dataset.i];
+      doc.querySelectorAll(".typelab-mark").forEach((x) => x.classList.remove("typelab-mark"));
+      g.els.forEach((x) => x.classList.add("typelab-mark"));
+      g.els[0].scrollIntoView({ block: "center" });
+      select(g.els[0]);
+    }));
+    $("#b-copy-styles").addEventListener("click", () => navigator.clipboard.writeText(rows.map((r) => `${r.fam}, ${r.fs}px, ${r.wt}, line ${r.lh}, spacing ${r.ls}em${r.tt !== "none" ? ", " + r.tt : ""} (${r.els.length}) e.g. "${r.ex.slice(0, 50)}"`).join("\n")));
+  }
+
+  /* ---------- your changes ---------- */
+  function renderRules() {
+    const pane = $("#tab-rules");
+    if (!state.rules.length) { pane.innerHTML = `<p class="empty">No changes yet. They're saved as you go, so you can close this and come back.</p>`; return; }
+    pane.innerHTML = `<p class="muted" style="margin-top:0">${state.rules.length} change${state.rules.length > 1 ? "s" : ""}, saved as you go. When you're happy, tell Claude "apply my type changes" and they'll go into the real site.</p>
+      <div class="rules">${state.rules.map((r, i) => `<div class="r"><button data-i="${i}">Remove</button><b>${r.label}</b><span class="spec">${SCREENS[r.scope || "all"]}${r.page ? " · " + r.page : ""} · ${Object.entries(r.props).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k.replace("font-", "")}: ${String(v).split(",")[0].replace(/"/g, "")}`).join(", ")}</span></div>`).join("")}</div>
+      <hr/><textarea readonly>${cssText()}</textarea><div class="btns"><button class="btn" id="b-copy">Copy as CSS</button><button class="btn line" id="b-clear">Remove all</button></div>`;
+    pane.querySelectorAll(".r button").forEach((b) => b.addEventListener("click", () => { state.rules.splice(+b.dataset.i, 1); applyRules(); save(); renderRules(); if (sel) renderSel(); }));
+    $("#b-copy").addEventListener("click", () => navigator.clipboard.writeText(cssText()));
+    $("#b-clear").addEventListener("click", () => { if (confirm("Remove every change?")) { state.rules = []; applyRules(); save(); renderRules(); if (sel) renderSel(); } });
+  }
+
+  function tab(name) {
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "tab-" + name));
+    if (name === "styles" && doc) renderStyles();
+  }
+  document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (b) tab(b.dataset.tab); });
+
+  load().then(() => { fit(); go("/"); });
+})();
+</script>
+</body>
+</html>
