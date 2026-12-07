@@ -9,6 +9,7 @@
  * Fonts only. Colours and wording stay as drawn.
  */
 import { EDITION_BRAND } from "./content-months.js";
+import { kitBrandOf } from "../data/brands.js";
 
 // Editions whose copies are refonted. Add "prestige" here to do the same there.
 const REFONT_EDITIONS = ["lettings"];
@@ -78,11 +79,13 @@ async function upload(supabase, dataUrl) {
 }
 
 /* The columns to change on a copy of `tpl` going into `edition`, or null when
- * its fonts are already right. Throws, with a reason to show, if it can't. */
-export async function editionFonts(supabase, worker, tpl, edition) {
-  const brand = EDITION_BRAND[edition];
+ * its fonts are already right. Throws, with a reason to show, if it can't.
+ * `asBrand`: The Letting Experts Scotland, for a post's Scottish version. */
+export async function editionFonts(supabase, worker, tpl, edition, asBrand) {
+  const brand = asBrand || EDITION_BRAND[edition];
   const made = tpl && tpl.canvas && tpl.canvas.brand;
-  if (!brand || !REFONT_EDITIONS.includes(edition) || !made || low(made) === low(brand)) return null;
+  // England and Scotland share a kit, so a copy between them keeps its fonts as drawn.
+  if (!brand || !REFONT_EDITIONS.includes(edition) || !made || low(kitBrandOf(made)) === low(kitBrandOf(brand))) return null;
   if (!Object.values(EDITION_BRAND).some((b) => low(b) === low(made))) return null;   // a neutral design keeps its own type
   const kits = await brandKits(supabase, worker);
   const fontsOf = (n) => { const k = kits.find((b) => low(b.brand) === low(n)); return k && k.kit && k.kit.fonts; };

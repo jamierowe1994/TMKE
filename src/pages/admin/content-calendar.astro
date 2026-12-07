@@ -681,19 +681,30 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        design, "Pictures in the design" sits level with the design's name, and
        its three choices level with the first design button. The two columns'
        parts share one grid so their rows line up. */
-    .cc-drawer[data-stage="2"] .cc-drawer-body { grid-template-rows: auto auto auto auto; row-gap: 10px; }
-    .cc-drawer[data-stage="2"] :is(.cc-pop-l, .cc-pop-r, .cc-d-tpl, .cc-d-tpl-b, #cc-d-imgs-wrap) { display: contents; }
-    .cc-drawer[data-stage="2"] .cc-d-tpl .cc-thumb { grid-column: 1; grid-row: 1; }
-    .cc-drawer[data-stage="2"] .cc-d-tpl-b > span { grid-column: 1; grid-row: 2; }
-    .cc-drawer[data-stage="2"] .cc-d-tpl-acts { grid-column: 1; grid-row: 3; align-self: start; }
-    .cc-drawer[data-stage="2"] .cc-d-open { grid-column: 1; grid-row: 4; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) .cc-drawer-body { grid-template-rows: auto auto auto auto; row-gap: 10px; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) :is(.cc-pop-l, .cc-pop-r, .cc-d-tpl, .cc-d-tpl-b, #cc-d-imgs-wrap) { display: contents; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-tpl .cc-thumb { grid-column: 1; grid-row: 1; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-tpl-b > span { grid-column: 1; grid-row: 2; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-tpl-acts { grid-column: 1; grid-row: 3; align-self: start; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-open { grid-column: 1; grid-row: 4; }
     .cc-d-r1 { display: contents; }
-    #ccb .cc-drawer[data-stage="2"] .cc-d-r1 { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1; align-self: stretch; min-height: 0; }
-    #ccb .cc-drawer[data-stage="2"] .cc-d-r1 > .cc-f { margin: 0; }
-    #ccb .cc-drawer[data-stage="2"] label:has(#cc-d-note) { display: grid; flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
-    .cc-drawer[data-stage="2"] #cc-d-note { height: auto !important; align-self: stretch; min-height: 0; resize: none; overflow-y: auto; }
-    .cc-drawer[data-stage="2"] #cc-d-imgs-wrap > span { grid-column: 2; grid-row: 2; color: var(--tx); }
-    .cc-drawer[data-stage="2"] #cc-d-imgs { grid-column: 2; grid-row: 3; align-self: start; }
+    #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1; align-self: stretch; min-height: 0; }
+    #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 > .cc-f { margin: 0; }
+    #ccb .cc-drawer[data-stage="2"]:not(.has-scot) label:has(#cc-d-note) { display: grid; flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+    .cc-drawer[data-stage="2"]:not(.has-scot) #cc-d-note { height: auto !important; align-self: stretch; min-height: 0; resize: none; overflow-y: auto; }
+    .cc-drawer[data-stage="2"]:not(.has-scot) #cc-d-imgs-wrap > span { grid-column: 2; grid-row: 2; color: var(--tx); }
+    .cc-drawer[data-stage="2"]:not(.has-scot) #cc-d-imgs { grid-column: 2; grid-row: 3; align-self: start; }
+    /* A post with a Scottish version (Danielle, 7 Dec): England's box, then
+       Scotland's under it, each with its picture beside its buttons. */
+    .cc-flag { display: inline-block; width: 20px; height: 12px; vertical-align: middle; outline: 1px solid var(--stone); flex: none; }
+    .cc-drawer.has-scot .cc-drawer-body { grid-template-columns: 350px minmax(0, 1fr); }
+    .cc-drawer.has-scot .cc-d-tpl { gap: 18px; }
+    .cc-d-slot { display: flex; flex-direction: column; gap: 10px; }
+    .cc-d-slot + .cc-d-slot { border-top: 1px solid var(--linen); padding-top: 18px; }
+    .cc-d-slot-h { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+    .cc-d-slot-r { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .cc-drawer.has-scot[data-stage="2"] #cc-d-note { min-height: 220px; }
+    @media (max-width: 820px) { .cc-drawer.has-scot .cc-drawer-body { grid-template-columns: 1fr; } }
     .cc-pick-sec { grid-column: 1 / -1; margin: 4px 0 -4px; color: var(--tx); }
     .cc-d-unlink { flex: 0 0 auto; width: 44px; padding-left: 0; padding-right: 0; font-size: 20px; line-height: 1; }
     .cc-d-open { width: 100%; }
@@ -819,13 +830,28 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     // The Insights step: a view of a live month, not a stage that's saved.
     let INSIGHTS = false;
     // Opens the Studio in the brand of the month being worked on.
-    const brandParam = () => { const b = CUR && EDITION_BRAND[CUR.edition]; return b ? `&ccbrand=${encodeURIComponent(b)}` : ''; };
+    const brandParam = (slot) => { const b = slot === SCOT ? SCOT_BRAND : CUR && EDITION_BRAND[CUR.edition]; return b ? `&ccbrand=${encodeURIComponent(b)}` : ''; };
 
     let MONTHS = [];        // every month, every edition
     let POSTS = [];         // the open month's posts
     let TPLS = new Map();   // calendar templates (and any other a post links), by id
     let CUR = null;         // the open month
     let OPEN = null;        // the post in the drawer
+
+    /* A Scottish version (Danielle, 7 Dec): The Lettings Experts only, ticked
+       post by post on Creation. The post then has two designs, England's in
+       template_id and Scotland's in scotland_template_id, and isn't finished
+       until it has both. SLOT is the one whose buttons were last used. */
+    const SCOT = 'scotland_template_id', SCOT_BRAND = 'The Letting Experts Scotland';
+    let SLOT = 'template_id';
+    const scotOn = (p) => !!(p && p.scotland && CUR && CUR.edition === 'lettings');
+    const designsOf = (p) => [p.template_id, scotOn(p) ? p[SCOT] : null].filter(Boolean);
+    const designed = (p) => !!p.template_id && (!scotOn(p) || !!p[SCOT]);
+    const slotLabel = (slot) => editionLabel(CUR.edition) + (slot === SCOT ? ' Scotland' : '');
+    const FLAG = {
+      scotland: '<svg class="cc-flag" viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#005EB8"/><path d="M0 0 20 12M20 0 0 12" stroke="#fff" stroke-width="2.4"/></svg>',
+      england: '<svg class="cc-flag" viewBox="0 0 20 12" aria-hidden="true"><rect width="20" height="12" fill="#fff"/><path d="M10 0V12M0 6H20" stroke="#CE1124" stroke-width="2.4"/></svg>',
+    };
 
     const monthName = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     const dayLabel = (iso) => {
@@ -871,7 +897,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       POSTS = data || [];
       // A post can link a design that isn't a calendar one (picked before it was
       // marked); fetch those so the sheet can still show them.
-      const missing = [...new Set(POSTS.map((p) => p.template_id).filter((id) => id && !TPLS.has(id)))];
+      const missing = [...new Set(POSTS.flatMap(designsOf).filter((id) => !TPLS.has(id)))];
       if (missing.length) {
         const { data: more } = await supabase.from('templates').select('id, name, thumb_url, status, updated_at').in('id', missing);
         (more || []).forEach((t) => TPLS.set(t.id, t));
@@ -885,7 +911,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     let EDIT_ROWS = new Map();   // template id -> { total, missing, pages }
     async function loadEditRows() {
       EDIT_ROWS = new Map();
-      const ids = [...new Set(POSTS.map((p) => p.template_id).filter(Boolean))];
+      const ids = [...new Set(POSTS.flatMap(designsOf))];
       if (!ids.length) return;
       const { data } = await supabase.from('templates').select('id, canvas, elements, pages').in('id', ids);
       (data || []).forEach((t) => { const r = editRows(t); if (r) EDIT_ROWS.set(t.id, r); });
@@ -896,8 +922,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       await loadEditRows();
       if (stageOf() === 3 && !INSIGHTS) { renderProgress(); renderRows(); }
     });
-    const promptsOf = (p) => (p.template_id ? EDIT_ROWS.get(p.template_id) : null) || null;
-    const promptsOk = (p) => { const r = promptsOf(p); return !!r && r.missing.length === 0; };
+    const promptsOf = (p) => {
+      const rows = designsOf(p).map((id) => EDIT_ROWS.get(id));
+      if (!rows.length || rows.some((r) => !r)) return null;
+      if (rows.length === 1) return rows[0];
+      return { total: rows[0].total + rows[1].total, pages: Math.max(rows[0].pages, rows[1].pages),
+        missing: rows.flatMap((r, i) => r.missing.map((m) => ({ ...m, name: `${m.name} (${i ? 'Scotland' : 'England'})` }))) };
+    };
+    const promptsOk = (p) => { if (!designed(p)) return false; const r = promptsOf(p); return !!r && r.missing.length === 0; };
 
     // ---- One month: the card, the steps and the table ----
     const STAGES = [[1, 'Initial planning'], [2, 'Creation'], [3, 'Captioning and guidance'], [4, 'Final checks']];
@@ -926,7 +958,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     function renderMonth() {
       const m = CUR, st = stageOf();
       const live = m.status === 'published';
-      const withDesign = POSTS.filter((p) => p.template_id).length;
+      const withDesign = POSTS.filter(designed).length;
       const first = POSTS.find((p) => thumbOf(p));
       const img = m.image_url || (first && thumbOf(first)) || '';
       $('cc-banner').style.backgroundImage = img ? `url("${img.replace(/"/g, '%22')}")` : 'none';
@@ -953,7 +985,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const n = POSTS.length, days = new Map(occasionsFor(CUR.month).map((o) => [o.name, isoOf(o.when)]));
       const dated = POSTS.filter((p) => p.post_date);
       return [
-        ['Every post has a design', countOf((p) => p.template_id), n],
+        [POSTS.some(scotOn) ? 'Every post has a design, and a Scottish one where ticked' : 'Every post has a design', countOf(designed), n],
         ['Every post has a caption', countOf(hasCap), n],
         ['Every post has guidance on how to edit it', countOf((p) => p.how_to_edit), n],
         ['Every reel says what to film', countOf((p) => p.post_type !== 'reel' || p.reel_prompt), n],
@@ -1001,7 +1033,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       // The words in one place, in Excel, and back again (Danielle, 18 Nov).
       const excel = btn('xlsx-out', 'Export to Excel') + btn('xlsx-in', 'Import captions');
       const box = (title, items, acts, hint) => `<div class="cc-call"><div><h4>${title}</h4><ul>${items.join('')}</ul>${hint ? `<p>${hint}</p>` : ''}</div><div class="cc-call-acts">${acts}</div></div>`;
-      const d = countOf((p) => p.template_id), c = countOf(hasCap), h = countOf((p) => p.how_to_edit), pl = countOf((p) => p.title && p.pillar);
+      const d = countOf(designed), c = countOf(hasCap), h = countOf((p) => p.how_to_edit), pl = countOf((p) => p.title && p.pillar);
       const reels = countOf((p) => p.post_type === 'reel'), film = countOf((p) => p.post_type === 'reel' && p.reel_prompt);
       let html;
       if (st === 1) html = box('Initial planning', [item(!!(CUR.intro && CUR.intro.trim()), 'What the month is about'), item(n > 0 && pl === n, `${pl} of ${n} posts planned`)],
@@ -1038,6 +1070,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const state = (ok, yes, no) => `<td><span class="chip ${ok ? 'good' : 'wait'}">${ok ? yes : no}</span></td>`;
       // Images required (Dani, 10 Nov): a tick for Sam, for the designs she puts the pictures in.
       const imgReq = (p) => `<td class="cc-imgreq"><input type="checkbox" data-imgreq title="Images required" aria-label="Images required for ${esc(p.title || 'this post')}"${p.images_required ? ' checked' : ''} /></td>`;
+      const scot = (p) => `<td class="cc-imgreq"><input type="checkbox" data-scot title="Scottish version" aria-label="Scottish version of ${esc(p.title || 'this post')}"${p.scotland ? ' checked' : ''} /></td>`;
+      const linked = (p) => state(designed(p), 'Design linked', p.template_id ? 'Scotland to do' : 'To design');
+      const isLet = CUR.edition === 'lettings';
       // Edit prompts: set up, or how many rows on the Edit tab still need one (named on hover).
       const prompts = (p) => {
         const r = promptsOf(p);
@@ -1050,7 +1085,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const cap = (p) => { const c = (p.captions || []).find((x) => x && x.trim()); return `<td class="cc-clip">${c ? esc(c) : 'No caption yet'}</td>`; };
       const LAYOUT = {
         1: [['', 'Date', 'Post', 'Type', 'Pillar', 'Tied to a day', 'Note'], (p) => grip() + date(p) + post(p) + type(p) + pillar(p) + `<td class="tx">${p.date_tied ? esc(p.occasion || 'Yes') : '—'}</td><td class="cc-clip">${p.note ? esc(p.note) : '—'}</td>`],
-        2: [['', 'Date', 'Design', 'Post', 'Pillar', 'Type', 'Status', 'Images required'], (p) => grip() + date(p) + thumb(p) + post(p) + pillar(p) + type(p) + state(p.template_id, 'Design linked', 'To design') + imgReq(p)],
+        2: [['', 'Date', 'Design', 'Post', 'Pillar', 'Type', 'Status', ...(isLet ? ['Scottish version'] : []), 'Images required'], (p) => grip() + date(p) + thumb(p) + post(p) + pillar(p) + type(p) + linked(p) + (isLet ? scot(p) : '') + imgReq(p)],
         3: [['', 'Date', 'Design', 'Post', 'What to film', 'How to edit', 'Edit prompts', 'Caption'], (p) => grip() + date(p) + thumb(p) + post(p) + (p.post_type === 'reel' ? state(p.reel_prompt, 'Written', 'To write') : '<td class="tx">Not a reel</td>') + state(p.how_to_edit, 'Written', 'To write') + prompts(p) + cap(p)],
         4: [['', 'Date', 'Design', 'Post', 'Type', 'Pillar', 'Caption'], (p) => grip() + date(p) + thumb(p) + post(p) + type(p) + pillar(p) + cap(p)],
       }[st];
@@ -1060,6 +1095,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const CAMERA = '<svg class="cc-cam" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg>';
       $('cc-head').closest('table').classList.toggle('cc-st2', st === 2);
       $('cc-head').innerHTML = LAYOUT[0].map((h, i) => i === 0 ? '<th aria-label="Move"></th>' : h === 'Images required' ? `<th class="cc-w-img" title="Images required" aria-label="Images required">${CAMERA}</th>`
+        : h === 'Scottish version' ? `<th class="cc-w-img" title="Scottish version" aria-label="Scottish version">${FLAG.scotland}</th>`
         : `<th class="${st === 2 ? (EVEN.includes(h) ? 'cc-even' : h === 'Date' ? 'cc-w-date' : h === 'Design' ? 'cc-w-design' : '') : ''}">${h}</th>`).join('');
       $('cc-rows').innerHTML = POSTS.map((p) => `<tr data-id="${p.id}" class="${OPEN && OPEN.id === p.id ? 'is-open' : ''}">${LAYOUT[1](p)}</tr>`).join('')
         || `<tr><td colspan="${LAYOUT[0].length}" class="cc-none">No posts yet. Click <strong style="font-weight:400">Create calendar template</strong> at Initial planning and pick the days the posts go out.</td></tr>`;
@@ -1079,14 +1115,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
 
     function renderTemplates() {
       if (!CUR) return;
-      const card = (p) => {
-        const d = p.post_date ? dayLabel(p.post_date) : null, when = d ? `${d.wd} ${d.day}` : 'No date';
-        const t = p.template_id ? TPLS.get(p.template_id) : null;
+      const card = (p, slot) => {
+        const d = p.post_date ? dayLabel(p.post_date) : null, when = (d ? `${d.wd} ${d.day}` : 'No date') + (slot === SCOT ? ' · Scotland' : '');
+        const t = p[slot] ? TPLS.get(p[slot]) : null;
         return `<button type="button" class="cc-card${t ? '' : ' is-empty'}" data-open-post="${p.id}"><div class="cc-card-img" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${t ? '' : '+ Add a design'}</div><div class="cc-card-b"><div>${esc(p.title || (t && t.name) || 'No design yet')}</div><div class="cc-card-m">${esc(when)}</div></div></button>`;
       };
-      const withDesign = POSTS.filter((p) => p.template_id).length;
+      const withDesign = POSTS.filter(designed).length;
       $('cc-tpl-count').textContent = `${withDesign} of ${POSTS.length} posts have a design`;
-      $('cc-grid').innerHTML = POSTS.map(card).join('') || '<p class="cc-note">No posts yet.</p>';
+      $('cc-grid').innerHTML = POSTS.flatMap((p) => [card(p, 'template_id'), ...(scotOn(p) ? [card(p, SCOT)] : [])]).join('') || '<p class="cc-note">No posts yet.</p>';
       const short = CUR.shortlist || [];
       $('cc-short-n').textContent = String(short.length);
       $('cc-short').innerHTML = short.map((id) => {
@@ -1393,37 +1429,50 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        duplicate one made in the same month). */
     const monthDesigns = () => [...new Set(POSTS.map((p) => p.template_id).filter(Boolean))].map((id) => TPLS.get(id)).filter(Boolean);
     function renderDrawerTemplate() {
-      const t = OPEN.template_id ? TPLS.get(OPEN.template_id) : null;
-      $('cc-d-tpl').innerHTML = t
-        ? `<div class="cc-thumb" style="${t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"></div>
+      const two = scotOn(OPEN);
+      $('cc-drawer').classList.toggle('has-scot', two);
+      const box = (slot) => {
+        const t = OPEN[slot] ? TPLS.get(OPEN[slot]) : null;
+        return t
+          ? `<div class="cc-thumb" style="${t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"></div>
            <div class="cc-d-tpl-b"><span>${esc(t.name || 'Untitled')}</span>
            <div class="cc-d-tpl-acts"><button type="button" class="mbtn" data-act="pick">Choose</button>
            <button type="button" class="mbtn" data-act="copy">Copy</button>
            <button type="button" class="mbtn cc-d-unlink" data-act="unlink" aria-label="Take this design off the post" title="Take this design off the post (the design stays in the Studio)">&times;</button></div>
            <button type="button" class="mbtn cc-d-open" data-act="open">Open in the Studio</button></div>`
-        : `<div class="cc-thumb is-none">+</div>
+          : `<div class="cc-thumb is-none">+</div>
            <div class="cc-d-tpl-b"><span>No design yet</span>
            <div class="cc-d-tpl-acts cc-d-three"><button type="button" class="mbtn" data-act="pick">Choose a design</button>
            <button type="button" class="mbtn" data-act="copy">Copy a design</button>
            <button type="button" class="mbtn" data-act="new">Create a design</button></div></div>`;
+      };
+      $('cc-d-tpl').innerHTML = two
+        ? [['template_id', 'england', 'England'], [SCOT, 'scotland', 'Scotland']].map(([slot, flag, label]) =>
+          `<div class="cc-d-slot" data-slot="${slot}" role="group" aria-label="${label}"><div class="cc-d-slot-h">${FLAG[flag]}${label}</div><div class="cc-d-slot-r">${box(slot)}</div></div>`).join('')
+        : box('template_id');
     }
 
     /* A design used in another month gets its own copy the first time it's
        opened here, so last month's stays exactly as it was (Dani, 9 Nov). */
-    async function openDesign(post) {
+    async function openDesign(post, slot = 'template_id') {
       await flushSave();
-      let id = post.template_id;
-      const { data: others, error } = await supabase.from('content_month_posts').select('id').eq('template_id', id).neq('month_id', CUR.id).limit(1);
+      let id = post[slot];
+      let q = supabase.from('content_month_posts').select('id').neq('month_id', CUR.id).limit(1);
+      q = SCOT in post ? q.or(`template_id.eq.${id},${SCOT}.eq.${id}`) : q.eq('template_id', id);
+      const { data: others, error } = await q;
       if (error) { alert(`Couldn't open the design: ${error.message}`); return; }
-      if (others && others.length) {
-        const copy = await copyIntoCalendar(id, monthName(CUR.month));
+      // The same design chosen for England and Scotland: changing one must not change the other.
+      const both = scotOn(post) && post.template_id === post[SCOT];
+      if (both || (others && others.length)) {
+        const t = TPLS.get(id);
+        const copy = await copyIntoCalendar(id, monthName(CUR.month), both && t ? `${t.name || 'Untitled'}${slot === SCOT ? ' – Scotland' : ' – England'}` : undefined, null, slot);
         if (!copy) return;
-        const { error: e2 } = await supabase.from('content_month_posts').update({ template_id: copy }).eq('id', post.id);
+        const { error: e2 } = await supabase.from('content_month_posts').update({ [slot]: copy }).eq('id', post.id);
         if (e2) { alert(`The copy was made, but couldn't be linked to this post: ${e2.message}`); return; }
-        post.template_id = copy;
+        post[slot] = copy;
         id = copy;
       }
-      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&ccnote=${post.id}${brandParam()}`;
+      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&ccnote=${post.id}${brandParam(slot)}`;
     }
 
     // Read the drawer into a patch for the open post.
@@ -1544,11 +1593,11 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
 
     // `post`: the one it was chosen for, when a copy takes long enough for another to be opened.
-    async function setTemplate(id, post = OPEN) {
+    async function setTemplate(id, post = OPEN, slot = SLOT) {
       if (!post) return;
-      const { error } = await supabase.from('content_month_posts').update({ template_id: id }).eq('id', post.id);
+      const { error } = await supabase.from('content_month_posts').update({ [slot]: id }).eq('id', post.id);
       if (error) { alert(`Couldn't link the design: ${error.message}`); return; }
-      post.template_id = id;
+      post[slot] = id;
       if (OPEN === post) renderDrawerTemplate();
       renderMonth();
       renderTemplates();
@@ -1573,7 +1622,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        fonts on the way (edition-fonts.js). If that fails the copy is still
        made, as drawn, and she's told: `misses` collects the reasons when many
        are copied at once. */
-    async function copyIntoCalendar(srcId, forMonth, asName, misses) {
+    async function copyIntoCalendar(srcId, forMonth, asName, misses, slot = 'template_id') {
       const edition = CUR && CUR.edition, says = [$('cc-d-saved'), $('cc-saved')];
       const FULL = 'id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants';
       let { data: src, error } = await supabase.from('templates').select(FULL).eq('id', srcId).maybeSingle();
@@ -1584,7 +1633,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const row = { ...src, id, name, status: 'draft', sort_order: 9000, collection: 'calendar', pack_id: null };
       let miss = '';
       says.forEach((el) => { clearTimeout(el._t); el.textContent = 'Copying the design…'; });
-      try { Object.assign(row, await editionFonts(supabase, WORKER, src, edition) || {}); }
+      try { Object.assign(row, await editionFonts(supabase, WORKER, src, edition, slot === SCOT ? SCOT_BRAND : undefined) || {}); }
       catch (err) { miss = (err && err.message) || String(err); }
       const { error: e2 } = await supabase.from('templates').insert(row);
       says.forEach((el) => { if (e2) el.textContent = ''; else saved(el, 'Design copied'); });
@@ -1634,7 +1683,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         const { data: more } = await supabase.from('templates').select('id, name, thumb_url, status, updated_at').in('id', need);
         (more || []).forEach((t) => TPLS.set(t.id, t));
       }
-      const tile = (p) => { const img = thumbOf(p), on = OPEN && p.template_id && OPEN.template_id === p.template_id;
+      const tile = (p) => { const img = thumbOf(p), on = OPEN && p.template_id && OPEN[SLOT] === p.template_id;
         return `<button type="button" class="cc-pk-post${on ? ' is-on' : ''}" data-cal-pick="${p.id}"${p.template_id ? '' : ' disabled'} title="${esc((p.title || 'Untitled') + (p.template_id ? '' : ' · no design yet'))}"${img ? ` style="background-image:url('${esc(img)}')"` : ''}><span>${esc(p.title || 'Untitled')}</span></button>`; };
       const [y, m] = from.month.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, last = new Date(y, m, 0).getDate();
       const byDate = new Map();
@@ -1657,9 +1706,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     async function useCalDesign(postId) {
       const src = PICKCAL_POSTS.find((p) => p.id === postId), from = MONTHS.find((m) => m.id === PICKCAL);
       if (!src || !src.template_id || !from || !OPEN) return;
-      const name = [monthName(CUR.month), editionLabel(CUR.edition), OPEN.title || src.title || ''].filter(Boolean).join(' – ');
-      const post = OPEN, id = await copyIntoCalendar(src.template_id, null, name);
-      if (id) { await setTemplate(id, post); renderTemplates(); }
+      const post = OPEN, slot = SLOT;
+      const name = [monthName(CUR.month), slotLabel(slot), post.title || src.title || ''].filter(Boolean).join(' – ');
+      const id = await copyIntoCalendar(src.template_id, null, name, null, slot);
+      if (id) { await setTemplate(id, post, slot); renderTemplates(); }
     }
 
     /* One picker, four jobs: a design for a post, a duplicate of one from this
@@ -1681,6 +1731,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        Create a design: a new blank one. */
     async function openPicker(mode = 'post') {
       PICK_MODE = mode;
+      // Scotland's starts on this month, where England's design is: usually the one to copy.
+      if (mode === 'copy' && SLOT === SCOT) PICKCAL = CUR.id;
+      else if (mode === 'copy' && PICKCAL === CUR.id) PICKCAL = null;
       if (mode === 'copy') { PICK_SRC = 'month'; document.querySelectorAll('#cc-pick-src [data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.src === 'month'))); }
       $('cc-pick-title').textContent = { post: 'Choose a design', copy: 'Copy a design', dupe: 'Duplicate a design from this month', short: 'Add to the shortlist', image: 'Choose a month image' }[mode];
       $('cc-pick-src').hidden = mode !== 'copy';
@@ -1706,7 +1759,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           || `<p class="cc-note">${q ? 'No design in this month matches that.' : 'No post in this month has a design yet. Once one does, you can duplicate it from here.'}</p>`;
         return;
       }
-      const tileOf = (t, copy) => tile(t, `data-pick="${esc(t.id)}"${copy ? ' data-copy' : ''}`, OPEN && OPEN.template_id === t.id);
+      const tileOf = (t, copy) => tile(t, `data-pick="${esc(t.id)}"${copy ? ' data-copy' : ''}`, OPEN && OPEN[SLOT] === t.id);
       if (PICK_MODE === 'copy') {
         if (PICK_SRC === 'month') { renderPickCal(); return; }
         const list = (ALL_TPLS || []).filter((t) => !q || (t.name || '').toLowerCase().includes(q));
@@ -1729,39 +1782,41 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (PICK_MODE === 'short') { $('cc-pick-grid').innerHTML = list.map((t) => tile(t, `data-short="${esc(t.id)}"`, short.includes(t.id))).join('') || '<p class="cc-note">No Content Calendar designs yet.</p>'; return; }
       const DUPE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1"/></svg>';
       const withDupe = (t, html) => all ? html : `<div class="cc-pick-tile">${html}<button type="button" class="cc-pick-dupe" data-dupe="${esc(t.id)}" title="Duplicate and open" aria-label="Duplicate ${esc(t.name || 'this design')} and open the copy">${DUPE}</button></div>`;
-      $('cc-pick-grid').innerHTML = (all ? '' : '<button type="button" class="cc-pick-new" data-new>+ Create a design</button>') + list.map((t) => withDupe(t, tile(t, `data-pick="${esc(t.id)}" ${all ? 'data-copy' : ''}`, OPEN && OPEN.template_id === t.id))).join('');
+      $('cc-pick-grid').innerHTML = (all ? '' : '<button type="button" class="cc-pick-new" data-new>+ Create a design</button>') + list.map((t) => withDupe(t, tile(t, `data-pick="${esc(t.id)}" ${all ? 'data-copy' : ''}`, OPEN && OPEN[SLOT] === t.id))).join('');
     }
 
     /* Duplicate and open (Dani, 10 Nov): copies a calendar design, links the
        copy to the open post and opens it in the Studio. The original, and any
        post already using it, stays exactly as it was. */
     async function dupeAndOpen(srcId) {
-      const post = OPEN;
+      const post = OPEN, slot = SLOT;
       if (!post) return;
       await flushSave();
-      const name = [CUR ? monthName(CUR.month) : '', post.title || post.occasion || ''].filter(Boolean).join(' – ') || undefined;
-      const id = await copyIntoCalendar(srcId, null, name);
+      const name = [CUR ? monthName(CUR.month) : '', post.title || post.occasion || '', slot === SCOT ? 'Scotland' : ''].filter(Boolean).join(' – ') || undefined;
+      const id = await copyIntoCalendar(srcId, null, name, null, slot);
       if (!id) return;
-      const { error } = await supabase.from('content_month_posts').update({ template_id: id }).eq('id', post.id);
+      const { error } = await supabase.from('content_month_posts').update({ [slot]: id }).eq('id', post.id);
       if (error) { alert(`The copy was made, but couldn't be linked to this post: ${error.message}`); return; }
-      post.template_id = id;
-      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&ccnote=${post.id}${brandParam()}`;
+      post[slot] = id;
+      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&ccnote=${post.id}${brandParam(slot)}`;
     }
 
     // ---- New template ----
     let NEW_FOR = null;   // the post a new template is drawn for, if any
+    let NEW_SLOT = 'template_id';   // and whether it's that post's Scottish one
     const isReelFor = (p) => !!p && (OPEN === p ? $('cc-d-type').value : p.post_type) === 'reel';
     function openNewTemplate(forPost) {
       NEW_FOR = forPost || null;
+      NEW_SLOT = forPost ? SLOT : 'template_id';
       const nm = forPost
-        ? [CUR ? monthName(CUR.month) : '', forPost.title || forPost.occasion || ''].filter(Boolean).join(' – ')
+        ? [CUR ? monthName(CUR.month) : '', forPost.title || forPost.occasion || '', NEW_SLOT === SCOT ? 'Scotland' : ''].filter(Boolean).join(' – ')
         : (CUR ? monthName(CUR.month) + ' – ' : '');
       $('cc-newtpl-name').value = nm;
       $('cc-newtpl-for').hidden = !forPost;
       $('cc-newtpl-size').textContent = isReelFor(forPost)
         ? '1080 × 1920, the full-screen 9:16 shape of a reel. It opens in the Studio.'
         : '1080 × 1350, the 4:5 shape that suits both Instagram and Facebook. It opens in the Studio.';
-      if (forPost) $('cc-newtpl-for').textContent = `It's linked to the ${forPost.post_date ? dayLabel(forPost.post_date).day : 'open'} post straight away.`;
+      if (forPost) $('cc-newtpl-for').textContent = `It's linked to the ${forPost.post_date ? dayLabel(forPost.post_date).day : 'open'} post straight away${NEW_SLOT === SCOT ? ', as its Scottish version' : ''}.`;
       $('cc-newtpl').hidden = false;
       $('cc-newtpl-name').focus();
     }
@@ -1780,10 +1835,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       btn.disabled = false;
       if (error) { alert(`Couldn't create the template: ${error.message}`); return; }
       if (NEW_FOR) {
-        const { error: e2 } = await supabase.from('content_month_posts').update({ template_id: id }).eq('id', NEW_FOR.id);
+        const { error: e2 } = await supabase.from('content_month_posts').update({ [NEW_SLOT]: id }).eq('id', NEW_FOR.id);
         if (e2) { alert(`The template was made, but couldn't be linked to the post: ${e2.message}`); }
       }
-      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&title=${encodeURIComponent(name)}${NEW_FOR ? `&ccnote=${NEW_FOR.id}` : ''}${brandParam()}`;
+      location.href = `/account/editor?id=${encodeURIComponent(id)}&mode=admin&title=${encodeURIComponent(name)}${NEW_FOR ? `&ccnote=${NEW_FOR.id}` : ''}${brandParam(NEW_SLOT)}`;
     }
 
     // ---- Months ----
@@ -1943,7 +1998,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       CUR.status = status; CUR.published_at = published_at;
       // A published month's designs are live templates, so members can open them.
       if (going) {
-        const ids = [...new Set(POSTS.map((p) => p.template_id).filter(Boolean))];
+        const ids = [...new Set(POSTS.flatMap(designsOf))];
         if (ids.length) {
           await supabase.from('templates').update({ status: 'active' }).in('id', ids).eq('status', 'draft');
           ids.forEach((id) => { const t = TPLS.get(id); if (t && t.status === 'draft') t.status = 'active'; });
@@ -2100,6 +2155,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           date_tied: stays ? p.date_tied : false, occasion: p.date_tied && !stays ? null : p.occasion,
           template_id: tpl,
           ...('image_rule' in p ? { image_rule: p.image_rule } : {}),
+          ...(sameEd && CUR.edition === 'lettings' && SCOT in p ? { scotland: p.scotland, [SCOT]: p[SCOT] } : {}),
           ...(words ? { captions: p.captions, how_to_edit: p.how_to_edit, reel_prompt: p.reel_prompt, ...('need' in p ? { need: p.need } : {}) } : {}),
         };
       };
@@ -2154,12 +2210,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     $('cc-d-tpl').addEventListener('click', (e) => {
       const a = e.target.closest('[data-act]');
       if (!a) return;
+      SLOT = (a.closest('[data-slot]') || { dataset: {} }).dataset.slot || 'template_id';
       if (a.dataset.act === 'pick') openPicker();
       if (a.dataset.act === 'dupe') openPicker('dupe');
       if (a.dataset.act === 'copy') openPicker('copy');
       if (a.dataset.act === 'new') { flushSave(); openNewTemplate(OPEN); }
       if (a.dataset.act === 'unlink') setTemplate(null);
-      if (a.dataset.act === 'open') openDesign(OPEN);
+      if (a.dataset.act === 'open') openDesign(OPEN, SLOT);
     });
     $('cc-d-close').addEventListener('click', closeDrawer);
     $('cc-d-done').addEventListener('click', closeDrawer);
@@ -2205,6 +2262,26 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (p) openDrawer(p);
     });
     $('cc-rows').addEventListener('change', async (e) => {
+      const sc = e.target.closest('[data-scot]');
+      if (sc) {
+        const p = POSTS.find((x) => x.id === sc.closest('tr[data-id]').dataset.id), want = sc.checked;
+        if (!p) return;
+        // .select() so a save the database turned down can't look like it worked.
+        const { data, error } = await supabase.from('content_month_posts').update({ scotland: want }).eq('id', p.id).select('id');
+        if (error || !data || !data.length) {
+          sc.checked = !want;
+          alert(error && /scotland/.test(error.message) ? 'Run content_calendar_scotland.sql first (it\'s on the SQL to run list), then try again.' : `Couldn't save: ${error ? error.message : 'no row came back'}`);
+          return;
+        }
+        p.scotland = want;
+        // Ticked again after being unticked: its Scottish design is still linked, so fetch it.
+        if (want && p[SCOT] && !TPLS.has(p[SCOT])) {
+          const { data: t } = await supabase.from('templates').select('id, name, thumb_url, status, updated_at').eq('id', p[SCOT]).maybeSingle();
+          if (t) TPLS.set(t.id, t);
+        }
+        renderMonth(); renderTemplates();
+        return;
+      }
       const cb = e.target.closest('[data-imgreq]');
       if (!cb) return;
       const p = POSTS.find((x) => x.id === cb.closest('tr[data-id]').dataset.id);
@@ -2259,8 +2336,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (b.hasAttribute('data-dupe')) { dupeAndOpen(b.dataset.dupe); return; }
       if (b.hasAttribute('data-new')) { flushSave(); openNewTemplate(OPEN); return; }
       if (b.hasAttribute('data-copy')) {
-        const post = OPEN;
-        copyIntoCalendar(b.dataset.pick).then((id) => { if (id) { setTemplate(id, post); renderTemplates(); } });
+        const post = OPEN, slot = SLOT, t = (ALL_TPLS || []).find((x) => x.id === b.dataset.pick);
+        copyIntoCalendar(b.dataset.pick, null, slot === SCOT && t ? `${t.name || 'Untitled'} – Scotland` : undefined, null, slot)
+          .then((id) => { if (id) { setTemplate(id, post, slot); renderTemplates(); } });
         return;
       }
       setTemplate(b.dataset.pick);

@@ -715,9 +715,11 @@ const VIEW = Astro.url.searchParams.get("view") === "print" ? "print" : "social"
         if (months && months.length) {
           // Paged: every read stops at 1,000 rows.
           const posts = [];
+          // With Scotland's designs (The Lettings Experts), once content_calendar_scotland.sql has run.
+          const { error: noScot } = await supabase.from('content_month_posts').select('scotland_template_id').limit(1);
           for (let from = 0; ; from += 1000) {
             const { data, error } = await supabase.from('content_month_posts')
-              .select('month_id, template_id, post_date, sort_order')
+              .select('month_id, template_id, post_date, sort_order' + (noScot ? '' : ', scotland_template_id'))
               .in('month_id', months.map((m) => m.id))
               .order('post_date', { ascending: true }).order('sort_order', { ascending: true }).range(from, from + 999);
             if (error || !data) break;
@@ -728,7 +730,7 @@ const VIEW = Astro.url.searchParams.get("view") === "print" ? "print" : "social"
           const multi = new Set(months.map((m) => m.edition)).size > 1;
           for (const m of months) {
             const ids = [];
-            for (const p of posts) if (p.month_id === m.id && p.template_id && !ids.includes(p.template_id)) ids.push(p.template_id);
+            for (const p of posts) if (p.month_id === m.id) for (const t of [p.template_id, p.scotland_template_id]) if (t && !ids.includes(t)) ids.push(t);
             const name = new Date(m.month + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
             const label = (multi ? `${name} · ${ED[m.edition] || m.edition}` : name) + (m.status === 'published' ? '' : ' (draft)');
             CC_MONTHS.set('cc:' + m.id, { label, ids });
