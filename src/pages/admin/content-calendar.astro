@@ -813,6 +813,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     import { initMonthInsights } from '../../lib/month-insights.js';
     import { editRows } from '../../lib/edit-prompts.js';
     import { writeXlsx, readXlsx } from '../../lib/xlsx-lite.js';
+    import { editionFonts } from '../../lib/edition-fonts.js';
     import { fitScrim } from '../../lib/revenue.js';
     const INS = initMonthInsights({ host: document.getElementById('cc-insights'), supabase, WORKER });
     // The Insights step: a view of a live month, not a stage that's saved.
@@ -1542,12 +1543,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       renderMonth();
     }
 
-    async function setTemplate(id) {
-      if (!OPEN) return;
-      const { error } = await supabase.from('content_month_posts').update({ template_id: id }).eq('id', OPEN.id);
+    // `post`: the one it was chosen for, when a copy takes long enough for another to be opened.
+    async function setTemplate(id, post = OPEN) {
+      if (!post) return;
+      const { error } = await supabase.from('content_month_posts').update({ template_id: id }).eq('id', post.id);
       if (error) { alert(`Couldn't link the design: ${error.message}`); return; }
-      OPEN.template_id = id;
-      renderDrawerTemplate();
+      post.template_id = id;
+      if (OPEN === post) renderDrawerTemplate();
       renderMonth();
       renderTemplates();
     }
@@ -1567,7 +1569,12 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       ALL_TPLS = (data || []).filter((t) => !t.collection && t.kind !== 'block' && !(t.canvas && t.canvas.mockup)
         && !PRINT_SIZES.has(Math.round((t.canvas || {}).width) + 'x' + Math.round((t.canvas || {}).height)));
     }
-    async function copyIntoCalendar(srcId, forMonth, asName) {
+    /* Into The Lettings Experts' month, another brand's design takes their
+       fonts on the way (edition-fonts.js). If that fails the copy is still
+       made, as drawn, and she's told: `misses` collects the reasons when many
+       are copied at once. */
+    async function copyIntoCalendar(srcId, forMonth, asName, misses) {
+      const edition = CUR && CUR.edition, says = [$('cc-d-saved'), $('cc-saved')];
       const FULL = 'id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants';
       let { data: src, error } = await supabase.from('templates').select(FULL).eq('id', srcId).maybeSingle();
       if (error) ({ data: src, error } = await supabase.from('templates').select('id, name, category, thumb_url, canvas, elements, pages').eq('id', srcId).maybeSingle());
@@ -1575,9 +1582,18 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const id = 'tmpl-' + Math.random().toString(36).slice(2, 8);
       const name = asName || (forMonth ? `${String(src.name || 'Untitled').replace(/ [–-] [A-Z][a-z]+ \d{4}$/, '')} – ${forMonth}` : src.name);
       const row = { ...src, id, name, status: 'draft', sort_order: 9000, collection: 'calendar', pack_id: null };
+      let miss = '';
+      says.forEach((el) => { clearTimeout(el._t); el.textContent = 'Copying the design…'; });
+      try { Object.assign(row, await editionFonts(supabase, WORKER, src, edition) || {}); }
+      catch (err) { miss = (err && err.message) || String(err); }
       const { error: e2 } = await supabase.from('templates').insert(row);
+      says.forEach((el) => { if (e2) el.textContent = ''; else saved(el, 'Design copied'); });
+      if (miss && !e2) {
+        if (misses) misses.push(`${name}: ${miss}`);
+        else alert(`The design was copied, but its fonts weren't changed to ${editionLabel(edition)}: ${miss}.`);
+      }
       if (e2) { alert(`Couldn't copy that template: ${e2.message}`); return null; }
-      TPLS.set(id, { id, name, thumb_url: src.thumb_url, status: 'draft', updated_at: new Date().toISOString(), calendar: true });
+      TPLS.set(id, { id, name, thumb_url: row.thumb_url, status: 'draft', updated_at: new Date().toISOString(), calendar: true });
       return id;
     }
     $('cc-pick-src').addEventListener('click', async (e) => {
@@ -1642,8 +1658,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const src = PICKCAL_POSTS.find((p) => p.id === postId), from = MONTHS.find((m) => m.id === PICKCAL);
       if (!src || !src.template_id || !from || !OPEN) return;
       const name = [monthName(CUR.month), editionLabel(CUR.edition), OPEN.title || src.title || ''].filter(Boolean).join(' – ');
-      const id = await copyIntoCalendar(src.template_id, null, name);
-      if (id) { await setTemplate(id); renderTemplates(); }
+      const post = OPEN, id = await copyIntoCalendar(src.template_id, null, name);
+      if (id) { await setTemplate(id, post); renderTemplates(); }
     }
 
     /* One picker, four jobs: a design for a post, a duplicate of one from this
@@ -2088,12 +2104,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         };
       };
       let done = 0;
+      const misses = [];
       const fail = async (msg) => { alert(`${done ? `${done} copied, then this went wrong: ` : ''}${msg}`); go.disabled = false; countCopy(); await loadPosts(); renderMonth(); renderTemplates(); };
       for (const p of COPY_ROWS) {
         let tpl = null;
         if (p.template_id && sameEd) tpl = p.template_id;
         if (p.template_id && copyTpl) {
-          tpl = await copyIntoCalendar(p.template_id, null, [monthName(CUR.month), editionLabel(CUR.edition), p.title || ''].filter(Boolean).join(' – '));
+          tpl = await copyIntoCalendar(p.template_id, null, [monthName(CUR.month), editionLabel(CUR.edition), p.title || ''].filter(Boolean).join(' – '), misses);
           if (!tpl) { await fail(`Couldn't copy the design for “${p.title || 'a post'}”.`); return; }
         }
         const blank = p._to && blanks.get(p._to);
@@ -2106,7 +2123,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           if (e) { await fail(e.message); return; }
         }
         done++;
+        go.textContent = `Copying… ${done} of ${COPY_ROWS.length}`;
       }
+      if (misses.length) alert(`Everything was copied, but ${misses.length === 1 ? 'one design kept its' : `${misses.length} designs kept their`} old fonts:\n\n${misses.join('\n')}`);
       $('cc-copybox').hidden = true;
       go.disabled = false;
       await loadPosts();
@@ -2240,7 +2259,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (b.hasAttribute('data-dupe')) { dupeAndOpen(b.dataset.dupe); return; }
       if (b.hasAttribute('data-new')) { flushSave(); openNewTemplate(OPEN); return; }
       if (b.hasAttribute('data-copy')) {
-        copyIntoCalendar(b.dataset.pick).then((id) => { if (id) { setTemplate(id); renderTemplates(); } });
+        const post = OPEN;
+        copyIntoCalendar(b.dataset.pick).then((id) => { if (id) { setTemplate(id, post); renderTemplates(); } });
         return;
       }
       setTemplate(b.dataset.pick);

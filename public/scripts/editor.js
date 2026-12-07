@@ -23459,7 +23459,107 @@ import "./canvas-letter-spacing.js";
       fullRender();
     }
   };
+  /* A design copied from one brand's calendar into another's takes the other
+     brand's fonts (Danielle, 7 Dec: The Property Experts' January for The
+     Lettings Experts). Asked for by the Content calendar, over the hidden
+     editor below; the pages come back changed and nothing is saved here.
+
+     Read off the font each text is in, not its role: the drawn designs have
+     nearly every small line marked Heading. The old brand's body font becomes
+     the new one's, unless it is a title in the same face. Anything else is a
+     title font: the new title font at 28 and over, the body font below.
+
+     A wider face would push a line onto another row, so each size comes down
+     until nothing takes more lines than it did. Texts drawn alike stay alike:
+     every one at that font, size and weight, on every page, comes down
+     together. Nothing is ever made bigger. */
+  const REFONT_TITLE_MIN = 28;
+  async function refontDesign(pages, from, to, brand) {
+    const work = deep(pages);
+    const same = function (a, b) { return !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase(); };
+    const loaded = function (name) { return Array.from(document.fonts).some(function (f) { return same(String(f.family).replace(/["']/g, ""), name) && f.status === "loaded"; }); };
+    const newFont = function (name, px) {
+      if (same(name, from.body) && !(same(from.body, from.heading) && px >= ROLE_HEADING_MIN)) return to.body;
+      if (px >= ROLE_HEADING_MIN) return to.heading;
+      return px >= REFONT_TITLE_MIN ? (to.subheading || to.heading) : to.body;
+    };
+    const measure = function (pg, els) {
+      const stage = document.createElement("div");
+      stage.style.cssText = "position:fixed;left:-99999px;top:0;overflow:hidden;width:" + pg.canvas.width + "px;height:" + pg.canvas.height + "px;";
+      const nodes = els.map(function (el) { const n = renderElement(el); n.style.transform = "none"; stage.appendChild(n); return n; });
+      document.body.appendChild(stage);
+      const out = nodes.map(function (n, i) {
+        const inner = n.querySelector(".ed-text-inner"), h = inner ? inner.offsetHeight : 0;
+        return { h: h, lines: Math.round(h / ((els[i].size || 16) * (els[i].lineHeight || 1.2))) };
+      });
+      stage.remove();
+      return out;
+    };
+    const savePages = state.pages, saveCur = state.currentPage;
+    try {
+      state.pages = work; state.currentPage = 0;
+      await ensureTextFontsLoaded();
+      const sets = new Map();
+      work.forEach(function (pg) {
+        const els = (pg.elements || []).filter(function (el) { return el && el.type === "text" && el.text; });
+        const short = Math.min(pg.canvas.width || 1080, pg.canvas.height || 1080);
+        const was = measure(pg, els);
+        els.forEach(function (el, i) {
+          const key = [el.font, el.size, el.weight].join("|");
+          if (!sets.has(key)) sets.set(key, []);
+          sets.get(key).push({ el: el, pg: pg, was: was[i], px: (el.size || 16) * 1080 / short });
+        });
+      });
+      const wanted = new Set();
+      sets.forEach(function (set) {
+        set.forEach(function (t) {
+          t.old = t.el.font;
+          t.el.font = newFont(t.old, t.px);
+          wanted.add(t.el.font);
+          if (!Array.isArray(t.el.runs)) return;
+          t.el.runs.forEach(function (r) {
+            if (!r || !r.font) return;
+            const f = same(r.font, t.old) ? t.el.font : newFont(r.font, t.px);
+            r.font = same(f, t.el.font) ? null : f;
+            if (r.font) wanted.add(r.font);
+          });
+          if (runsAreUniform(t.el.runs)) t.el.runs = null;
+        });
+      });
+      await ensureTextFontsLoaded();
+      const missing = Array.from(wanted).filter(function (n) { return !loaded(n); });
+      if (missing.length) throw new Error(missing.join(" and ") + " didn\u2019t load");
+      const shrunk = [];
+      sets.forEach(function (set) {
+        const base = set[0].el.size || 16, lo = Math.max(6, Math.round(base * 0.6));
+        let size = base;
+        const tooLong = function () { return set.some(function (t) { return !t.el.curve && measure(t.pg, [t.el])[0].lines > Math.max(1, t.was.lines); }); };
+        while (tooLong() && size > lo) { size -= 1; set.forEach(function (t) { t.el.size = size; }); }
+        if (size !== base) shrunk.push({ from: base, to: size, text: String(set[0].el.text).slice(0, 40) });
+        // The box follows its words, as it does when they are typed.
+        set.forEach(function (t) {
+          if (t.el.curve || shapeOfText(t.el) || fitsItsBox(t.el)) return;
+          const h = measure(t.pg, [t.el])[0].h;
+          if (h > 0 && h !== t.was.h) anchorTextHeight(t.el, Math.ceil(h));
+        });
+      });
+      work.forEach(function (pg) { if (brand) pg.canvas.brand = brand; });
+      const pair = await _renderPreviewPair({ canvas: work[0].canvas, elements: work[0].elements });
+      return { ok: true, pages: deep(work), thumb: pair.thumb, render: pair.render, shrunk: shrunk };
+    } finally {
+      state.pages = savePages; state.currentPage = saveCur;
+    }
+  }
+
   if (window.parent && window.parent !== window) {
+    window.addEventListener("message", async function (e) {
+      const d = e.data || {};
+      if (e.origin !== location.origin || d.type !== "tmke-refont") return;
+      let out;
+      try { out = await refontDesign(d.pages, d.from, d.to, d.brand); }
+      catch (err) { out = { ok: false, reason: (err && err.message) || String(err) }; }
+      try { e.source.postMessage(Object.assign({ type: "tmke-refonted", id: d.id }, out), e.origin); } catch (_) {}
+    });
     window.addEventListener("message", async function (e) {
       const d = e.data || {};
       if (e.origin !== location.origin || d.type !== "tmke-render-branded") return;
