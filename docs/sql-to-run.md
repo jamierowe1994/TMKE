@@ -8,10 +8,11 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 - [ ] supabase/guides_kind_article.sql (23 Nov): Guides › Details › Type gains Article beside Guide and Course. Until it runs, saving a guide as an Article is refused and the editor says so.
 - [ ] supabase/contact_gender.sql (4 Dec): the gender split in Insights › Studio reporting. Adds a gender to every contact card, guessed from first names (about 800 names; one that could be either, like Sam or Alex, isn't guessed), and the Gender field in members' Brand kit › About you. Until it runs, Studio reporting says the split is waiting for it, and members don't see the field. Sends nothing. It ends with a count by gender and where each came from: send Claude that.
 - [ ] supabase/content_calendar_need.sql (1 Dec): the optional "What you need" box on each Content Calendar post (Captioning and guidance), and the members' What you need pop-out. Until it runs, the box says to run this first and members see nothing new. It ends with column_added: true.
-- [ ] supabase/content_calendar_scotland.sql (7 Dec): the Scotland flag tick box on The Lettings Experts' Creation table, and a second design for each ticked post. Until it runs, ticking one says to run this first. Changes no post. It ends with columns_added: 2. Still to build after it runs, before Lettings goes live to members: sending Scottish agents the Scottish design.
+- [ ] supabase/content_calendar_done.sql (7 Dec): the Done tick box at the end of each row on Content calendar › Creation. Until it runs, ticking one says to run this first. Changes no post. It ends with column_added: true.
 
 ## Done
 
+- [x] supabase/content_calendar_scotland.sql (7 Dec): the Scotland flag tick box on The Lettings Experts' Creation table, and a second design for each ticked post. Ran 7 Dec; both columns checked on the live database. Still to build before Lettings goes live to members: sending Scottish agents the Scottish design.
 - [x] supabase/content_calendar_post_days.sql (1 Dec): posting days per month, such as Monday, Wednesday and Friday for a three-a-week calendar. Ran 1 Dec; column checked on the live database.
 - [x] supabase/dfy_month_complete.sql (30 Nov): Done For You › a client › Month complete. Keeps which months are marked complete. Until it runs, the button says it needs this file. Ran 30 Nov.
 - [x] supabase/dfy_clients_cover.sql (30 Nov): Done For You › a client › Change header. Keeps the header picture you choose. Until it runs, choosing one says it needs this file. Ran 30 Nov.

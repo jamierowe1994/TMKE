@@ -761,7 +761,12 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     #ccb .cc-sheet th.cc-even { width: 160px; }
     #ccb .cc-sheet th.cc-w-img { width: 44px; text-align: center; }
     #ccb td.cc-imgreq { text-align: center; }
-    .cc-cam { width: 18px; height: 18px; display: inline-block; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+    /* The flag, the camera and the tick: one height, 14px (Danielle, 7 Dec). Each
+       drawing fills its own box to the edge, so the height set is the height seen. */
+    .cc-cam, .cc-tick { height: 14px; display: inline-block; vertical-align: middle; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
+    .cc-cam { width: 16px; stroke-width: 1.5; }
+    .cc-tick { width: 14px; stroke-width: 1.35; }
+    #ccb .cc-sheet th .cc-flag { width: 23px; height: 14px; outline: 0; }
     #ccb td.cc-imgreq { cursor: default; }
     .cc-imgreq input { width: 16px; height: 16px; margin: 0; accent-color: var(--wine); cursor: pointer; vertical-align: middle; }
     /* Rows keep their own height and the list scrolls (7 Dec). Left to auto, a long
@@ -1076,6 +1081,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       // Images required (Dani, 10 Nov): a tick for Sam, for the designs she puts the pictures in.
       const imgReq = (p) => `<td class="cc-imgreq"><input type="checkbox" data-imgreq title="Images required" aria-label="Images required for ${esc(p.title || 'this post')}"${p.images_required ? ' checked' : ''} /></td>`;
       const scot = (p) => `<td class="cc-imgreq"><input type="checkbox" data-scot title="Scottish version" aria-label="Scottish version of ${esc(p.title || 'this post')}"${p.scotland ? ' checked' : ''} /></td>`;
+      // Done (Danielle, 7 Dec): ticked by hand, to see which to come back to. Nothing depends on it.
+      const doneBox = (p) => `<td class="cc-imgreq"><input type="checkbox" data-done title="Done" aria-label="${esc(p.title || 'This post')} is done"${p.done ? ' checked' : ''} /></td>`;
       const linked = (p) => state(designed(p), 'Design linked', p.template_id ? 'Scotland to do' : 'To design');
       const isLet = CUR.edition === 'lettings';
       // Edit prompts: set up, or how many rows on the Edit tab still need one (named on hover).
@@ -1090,16 +1097,18 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const cap = (p) => { const c = (p.captions || []).find((x) => x && x.trim()); return `<td class="cc-clip">${c ? esc(c) : 'No caption yet'}</td>`; };
       const LAYOUT = {
         1: [['', 'Date', 'Post', 'Type', 'Pillar', 'Tied to a day', 'Note'], (p) => grip() + date(p) + post(p) + type(p) + pillar(p) + `<td class="tx">${p.date_tied ? esc(p.occasion || 'Yes') : '—'}</td><td class="cc-clip">${p.note ? esc(p.note) : '—'}</td>`],
-        2: [['', 'Date', 'Design', 'Post', 'Pillar', 'Type', 'Status', ...(isLet ? ['Scottish version'] : []), 'Images required'], (p) => grip() + date(p) + thumb(p) + post(p) + pillar(p) + type(p) + linked(p) + (isLet ? scot(p) : '') + imgReq(p)],
+        2: [['', 'Date', 'Design', 'Post', 'Pillar', 'Type', 'Status', ...(isLet ? ['Scottish version'] : []), 'Images required', 'Done'], (p) => grip() + date(p) + thumb(p) + post(p) + pillar(p) + type(p) + linked(p) + (isLet ? scot(p) : '') + imgReq(p) + doneBox(p)],
         3: [['', 'Date', 'Design', 'Post', 'What to film', 'How to edit', 'Edit prompts', 'Caption'], (p) => grip() + date(p) + thumb(p) + post(p) + (p.post_type === 'reel' ? state(p.reel_prompt, 'Written', 'To write') : '<td class="tx">Not a reel</td>') + state(p.how_to_edit, 'Written', 'To write') + prompts(p) + cap(p)],
         4: [['', 'Date', 'Design', 'Post', 'Type', 'Pillar', 'Caption'], (p) => grip() + date(p) + thumb(p) + post(p) + type(p) + pillar(p) + cap(p)],
       }[st];
       // Creation's last four columns evenly spaced, the post taking the slack (Dani, 10 Nov).
       // Images required is a camera, as narrow as its tick box (Dani, 10 Nov).
       const EVEN = ['Pillar', 'Type', 'Status'];
-      const CAMERA = '<svg class="cc-cam" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg>';
+      const TICK = '<svg class="cc-tick" viewBox="0 0 14 14" aria-hidden="true"><rect x=".675" y=".675" width="12.65" height="12.65" rx="2"/><path d="m3.9 7.2 2.2 2.2 4-4.6"/></svg>';
+      const CAMERA = '<svg class="cc-cam" viewBox="3.15 4.25 17.7 15.5" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg>';
       $('cc-head').closest('table').classList.toggle('cc-st2', st === 2);
       $('cc-head').innerHTML = LAYOUT[0].map((h, i) => i === 0 ? '<th aria-label="Move"></th>' : h === 'Images required' ? `<th class="cc-w-img" title="Images required" aria-label="Images required">${CAMERA}</th>`
+        : h === 'Done' ? `<th class="cc-w-img" title="Done" aria-label="Done">${TICK}</th>`
         : h === 'Scottish version' ? `<th class="cc-w-img" title="Scottish version" aria-label="Scottish version">${FLAG.scotland}</th>`
         : `<th class="${st === 2 ? (EVEN.includes(h) ? 'cc-even' : h === 'Date' ? 'cc-w-date' : h === 'Design' ? (POSTS.some(scotOn) ? 'cc-w-design2' : 'cc-w-design') : '') : ''}">${h}</th>`).join('');
       $('cc-rows').innerHTML = POSTS.map((p) => `<tr data-id="${p.id}" class="${OPEN && OPEN.id === p.id ? 'is-open' : ''}">${LAYOUT[1](p)}</tr>`).join('')
@@ -2285,6 +2294,19 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           if (t) TPLS.set(t.id, t);
         }
         renderMonth(); renderTemplates();
+        return;
+      }
+      const dn = e.target.closest('[data-done]');
+      if (dn) {
+        const p = POSTS.find((x) => x.id === dn.closest('tr[data-id]').dataset.id), want = dn.checked;
+        if (!p) return;
+        const { data, error } = await supabase.from('content_month_posts').update({ done: want }).eq('id', p.id).select('id');
+        if (error || !data || !data.length) {
+          dn.checked = !want;
+          alert(error && /'done'|\.done|"done"/.test(error.message) ? 'Run content_calendar_done.sql first (it\'s on the SQL to run list), then try again.' : `Couldn't save: ${error ? error.message : 'no row came back'}`);
+          return;
+        }
+        p.done = want;
         return;
       }
       const cb = e.target.closest('[data-imgreq]');
