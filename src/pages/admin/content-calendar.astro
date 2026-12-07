@@ -755,6 +755,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     #ccb .cc-sheet.cc-st2 td { overflow: hidden; text-overflow: ellipsis; }
     #ccb .cc-sheet th.cc-w-date { width: 90px; }
     #ccb .cc-sheet th.cc-w-design { width: 76px; }
+    #ccb .cc-sheet th.cc-w-design2 { width: 118px; }
+    .cc-thumb2 { display: flex; gap: 6px; }
+    .cc-thumb2 .cc-thumb { flex: none; }
     #ccb .cc-sheet th.cc-even { width: 160px; }
     #ccb .cc-sheet th.cc-w-img { width: 44px; text-align: center; }
     #ccb td.cc-imgreq { text-align: center; }
@@ -1063,7 +1066,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const st = stageOf();
       const grip = () => '<td class="cc-grip-cell"><span class="cc-grip" draggable="true" title="Drag onto another day to swap them">' + GRIP + '</span></td>';
       const date = (p) => { const d = p.post_date ? dayLabel(p.post_date) : null; return `<td class="cc-date">${d ? `${esc(d.day)}<small>${esc(d.wd)}</small>` : '<span class="cc-none">No date</span>'}</td>`; };
-      const thumb = (p) => { const t = p.template_id ? TPLS.get(p.template_id) : null; return `<td>${t ? `<span class="cc-thumb" style="background-image:url('${esc(t.thumb_url || '')}')"></span>` : '<span class="cc-thumb is-none">+</span>'}</td>`; };
+      // A post with a Scottish version shows both, England's then Scotland's (Danielle, 7 Dec).
+      const pic = (id, name) => { const t = id ? TPLS.get(id) : null, tip = name ? ` title="${name}${t ? '' : ': no design yet'}"` : ''; return t ? `<span class="cc-thumb"${tip} style="background-image:url('${esc(t.thumb_url || '')}')"></span>` : `<span class="cc-thumb is-none"${tip}>+</span>`; };
+      const thumb = (p) => `<td>${scotOn(p) ? `<span class="cc-thumb2">${pic(p.template_id, 'England')}${pic(p[SCOT], 'Scotland')}</span>` : pic(p.template_id)}</td>`;
       const post = (p) => `<td>${p.title ? esc(p.title) : '<span class="cc-none">Untitled</span>'}</td>`;
       const type = (p) => `<td class="tx">${esc(typeLabel(p.post_type))}</td>`;
       const pillar = (p) => `<td class="tx">${p.pillar ? esc(p.pillar) : '—'}</td>`;
@@ -1096,7 +1101,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       $('cc-head').closest('table').classList.toggle('cc-st2', st === 2);
       $('cc-head').innerHTML = LAYOUT[0].map((h, i) => i === 0 ? '<th aria-label="Move"></th>' : h === 'Images required' ? `<th class="cc-w-img" title="Images required" aria-label="Images required">${CAMERA}</th>`
         : h === 'Scottish version' ? `<th class="cc-w-img" title="Scottish version" aria-label="Scottish version">${FLAG.scotland}</th>`
-        : `<th class="${st === 2 ? (EVEN.includes(h) ? 'cc-even' : h === 'Date' ? 'cc-w-date' : h === 'Design' ? 'cc-w-design' : '') : ''}">${h}</th>`).join('');
+        : `<th class="${st === 2 ? (EVEN.includes(h) ? 'cc-even' : h === 'Date' ? 'cc-w-date' : h === 'Design' ? (POSTS.some(scotOn) ? 'cc-w-design2' : 'cc-w-design') : '') : ''}">${h}</th>`).join('');
       $('cc-rows').innerHTML = POSTS.map((p) => `<tr data-id="${p.id}" class="${OPEN && OPEN.id === p.id ? 'is-open' : ''}">${LAYOUT[1](p)}</tr>`).join('')
         || `<tr><td colspan="${LAYOUT[0].length}" class="cc-none">No posts yet. Click <strong style="font-weight:400">Create calendar template</strong> at Initial planning and pick the days the posts go out.</td></tr>`;
     }
