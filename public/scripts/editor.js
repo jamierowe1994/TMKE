@@ -3000,6 +3000,25 @@ import "./canvas-letter-spacing.js";
     state.currentPage = Math.max(0, Math.min(state.pages.length - 1, snap.page));
   }
 
+  /* Undo and redo put fresh copies of everything on the page. A colour panel
+     left open still held the copy from before, so it went on changing a box
+     that was no longer there: its own preview moved and the design didn't
+     (Danielle, 7 Dec). It is opened again on the one that's there now, at the
+     same place in its list, or closed if that has gone. */
+  function renderAfterHistory() {
+    const had = state.selectedIds.length;
+    state.selectedIds = state.selectedIds.filter((id) => getEl(id));
+    checkResizeBase();
+    const key = had ? _openColorKey : null;
+    const list = () => document.querySelector("#ed-colorpanel .ed-cp-scroll");
+    const at = key && list() ? list().scrollTop : 0;
+    if (key) { closeColorPop(); closeColorPanel(); _reopenColorKey = key; }
+    fullRender();
+    _reopenColorKey = null;
+    if (at && list()) list().scrollTop = at;
+    updateUndoRedoButtons();
+  }
+
   function undo() {
     if (state.historyIndex <= 0) return;
     restoreDesignPages(state.history[state.historyIndex], "before");
@@ -3009,10 +3028,7 @@ import "./canvas-letter-spacing.js";
     state.canvas = deep(snap.canvas);
     state.elements = deep(snap.elements);
     if (snap.guides) state.guides = deep(snap.guides);
-    state.selectedIds = state.selectedIds.filter((id) => getEl(id));
-    checkResizeBase();
-    fullRender();
-    updateUndoRedoButtons();
+    renderAfterHistory();
   }
 
   function redo() {
@@ -3024,10 +3040,7 @@ import "./canvas-letter-spacing.js";
     state.canvas = deep(snap.canvas);
     state.elements = deep(snap.elements);
     if (snap.guides) state.guides = deep(snap.guides);
-    state.selectedIds = state.selectedIds.filter((id) => getEl(id));
-    checkResizeBase();
-    fullRender();
-    updateUndoRedoButtons();
+    renderAfterHistory();
   }
 
   function updateUndoRedoButtons() {
@@ -5718,17 +5731,15 @@ import "./canvas-letter-spacing.js";
       hideFloatBar();
       const els = selectedElements().filter((e) => !isPinned(e));
       if (!els.length) { hideGroupBar(); return; }
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      els.forEach((e) => { minX = Math.min(minX, e.x); minY = Math.min(minY, e.y); maxX = Math.max(maxX, e.x + e.w); maxY = Math.max(maxY, e.y + e.h); });
+      const gbox = groupBoxOf(els);   // round what you see, turned things included
       const mb = document.createElement("div");
       mb.className = "ed-bounds ed-bounds--multi";
-      mb.style.left = minX + "px"; mb.style.top = minY + "px";
-      mb.style.width = (maxX - minX) + "px"; mb.style.height = (maxY - minY) + "px";
+      mb.style.left = gbox.x + "px"; mb.style.top = gbox.y + "px";
+      mb.style.width = gbox.w + "px"; mb.style.height = gbox.h + "px";
       handlesEl.appendChild(mb);
 
       // Scale handles on the combined box — drag to resize/reshape everything
       // inside as one group (text sizes scale too).
-      const gbox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
       const mpos = [
         ["nw", 0, 0], ["n", 0.5, 0], ["ne", 1, 0],
         ["e", 1, 0.5], ["se", 1, 1],
@@ -5912,6 +5923,8 @@ import "./canvas-letter-spacing.js";
       const ry = dx * Math.sin(a) + dy * Math.cos(a);
       handle.style.left = (cx + rx) + "px";
       handle.style.top = (cy + ry) + "px";
+      // The arrow points the way this handle now pulls on the page.
+      if (el.rotation) handle.style.cursor = HANDLE_CURSOR[HANDLE_ORDER.indexOf(seenHandle(el, h)) % 4];
       handlesEl.appendChild(handle);
 
       handle.addEventListener("pointerdown", (ev) => {
@@ -6513,11 +6526,63 @@ import "./canvas-letter-spacing.js";
     window.addEventListener("pointerup", onUp);
   }
 
+  /* Turned things are pulled the way you see them (Danielle, 7 Dec: "if you
+     drag the up, left and right, it should still do up, left and right"). A
+     box on its side has its own top handle on the right, and the drag used to
+     be read as if the box had never been turned, so pulling right made it no
+     wider and the far edge wandered. */
+  const HANDLE_ORDER = ["n", "ne", "e", "se", "s", "sw", "w", "nw"];
+  const HANDLE_CURSOR = ["ns-resize", "nesw-resize", "ew-resize", "nwse-resize"];
+  // Which way a handle faces on the page once its element is turned.
+  function seenHandle(el, h) {
+    const steps = Math.round((Number(el.rotation) || 0) / 45);
+    return HANDLE_ORDER[(((HANDLE_ORDER.indexOf(h) + steps) % 8) + 8) % 8];
+  }
+  // 0 to 3 for an element square to the page, null for one at an angle.
+  function quarterTurns(el) {
+    const r = (((Number(el.rotation) || 0) % 360) + 360) % 360;
+    return r % 90 === 0 ? r / 90 : null;
+  }
+  const onItsSide = (el) => quarterTurns(el) === 1 || quarterTurns(el) === 3;
+  // Not whole pixels: a box on its side turns about its middle, so rounding its
+  // corner to a pixel would leave a hairline at the edge of the page.
+  const fine = (v) => Math.round(v * 100) / 100;
+
   function startResize(ev, el, handle) {
     ev.preventDefault();
     ev.stopPropagation();
     const startX = ev.clientX, startY = ev.clientY;
     const o = { x: el.x, y: el.y, w: el.w, h: el.h, size: el.size };
+    /* The sums below are done as if the element were upright. For a turned
+       one the drag is first read along its own sides, and place() then swings
+       the result back round, which keeps the opposite edge still. */
+    const turn = (Number(el.rotation) || 0) * Math.PI / 180;
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    const turned = (Number(el.rotation) || 0) % 360 !== 0;
+    function place() {
+      if (!turned) return;
+      const ocx = o.x + o.w / 2, ocy = o.y + o.h / 2;
+      const mx = el.x + el.w / 2 - ocx, my = el.y + el.h / 2 - ocy;
+      el.x = fine(ocx + mx * cos - my * sin - el.w / 2);
+      el.y = fine(ocy + mx * sin + my * cos - el.h / 2);
+    }
+    function holdFarEdge() {
+      el.x = handle.includes("w") ? o.x + o.w - el.w : o.x;
+      el.y = handle.includes("n") ? o.y + o.h - el.h : o.y;
+    }
+    // Lining up, for a turned element: only when it is square to the page, and
+    // on the box you see. The size it settles on is all that's carried back.
+    function snapTurned() {
+      const q = quarterTurns(el);
+      if (q === null) { clearGuides(); return; }
+      place();
+      const side = q % 2 === 1, b = visBox(el);
+      const seen = { id: el.id, x: b.x, y: b.y, w: b.w, h: b.h };
+      snapResize(seen, seenHandle(el, handle), null, fine);
+      el.w = fine(side ? seen.h : seen.w);
+      el.h = fine(side ? seen.w : seen.h);
+      holdFarEdge();
+    }
     const aspect = o.w / o.h;
     // Images and ellipses always keep their proportions; the toggle turns that
     // on for everything else too.
@@ -6535,6 +6600,7 @@ import "./canvas-letter-spacing.js";
     function onMove(e) {
       let dx = (e.clientX - startX) / state.zoom;
       let dy = (e.clientY - startY) / state.zoom;
+      if (turned) { const px = dx, py = dy; dx = px * cos + py * sin; dy = py * cos - px * sin; }
 
       if (textScale) {
         const nw = handle.includes("e") ? Math.max(20, o.w + dx) : Math.max(20, o.w - dx);
@@ -6545,6 +6611,7 @@ import "./canvas-letter-spacing.js";
         partialRenderElement(el);
         fitTextHeight(el); // height follows the wrapped, rescaled text
         el.y = handle.includes("n") ? Math.round(o.y + o.h - el.h) : o.y;
+        place();
         partialRenderElement(el);
         renderHandles();
         // Live size readout in the context bar so you can see the number change.
@@ -6575,13 +6642,22 @@ import "./canvas-letter-spacing.js";
           if (handle.includes("w")) nx = o.x + (o.w - nw);
         }
       }
-      el.x = Math.round(nx); el.y = Math.round(ny);
-      el.w = Math.round(nw); el.h = Math.round(nh);
-      snapResize(el, handle);   // same as dragging: always on, no modifier
+      if (turned) {
+        // The side that isn't being pulled keeps its exact size.
+        el.w = nw === o.w ? nw : Math.round(nw);
+        el.h = nh === o.h ? nh : Math.round(nh);
+        holdFarEdge();
+        snapTurned();
+      } else {
+        el.x = Math.round(nx); el.y = Math.round(ny);
+        el.w = Math.round(nw); el.h = Math.round(nh);
+        snapResize(el, handle);   // same as dragging: always on, no modifier
+      }
       if (logoSlot) rememberLogoBox(el);   // the stand-in follows the box as it is dragged
       partialRenderElement(el);
       // Wider or narrower, the words rewrap, so the box's height follows them.
       if (el.type === "text" && !logoSlot && (handle === "e" || handle === "w")) fitTextHeight(el);
+      if (turned) { place(); partialRenderElement(el); }
       renderHandles();
     }
     function onUp() {
@@ -6632,10 +6708,18 @@ import "./canvas-letter-spacing.js";
       const sx = nw / o.w, sy = nh / o.h;
       const sAvg = (sx + sy) / 2;
       orig.forEach((r) => {
-        r.el.x = Math.round(nx + (r.x - o.x) * sx);
-        r.el.y = Math.round(ny + (r.y - o.y) * sy);
-        r.el.w = Math.max(4, Math.round(r.w * sx));
-        r.el.h = Math.max(4, Math.round(r.h * sy));
+        if (onItsSide(r.el)) {
+          // On its side, its height runs across the page and its width down it.
+          r.el.w = Math.max(4, Math.round(r.w * sy));
+          r.el.h = Math.max(4, Math.round(r.h * sx));
+          r.el.x = fine(nx + (r.x + r.w / 2 - o.x) * sx - r.el.w / 2);
+          r.el.y = fine(ny + (r.y + r.h / 2 - o.y) * sy - r.el.h / 2);
+        } else {
+          r.el.x = Math.round(nx + (r.x - o.x) * sx);
+          r.el.y = Math.round(ny + (r.y - o.y) * sy);
+          r.el.w = Math.max(4, Math.round(r.w * sx));
+          r.el.h = Math.max(4, Math.round(r.h * sy));
+        }
         if (r.el.type === "text" && r.size) r.el.size = Math.max(6, Math.round(r.size * sAvg));
         partialRenderElement(r.el);
       });
@@ -6877,7 +6961,8 @@ import "./canvas-letter-spacing.js";
      copy text." Only the edges under the pointer move - the opposite edge
      stays exactly where it is, which is what makes this different from the
      drag snap, where the whole box travels. */
-  function snapResize(el, handle, skipIds) {
+  function snapResize(el, handle, skipIds, round) {
+    const r = round || Math.round;
     clearGuides();
     if (!guidesEl.style.width) { guidesEl.style.width = state.canvas.width + "px"; guidesEl.style.height = state.canvas.height + "px"; }
     const tol = snapTol();
@@ -6885,17 +6970,17 @@ import "./canvas-letter-spacing.js";
     const near = (p, targets, kind) => nearestEdge([{ k: kind, v: p }], targets, tol);
     if (handle.includes("w")) {
       const d = near(el.x, t.xs, "s");
-      if (d !== null && el.w - d >= 8) { el.x = Math.round(el.x + d); el.w = Math.round(el.w - d); }
+      if (d !== null && el.w - d >= 8) { el.x = r(el.x + d); el.w = r(el.w - d); }
     } else if (handle.includes("e")) {
       const d = near(el.x + el.w, t.xs, "e");
-      if (d !== null && el.w + d >= 8) el.w = Math.round(el.w + d);
+      if (d !== null && el.w + d >= 8) el.w = r(el.w + d);
     }
     if (handle.includes("n")) {
       const d = near(el.y, t.ys, "s");
-      if (d !== null && el.h - d >= 8) { el.y = Math.round(el.y + d); el.h = Math.round(el.h - d); }
+      if (d !== null && el.h - d >= 8) { el.y = r(el.y + d); el.h = r(el.h - d); }
     } else if (handle.includes("s")) {
       const d = near(el.y + el.h, t.ys, "e");
-      if (d !== null && el.h + d >= 8) el.h = Math.round(el.h + d);
+      if (d !== null && el.h + d >= 8) el.h = r(el.h + d);
     }
     drawAlignFor(el, t);
   }
@@ -12692,6 +12777,8 @@ import "./canvas-letter-spacing.js";
      because that sets one property per input, and here changing one has to
      move the other. The ratio is read off the element BEFORE the edit is
      applied, so repeated nudges don't compound rounding into a drift. */
+  // A box on its side is measured as you see it. Not a line: its width is its length.
+  function seenAsTurned(el) { return !!el && el.type !== "line" && onItsSide(el); }
   function bindRatioPair(root) {
     const wIn = root.querySelector("#ed-pos-w");
     const hIn = root.querySelector("#ed-pos-h");
@@ -12709,7 +12796,17 @@ import "./canvas-letter-spacing.js";
       const ratio = (tgt.w > 0 && tgt.h > 0) ? tgt.w / tgt.h : 1;
       const v = parseFloat(which === "w" ? wIn.value : hIn.value);
       if (!isFinite(v) || v <= 0) return;
-      if (which === "w") {
+      if (seenAsTurned(tgt)) {
+        // Width across the page is the box's own height, and the corner you
+        // see at the top left stays where it is, as it does for an upright one.
+        const was = visBox(tgt);
+        const own = which === "w" ? "h" : "w", other = which === "w" ? "w" : "h";
+        const k = tgt[own] > 0 ? tgt[other] / tgt[own] : 1;
+        tgt[own] = Math.max(1, toPx(v));
+        if (ratioLocked) { tgt[other] = Math.max(1, Math.round(tgt[own] * k)); (which === "w" ? hIn : wIn).value = toUi(tgt[other]); }
+        tgt.x = fine(was.x + tgt.h / 2 - tgt.w / 2);
+        tgt.y = fine(was.y + tgt.w / 2 - tgt.h / 2);
+      } else if (which === "w") {
         tgt.w = Math.max(1, toPx(v));
         if (ratioLocked) { tgt.h = Math.max(1, Math.round(tgt.w / ratio)); hIn.value = toUi(tgt.h); }
       } else {
@@ -12746,6 +12843,8 @@ import "./canvas-letter-spacing.js";
         // A millimetre box hands back pixels, because pixels are what is
         // stored. Only here, where the field was actually edited.
         if (input.dataset.unit === "mm") val = Math.round(mmToPx(val));
+        // X and Y of a box on its side are the corner you see.
+        if ((prop === "x" || prop === "y") && seenAsTurned(tgt)) val = fine(tgt[prop] + val - visBox(tgt)[prop]);
         tgt[prop] = val;
         // SVG shapes/icons: recompute the data-URI src whenever the colour
         // changes so the visual updates in lockstep with the picker.
@@ -12914,10 +13013,8 @@ import "./canvas-letter-spacing.js";
         // whole group) and its overall W/H (read-only). Previously the inspector
         // showed nothing but the count, so you lost the position readout.
         const gels = selectedElements();
-        const minX = Math.min.apply(null, gels.map(function (e) { return e.x; }));
-        const minY = Math.min.apply(null, gels.map(function (e) { return e.y; }));
-        const maxX = Math.max.apply(null, gels.map(function (e) { return e.x + e.w; }));
-        const maxY = Math.max.apply(null, gels.map(function (e) { return e.y + e.h; }));
+        const gb = groupBoxOf(gels);   // the same box as the outline on the page
+        const minX = gb.x, minY = gb.y, maxX = gb.x + gb.w, maxY = gb.y + gb.h;
         /* Millimetres on print here too. A group is measured the same way a
            single item is, or the panel contradicts the top bar. */
         const gmm = isPrintDesign();
@@ -16219,6 +16316,8 @@ import "./canvas-letter-spacing.js";
     const pos = len;
     const u = mm ? ' data-unit="mm"' : "";
     const ut = u;
+    // On its side, the numbers are the box you see: Width is across the page.
+    if (seenAsTurned(el)) el = Object.assign({}, visBox(el), { rotation: el.rotation });
     return '<div class="ed-props-row">' +
         '<div class="ed-props-field"><label>X' + unit + '</label><input type="number" data-prop="x"' + ut + step + ' value="' + pos(el.x) + '"></div>' +
         '<div class="ed-props-field"><label>Y' + unit + '</label><input type="number" data-prop="y"' + ut + step + ' value="' + pos(el.y) + '"></div>' +
