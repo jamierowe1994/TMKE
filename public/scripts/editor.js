@@ -1432,7 +1432,13 @@ import "./canvas-letter-spacing.js";
   function lineThicknessRow(el) {
     return sliderNumberRow("Thickness", "px", 1, 80, 1,
       function () { return Math.max(1, Math.round(el.h || 1)); },
-      function (v) { el.h = Math.max(1, v); },
+      function (v) {
+        // The corner you see stays put: an upright line slid down the page as it thickened.
+        const was = { x: visBox(el).x, y: visBox(el).y };
+        el.h = Math.max(1, v);
+        const now = visBox(el);
+        if (now !== el) { el.x = fine(el.x + was.x - now.x); el.y = fine(el.y + was.y - now.y); }
+      },
       function () { partialRenderElement(el); renderHandles(); });
   }
 
@@ -2330,11 +2336,8 @@ import "./canvas-letter-spacing.js";
     if (!els.length) return;
     if (lockBlocks(els)) return;
     const cw = state.canvas.width, ch = state.canvas.height;
-    const minX = Math.min.apply(null, els.map(function (e) { return e.x; }));
-    const minY = Math.min.apply(null, els.map(function (e) { return e.y; }));
-    const maxX = Math.max.apply(null, els.map(function (e) { return e.x + e.w; }));
-    const maxY = Math.max.apply(null, els.map(function (e) { return e.y + e.h; }));
-    const bw = maxX - minX, bh = maxY - minY;
+    const box = groupBoxOf(els);   // what you see, turned things included
+    const minX = box.x, minY = box.y, bw = box.w, bh = box.h;
 
     let dx = 0, dy = 0;
     if (mode === "left")     dx = -minX;
@@ -2345,7 +2348,12 @@ import "./canvas-letter-spacing.js";
     if (mode === "bottom")   dy = (ch - bh) - minY;
     if (!dx && !dy) return;
 
-    els.forEach(function (e) { e.x = Math.round(e.x + dx); e.y = Math.round(e.y + dy); });
+    // A turned one keeps its part pixels, or its edge stops just short of the page's.
+    els.forEach(function (e) {
+      const r = visBox(e) === e ? Math.round : fine;
+      if (dx) e.x = r(e.x + dx);
+      if (dy) e.y = r(e.y + dy);
+    });
     pushHistory();
     fullRender();
   }
@@ -5722,6 +5730,7 @@ import "./canvas-letter-spacing.js";
 
   // ---------- Handles ----------
   function renderHandles() {
+    syncPositionForm();
     handlesEl.innerHTML = "";
     handlesEl.style.width = state.canvas.width + "px";
     handlesEl.style.height = state.canvas.height + "px";
@@ -6772,8 +6781,9 @@ import "./canvas-letter-spacing.js";
       if (rot > 180) rot -= 360;
       el.w = len;
       el.rotation = Math.round(rot);
-      el.x = Math.round((p0.x + p1.x) / 2 - el.w / 2);
-      el.y = Math.round((p0.y + p1.y) / 2 - el.h / 2);
+      // Not whole pixels, or the end you aren't holding (and its X) wobbles.
+      el.x = fine((p0.x + p1.x) / 2 - el.w / 2);
+      el.y = fine((p0.y + p1.y) / 2 - el.h / 2);
       partialRenderElement(el);
       renderHandles();
       const shown = ((Math.round(rot) % 360) + 360) % 360;
@@ -7128,9 +7138,11 @@ import "./canvas-letter-spacing.js";
      each row gets the same gap between its items, and the rows the same gap
      between them. */
   function spaceEvenly(mode) {
-    const els = selectedElements().filter((e) => !isPinned(e));
-    if (els.length < 3) return;
-    if (lockBlocks(els)) return;
+    const real = selectedElements().filter((e) => !isPinned(e));
+    if (real.length < 3) return;
+    if (lockBlocks(real)) return;
+    // Worked out on the boxes you see, then each one is moved by as much.
+    const els = real.map((e) => { const b = visBox(e); return { x: b.x, y: b.y, w: b.w, h: b.h }; });
     const spread = (list, S, Z) => {
       const sorted = list.slice().sort((a, b) => a[S] - b[S] || (a[S] + a[Z]) - (b[S] + b[Z]));
       const first = sorted[0], last = sorted[sorted.length - 1];
@@ -7168,6 +7180,11 @@ import "./canvas-letter-spacing.js";
         });
       }
     }
+    real.forEach((e, i) => {
+      const b = visBox(e), dx = els[i].x - b.x, dy = els[i].y - b.y;
+      if (dx) e.x = fine(e.x + dx);
+      if (dy) e.y = fine(e.y + dy);
+    });
     pushHistory();
     fullRender();
   }
@@ -12777,8 +12794,12 @@ import "./canvas-letter-spacing.js";
      because that sets one property per input, and here changing one has to
      move the other. The ratio is read off the element BEFORE the edit is
      applied, so repeated nudges don't compound rounding into a drift. */
-  // A box on its side is measured as you see it. Not a line: its width is its length.
-  function seenAsTurned(el) { return !!el && el.type !== "line" && onItsSide(el); }
+  /* Anything on its side is measured as you see it, lines included (Danielle,
+     7 Dec: "I would like the x- and y-axis to still be factual, based on what
+     we can see"): an upright line is 2 wide and 120 high. At an angle, Width
+     and Height stay its own, a line's length and thickness, and X and Y are
+     still the top left of what you see. */
+  function seenAsTurned(el) { return !!el && onItsSide(el); }
   function bindRatioPair(root) {
     const wIn = root.querySelector("#ed-pos-w");
     const hIn = root.querySelector("#ed-pos-h");
@@ -12796,16 +12817,14 @@ import "./canvas-letter-spacing.js";
       const ratio = (tgt.w > 0 && tgt.h > 0) ? tgt.w / tgt.h : 1;
       const v = parseFloat(which === "w" ? wIn.value : hIn.value);
       if (!isFinite(v) || v <= 0) return;
+      // The corner you see at the top left stays where it is, turned or not.
+      const was = { x: visBox(tgt).x, y: visBox(tgt).y };
       if (seenAsTurned(tgt)) {
-        // Width across the page is the box's own height, and the corner you
-        // see at the top left stays where it is, as it does for an upright one.
-        const was = visBox(tgt);
+        // Width across the page is the box's own height.
         const own = which === "w" ? "h" : "w", other = which === "w" ? "w" : "h";
         const k = tgt[own] > 0 ? tgt[other] / tgt[own] : 1;
         tgt[own] = Math.max(1, toPx(v));
         if (ratioLocked) { tgt[other] = Math.max(1, Math.round(tgt[own] * k)); (which === "w" ? hIn : wIn).value = toUi(tgt[other]); }
-        tgt.x = fine(was.x + tgt.h / 2 - tgt.w / 2);
-        tgt.y = fine(was.y + tgt.w / 2 - tgt.h / 2);
       } else if (which === "w") {
         tgt.w = Math.max(1, toPx(v));
         if (ratioLocked) { tgt.h = Math.max(1, Math.round(tgt.w / ratio)); hIn.value = toUi(tgt.h); }
@@ -12813,6 +12832,8 @@ import "./canvas-letter-spacing.js";
         tgt.h = Math.max(1, toPx(v));
         if (ratioLocked) { tgt.w = Math.max(1, Math.round(tgt.h * ratio)); wIn.value = toUi(tgt.w); }
       }
+      const now = visBox(tgt);
+      if (now !== tgt) { tgt.x = fine(tgt.x + was.x - now.x); tgt.y = fine(tgt.y + was.y - now.y); }
       rememberLogoBox(tgt);
       fullRender();
       pushHistory();
@@ -12843,8 +12864,8 @@ import "./canvas-letter-spacing.js";
         // A millimetre box hands back pixels, because pixels are what is
         // stored. Only here, where the field was actually edited.
         if (input.dataset.unit === "mm") val = Math.round(mmToPx(val));
-        // X and Y of a box on its side are the corner you see.
-        if ((prop === "x" || prop === "y") && seenAsTurned(tgt)) val = fine(tgt[prop] + val - visBox(tgt)[prop]);
+        // X and Y of anything turned are the corner you see.
+        if ((prop === "x" || prop === "y") && visBox(tgt) !== tgt) val = fine(tgt[prop] + val - visBox(tgt)[prop]);
         tgt[prop] = val;
         // SVG shapes/icons: recompute the data-URI src whenever the colour
         // changes so the visual updates in lockstep with the picker.
@@ -16303,6 +16324,28 @@ import "./canvas-letter-spacing.js";
   // ---------- Context bar (top, when element selected) ----------
   // X / Y / W / H / rotation - the top bar's Position popover on a desktop,
   // a section of the selection sheet on a phone. One markup for both.
+  function positionNumbers(el) {
+    const len = isPrintDesign() ? function (px) { return mm1(pxToMm(px)); } : function (px) { return Math.round(px); };
+    // On its side, the numbers are the box you see: Width is across the page.
+    // At an angle only X and Y are, as Width and Height are then its own.
+    const seen = visBox(el), size = seenAsTurned(el) ? seen : el;
+    return { x: len(seen.x), y: len(seen.y), w: len(size.w), h: len(size.h), rotation: el.rotation || 0 };
+  }
+  // Left open while something is dragged or resized, the numbers follow it.
+  function syncPositionForm() {
+    const open = document.querySelectorAll("#ed-pos-w");
+    const el = open.length && state.selectedIds.length === 1 ? getEl(state.selectedIds[0]) : null;
+    if (!el) return;
+    const n = positionNumbers(el);
+    open.forEach(function (w) {
+      const root = w.closest(".ed-pop-panel") || w.closest("#ed-selection-body");
+      if (!root) return;
+      [["[data-prop=x]", n.x], ["[data-prop=y]", n.y], ["#ed-pos-w", n.w], ["#ed-pos-h", n.h], ["[data-prop=rotation]", n.rotation]].forEach(function (f) {
+        const i = root.querySelector(f[0]);
+        if (i && i !== document.activeElement) i.value = f[1];
+      });
+    });
+  }
   function positionFormHtml(el) {
     /* Print reads in millimetres: position measured from the trim, size
        measured as itself. Screen stays in pixels, which is the real unit
@@ -16312,26 +16355,23 @@ import "./canvas-letter-spacing.js";
     const mm = isPrintDesign();
     const unit = mm ? " (mm)" : "";
     const step = mm ? ' step="0.1"' : "";
-    const len = mm ? function (px) { return mm1(pxToMm(px)); } : function (px) { return Math.round(px); };
-    const pos = len;
     const u = mm ? ' data-unit="mm"' : "";
     const ut = u;
-    // On its side, the numbers are the box you see: Width is across the page.
-    if (seenAsTurned(el)) el = Object.assign({}, visBox(el), { rotation: el.rotation });
+    const n = positionNumbers(el);
     return '<div class="ed-props-row">' +
-        '<div class="ed-props-field"><label>X' + unit + '</label><input type="number" data-prop="x"' + ut + step + ' value="' + pos(el.x) + '"></div>' +
-        '<div class="ed-props-field"><label>Y' + unit + '</label><input type="number" data-prop="y"' + ut + step + ' value="' + pos(el.y) + '"></div>' +
+        '<div class="ed-props-field"><label>X' + unit + '</label><input type="number" data-prop="x"' + ut + step + ' value="' + n.x + '"></div>' +
+        '<div class="ed-props-field"><label>Y' + unit + '</label><input type="number" data-prop="y"' + ut + step + ' value="' + n.y + '"></div>' +
       '</div>' +
       '<div class="ed-props-row ed-props-row--wh">' +
-        '<div class="ed-props-field"><label>Width' + unit + '</label><input type="number" id="ed-pos-w"' + u + step + ' value="' + len(el.w) + '"></div>' +
+        '<div class="ed-props-field"><label>Width' + unit + '</label><input type="number" id="ed-pos-w"' + u + step + ' value="' + n.w + '"></div>' +
         '<button type="button" class="ed-ratio-lock' + (ratioLocked ? " is-on" : "") + '" id="ed-pos-lock"' +
           ' aria-pressed="' + (ratioLocked ? "true" : "false") + '"' +
           ' title="' + (ratioLocked ? "Ratio locked — click to unlock" : "Lock the ratio") + '">' +
           (ratioLocked ? LOCK_SHUT : LOCK_OPEN) + '</button>' +
-        '<div class="ed-props-field"><label>Height' + unit + '</label><input type="number" id="ed-pos-h"' + u + step + ' value="' + len(el.h) + '"></div>' +
+        '<div class="ed-props-field"><label>Height' + unit + '</label><input type="number" id="ed-pos-h"' + u + step + ' value="' + n.h + '"></div>' +
       '</div>' +
       '<div class="ed-props-row">' +
-        '<div class="ed-props-field"><label>Rotation</label><input type="number" data-prop="rotation" value="' + (el.rotation || 0) + '"></div>' +
+        '<div class="ed-props-field"><label>Rotation</label><input type="number" data-prop="rotation" value="' + n.rotation + '"></div>' +
         '<div class="ed-props-field"></div>' +
       '</div>';
   }
