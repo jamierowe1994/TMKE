@@ -17563,10 +17563,13 @@ import "./canvas-letter-spacing.js";
     /* A member gets the row for a photo, a pattern or a texture (Danielle,
        26 Nov). It was photos only, so The Christmas Edit's linen and tartan
        backgrounds had a row in the author's list and none in a member's. A
-       plain colour is still the author's row alone, and "See it the way a
-       member does" now leaves it out, as a member's list does. Copied in
-       src/lib/edit-prompts.js: change both. */
+       plain colour is a member's row once the author has written a prompt
+       for it (Danielle, 7 Dec: hers for the TLE palette never reached the
+       agent); with no prompt written it is still the author's row alone, and
+       "See it the way a member does" leaves it out, as a member's list does.
+       Copied in src/lib/edit-prompts.js: change both. */
     if (state.canvas.backgroundImage || hasBgPattern()) return true;
+    if (String(state.canvas.bgFieldLabel || "").trim()) return true;
     return isAdminMode() && !_previewAsMember;
   }
   // Items the author has taken off the list, so they can put one back.
