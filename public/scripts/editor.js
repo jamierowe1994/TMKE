@@ -740,6 +740,20 @@ import "./canvas-letter-spacing.js";
     const key = [el.text, el.w, el.h, el.lockSize, el.font, el.weight, el.lineHeight, el.letterSpacing].join("|");
     if (!force && _lockFit.get(el) === key) return;
     if (!el.lockSize) el.lockSize = el.size || 16;
+    const fit = fittedSize(el, inner);
+    el.size = fit.size;
+    _ownFit.set(el, fit.size);
+    _lockFit.set(el, key);
+    // Still too long at the floor: say so once, rather than print it cut off.
+    if (!isAdminMode() && !fit.ok && el._tooLongFor !== el.text) {
+      el._tooLongFor = el.text;
+      toast(isPrintDesign()
+        ? "Some of your details are too long for their space at the smallest print size (6pt), so they may be cut off. A shorter version will fit."
+        : "Some words are too long for their space, so they may be cut off.", 6000);
+    }
+  }
+  // The size its words fit at, measured in (and left on) `inner`. Doesn't touch the design.
+  function fittedSize(el, inner) {
     const rows = fitRowsFor(el), lhK = el.lineHeight || 1.3;
     const fits = () => inner.offsetHeight <= el.h + 1 && inner.scrollWidth <= inner.clientWidth + 1
       && (rows === Infinity || Math.round(inner.offsetHeight / ((parseFloat(inner.style.fontSize) || el.size) * lhK)) <= rows);
@@ -751,7 +765,7 @@ import "./canvas-letter-spacing.js";
        turned 9pt on a print design (37.5px) into 38px, 9.1pt, the moment it
        was locked (Dani, 13 Oct). Only a size that has to come down is
        searched in whole pixels. */
-    const set = el.lockSize;
+    const set = el.lockSize || el.size || 16;
     let hi = Math.floor(set), lo = Math.min(floor, hi), best = lo;
     inner.style.fontSize = set + "px";
     if (fits()) { best = set; lo = hi + 1; }
@@ -763,15 +777,65 @@ import "./canvas-letter-spacing.js";
       }
     }
     inner.style.fontSize = best + "px";
-    el.size = best;
-    _lockFit.set(el, key);
-    // Still too long at the floor: say so once, rather than print it cut off.
-    if (!isAdminMode() && !fits() && el._tooLongFor !== el.text) {
-      el._tooLongFor = el.text;
-      toast(isPrintDesign()
-        ? "Some of your details are too long for their space at the smallest print size (6pt), so they may be cut off. A shorter version will fit."
-        : "Some words are too long for their space, so they may be cut off.", 6000);
-    }
+    return { size: best, ok: fits() };
+  }
+
+  /* Contact details are one size (Danielle, 7 Dec: "when they come in a set of
+     three, they should always be the same font size, and that font size should
+     be the smallest if you're having to reduce one"). A set is the phone, email
+     and website lines that sit together, under one another or side by side, in
+     the same typeface and drawn at about the same size. Not for an author,
+     whose sizes are the design. */
+  const _ownFit = new WeakMap();   // the size each line would be on its own
+  const CONTACT_TAG = /[{(]\s*(telephone|phone|email|website)\s*[})]/gi;
+  function isContactLine(el) {
+    if (!el || el.type !== "text" || el.hidden || el.curve || hasRuns(el) || !el.h) return false;
+    // A line the template typed out itself (a brand's website) counts if it's the template's to size.
+    if (!fitsItsBox(el) && !isTemplateLock(el)) return false;
+    const src = String(el.mergeSrc != null ? el.mergeSrc : el.text || "").trim();
+    const tags = src.match(CONTACT_TAG);
+    if (tags) return tags.length === 1 && src.replace(CONTACT_TAG, "").trim().length <= 12;
+    return /^\S+@\S+\.\S+$/.test(src) || /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(src)
+      || (/^[+(]?[\d\s()+-]{9,}$/.test(src) && src.replace(/\D/g, "").length >= 9);
+  }
+  const drawnSize = (el) => el.lockSize || el.size || 16;
+  function contactSets(els) {
+    if (!drawsAsMember()) return [];
+    const lines = (els || []).filter(isContactLine);
+    const together = function (a, b) {
+      const sa = drawnSize(a), sb = drawnSize(b), row = Math.max(sa, sb) * 1.3;
+      if (a.font !== b.font || Math.max(sa, sb) / Math.min(sa, sb) > 1.15) return false;
+      if ((a.rotation || 0) !== (b.rotation || 0)) return false;
+      const gap = Math.max(a.y, b.y) - Math.min(a.y + Math.min(a.h, row), b.y + Math.min(b.h, row));
+      const across = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      return across > 0 ? gap < row * 2 : Math.abs(a.y - b.y) < row / 2;
+    };
+    const sets = [];
+    lines.forEach(function (el) {
+      const near = sets.filter((st) => st.some((o) => together(o, el)));
+      const joined = near.reduce((all, st) => all.concat(st), [el]);
+      near.forEach((st) => sets.splice(sets.indexOf(st), 1));
+      sets.push(joined);
+    });
+    return sets.filter((st) => st.length > 1);
+  }
+  // Smaller words in a one-line box sit level with the icon beside them.
+  const sitsMidLine = (el, size) => size < drawnSize(el) - 0.5 && !el.valign && !el.vcenter
+    && el.h < drawnSize(el) * (el.lineHeight || 1.3) * 1.5;
+  function matchContactLines() {
+    contactSets(state.elements).forEach(function (set) {
+      const size = Math.min.apply(null, set.map((el) => fitsItsBox(el) ? (_ownFit.get(el) || el.size) : drawnSize(el)));
+      set.forEach(function (el) {
+        const mid = sitsMidLine(el, size);
+        if (el.size === size && !mid) return;
+        if (!el.lockSize) el.lockSize = el.size;
+        el.size = size;
+        if (mid) el.valign = "middle";
+        const node = canvasEl.querySelector('.ed-element[data-id="' + el.id + '"]');
+        const inner = node && node.querySelector(".ed-text-inner");
+        if (inner) { inner.style.fontSize = size + "px"; applyElementStyles(node, el); }
+      });
+    });
   }
 
   /* Ratio lock. Sticky on purpose — it stays on until you turn it off, rather
@@ -4102,6 +4166,7 @@ import "./canvas-letter-spacing.js";
       const inner = canvasEl.querySelector('.ed-element[data-id="' + el.id + '"] .ed-text-inner');
       fitLockedText(el, inner);
     });
+    matchContactLines();
 
     // Blank-canvas hint: a DOM-only "Start building here" prompt shown while
     // a from-scratch canvas is still empty. It carries no element data, so
@@ -4388,6 +4453,7 @@ import "./canvas-letter-spacing.js";
       const h = Math.ceil(inner.offsetHeight);
       if (h > 0 && h > el.h + 1) { anchorTextHeight(el, h); applyElementStyles(node, el); }
     });
+    matchContactLines();
   }
 
   // Set or clear the canvas background image. Passing null clears it.
@@ -6375,7 +6441,7 @@ import "./canvas-letter-spacing.js";
     if (el.curve) return;   // a curve's box is its own shape (curveFitBox)
     if (shapeOfText(el)) { seatShapeText(el); return; }   // words in a shape: the shape places them and grows for them
     // A light-locked or merge-filled box keeps its height; the words fit it instead.
-    if (fitsItsBox(el)) { fitLockedText(el, inner, true); return; }
+    if (fitsItsBox(el)) { fitLockedText(el, inner, true); matchContactLines(); return; }
     const h = Math.ceil(inner.offsetHeight);
     if (h > 0) { anchorTextHeight(el, h); applyElementStyles(node, el); }
   }
@@ -7642,7 +7708,7 @@ import "./canvas-letter-spacing.js";
     // selection outline glued to it.
     function grow() {
       if (el.curve) return;   // edited straight, drawn curved: the box stays the curve's
-      if (fitsItsBox(el)) { fitLockedText(el, inner, true); return; }
+      if (fitsItsBox(el)) { fitLockedText(el, inner, true); matchContactLines(); return; }
       const h = Math.ceil(inner.offsetHeight);
       if (h > 0 && h !== el.h) {
         // Words in a shape stay centred top to bottom as lines come and go;
@@ -10119,6 +10185,23 @@ import "./canvas-letter-spacing.js";
        lines (Danielle, 19 Nov: the gift tag's angled words). */
     texts.forEach(function (e) { try { const n = renderElement(e); n.style.transform = "none"; stage.appendChild(n); } catch (_) {} });
     document.body.appendChild(stage);
+    /* Fitted here too, on the stage only: a page nobody had opened was drawn
+       at its size before shrinking, so a long email on the back of a card
+       came out on two lines in the download (7 Dec). */
+    try {
+      const innerOf = (e) => stage.querySelector('.ed-element[data-id="' + (window.CSS && CSS.escape ? CSS.escape(e.id) : e.id) + '"] .ed-text-inner');
+      const own = new Map();
+      texts.forEach(function (e) { const i = innerOf(e); if (i && e.h && fitsItsBox(e)) own.set(e, fittedSize(e, i).size); });
+      contactSets(texts).forEach(function (set) {
+        const size = Math.min.apply(null, set.map((e) => own.has(e) ? own.get(e) : drawnSize(e)));
+        set.forEach(function (e) {
+          const i = innerOf(e);
+          if (!i) return;
+          i.style.fontSize = size + "px";
+          if (sitsMidLine(e, size)) i.closest(".ed-element").classList.add("ed-text-vcenter");
+        });
+      });
+    } catch (err) { reportFallback("text_fit", err, "Heads up: this render couldn\u2019t fit its text, so sizes may differ from the Studio."); }
 
     try {
       texts.forEach(function (e) {
@@ -16416,11 +16499,14 @@ import "./canvas-letter-spacing.js";
            locked and nothing happened. Setting a size by hand is a decision
            about that ceiling, so move the ceiling with it. The words still
            shrink from there if they do not fit. Dani, 9 Oct. */
+        // One of a set of contact lines: the set is one size, so all of them move.
+        const set = contactSets(state.elements).find((st) => st.indexOf(el) !== -1) || [el];
         el.size = v;
-        if (fitsItsBox(el)) {
-          el.lockSize = v;
-          _lockFit.delete(el);   // drop the memo, or the refit is skipped as unchanged
-        }
+        set.forEach(function (o) {
+          if (!fitsItsBox(o)) return;
+          o.lockSize = v;
+          _lockFit.delete(o);   // drop the memo, or the refit is skipped as unchanged
+        });
         fullRender(); pushHistory();
       }));
       // Colour — sits next to size now (opens the rich solid/gradient panel).
