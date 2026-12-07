@@ -3328,6 +3328,7 @@ import "./canvas-letter-spacing.js";
     state.historyIndex = -1;
     (state.pages || []).forEach((pg) => preloadFontsForElements(pg.elements));
     if (!(d.pages && d.pages.length)) preloadFontsForElements(state.elements);
+    boxesAsDrawn();   // if its template was found first; otherwise when it is
     normalizeLegacySize();
     pushHistory();
     fullRender();
@@ -20747,7 +20748,35 @@ import "./canvas-letter-spacing.js";
     }
     _templateOrigin = tpl.id;
     syncResetButton();
+    _drawnFrom = Array.isArray(tpl.elements) ? tpl : have;
+    if (designId) try { if (boxesAsDrawn()) fullRender(); } catch (_) {}
   };
+  /* A filled line's box, back to the height the template gave it. Words that
+     came from the kit have shrunk to fit since 25 Nov, but a copy saved before
+     then kept a box that had already grown a second row, so a long email went
+     on wrapping over the line below (Vivienne's Christmas card, 7 Dec). Only a
+     box otherwise exactly where and as wide as the template drew it, and still
+     holding what the kit put there. */
+  var _drawnFrom = null;
+  function boxesAsDrawn() {
+    const tpl = _drawnFrom;
+    if (isAdminMode() || !tpl || tpl.id !== _templateOrigin) return 0;
+    const drawn = new Map();
+    [{ elements: tpl.elements }].concat(tpl.pages || []).forEach(function (pg) {
+      ((pg && pg.elements) || []).forEach(function (e) { if (e && e.id && e.type === "text") drawn.set(e.id, e); });
+    });
+    const same = function (a, b) { return Math.abs((Number(a) || 0) - (Number(b) || 0)) < 1; };
+    let put = 0;
+    everyElement().forEach(function (el) {
+      if (!el || el.type !== "text" || el.mergeSrc == null || el.text !== el.mergeOut) return;
+      const t = drawn.get(el.id);
+      if (!t || t.text !== el.mergeSrc || !t.h || !(el.h > t.h + 1)) return;
+      if (!same(el.x, t.x) || !same(el.w, t.w) || !same(el.lockSize || el.size, t.lockSize || t.size)) return;
+      el.y = t.y; el.h = t.h;
+      put += 1;
+    });
+    return put;
+  }
   $("ed-start-reset")?.addEventListener("click", resetToTemplate);
 
   // ---------- Platform safe zones ----------
