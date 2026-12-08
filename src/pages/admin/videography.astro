@@ -251,6 +251,16 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       <button type="button" class="vb-btn vb-btn--primary" id="vh-csv" disabled>Download spreadsheet</button>
     </div>
     <div id="vh-out"></div>
+    <!-- One shoot at a glance, before opening it (Danielle, 8 Dec 2026). -->
+    <div class="vc vh-pop">
+      <div class="vc-scrim" id="vh-pop" hidden>
+        <div class="vc-panel" role="dialog" aria-modal="true" aria-labelledby="vh-pop-t">
+          <header class="vc-panel-h"><div><p class="vc-panel-eye" id="vh-pop-eye"></p><h3 id="vh-pop-t"></h3></div><button type="button" class="vc-panel-x" data-vh-close aria-label="Close">&times;</button></header>
+          <div class="vc-panel-b" id="vh-pop-b" data-lenis-prevent></div>
+          <footer class="vc-panel-f"><button type="button" class="vc-hb" data-vh-close>Close</button><button type="button" class="vc-hb vc-hb--primary" id="vh-pop-go">Open the shoot</button></footer>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ===================== CONNECTIONS (integrations) ===================== -->
@@ -1820,6 +1830,14 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     .vh-t tr.is-sum td { background: #eae5e1; }
     .vh-t button { padding: 0; border: 0; background: none; color: #371e28; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .vh-note { margin: 0 0 20px; }
+    /* The shoot's pop-out: the client file's own look, at one size. */
+    .vh-pop .vc-panel { width: min(600px, 100%); height: min(704px, 100%); }
+    .vh-pop :is(p, dt, dd, span, div) { font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: normal; text-transform: none; }
+    .vh-pop .vc-panel-eye { margin: 0 0 4px; color: var(--vc-tx); }
+    .vh-pop .vc-panel-h h3 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 26px; line-height: 1.05; letter-spacing: -0.05em; color: var(--vc-ink); }
+    .vh-pop .vc-panel-x { flex: none; width: 32px; height: 32px; padding: 0; border: 1px solid rgba(55,30,40,.18); border-radius: 4px; background: #fff; color: var(--vc-wine); font-size: 20px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+    .vh-pop .vc-sec-h { display: flex; align-items: center; height: 30px; margin: 0; padding: 0 14px; background: var(--vc-wine); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+    .vh-pop .vc-hb { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 
     /* ---- Connections ---- */
     .vid-conn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
@@ -1925,7 +1943,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
     import { isVideographyInvoicer } from "../../lib/team-roles.js";
-    import { otherHours, amendsList, amendsTotal, shootHours, totalHours, hoursText, shootTravel, cleanHours, changeText, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
+    import { otherHours, amendsList, amendsTotal, shootHours, totalHours, hoursText, shootTravel, shootWhere, cleanHours, changeText, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
     import { listVideoNotes, setVideoNoteDone, noteAuthor } from "../../lib/video-notes.js";
     import { archiveFolderName, folderFor } from "../../lib/archive-folder.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
@@ -2053,6 +2071,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
           showPanel(btn.getAttribute("data-backto"));
         }));
       document.getElementById("vid-cand-back")?.addEventListener("click", () => {
+        if (candFromHours) { showPanel("hours"); openHoursReport(); return; }
         showPanel("clients");
         renderClients(document.getElementById("vid-client-search")?.value || "");
       });
@@ -2583,7 +2602,12 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     function syncVidTopScroll() { /* the board no longer scrolls sideways */ }
 
     let candId = null;
-    function openCandidate(id) { candId = id; showPanel("candidate"); renderCandidate(); }
+    let candFromHours = false;         // opened from Brand shoot hours, so Back goes there
+    function openCandidate(id, fromHours) {
+      candId = id; candFromHours = !!fromHours;
+      document.getElementById("vid-cand-back").textContent = candFromHours ? "← Brand shoot hours" : "← All clients";
+      showPanel("candidate"); renderCandidate();
+    }
     function renderCandidate() {
       const b = bookings.find((x) => x.id === candId);
       const el = document.getElementById("vid-cand");
@@ -3513,7 +3537,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const late = hrsShoots.filter((b) => b.stage !== "cancelled" && !hoursSent(b) && b.shoot_date && String(b.shoot_date).slice(0, 10) <= (to < ymdOf(new Date()) ? to : ymdOf(new Date())));
       out.innerHTML = (rep.any ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
         + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.rows.map((x) => { const h = (v) => (x.amend ? "<td></td>" : n(v)); return `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.what)}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${h(x.shooting)}${h(x.editing)}${x.amend ? n(x.amends) : "<td></td>"}${x.amend ? "<td></td>" : `<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>`}${n(x.total)}${h(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>${x.changed.map((c) => `<tr class="is-change"><td colspan="11">Changed ${day(c.at)}: ${escapeHtml(c.lines.map(changeText).join(", "))}.</td></tr>`).join("")}`; }).join("")}</tbody></table></div>`).join("")
-        : '<p class="vh-note">Nothing was delivered between these dates.</p>')
+        : `<p class="vh-note">No hours were submitted between these dates, so there's nothing to download yet. The spreadsheet is ready as soon as Jack submits a shoot's hours.</p>`)
         + (late.length ? `<div class="vh-box"><h3>Filmed, not delivered yet: not in these totals</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
       if (rep.any) { hrsReport = { rep, from, to }; csv.disabled = false; }
     }
@@ -3521,8 +3545,51 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     ["vh-from", "vh-to"].forEach((id) => document.getElementById(id)?.addEventListener("change", drawHoursReport));
     document.getElementById("vh-out")?.addEventListener("click", (e) => {
       const id = e.target.closest("[data-vh-open]")?.getAttribute("data-vh-open");
-      if (id && bookings.some((b) => b.id === id)) openCandidate(id);
+      const b = id && hrsShoots.find((x) => x.id === id);
+      if (b) openHoursPop(b);
     });
+    // Everything Jack puts in for one shoot, filled in or not, then a way in.
+    let hrsPopId = "", hrsPopBack = null;
+    function openHoursPop(b) {
+      const h = HOURS.get(b.id) || {}, sent = !!h.submitted_at, todo = '<span class="vc-none">Not added yet</span>';
+      const hrs = (v) => (v == null ? todo : hoursText(v));
+      const others = otherHours(h), ams = amendsList(h), travel = shootTravel(b, h, vidSettings), log = Array.isArray(h.changes) ? h.changes : [];
+      const started = h.shooting_hours != null || h.editing_hours != null || others.length > 0;
+      const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
+      const miles = b.distance_miles != null && b.distance_miles !== "" ? `, ${travelCost(Number(b.distance_miles), vidSettings).miles} miles there and back` : "";
+      hrsPopId = b.id; hrsPopBack = document.activeElement;
+      document.getElementById("vh-pop-eye").textContent = tegBrandLabel(b.teg_brand) || "No brand chosen";
+      document.getElementById("vh-pop-t").textContent = b.client_name || b.service || "Shoot";
+      const body = document.getElementById("vh-pop-b");
+      body.innerHTML = vcSec("The shoot", `<dl class="vc-pdl">
+          ${vcPR("What", escapeHtml(b.service || ""))}
+          ${vcPR("Shoot date", b.shoot_date ? vcDayYear(String(b.shoot_date).slice(0, 10)) : "")}
+          ${vcPR("Where", escapeHtml(shootWhere(b)))}
+          ${vcPR("Delivered", sent ? day(h.submitted_at) : '<span class="vc-none">Not yet. Jack still needs to submit the hours</span>')}
+        </dl>`)
+        + vcSec("Hours and travel", `<dl class="vc-pdl">
+          ${vcPR("Shooting", hrs(h.shooting_hours))}
+          ${vcPR("Editing", hrs(h.editing_hours))}
+          ${vcPR("Other", others.length ? others.map((o) => `${escapeHtml(o.what)}: ${hoursText(o.hours)}`).join("\n") : "None")}
+          ${ams.length ? ams.map((o) => vcPR("Amends", `${hoursText(o.hours)}, submitted ${day(o.sent_at)}`)).join("") : vcPR("Amends", "None")}
+          ${vcPR("Total hours", started ? hoursText(totalHours(h)) + (sent ? "" : " so far") : todo)}
+          ${vcPR("Travel cost", travel == null ? '<span class="vc-none">Not worked out yet</span>' : travel ? escapeHtml(gbpFromPence(travel)) + miles : "None")}
+        </dl>`)
+        + (log.length ? vcSec("What changed", `<dl class="vc-pdl">${log.map((c) => vcPR(day(c.at), escapeHtml((c.lines || []).map(changeText).join("\n")))).join("")}</dl>`) : "");
+      document.getElementById("vh-pop-go").hidden = !bookings.some((x) => x.id === b.id);
+      document.getElementById("vh-pop").hidden = false;
+      body.scrollTop = 0;
+      document.querySelector("#vh-pop .vc-panel-x").focus();
+    }
+    function closeHoursPop() {
+      document.getElementById("vh-pop").hidden = true;
+      if (hrsPopBack && hrsPopBack.isConnected) hrsPopBack.focus();
+    }
+    document.getElementById("vh-pop")?.addEventListener("click", (e) => {
+      if (e.target.id === "vh-pop" || e.target.closest("[data-vh-close]")) closeHoursPop();
+      else if (e.target.closest("#vh-pop-go")) { document.getElementById("vh-pop").hidden = true; openCandidate(hrsPopId, true); }
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.getElementById("vh-pop").hidden) closeHoursPop(); });
     document.getElementById("vh-csv")?.addEventListener("click", () => {
       if (!hrsReport) return;
       const a = document.createElement("a");
