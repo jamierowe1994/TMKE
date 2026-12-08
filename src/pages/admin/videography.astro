@@ -2207,7 +2207,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         html += `<div class="vid-cal-day${out ? " is-out" : ""}${sameDay(day, today) ? " is-today" : ""}${tone}${open ? " is-open" : ""}">
           <span class="vid-cal-num">${day.getDate()}</span>
           ${events.map((b) => `<button type="button" class="vid-cal-ev" data-calopen="${escapeHtml(b.id)}">
-            <strong>${escapeHtml(new Date(b.shoot_date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))}</strong>
+            <strong>${escapeHtml(new Date(b.shoot_date).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }))}</strong>
             ${escapeHtml(b.client_name || "Booking")}
           </button>`).join("")}
           ${lead ? `<button type="button" class="vid-cal-why n-${lead}" data-calweek="${weekKey}" aria-expanded="${open}">${escapeHtml(lead === "busy" ? ((notes.find((n) => n.kind === "busy") || {}).short || CAL_NOTE_LABEL[lead]) : CAL_NOTE_LABEL[lead])}<span aria-hidden="true">${open ? "▴" : "▾"}</span></button>` : ""}
@@ -2410,7 +2410,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     }
     function vbCard(b) {
       const pay = vbPay(b), next = vbNext(b);
-      const when = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+      const when = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "";
       const row = (k, v) => `<div class="vb-r"><dt>${k}</dt><dd title="${escapeHtml(v)}">${v ? escapeHtml(v) : '<span class="vb-none">—</span>'}</dd></div>`;
       return `<article class="vb-card${b.cover_url ? " has-cover" : ""}" draggable="${b.stage !== "cancelled"}" data-id="${escapeHtml(b.id)}" tabindex="0">
         ${b.cover_url ? `<img class="vb-cover" src="${escapeHtml(b.cover_url)}" alt="" loading="lazy">` : ""}
@@ -2488,7 +2488,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const f = stageFlow(b);
       const amount = b.amount_pence != null ? gbpFromPence(b.amount_pence) : "—";
       const isStudio = /content|studio/i.test((b.service_type || "") + " " + (b.service || ""));
-      const whenStr = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+      const whenStr = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "";
       const loc = bookingLocation({ service_type: b.service_type, source: "videography", postcode: b.location || b.postcode });
       /* The client file, redesigned (Dani, 4 Nov 2026, agreed on the TMKE OS
          mock-up): a photo banner with the stage, brand and where the money
@@ -2655,8 +2655,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     function vcDay(iso) { try { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long" }); } catch (_) { return ""; } }
     function vcDayYear(iso) { try { return new Date(String(iso).length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); } catch (_) { return ""; } }
     function vcShort(iso) { try { return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); } catch (_) { return ""; } }
-    function vcWhen(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
-    function vcWhenLong(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; }
+    // shoot_date holds the UK clock time as it was chosen, so it is read as it
+    // stands (UTC): converting it put summer shoots an hour out (8 Dec 2026).
+    function vcWhen(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""; }
+    function vcWhenLong(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""; }
     function vcIsStudio(b) { return /content|studio/i.test((b.service_type || "") + " " + (b.service || "")); }
     function vcBrandName(b) { if (!b.brand) return ""; const o = document.querySelector(`[data-f="brand"] option[value="${CSS.escape(b.brand)}"]`); return o ? o.textContent : b.brand; }
     function vcRouteName(route) { const o = document.querySelector(`#vid-route option[value="${CSS.escape(route || "agent_card")}"]`); return o ? o.textContent : ""; }
@@ -3296,7 +3298,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     function renderBookingDetails(b) {
       const brandLabel = (() => { const o = document.querySelector(`[data-f="brand"] option[value="${CSS.escape(b.brand || "")}"]`); return b.brand ? (o ? o.textContent : b.brand) : ""; })();
       const routeLabel = (() => { const o = document.querySelector(`#vid-route option[value="${CSS.escape(b.payment_route || "agent_card")}"]`); return o ? o.textContent : ""; })();
-      const when = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+      const when = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "";
       let travel = "";
       if (b.distance_miles != null && b.distance_miles !== "") {
         const t = travelCharge(Number(b.distance_miles), vidSettings);
@@ -6131,7 +6133,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         brand: get("brand") || null,
         service: get("service") || null,
         ...((() => { const sv = serviceByLabel(get("service")); return sv && sv.type ? { service_type: sv.type } : {}; })()),
-        ...(editingId ? {} : { shoot_date: get("shoot_date") ? new Date(get("shoot_date")).toISOString() : null }),
+        ...(editingId ? {} : { shoot_date: get("shoot_date") ? get("shoot_date").slice(0, 16) + ":00Z" : null }),
         location: get("location") || null,
         amount_pence: gbp ? Math.round(parseFloat(gbp) * 100) : null,
         notes: get("notes") || null,

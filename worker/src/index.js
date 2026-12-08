@@ -1984,13 +1984,15 @@ function newStarterBookingLink(env, profile, contact) {
   return `${site}/videography/new-starter?${params.toString()}`;
 }
 
-// "Tuesday 8 September 2026, 10:00" from a booking's shoot_date, in UK time.
+// "Tuesday 8 September 2026, 10:00" from a booking's shoot_date. It holds the
+// UK clock time as it was chosen, so it's read as it stands: converting it put
+// summer shoots an hour late (Danielle, 8 Dec 2026).
 function sheetWhenText(iso) {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
-    const date = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" });
-    const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/London" });
+    const date = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
     return `${date}, ${time}`;
   } catch (_) { return ""; }
 }
@@ -21252,7 +21254,7 @@ async function sendGalleryPinEmail(env, bookingId) {
         const siteUrl = (env.SITE_URL || "https://tmke.co.uk").replace(/\/+$/, "");
         const link = `${siteUrl}/admin/videography?booking=${encodeURIComponent(bk.id)}`;
         const when = bk.shoot_date
-          ? new Date(bk.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })
+          ? new Date(bk.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
           : "No date yet — needs arranging";
         const bookedBy = String((b && b.booked_by) || "").trim();
         const where = bk.property_address || bk.location || "";

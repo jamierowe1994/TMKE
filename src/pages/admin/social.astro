@@ -3643,7 +3643,7 @@ const mgmtPackages = (management && management.packages) || [];
 
     const vidWhen = (iso) => {
       if (!iso) return "Date to confirm";
-      try { return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); }
+      try { return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }); }
       catch (_) { return ""; }
     };
 
@@ -3908,7 +3908,7 @@ const mgmtPackages = (management && management.packages) || [];
         client_company: val("vidx-company") || null,
         service,
         service_type: kind,
-        shoot_date: when ? new Date(when).toISOString() : null,
+        shoot_date: when ? when.slice(0, 16) + ":00Z" : null,   // the UK clock time as typed, as every booking holds it
         location: val("vidx-location") || null,
         property_address: val("vidx-address") || null,
         notes: val("vidx-notes") || null,
