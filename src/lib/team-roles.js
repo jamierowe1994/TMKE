@@ -17,4 +17,5 @@ export const isVideographyInvoicer = (email) => VIDEOGRAPHY_INVOICERS.includes(S
 export const DFY_REVIEWERS = [
   { key: "abigail", name: "Abigail", email: "abigail.saunders@themarketingexperts.co.uk" },
   { key: "sam", name: "Sam", email: "samantha@themarketingexperts.co.uk" },
+  { key: "danielle", name: "Danielle", email: "danielle@tmke.co.uk" },
 ];

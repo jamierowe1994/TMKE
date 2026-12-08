@@ -1,6 +1,7 @@
 // Done For You: Send for approval (Danielle, 8 Dec 2026).
 //
-// Angel sends a client's post to Abigail, Sam or both (supabase/dfy_approvals.sql).
+// Angel sends a client's post to Abigail, Sam, Danielle or any mix of them
+// (supabase/dfy_approvals.sql); it's approved once everyone asked has approved.
 // Each gets an email with every slide, the caption and two buttons, and an admin
 // centre notification. The buttons open a private page, no sign-in, where they
 // approve it or send feedback: a typed box doesn't work inside an email, and
@@ -36,6 +37,7 @@ const COPY = {
       introNoDate: "{sender} has made the changes you asked for on “{title}” for {client}.",
     },
     both: "{other} has been asked too, and the post is approved once you've both approved it.",
+    all: "{other} have been asked too, and the post is approved once you've all approved it.",
     buttons: "Feedback can't be typed inside an email, so both buttons open a private page where you give your answer. You won't need to sign in.",
     admin: "Open this post in the admin centre",
   },
@@ -59,7 +61,7 @@ const COPY = {
   answer: {
     button: "Open the post",
     approved: { subject: "Approved: {client}, {title}.", heading: "Your Post Is Approved.", body: "{reviewer} has approved “{title}” for {client}. There's nothing you need to change." },
-    oneOfTwo: { subject: "Approved by {reviewer}, waiting for {other}: {client}, {title}.", heading: "One Approval In, One to Go.", body: "{reviewer} has approved “{title}” for {client}. It'll be approved once {other} has approved it too." },
+    oneOfTwo: { subject: "Approved by {reviewer}, waiting for {other}: {client}, {title}.", heading: "Approved by {reviewer}.", body: "{reviewer} has approved “{title}” for {client}. It's still waiting for {other}, and it'll show as approved once everyone has approved it." },
     again: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} would like to see it again, so once you've made the changes, press **Send back for approval**." },
     small: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} doesn't need to see it again. Once you've made the changes, press **Mark as done**." },
   },
@@ -120,7 +122,7 @@ export function reviewerEmail(p, { name, sender, others, again, url, site }, S) 
       <p style="${S.P}">${esc(fill(v.date ? c.intro : c.introNoDate, v))}</p>
       ${slidesEmail(p)}
       ${captionHtml(p, S)}
-      ${others.length ? `<p style="${S.P}">${esc(fill(COPY.ask.both, v))}</p>` : ""}
+      ${others.length ? `<p style="${S.P}">${esc(fill(others.length > 1 ? COPY.ask.all : COPY.ask.both, v))}</p>` : ""}
       <p style="${S.P}">${esc(COPY.ask.buttons)}</p>
       <p style="${S.P}"><a href="${esc(url)}" style="${S.BTN}">${esc(COPY.page.approve)}</a>&nbsp;&nbsp;<a href="${esc(url)}#feedback" style="${two}">${esc(COPY.page.send)}</a></p>
       <p style="${S.P}"><a href="${esc(site + adminHref(p))}" style="color:#371e28;text-decoration:underline">${esc(COPY.ask.admin)}</a></p>

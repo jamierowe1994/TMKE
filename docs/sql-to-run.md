@@ -4,7 +4,6 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
-- [ ] supabase/dfy_approvals.sql (8 Dec): Done For You › a post › Send for approval. Keeps who each post was sent to, whether they approved it or sent feedback, and when changes were marked as done. Until it runs, the Approval box says it needs this file and everything else on the post works as before. Changes no post and sends nothing. It ends with approvals: 0 and columns_added: 2.
 - [ ] supabase/designers.sql (24 Nov): brand designers. Lets you add someone from a brand's own marketing team in Settings › Access, who gets the Catalogue and the Design studio only, makes packs for the brands you tick, and can't put anything live. Also closes an old gap: until it runs, any signed-in account could change designs through the database's own address (no screen allowed it). Until it runs, Settings says designers aren't set up and nobody can be added. It ends by listing the rules on designs and packs: send Claude that list.
 - [ ] supabase/guides_kind_article.sql (23 Nov): Guides › Details › Type gains Article beside Guide and Course. Until it runs, saving a guide as an Article is refused and the editor says so.
 - [ ] supabase/contact_gender.sql (4 Dec): the gender split in Insights › Studio reporting. Adds a gender to every contact card, guessed from first names (about 800 names; one that could be either, like Sam or Alex, isn't guessed), and the Gender field in members' Brand kit › About you. Until it runs, Studio reporting says the split is waiting for it, and members don't see the field. Sends nothing. It ends with a count by gender and where each came from: send Claude that.
@@ -13,6 +12,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Done
 
+- [x] supabase/dfy_approvals.sql (8 Dec): Done For You › a post › Send for approval. Keeps who each post was sent to, whether they approved it or sent feedback, and when changes were marked as done. Ran 8 Dec; table and columns checked on the live database.
 - [x] supabase/content_calendar_scotland.sql (7 Dec): the Scotland flag tick box on The Lettings Experts' Creation table, and a second design for each ticked post. Ran 7 Dec; both columns checked on the live database. Still to build before Lettings goes live to members: sending Scottish agents the Scottish design.
 - [x] supabase/content_calendar_post_days.sql (1 Dec): posting days per month, such as Monday, Wednesday and Friday for a three-a-week calendar. Ran 1 Dec; column checked on the live database.
 - [x] supabase/dfy_month_complete.sql (30 Nov): Done For You › a client › Month complete. Keeps which months are marked complete. Until it runs, the button says it needs this file. Ran 30 Nov.

@@ -20,7 +20,7 @@
 //             caption, for SocialPilot
 //
 // A post can be sent for approval from its pop-out (8 Dec): to Abigail, Sam or
-// both, by email. The sending, the emails and the page they answer on are in
+// Danielle, by email. The sending, the emails and the page they answer on are in
 // worker/src/dfy-approval.js; this page shows where it's up to.
 //
 // Tables: dfy_post_approvals (supabase/dfy_approvals.sql);
@@ -204,6 +204,7 @@ import "../../styles/money-os.css";
     .dfy .dfy-mcard.off::before { background: linear-gradient(180deg, rgba(43,34,38,.35) 0%, rgba(43,34,38,.8) 100%); }
     .dfy .vbtn-w { background: #fff; color: var(--wine); border-color: #fff; }
     .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    .dfy .dfy-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 12px 0 16px; padding: 12px 16px; background: var(--linen); border-radius: 4px; }
     .dfy .dfy-card { display: grid; align-content: start; gap: 8px; min-width: 0; }
     .dfy .dfy-card-btn { display: block; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink); }
     .dfy .dfy-date { position: relative; display: inline-flex; align-items: center; gap: 6px; color: var(--tx); cursor: pointer; border-bottom: 1px dashed var(--stone); }
@@ -419,7 +420,7 @@ import "../../styles/money-os.css";
       const fit = (c) => listType === 'all' || c.kind === listType;
       const pg = monthProgress(now);
       return `
-      <section class="mo-head"><div><p class="mo-eye">Content calendar</p><div class="mo-title">Done For You</div>
+      <section class="mo-head"><div><p class="mo-eye">Studio</p><div class="mo-title">Done For You</div>
         <p class="mo-sub">Everyone we make posts for: Done For You subscribers, and TEG social media clients we use the calendar for. Open a client to work through their profile.</p></div>
         <div class="mo-acts"><button type="button" class="mbtn primary" data-act="add">Add a client</button></div></section>
       <div class="figs">
@@ -649,6 +650,13 @@ import "../../styles/money-os.css";
       return true;
     }
 
+    /* Posts picked at Final checks after a social media client's month was
+       started (Danielle, 8 Dec: 15 picked, 10 showing). Offered, not added by
+       themselves, so a post taken off a client on purpose stays off. */
+    function newPicks(c, m) {
+      if (c.kind === 'subscription' || !ROWS.length) return [];
+      return (m.dfy_picks || []).filter((id) => SRC.some((p) => p.id === id) && !ROWS.some((r) => r.source_post_id === id)).slice(0, Math.max(0, postLimit(c) - ROWS.length));
+    }
     function tenStep(c) {
       const m = monthOf(OPEN_MONTH);
       if (!m) return `<p class="empty">Choose a month first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
@@ -656,6 +664,7 @@ import "../../styles/money-os.css";
       return `<section class="section">
         <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their posts</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions</span></div>
         <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
+        ${((n) => n ? `<div class="dfy-more"><span>${n === 1 ? '1 more post has' : `${n} more posts have`} been picked for ${esc(monthName(mKey(m.month)).split(' ')[0])} since these were set up. The posts already here keep their designs and captions.</span><button type="button" class="mbtn primary" data-act="add-picks">${n === 1 ? 'Add it' : `Add the ${n}`}</button></div>` : '')(newPicks(c, m).length)}
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
             <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${((k) => APPR_BADGE[k] ? `<span class="dfy-card-ok${k === 'approved' || k === 'done' ? '' : ' dfy-card-wait-b'}">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '')(approvalOf(r).kind)}${p.post_type === 'reel' ? REEL_ICON : ''}
@@ -1381,6 +1390,12 @@ import "../../styles/money-os.css";
         case 'list': step = 1; OPEN_MONTH = null; return go('list');
         case 'change': PICK = null; return changePop();
         case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their posts now.'); } else t.disabled = false; return; }
+        case 'add-picks': {
+          const c = client(), add = newPicks(c, monthOf(OPEN_MONTH));
+          t.disabled = true;
+          if (await setTen(c, [...ROWS.map((r) => r.source_post_id), ...add])) toast(`${add.length === 1 ? '1 post' : `${add.length} posts`} added.`);
+          await loadTemplates(); render(); return;
+        }
         case 'post-save': return savePost(d.id);
         case 'appr-send': return sendApproval(t);
         case 'appr-done': t.disabled = true; await approvalDone(d.id); t.disabled = false; return;
@@ -1471,7 +1486,7 @@ import "../../styles/money-os.css";
       $('dfy-app').hidden = false;
       if (error) {
         $('dfy-app').innerHTML = /dfy_clients/.test(error.message) && /(exist|schema cache)/i.test(error.message)
-          ? '<section class="mo-head"><div><p class="mo-eye">Content calendar</p><div class="mo-title">Done For You</div><p class="mo-sub">This needs supabase/dfy_clients.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p></div></section>'
+          ? '<section class="mo-head"><div><p class="mo-eye">Studio</p><div class="mo-title">Done For You</div><p class="mo-sub">This needs supabase/dfy_clients.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p></div></section>'
           : `<p class="state bad">Couldn't load Done For You: ${esc(error.message)}</p>`;
         return;
       }
