@@ -4093,23 +4093,50 @@ import "./canvas-letter-spacing.js";
     // Fit mode: "contain" shows the WHOLE photo inside the frame (letterboxed,
     // nothing cropped); "cover" (default) fills the frame and crops. Either way
     // the optional zoom (bgScale >= 1) and bgPosX/bgPosY pan/position it.
-    const base = C.bgFit === "contain"
-      ? Math.min(fw / nw, fh / nh)
-      : Math.max(fw / nw, fh / nh);
-    let scale = base * (C.bgScale ? Math.max(1, C.bgScale) : 1);
-    // Rotation (bgRotate, degrees). A rotated photo would show its corners
-    // missing in a Fill frame, so in Fill it is scaled up by just enough for
-    // the turned picture to still cover the frame.
-    const deg = C.bgRotate || 0;
-    if (deg && C.bgFit !== "contain") {
-      const r = deg * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
-      const needW = fw * c + fh * sn, needH = fw * sn + fh * c;
-      scale *= Math.max(needW / (nw * scale), needH / (nh * scale), 1);
-    }
-    const sw = nw * scale, sh = nh * scale;
+    const zoom = C.bgScale ? Math.max(1, C.bgScale) : 1;
     const px = (C.bgPosX != null ? C.bgPosX : 50) / 100;
     const py = (C.bgPosY != null ? C.bgPosY : 50) / 100;
-    return { sw, sh, ox: (fw - sw) * px, oy: (fh - sh) * py, deg };
+    /* Turned (bgRotate, degrees), the photo turns INSIDE its frame: the frame
+       stays upright and is always covered (Danielle, 8 Dec: "rotate it as if
+       it were in a frame"). `reach` is how much photo, along its own sides, a
+       frame w by h needs behind it at that angle. */
+    const deg = C.bgRotate || 0;
+    const r = deg * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+    const reach = (w, h) => ({ w: w * Math.abs(cos) + h * Math.abs(sin), h: w * Math.abs(sin) + h * Math.abs(cos) });
+    // overX/overY: how far the photo can travel along `turn`, for Reposition.
+    if (C.bgFit === "contain") {
+      // Fit: the frame is the photo's own outline, upright (on its side once
+      // the photo is nearer a quarter turn), and `clip` cuts the photo to it.
+      const side = Math.abs(Math.round(deg / 90)) % 2 === 1;
+      const pw = side ? nh : nw, ph = side ? nw : nh;
+      const s = Math.min(fw / pw, fh / ph) * zoom;
+      const w = pw * s, h = ph * s, x = (fw - w) * px, y = (fh - h) * py;
+      if (!deg) return { sw: w, sh: h, ox: x, oy: y, deg: 0, turn: 0, overX: w - fw, overY: h - fh };
+      const need = reach(w, h), k = Math.max(need.w / nw, need.h / nh);
+      const sw = nw * k, sh = nh * k;
+      return { sw, sh, ox: x + (w - sw) / 2, oy: y + (h - sh) / 2, deg, turn: 0, overX: w - fw, overY: h - fh,
+        clip: deg % 90 ? { x, y, w, h } : null };
+    }
+    // Fill: the frame is the page. The photo is enlarged only if it has to be,
+    // and its position is measured along its own sides, so wherever it has
+    // been moved to, no corner of the page is left bare.
+    const need = reach(fw, fh);
+    const scale = Math.max(Math.max(fw / nw, fh / nh) * zoom, deg ? Math.max(need.w / nw, need.h / nh) : 0);
+    const sw = nw * scale, sh = nh * scale;
+    const u = (need.w - sw) * (px - 0.5), v = (need.h - sh) * (py - 0.5);
+    return { sw, sh, ox: (fw - sw) / 2 + u * cos - v * sin, oy: (fh - sh) / 2 + u * sin + v * cos, deg,
+      turn: r, overX: sw - need.w, overY: sh - need.h };
+  }
+  // A turned Fit photo's frame, as a clip-path in the picture's own
+  // (unturned) coordinates, since the clip turns with the picture.
+  function bgClipPath(lay) {
+    if (!lay || !lay.clip) return "";
+    const f = lay.clip, r = -lay.deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    const cx = lay.ox + lay.sw / 2, cy = lay.oy + lay.sh / 2;
+    return "polygon(" + [[f.x, f.y], [f.x + f.w, f.y], [f.x + f.w, f.y + f.h], [f.x, f.y + f.h]].map(([x, y]) => {
+      const dx = x - cx, dy = y - cy;
+      return (dx * c - dy * s + lay.sw / 2).toFixed(2) + "px " + (dx * s + dy * c + lay.sh / 2).toFixed(2) + "px";
+    }).join(", ") + ")";
   }
 
   /* Background blur (Danielle, 28 Nov): Canva's "Whole image" blur, an
@@ -4129,13 +4156,13 @@ import "./canvas-letter-spacing.js";
      by two and a half times the blur on every side and about its centre,
      which keeps the page inside the solid part (twice left a rim of 5 levels
      on a plain dark photo; this leaves 1). Fit shows the photo's edges
-     anyway, so it is left as it is. Used by the screen, Reposition and every
+     anyway, so it is left as it is, unless it is turned and cut to its frame. Used by the screen, Reposition and every
      render. */
   function bgBlurBox(lay, r, C) {
-    if (!r || !lay || C.bgFit === "contain") return lay;
+    if (!r || !lay || (C.bgFit === "contain" && !lay.clip)) return lay;
     const k = Math.max((lay.sw + 5 * r) / lay.sw, (lay.sh + 5 * r) / lay.sh);
     const sw = lay.sw * k, sh = lay.sh * k;
-    return { sw: sw, sh: sh, ox: lay.ox - (sw - lay.sw) / 2, oy: lay.oy - (sh - lay.sh) / 2, deg: lay.deg };
+    return { sw: sw, sh: sh, ox: lay.ox - (sw - lay.sw) / 2, oy: lay.oy - (sh - lay.sh) / 2, deg: lay.deg, clip: lay.clip };
   }
   /* Blurs a drawn canvas in place for the renderer. ctx.filter where the
      browser really has it (Safari has long ignored it, and setting it there
@@ -4302,6 +4329,7 @@ import "./canvas-letter-spacing.js";
         bg.style.width = lay.sw + "px"; bg.style.height = lay.sh + "px";
         bg.style.objectFit = "fill";
         bg.style.transform = lay.deg ? "rotate(" + lay.deg + "deg)" : "";
+        bg.style.clipPath = bgClipPath(lay);
         // Designs saved while the bug above existed carry the previous photo's
         // measurements. Check them against the picture itself once it loads,
         // and correct them if they disagree, so those designs mend on opening.
@@ -4527,7 +4555,7 @@ import "./canvas-letter-spacing.js";
     const rot = document.getElementById("ed-bg-rot");
     if (rot) {
       rot.hidden = !hasImg;
-      const v = Math.round(state.canvas.bgRotate || 0);
+      const v = Math.round((state.canvas.bgRotate || 0) * 10) / 10;
       const rng = document.getElementById("ed-bg-rot-range"), num = document.getElementById("ed-bg-rot-num");
       if (rng && document.activeElement !== rng) rng.value = v;
       if (num && document.activeElement !== num) num.value = v;
@@ -10122,6 +10150,7 @@ import "./canvas-letter-spacing.js";
         };
         ctx.save();
         ctx.globalAlpha = SRC.canvas.backgroundOpacity != null ? SRC.canvas.backgroundOpacity : 1;
+        if (box.clip) { ctx.beginPath(); ctx.rect(box.clip.x, box.clip.y, box.clip.w, box.clip.h); ctx.clip(); }
         if (blurR) {
           // The sheet runs past the page by three times the blur, so the
           // photo beyond the page edge is blurred in too and the edge does
@@ -20175,11 +20204,15 @@ import "./canvas-letter-spacing.js";
     }
     if (repoBtn) repoBtn.addEventListener("click", () => { if (state.canvas.backgroundImage) enterBgReposition(); });
 
-    // Rotate — a slider and a number for any angle, and quarter turns either way.
+    /* Rotate — a slider and a number for any angle, and quarter turns either
+       way. The number goes in tenths of a degree, typed or stepped, to level a
+       photo that is only just off straight (Danielle, 8 Dec). The slider stays
+       on whole degrees: a pixel of it is more than one, so tenths there would
+       only make 0 hard to land on. */
     (function wireBgRotate() {
       const rng = $("ed-bg-rot-range"), num = $("ed-bg-rot-num");
       if (!rng || !num) return;
-      const norm = (v) => { v = Math.round(Number(v) || 0); while (v > 180) v -= 360; while (v < -180) v += 360; return v; };
+      const norm = (v) => { v = Math.round((Number(v) || 0) * 10) / 10; while (v > 180) v -= 360; while (v < -180) v += 360; return Math.round(v * 10) / 10; };
       const set = (v, commit) => {
         if (!state.canvas.backgroundImage) return;
         state.canvas.bgRotate = norm(v);
@@ -20190,6 +20223,8 @@ import "./canvas-letter-spacing.js";
       rng.addEventListener("input", () => set(rng.value, false));
       rng.addEventListener("change", () => set(rng.value, true));
       num.addEventListener("change", () => set(num.value, true));
+      const numHost = num.parentNode;
+      numHost.prepend(stepperBox(num, 0.1, (d) => set((state.canvas.bgRotate || 0) + d, true)));
       $("ed-bg-rot").querySelectorAll("[data-bgrot]").forEach((b) => b.addEventListener("click", () => set((state.canvas.bgRotate || 0) + Number(b.getAttribute("data-bgrot")), true)));
     })();
 
@@ -20435,12 +20470,16 @@ import "./canvas-letter-spacing.js";
         const fw = state.canvas.width, fh = state.canvas.height;
         if (!nw || !nh) return;
         const ROOM = 40;                       // px of travel to guarantee, each axis
-        const base = state.canvas.bgFit === "contain"
-          ? Math.min(fw / nw, fh / nh) : Math.max(fw / nw, fh / nh);
         const cur = state.canvas.bgScale ? Math.max(1, state.canvas.bgScale) : 1;
         const lay = bgLayout();
-        if (lay && (lay.sw - fw) >= ROOM && (lay.sh - fh) >= ROOM) return;   // already free
-        const needed = Math.max((fw + ROOM) / nw, (fh + ROOM) / nh) / base;
+        if (!lay || (lay.overX >= ROOM && lay.overY >= ROOM)) return;   // already free
+        // The size it is drawn at now (the frame's, in Fit), and how much
+        // bigger that has to be. A turned Fill photo may already be drawn
+        // larger than its zoom says, so the zoom is worked out from the size.
+        const fit = state.canvas.bgFit === "contain";
+        const w = fit ? lay.overX + fw : lay.sw, h = fit ? lay.overY + fh : lay.sh;
+        const drawn = fit ? cur : (lay.sw / nw) / Math.max(fw / nw, fh / nh);
+        const needed = drawn * Math.max((w - lay.overX + ROOM) / w, (h - lay.overY + ROOM) / h);
         if (needed > cur) { state.canvas.bgScale = Math.min(needed, 5); nudged = true; }
       })();
       const mask = document.createElement("div");
@@ -20466,6 +20505,7 @@ import "./canvas-letter-spacing.js";
           img.style.width = lay.sw + "px"; img.style.height = lay.sh + "px";
           img.style.objectFit = "fill";
           img.style.transform = lay.deg ? "rotate(" + lay.deg + "deg)" : "";
+          img.style.clipPath = bgClipPath(lay);
         }
       }
       let dragging = false, lastX = 0, lastY = 0;
@@ -20474,8 +20514,11 @@ import "./canvas-letter-spacing.js";
         if (!dragging) return;
         const z = state.zoom || 1;
         const lay = bgLayout(); if (!lay) return;
-        const overX = lay.sw - state.canvas.width, overY = lay.sh - state.canvas.height;
-        const dX = (ev.clientX - lastX) / z, dY = (ev.clientY - lastY) / z;
+        const overX = lay.overX, overY = lay.overY;
+        // The drag, along the photo's own sides when it is turned, so it
+        // still follows the pointer.
+        const mX = (ev.clientX - lastX) / z, mY = (ev.clientY - lastY) / z, tc = Math.cos(lay.turn), ts = Math.sin(lay.turn);
+        const dX = mX * tc + mY * ts, dY = mY * tc - mX * ts;
         lastX = ev.clientX; lastY = ev.clientY;
         const bx = state.canvas.bgPosX != null ? state.canvas.bgPosX : 50;
         const by = state.canvas.bgPosY != null ? state.canvas.bgPosY : 50;
