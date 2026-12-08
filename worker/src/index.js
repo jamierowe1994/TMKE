@@ -11645,6 +11645,19 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         }
       }
 
+      // ---- Who the invoice is from --------------------------------------------
+      // For the invoice a buyer downloads themselves. invoice_settings is closed
+      // to everyone but admins, so theirs came out with no VAT number, company
+      // number or address (Danielle, 8 Dec). Only what is printed on every
+      // invoice anyway: never the bank details, numbering or email settings.
+      if (path.endsWith("/orders/seller") && request.method === "GET") {
+        const st = (await sbGet(env, "invoice_settings", "id=eq.1&select=*"))?.[0];
+        if (!st || !st.vat_number) return json({ error: "Invoice details aren't available." }, 503, request, env);
+        const out = {};
+        for (const k of ["company_name", "company_address", "company_reg_no", "vat_number", "vat_rate", "logo_url", "template", "accent_color", "font_family", "font_size", "footer_note"]) out[k] = st[k] ?? null;
+        return json(out, 200, request, env);
+      }
+
       // ---- Stripe: create a hosted Checkout Session ---------------------------
       // The browser posts the pack id + buyer details; we re-read the pack price
       // from Supabase (never trust the client), create a `pending` order with the

@@ -156,7 +156,7 @@ import "../../../styles/account-sections.css";
 
   <script>
     import { supabase, gbpFromPence } from '../../../lib/supabase.js';
-    import { receiptOf, invoiceFor } from '../../../lib/order-receipt.js';
+    import { receiptOf, openInvoice } from '../../../lib/order-receipt.js';
 
     const orderId = new URLSearchParams(location.search).get('order');
 
@@ -256,34 +256,7 @@ import "../../../styles/account-sections.css";
       }
     })();
 
-    // Same TMKE invoice template the admin centre uses, so a pack receipt
-    // matches every other invoice the business sends. Bank details are
-    // suppressed: it is already paid, so payment instructions are noise.
-    // An invoice has to match the money that actually moved.
-    //
-    // Orders placed since VAT was wired up carry their own split, so it is used
-    // as-is. Orders from before it carry only amount_pence — and that IS what
-    // the card was charged — so the split is worked backwards out of it rather
-    // than adding VAT that was never taken.
-    $('rcp-print')?.addEventListener('click', async () => {
-      if (!orderRow) return;
-      const { renderInvoiceHtml } = await import('../../../lib/invoice-render.js');
-
-      let settings = {};
-      try {
-        const { data } = await supabase.from('invoice_settings').select('*').limit(1).maybeSingle();
-        if (data) settings = data;
-      } catch (_) { /* renderer defaults cover a member who cannot read it */ }
-
-      // One invoice for the whole purchase: every pack on its own line (src/lib/order-receipt.js).
-      const html = renderInvoiceHtml({ settings: { ...settings, show_bank: false }, invoice: invoiceFor(orderRows, orderRow) });
-
-      const w = window.open('', '_blank', 'width=880,height=1000');
-      if (!w) return;
-      w.document.write(html);
-      w.document.close();
-      w.focus();
-      setTimeout(() => w.print(), 400);
-    });
+    // One invoice for the whole purchase: every pack on its own line.
+    $('rcp-print')?.addEventListener('click', () => { if (orderRow) openInvoice(orderRows, orderRow); });
   </script>
 </BaseLayout>

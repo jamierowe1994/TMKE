@@ -53,3 +53,26 @@ export function invoiceFor(rows, head) {
     total_pence: r.gross,
   };
 }
+
+/* The buyer's own copy of the invoice, opened to print or save. The same TMKE
+   invoice the admin centre sends, with the bank details left off because it is
+   already paid. Who it is from (VAT number, company number, address) comes
+   through the Worker: a buyer can't read invoice_settings. Without those it
+   isn't a VAT invoice, so nothing is opened and it says so. */
+export async function openInvoice(rows, head) {
+  const w = window.open('', '_blank', 'width=880,height=1000');
+  if (!w) return;
+  try {
+    const base = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
+    const [{ renderInvoiceHtml }, res] = await Promise.all([import('./invoice-render.js'), fetch(`${base}/orders/seller`)]);
+    const seller = res.ok ? await res.json() : null;
+    if (!seller || !seller.vat_number) throw new Error('no seller details');
+    w.document.write(renderInvoiceHtml({ settings: { ...seller, show_bank: false }, invoice: invoiceFor(rows, head) }));
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
+  } catch (_) {
+    w.close();
+    alert('Your invoice couldn\u2019t be opened just now. Please try again in a moment.');
+  }
+}

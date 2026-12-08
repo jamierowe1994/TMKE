@@ -236,7 +236,7 @@ import "../../styles/ws-system.css";
     import { supabase, gbpFromPence } from '../../lib/supabase.js';
     import { track } from '../../lib/track.js';
     import { signUpMember } from '../../lib/member-signup.js';
-    import { receiptOf, invoiceFor } from '../../lib/order-receipt.js';
+    import { receiptOf, openInvoice } from '../../lib/order-receipt.js';
 
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get('order');
@@ -473,39 +473,13 @@ import "../../styles/ws-system.css";
     // pack receipt looks like every other invoice the business sends, rather
     // than like a screenshot of this page.
     //
-    // invoice_settings is admin-policy-only, so a member's fetch returns
-    // nothing; the renderer's own defaults cover that. show_bank is forced off
-    // regardless: this is already paid, so payment instructions are noise, and
-    // it keeps bank details out of a member-facing document.
     // An invoice has to match the money that actually moved.
     //
     // Orders placed since VAT was wired up carry their own split, so it is used
     // as-is. Orders from before it carry only amount_pence — and that IS what
     // the card was charged — so the split is worked backwards out of it rather
     // than adding VAT that was never taken.
-    dlBtn.addEventListener('click', async () => {
-      if (!orderRow) return;
-      const [{ renderInvoiceHtml }, { supabase: sb }] = await Promise.all([
-        import('../../lib/invoice-render.js'),
-        import('../../lib/supabase.js'),
-      ]);
-
-      let settings = {};
-      try {
-        const { data } = await sb.from('invoice_settings').select('*').limit(1).maybeSingle();
-        if (data) settings = data;
-      } catch (_) { /* defaults */ }
-
-      // One invoice for the whole purchase: every pack on its own line (src/lib/order-receipt.js).
-      const html = renderInvoiceHtml({ settings: { ...settings, show_bank: false }, invoice: invoiceFor(orderRows, orderRow) });
-
-      const w = window.open('', '_blank', 'width=880,height=1000');
-      if (!w) return;
-      w.document.write(html);
-      w.document.close();
-      w.focus();
-      setTimeout(() => w.print(), 400);
-    });
+    dlBtn.addEventListener('click', () => { if (orderRow) openInvoice(orderRows, orderRow); });
 
     loadOrder();
   </script>
