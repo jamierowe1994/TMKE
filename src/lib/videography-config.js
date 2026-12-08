@@ -596,7 +596,8 @@ export function isSettled(b) {
 
 // A brand shoot (Danielle, 8 Dec 2026): for one of our brands, The Experts
 // Group or an MD, never an agent. It isn't invoiced, so nothing waits for
-// payment; Jack's hours and travel go to Sam instead (src/lib/brand-shoots.js).
+// payment; the brand is charged for Jack's hours and every mile of travel, which go
+// to Sam (src/lib/brand-shoots.js). The free 40 miles are for agent shoots only.
 export const BRAND_SHOOT = "brand_shoot";
 export function isBrandShoot(b) {
   return !!b && b.payment_route === BRAND_SHOOT;

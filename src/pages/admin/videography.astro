@@ -240,7 +240,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     <div class="vid-panel-head">
       <div>
         <h2 class="vid-panel-title">Brand shoot hours</h2>
-        <p class="vid-panel-sub">The hours and travel for each brand, from the day they were sent to Sam.</p>
+        <p class="vid-panel-sub">The hours and full travel cost to charge each brand, by the day they were sent to Sam.</p>
       </div>
     </div>
     <div class="vh-bar">
@@ -382,7 +382,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
             </select>
           </div>
         </div>
-        <p class="vid-hint vid-bs-what" id="vid-bs-what" hidden>A shoot for one of our brands, The Experts Group or an MD, such as a Success Day. A shoot for an agent isn't a brand shoot, even when their brand is paying. Brand shoots aren't invoiced: Jack records the hours and travel, and they go to Sam when the shoot is finished.</p>
+        <p class="vid-hint vid-bs-what" id="vid-bs-what" hidden>A shoot for one of our brands, The Experts Group or an MD, such as a Success Day. A shoot for an agent isn't a brand shoot, even when their brand is paying. There's no set fee: the brand is charged for the hours Jack works and all of the travel. Jack records both, and they go to Sam when the shoot is finished.</p>
         <div class="vid-field-row">
           <div class="vid-field">
             <label>Shoot location</label>
@@ -3195,7 +3195,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         vcPR("Phone", escapeHtml(d.client_phone || "")),
       ];
       const deal = brand ? [
-        vcPR("Invoice", "None: it's a brand shoot, so Jack's hours and travel go to Sam"),
+        vcPR("Invoice", "No set fee: the brand is charged for Jack's hours and all travel, which go to Sam"),
         vcPR("Booked on", d.created_at ? escapeHtml(vcDayYear(d.created_at)) : ""),
         E ? vcPF("Booking notes", vcTa("notes", d.notes, 5)) : vcPR("Booking notes", escapeHtml(d.notes || "")),
       ] : E ? [
@@ -3306,7 +3306,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
             ? vcPF("Overall cost", `<div class="vc-pair"><span>£</span>${vcIn("travel_gbp", cost != null ? (cost / 100).toFixed(2) : "", "number", ' min="0" step="0.01"')}</div>`, "Filled in by Calculate. Change it by hand if it came to something else.")
             : vcPF("Travel charge", `<div class="vc-pair"><span>£</span>${vcIn("surcharge_gbp", b.surcharge_pence != null ? (b.surcharge_pence / 100).toFixed(2) : "", "number", ' min="0" step="0.01"')}<span>+ VAT</span></div>`, "Filled in by Calculate. Change it by hand if something else was agreed.")}</dl>`) +
         `<p class="vc-hint" style="margin:14px 0 0">Driving distance from Google. ${isBrandShoot(b)
-          ? `Every mile there and back, at ${rate}p a mile. This is what Jack puts on the invoice to The Marketing Experts, and it goes to Sam with the hours.`
+          ? `Every mile there and back, at ${rate}p a mile. The brand pays all of it: the free miles are only for agent shoots. It's what Jack puts on the invoice to The Marketing Experts, and it goes to Sam with the hours.`
           : `The overall cost is every mile there and back, at ${rate}p a mile. For the travel charge, the first ${escapeHtml(String(vidSettings.free_radius_miles || 40))} miles each way are free. Studio shoots carry no travel.`}</p>`;
     }
     function vcTravelSum(b, miles) {
@@ -6042,7 +6042,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       if (document.getElementById("vid-bs")?.value === "yes") {
         if (clear) clear.hidden = true;
         const c = isNaN(miles) ? null : travelCost(miles, vidSettings);
-        out.innerHTML = c ? `<strong>${Math.round(c.miles / 2)} miles each way</strong> (${Math.round(c.miles)} there and back), at ${c.rate}p a mile: <strong>${gbpFromPence(c.pence)}</strong>. It isn't charged to anyone; it goes to Sam with the hours.` : "Not worked out yet. Add the postcode and click Work out travel.";
+        out.innerHTML = c ? `<strong>${Math.round(c.miles / 2)} miles each way</strong> (${Math.round(c.miles)} there and back), at ${c.rate}p a mile: <strong>${gbpFromPence(c.pence)}</strong>. The brand pays all of it, and it goes to Sam with the hours.` : "Not worked out yet. Add the postcode and click Work out travel.";
         return;
       }
       if (isNaN(miles)) { out.textContent = pence === 0 ? "No travel charge on this booking." : "Not worked out yet. Add the postcode and click Work out travel."; if (clear) clear.hidden = pence === 0; return; }

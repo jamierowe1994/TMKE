@@ -32,7 +32,7 @@ export function hoursLines(bk, h, settings) {
     ["Editing", hoursText(h.editing_hours)],
     ...otherHours(h).map((o) => [o.what, hoursText(o.hours)]),
     ["Total hours", hoursText(totalHours(h))],
-    ["Overall travel cost", h.travel_cost_pence ? `${gbp(h.travel_cost_pence)}${miles ? ` (${Math.round(miles)} miles there and back)` : ""}` : "None"],
+    ["Full travel cost", h.travel_cost_pence ? `${gbp(h.travel_cost_pence)}${miles ? ` (${Math.round(miles)} miles there and back)` : ""}` : "None"],
   ];
 }
 
@@ -70,7 +70,7 @@ export async function submitHours(d, me, b) {
   try {
     out = await d.sendEmail({
       to: d.to, subject: `${again ? "Updated hours" : "Hours"} for ${tegBrandLabel(bk.teg_brand)}: ${title}.`,
-      html: await d.wrap(`<h1 style="${S.H1}">${again ? "Updated Brand Shoot Hours." : "Brand Shoot Hours."}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${again ? "The hours for this shoot have changed. These replace the ones you were sent before." : "This brand shoot is finished. Here are the hours and travel for it."}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table><p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`),
+      html: await d.wrap(`<h1 style="${S.H1}">${again ? "Updated Brand Shoot Hours." : "Brand Shoot Hours."}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${again ? "The hours for this shoot have changed. These replace the ones you were sent before." : `This brand shoot is finished. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}.`}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table><p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`),
     });
   } catch (e) { out = { ok: false, error: e && e.message }; }
   if (!out || !out.ok) {
