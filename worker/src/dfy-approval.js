@@ -2,11 +2,11 @@
 //
 // Angel sends a client's post to Abigail, Sam, Danielle or any mix of them
 // (supabase/dfy_approvals.sql); it's approved once everyone asked has approved.
-// Each gets an email with every slide, the caption and two buttons, and an admin
-// centre notification. The buttons open a private page, no sign-in, where they
-// approve it or send feedback: a typed box doesn't work inside an email, and
-// mail scanners open every link, so nothing is decided until a button on the
-// page is pressed. Whoever sent it gets the answer by email and in the bell.
+// Each gets an email with every slide, the caption and three buttons, and an
+// admin centre notification. Review opens the post in the admin centre. Approve
+// and Send feedback open a private page, no sign-in, with just that on it: a
+// typed box doesn't work inside an email, and mail scanners open every link, so
+// nothing is decided until the button on the page is pressed. Whoever sent it gets the answer by email and in the bell.
 //
 //   POST /dfy/approval/send    admins: { post_id, reviewers: ["abigail", "sam"] }
 //   GET  /dfy/approval/mine    admins: ?post=<id>, the signed-in reviewer's own page
@@ -29,22 +29,23 @@ const COPY = {
   ask: {
     subject: "For approval: {client}, {title}.",
     heading: "A Post for Your Approval.",
-    intro: "{sender} has sent you “{title}” for {client} to approve. It goes out on {date}, and the full design, caption and hashtags are below.",
-    introNoDate: "{sender} has sent you “{title}” for {client} to approve. The full design, caption and hashtags are below.",
+    intro: "{sender} has sent you “{title}” for {whose} social media to approve. The post will be scheduled to go out on {date}, and the full design, caption and hashtags are below.",
+    introNoDate: "{sender} has sent you “{title}” for {whose} social media to approve. The full design, caption and hashtags are below.",
     again: {
       subject: "Changed and back for approval: {client}, {title}.",
-      intro: "{sender} has made the changes you asked for on “{title}” for {client}, which goes out on {date}.",
-      introNoDate: "{sender} has made the changes you asked for on “{title}” for {client}.",
+      intro: "{sender} has made the changes you asked for on “{title}” for {whose} social media. The post will be scheduled to go out on {date}, and the full design, caption and hashtags are below.",
+      introNoDate: "{sender} has made the changes you asked for on “{title}” for {whose} social media. The full design, caption and hashtags are below.",
     },
     both: "{other} has been asked too, and the post is approved once you've both approved it.",
     all: "{other} have been asked too, and the post is approved once you've all approved it.",
-    buttons: "Feedback can't be typed inside an email, so both buttons open a private page where you give your answer. You won't need to sign in.",
-    admin: "Open this post in the admin centre",
+    buttons: "Review opens the post in the admin centre, where you'll need to sign in. Approve and Send feedback each open a page where you give your answer, and you won't need to sign in for either.",
+    review: "Review",
   },
   page: {
     heading: "Review this post",
     approveLine: "If the post is ready to go out as it is, approve it.",
     approve: "Approve",
+    confirm: { heading: "Ready to approve this post?", line: "Press Approve once and the post is approved.", instead: "Send feedback instead" },
     box: "What needs changing?",
     tick: "I'd like to see it again once it's changed",
     hint: "Leave this unticked and your changes will be made without the post coming back to you.",
@@ -79,6 +80,7 @@ export function nameFor(email) {
   const r = DFY_REVIEWERS.find((x) => x.email === e);
   return r ? r.name : e.split("@")[0].split(/[._-]/)[0].replace(/^./, (m) => m.toUpperCase());
 }
+const whose = (n) => `${n}${/s$/i.test(n) ? "’" : "’s"}`;
 const dayLong = (iso) => (iso ? new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "");
 
 // The post, its client, its title and every slide, as they are now.
@@ -113,9 +115,9 @@ function slidesEmail(p) {
 const captionHtml = (p, S) => `<div style="${S.P};padding:14px 16px;background:#eae5e1;border-radius:4px">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>`;
 
 export function reviewerEmail(p, { name, sender, others, again, url, site }, S) {
-  const v = { name, sender, client: p.client, title: p.title, date: dayLong(p.row.post_date), other: others.join(" and ") };
+  const v = { name, sender, client: p.client, whose: whose(p.client), title: p.title, date: dayLong(p.row.post_date), other: others.join(" and ") };
   const c = again ? COPY.ask.again : COPY.ask;
-  const two = `${S.BTN};background:#ffffff;color:#371e28;border:1px solid #371e28`;
+  const gap = "margin:0 4px 10px", line = `${S.BTN};background:#ffffff;color:#371e28;border:1px solid #371e28;${gap}`;
   return {
     subject: fill(c.subject, v),
     html: `<div style="${S.WRAP}">
@@ -126,8 +128,7 @@ export function reviewerEmail(p, { name, sender, others, again, url, site }, S) 
       ${captionHtml(p, S)}
       ${others.length ? `<p style="${S.P}">${esc(fill(others.length > 1 ? COPY.ask.all : COPY.ask.both, v))}</p>` : ""}
       <p style="${S.P}">${esc(COPY.ask.buttons)}</p>
-      <p style="${S.P}"><a href="${esc(url)}" style="${S.BTN}">${esc(COPY.page.approve)}</a>&nbsp;&nbsp;<a href="${esc(url)}#feedback" style="${two}">${esc(COPY.page.send)}</a></p>
-      <p style="${S.P}"><a href="${esc(site + adminHref(p))}" style="color:#371e28;text-decoration:underline">${esc(COPY.ask.admin)}</a></p>
+      <p style="${S.P}"><a href="${esc(site + adminHref(p))}" style="${line}">${esc(COPY.ask.review)}</a> <a href="${esc(url)}&amp;go=approve" style="${S.BTN};border:1px solid #371e28;${gap}">${esc(COPY.page.approve)}</a> <a href="${esc(url)}&amp;go=feedback" style="${line}">${esc(COPY.page.send)}</a></p>
     </div>`,
   };
 }
@@ -153,7 +154,7 @@ const shell = (title, inner) => `<!doctype html><html lang="en-GB"><head><meta c
 main{max-width:960px;margin:0 auto;padding:40px 24px 64px}h1,.sub{text-align:center}h1{font-size:24px;font-weight:400;line-height:1.35;margin:0 0 6px}p{margin:0 0 14px}.sub{color:#7e6765;margin-bottom:24px}
 .slides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}.slides.one{grid-template-columns:minmax(0,420px);justify-content:center}.slides img{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #eae5e1}
 .cap{padding:16px 18px;background:#eae5e1;border-radius:4px;margin:0 0 26px;overflow-wrap:anywhere}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.box{border:1px solid #c9bcb7;border-radius:4px;padding:18px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.box{border:1px solid #c9bcb7;border-radius:4px;padding:18px}.only{max-width:560px;margin:0 auto 28px}.mid{text-align:center}.alt{margin:14px 0 0}
 textarea{display:block;width:100%;min-height:130px;margin:8px 0 12px;padding:10px 12px;border:1px solid #c9bcb7;border-radius:4px;font:inherit;color:inherit;resize:vertical}
 .tick{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;cursor:pointer}.tick input{width:16px;height:16px;margin:3px 0 0;accent-color:#371e28;flex:none}.hint{color:#7e6765}
 button{height:40px;padding:0 20px;border:1px solid #371e28;border-radius:4px;background:#371e28;color:#fff;font:inherit;cursor:pointer}button.line{background:#fff;color:#371e28}button:disabled{opacity:.5}
@@ -166,21 +167,26 @@ const neverSent = (e) => /^(Graph 4(?!08)\d\d|Microsoft token|No )/.test(String(
 
 const said = (c, v = {}) => shell(fill(c.title, v), `<h1>${esc(fill(c.title, v))}</h1><p>${esc(fill(c.line, v))}</p>`);
 
-export function reviewPage(p, ap, token, { error, text, again } = {}) {
+/* `go` is the email button they pressed: that answer alone, above the post.
+   Without it (from the admin centre), the post and then both. */
+export function reviewPage(p, ap, token, { error, text, again, go } = {}) {
   const C = COPY.page, n = p.slides.length, v = { sender: nameFor(ap.sent_by), client: p.client, title: p.title };
-  const form = (inner) => `<form method="post" action="?t=${encodeURIComponent(token)}" onsubmit="var b=this.querySelector('button');setTimeout(function(){b.disabled=true},0)">${inner}</form>`;
-  return shell(fill(C.heading, v), `
-    <h1>${esc(fill(C.heading, v))}</h1>
-    <p class="sub">${esc([p.title, p.client, dayLong(p.row.post_date), n > 1 ? `${n} slides` : ""].filter(Boolean).join(" · "))}</p>
-    ${n ? `<div class="slides${n > 1 ? "" : " one"}">${p.slides.map((u, i) => `<img src="${esc(u)}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}">`).join("")}</div>` : ""}
-    <div class="cap">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>
-    <div class="two">
-      <div class="box">${form(`<input type="hidden" name="a" value="approve"><p>${esc(C.approveLine)}</p><button type="submit">${esc(C.approve)}</button>`)}</div>
-      <div class="box" id="feedback">${form(`<input type="hidden" name="a" value="feedback">${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+  const here = (g) => `?t=${encodeURIComponent(token)}${g ? `&amp;go=${g}` : ""}`;
+  const form = (inner) => `<form method="post" action="${here(go)}" onsubmit="var b=this.querySelector('button');setTimeout(function(){b.disabled=true},0)">${inner}</form>`;
+  const approve = (line) => form(`<input type="hidden" name="a" value="approve"><p>${esc(line)}</p><button type="submit">${esc(C.approve)}</button>`);
+  const feedback = form(`<input type="hidden" name="a" value="feedback">${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
         <label>${esc(C.box)}<textarea name="feedback" maxlength="${MAX_FEEDBACK}" required>${esc(text || "")}</textarea></label>
         <label class="tick"><input type="checkbox" name="again" value="1"${again ? " checked" : ""}><span>${esc(C.tick)}</span></label>
-        <p class="hint">${esc(fill(C.hint, v))}</p><button type="submit" class="line">${esc(C.send)}</button>`)}</div>
-    </div>`);
+        <p class="hint">${esc(fill(C.hint, v))}</p><button type="submit"${go ? "" : ' class="line"'}>${esc(C.send)}</button>`);
+  const heading = go === "approve" ? C.confirm.heading : go === "feedback" ? C.send : C.heading;
+  const post = `${n ? `<div class="slides${n > 1 ? "" : " one"}">${p.slides.map((u, i) => `<img src="${esc(u)}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}">`).join("")}</div>` : ""}
+    <div class="cap">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>`;
+  return shell(heading, `
+    <h1>${esc(heading)}</h1>
+    <p class="sub">${esc([p.title, p.client, dayLong(p.row.post_date), n > 1 ? `${n} slides` : ""].filter(Boolean).join(" · "))}</p>
+    ${go === "approve" ? `<div class="box only mid">${approve(C.confirm.line)}<p class="alt"><a href="${here("feedback")}">${esc(C.confirm.instead)}</a></p></div>${post}`
+      : go === "feedback" ? `<div class="box only">${feedback}</div>${post}`
+      : `${post}<div class="two"><div class="box">${approve(C.approveLine)}</div><div class="box">${feedback}</div></div>`}`);
 }
 
 const reviewUrl = async (d, id) => `${d.base}/dfy/approval/review?t=${encodeURIComponent(await d.sign(SIGN, id))}`;
@@ -278,7 +284,7 @@ export async function dfyApprovalRoute(d, request, url, path) {
   const html = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" } });
 
   if (path.endsWith("/dfy/approval/review")) {
-    const token = url.searchParams.get("t") || "";
+    const token = url.searchParams.get("t") || "", go = ["approve", "feedback"].find((x) => x === url.searchParams.get("go"));
     const id = await d.verify(SIGN, token);
     if (!id || !UUID.test(id)) return html(said(COPY.page.bad), 404);
     if (request.method === "POST") {
@@ -287,13 +293,13 @@ export async function dfyApprovalRoute(d, request, url, path) {
       if (action !== "approve" && action !== "feedback") return html(said(COPY.page.failed), 400);
       if (action === "feedback" && !text) {
         const o = await decide(d, id, {});
-        return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token, { error: COPY.page.empty, again }), 400);
+        return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token, { error: COPY.page.empty, again, go }), 400);
       }
       const o = await decide(d, id, { action, feedback: text, again });
       return html(o.page, o.status);
     }
     const o = await decide(d, id, {});
-    return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token));
+    return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token, { go }));
   }
 
   const me = await d.user();
