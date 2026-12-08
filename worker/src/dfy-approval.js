@@ -102,11 +102,13 @@ const adminHref = (p) => `/admin/done-for-you?c=${encodeURIComponent(p.clientId)
 // Table cells, not CSS grid: Outlook on Windows lays emails out with Word.
 function slidesEmail(p) {
   const n = p.slides.length;
-  const img = (u, i, w) => `<img src="${esc(u)}" width="${w}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0">`;
-  if (n === 1) return `<div style="margin:0 0 18px">${img(p.slides[0], 0, 380)}</div>`;
+  const img = (u, i, w) => `<img src="${esc(u)}" width="${w}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}" style="display:block;margin:0 auto;width:100%;max-width:${w}px;height:auto;border:0">`;
+  if (n === 1) return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 18px"><tr><td align="center">${img(p.slides[0], 0, 380)}</td></tr></table>`;
   let rows = "";
-  for (let i = 0; i < n; i += 2) rows += `<tr>${[i, i + 1].map((k) => `<td width="50%" valign="top" style="padding:0 ${k % 2 ? 0 : 6}px 12px ${k % 2 ? 6 : 0}px">${k < n ? img(p.slides[k], k, 260) : ""}</td>`).join("")}</tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 6px;max-width:540px">${rows}</table>`;
+  for (let i = 0; i < n; i += 2) rows += i + 1 < n
+    ? `<tr>${[i, i + 1].map((k) => `<td width="50%" align="center" valign="top" style="padding:0 ${k % 2 ? 0 : 6}px 12px ${k % 2 ? 6 : 0}px">${img(p.slides[k], k, 260)}</td>`).join("")}</tr>`
+    : `<tr><td colspan="2" align="center" style="padding:0 0 12px">${img(p.slides[i], i, 260)}</td></tr>`;
+  return `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 auto 6px;max-width:540px">${rows}</table>`;
 }
 const captionHtml = (p, S) => `<div style="${S.P};padding:14px 16px;background:#eae5e1;border-radius:4px">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>`;
 
@@ -148,8 +150,8 @@ export function answerEmail(p, { kind, sender, reviewer, other, feedback, site }
 const shell = (title, inner) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>${esc(title)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#371e28;font:400 14px/1.55 Verdana,Geneva,sans-serif}
-main{max-width:960px;margin:0 auto;padding:40px 24px 64px}h1{font-size:24px;font-weight:400;line-height:1.35;margin:0 0 6px}p{margin:0 0 14px}.sub{color:#7e6765;margin-bottom:24px}
-.slides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}.slides.one{grid-template-columns:minmax(0,420px)}.slides img{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #eae5e1}
+main{max-width:960px;margin:0 auto;padding:40px 24px 64px}h1,.sub{text-align:center}h1{font-size:24px;font-weight:400;line-height:1.35;margin:0 0 6px}p{margin:0 0 14px}.sub{color:#7e6765;margin-bottom:24px}
+.slides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}.slides.one{grid-template-columns:minmax(0,420px);justify-content:center}.slides img{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #eae5e1}
 .cap{padding:16px 18px;background:#eae5e1;border-radius:4px;margin:0 0 26px;overflow-wrap:anywhere}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.box{border:1px solid #c9bcb7;border-radius:4px;padding:18px}
 textarea{display:block;width:100%;min-height:130px;margin:8px 0 12px;padding:10px 12px;border:1px solid #c9bcb7;border-radius:4px;font:inherit;color:inherit;resize:vertical}
@@ -158,6 +160,9 @@ button{height:40px;padding:0 20px;border:1px solid #371e28;border-radius:4px;bac
 .err{padding:10px 12px;border:1px solid #371e28;border-radius:4px}a{color:#371e28}
 @media(max-width:720px){.two{grid-template-columns:1fr}.slides{grid-template-columns:1fr 1fr}.slides.one{grid-template-columns:1fr}main{padding-top:26px}}
 </style></head><body><main>${inner}</main></body></html>`;
+
+// Microsoft refused it, or it never got that far: the email can't have gone.
+const neverSent = (e) => /^(Graph 4(?!08)\d\d|Microsoft token|No )/.test(String(e || ""));
 
 const said = (c, v = {}) => shell(fill(c.title, v), `<h1>${esc(fill(c.title, v))}</h1><p>${esc(fill(c.line, v))}</p>`);
 
@@ -205,7 +210,8 @@ export async function sendForApproval(d, me, body) {
   if (!ins || !ins.ok) return { code: 502, error: "Couldn't record the request, so nothing was sent. Try again." };
   const rows = await ins.json();
 
-  const sent = [], failed = [];
+  const sent = [], failed = [], unsure = [];
+  let why = "";
   for (const row of rows) {
     // "You asked for changes" only if that was the last thing they said.
     const said = before.filter((x) => x.reviewer_email === row.reviewer_email && ["approved", "feedback"].includes(x.status)).sort((a, b) => b.round - a.round)[0];
@@ -213,9 +219,13 @@ export async function sendForApproval(d, me, body) {
     const mail = reviewerEmail(p, { name: row.reviewer_name, sender, again, others: want.filter((r) => r.email !== row.reviewer_email).map((r) => r.name), url: await reviewUrl(d, row.id), site: d.site }, d.styles);
     let out;
     try { out = await d.sendEmail({ to: row.reviewer_email, subject: mail.subject, html: await d.wrap(mail.html) }); } catch (e) { out = { ok: false, error: e && e.message }; }
-    if (!out || !out.ok) {
-      // Nobody is waited on for an email they never got.
-      console.error("dfy approval email", out && out.error);
+    const ok = !!(out && out.ok);
+    if (!ok) { why = String((out && out.error) || "no reply").slice(0, 160); console.error("dfy approval email", why); }
+    /* No clear answer from Microsoft isn't a no: the email may still arrive, and
+       its link has to work when it does (8 Dec). Only a plain refusal takes the
+       request away, so nobody is waited on for an email they never got. */
+    if (!ok && !neverSent(why)) unsure.push(row.reviewer_name);
+    else if (!ok) {
       await d.sbDelete("dfy_post_approvals", `id=eq.${row.id}`);
       failed.push(row.reviewer_name); continue;
     }
@@ -223,11 +233,11 @@ export async function sendForApproval(d, me, body) {
     await bell(d, { event: "dfy_approval_asked", key: `asked:${row.id}`, to: row.reviewer_email, href: adminHref(p),
       title: fill(again ? COPY.bell.again : COPY.bell.asked, { client: p.client, title: p.title }) });
   }
-  if (!sent.length) return { code: 502, error: `The email to ${failed.join(" and ")} didn't send, so it isn't waiting for approval. Try again.` };
+  if (!sent.length) return { code: 502, error: `The email to ${failed.join(" and ")} didn't send, so it isn't waiting for approval. Try again. (${why})` };
   // Only the newest request can be answered.
   await d.sbPatch("dfy_post_approvals", `post_id=eq.${id}&round=lt.${round}&status=eq.pending`, { status: "superseded" });
   await d.sbPatch("dfy_client_posts", `id=eq.${id}`, { signed_off_at: null, signed_off_by: null });
-  return { ok: true, sent, failed };
+  return { ok: true, sent, failed, unsure, why };
 }
 
 export async function decide(d, apId, { action, feedback, again }) {

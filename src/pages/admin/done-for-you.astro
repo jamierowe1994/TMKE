@@ -838,7 +838,8 @@ import "../../styles/money-os.css";
       try { out = await api('/dfy/approval/send', { post_id: id, reviewers: picked }); } catch (e) { toast("Couldn't send it: " + e.message, 8000); return back(); }
       r.signed_off_at = null; r.signed_off_by = null;
       await loadApprovals(); closePop(); render();
-      toast(`Sent to ${andList(out.sent)} for approval.${out.failed.length ? ` The email to ${andList(out.failed)} didn't send, so try them again.` : ''}`, out.failed.length ? 9000 : 4200);
+      const unsure = out.unsure || [];
+      toast(`Sent to ${andList(out.sent)} for approval.${out.failed.length ? ` The email to ${andList(out.failed)} didn't send, so try them again.` : ''}${unsure.length ? ` Microsoft didn't confirm the email to ${andList(unsure)}, so check it arrived. (${out.why})` : ''}`, out.failed.length || unsure.length ? 12000 : 4200);
     }
     // After feedback that doesn't need another look: the post is finished.
     async function approvalDone(id) {
