@@ -848,10 +848,15 @@ import "./canvas-letter-spacing.js";
     const key = [el.text, el.w, el.h, el.lockSize, el.font, el.weight, el.lineHeight, el.letterSpacing].join("|");
     if (!force && _lockFit.get(el) === key) return;
     if (!el.lockSize) el.lockSize = el.size || 16;
-    const fit = fittedSize(el, inner);
+    let fit = fittedSize(el, inner);
+    if (!fit.ok && takeRoom(el, inner, state.elements, state.canvas)) {
+      applyElementStyles(inner.closest(".ed-element"), el);
+      fit = fittedSize(el, inner);
+      renderHandles();
+    }
     el.size = fit.size;
     _ownFit.set(el, fit.size);
-    _lockFit.set(el, key);
+    _lockFit.set(el, [el.text, el.w, el.h, el.lockSize, el.font, el.weight, el.lineHeight, el.letterSpacing].join("|"));
     // Still too long at the floor: say so once, rather than print it cut off.
     if (!isAdminMode() && !fit.ok && el._tooLongFor !== el.text) {
       el._tooLongFor = el.text;
@@ -886,6 +891,71 @@ import "./canvas-letter-spacing.js";
     }
     inner.style.fontSize = best + "px";
     return { size: best, ok: fits() };
+  }
+
+  /* A filled line that is as small as print allows and still too long runs
+     into the empty space beside it (Danielle, 8 Dec: a member's business
+     card). The business cards draw the phone, email and website at 6pt, the
+     smallest we print, so a long email had nowhere to shrink to and went onto
+     a second row, over the website. One-line kit details on print designs
+     only, and only if the whole line then fits: never over anything else,
+     never nearer the edge than 5mm (or than it already sits at its start). */
+  function wordsBox(o) {
+    const b = visBox(o);
+    if (o.type !== "text" || o.curve || (Number(o.rotation) || 0) % 360) return b;
+    _fitCtx.font = (o.italic ? "italic " : "") + (o.weight || 400) + " " + (o.size || 16) + "px " + canvasStack(o.font);
+    try { _fitCtx.letterSpacing = (Number(o.letterSpacing) || 0) + "px"; } catch (_) {}
+    const w = Math.min(o.w, Math.max.apply(null, [0].concat(wrapText(_fitCtx, o.text || "", o.w).map((ln) => _fitCtx.measureText(ln).width))));
+    const x = o.align === "right" ? o.x + o.w - w : o.align === "center" ? o.x + (o.w - w) / 2 : o.x;
+    return { x: x, y: b.y, w: w, h: b.h };
+  }
+  function takeRoom(el, inner, els, cv) {
+    if (!drawsAsMember() || !isPrintDesign() || el.mergeSrc == null || fitRowsFor(el) !== 1 || (Number(el.rotation) || 0) % 360) return false;
+    const node = inner.closest(".ed-element");
+    if (!node) return false;
+    const was = node.style.width;
+    node.style.width = "max-content";
+    const need = Math.ceil(inner.offsetWidth) + 2;
+    node.style.width = was;
+    if (!(need > el.w)) return false;
+    const edge = 59, gap = Math.round(el.size || 25);   // 5mm at 300dpi
+    const R = el.x + el.w;
+    let lo = Math.min(edge, el.x), hi = cv.width - Math.min(edge, Math.max(0, cv.width - R));
+    els.forEach(function (o) {
+      if (!o || o === el || o.hidden || o.opacity === 0) return;
+      const b = wordsBox(o);
+      if (Math.min(b.y + b.h, el.y + el.h) - Math.max(b.y, el.y) <= 2 || !b.w) return;
+      if (b.x <= el.x && b.x + b.w >= R && b.y <= el.y + 2 && b.y + b.h >= el.y + el.h - 2) {
+        // A panel or photo it sits on: stay on it.
+        lo = Math.max(lo, b.x + Math.min(edge, el.x - b.x));
+        hi = Math.min(hi, b.x + b.w - Math.min(edge, b.x + b.w - R));
+      } else if (b.x > el.x) hi = Math.min(hi, b.x - gap);
+      else lo = Math.max(lo, b.x + b.w + (el.align === "right" || el.align === "center" ? gap : 0));
+    });
+    let x = el.x;
+    if (el.align === "right") x = R - need;
+    else if (el.align === "center") x = el.x + (el.w - need) / 2;
+    if ((x < el.x && x < lo) || x + need > Math.max(hi, el.align === "right" ? R : 0)) return false;
+    el.x = x; el.w = need;
+    return true;
+  }
+  // The same for a page about to be drawn, on copies: it may never have been opened.
+  function roomyPage(src) {
+    if (!src || !drawsAsMember() || !isPrintDesign()) return src;
+    const want = (e) => e && e.type === "text" && !e.hidden && e.text && e.h && e.mergeSrc != null && fitsItsBox(e) && fitRowsFor(e) === 1;
+    if (!(src.elements || []).some(want)) return src;
+    const els = src.elements.map((e) => want(e) ? Object.assign({}, e) : e);
+    const stage = document.createElement("div");
+    stage.style.cssText = "position:fixed;left:-99999px;top:0;overflow:hidden;width:" + src.canvas.width + "px;height:" + src.canvas.height + "px;";
+    try {
+      const list = els.filter(want).map(function (e) { const n = renderElement(e); stage.appendChild(n); return { e: e, inner: n.querySelector(".ed-text-inner") }; });
+      document.body.appendChild(stage);
+      list.forEach(function (t) { if (t.inner && !fittedSize(t.e, t.inner).ok) takeRoom(t.e, t.inner, els, src.canvas); });
+    } catch (err) {
+      reportFallback("text_room", err, "Heads up: this render couldn\u2019t fit a long detail, so it may wrap.");
+      return src;
+    } finally { stage.remove(); }
+    return Object.assign({}, src, { elements: els });
   }
 
   /* Contact details are one size (Danielle, 7 Dec: "when they come in a set of
@@ -9983,6 +10053,7 @@ import "./canvas-letter-spacing.js";
       : (page != null && Array.isArray(state.pages) && state.pages[page]) ? state.pages[page]
       : { canvas: state.canvas, elements: state.elements };
     await ensureTextFontsLoaded();
+    SRC = roomyPage(SRC);     // a long detail given the empty space beside it
     SRC = settledPage(SRC);   // grouped text moved down for the words above it
     // Print: read the real layout out of the browser before drawing anything.
     try { _domText = measureDomText(SRC); } catch (_) { _domText = null; }
