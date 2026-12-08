@@ -8158,7 +8158,7 @@ import "./canvas-letter-spacing.js";
     // they read as "icons" not "shapes" — small accents you drop onto
     // a design. User can resize freely afterwards.
     // The camera is already a rounded square; a ring round it is a box in a box.
-    ig:   { w: 200, h: 200, only: ["plain", "thin"], svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#1c1d22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='5'/><circle cx='12' cy='12' r='4'/><circle cx='17.5' cy='6.5' r='1' fill='#1c1d22' stroke='none'/></svg>` },
+    ig:   { w: 200, h: 200, only: ["plain", "solid", "thin"], svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#1c1d22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='3' width='18' height='18' rx='5'/><circle cx='12' cy='12' r='4'/><circle cx='17.5' cy='6.5' r='1' fill='#1c1d22' stroke='none'/></svg>` },
     /* A brand mark is a letter with a shape behind it, so the shape is the
        choice and a ring drawn around the whole thing is a box in a box.
        `container` says the styles are drawn in, not wrapped on. */
@@ -8171,7 +8171,7 @@ import "./canvas-letter-spacing.js";
     tt:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M16 2v3.5a4.5 4.5 0 0 0 4.5 4.5V13a7.5 7.5 0 0 1-4.5-1.5V16a6 6 0 1 1-6-6v3a3 3 0 1 0 3 3V2h3z'/></svg>` },
     yt:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M22 7.6c-.2-1.6-1.4-2.8-3-3-2.2-.2-7-.2-7-.2s-4.8 0-7 .2c-1.6.2-2.8 1.4-3 3-.2 1.4-.2 4.4-.2 4.4s0 3 .2 4.4c.2 1.6 1.4 2.8 3 3 2.2.2 7 .2 7 .2s4.8 0 7-.2c1.6-.2 2.8-1.4 3-3 .2-1.4.2-4.4.2-4.4s0-3-.2-4.4zM10 15V9l5 3-5 3z'/></svg>` },
     x:    { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z'/></svg>` },
-    wa:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M17.5 14.4c-.3-.1-1.7-.8-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-1 1.2-.2.2-.4.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.4-1.8-1.6-2-.2-.3 0-.4.1-.6.1-.1.3-.4.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.4-.3.3-1 .9-1 2.3 0 1.4 1 2.7 1.2 2.9.1.2 2 3 4.8 4.2 1.7.7 2.3.7 3.1.6.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.7 14.9L2 22l5.3-1.4A10 10 0 1 0 12 2z'/></svg>` },
+    wa:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path fill-rule='evenodd' d='M17.5 14.4c-.3-.1-1.7-.8-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-1 1.2-.2.2-.4.2-.6.1-.3-.1-1.2-.5-2.4-1.5-.9-.8-1.4-1.8-1.6-2-.2-.3 0-.4.1-.6.1-.1.3-.4.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-.7-1.7c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.4-.3.3-1 .9-1 2.3 0 1.4 1 2.7 1.2 2.9.1.2 2 3 4.8 4.2 1.7.7 2.3.7 3.1.6.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.7 14.9L2 22l5.3-1.4A10 10 0 1 0 12 2z'/></svg>` },
     pi:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M12 2a10 10 0 0 0-3.6 19.3c-.1-.8-.2-2 0-2.9.2-.8 1.2-5.1 1.2-5.1s-.3-.6-.3-1.5c0-1.4.8-2.5 1.9-2.5.9 0 1.3.7 1.3 1.5 0 .9-.6 2.2-.9 3.5-.2 1 .5 1.9 1.6 1.9 1.9 0 3.3-2 3.3-4.8 0-2.5-1.8-4.3-4.4-4.3-3 0-4.7 2.2-4.7 4.5 0 .9.3 1.8.7 2.3.1.1.1.2.1.3l-.3 1.2c-.1.2-.2.3-.4.2-1.4-.7-2.3-2.7-2.3-4.3 0-3.5 2.5-6.7 7.3-6.7 3.8 0 6.8 2.7 6.8 6.4 0 3.8-2.4 6.9-5.8 6.9-1.1 0-2.2-.6-2.6-1.3l-.7 2.7c-.3 1-.9 2.2-1.3 3A10 10 0 1 0 12 2z'/></svg>` },
     ph:   { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='#1c1d22'><path d='M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.72 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.35 1.85.59 2.81.72A2 2 0 0 1 22 16.92z'/></svg>` },
     mail: { w: 200, h: 200, svg: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#1c1d22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/><polyline points='22,6 12,13 2,6'/></svg>` },
@@ -8206,17 +8206,19 @@ import "./canvas-letter-spacing.js";
   const SVG_DEFAULT_FILL = "#1c1d22";
 
   /* ---------- Icon styles ----------
-     One icon, four ways to set it: as drawn, ringed, in a rounded square, or
-     with a lighter line. A style is a rewrite of the artwork before the
+     One icon, five ways to set it: as drawn, ringed, cut out of a solid
+     circle (Danielle, 8 Dec), in a rounded square, or with a lighter line. A style is a rewrite of the artwork before the
      colour goes in, so it recolours, renders and exports like any other icon
      - the element gains nothing but the name of the style. */
-  const SVG_STYLES = ["plain", "circle", "square", "thin"];
-  const SVG_STYLE_LABEL = { plain: "As it is", circle: "In a circle", square: "In a square", thin: "Thinner line" };
+  const SVG_STYLES = ["plain", "circle", "solid", "square", "thin"];
+  const SVG_STYLE_LABEL = { plain: "As it is", circle: "In a circle", solid: "Cut out of a solid circle", square: "In a square", thin: "Thinner line" };
 
   // The ring is drawn in the space around the artwork rather than the
   // artwork being shrunk inside it, so an icon keeps the weight it was drawn
   // at and a row of ringed and plain icons still sits level.
   const RING_BOX = "viewBox='-5 -5 34 34'";
+  const CUT_ID = "tmke-icon-cut";
+  let _cutCount = 0;
 
   // Only the 24x24 icons: the wide shapes (a banner, an arrow) have their own
   // proportions, and a ring drawn for a square box is wrong around them.
@@ -8256,6 +8258,17 @@ import "./canvas-letter-spacing.js";
     if (style === "thin") {
       return "<svg" + attrs.replace(/stroke-width='[\d.]+'/, "stroke-width='1.05'") + ">" + body + "</svg>";
     }
+    /* The artwork is a hole in the disc, so whatever is behind shows through
+       it. Same outer edge as the ring, so the two swap without changing size.
+       Only the disc carries the colour token; the mask's black must stay black.
+       It states a large size because Safari draws a mask at the picture's own
+       size and then stretches it, which left the cut-out blurred. */
+    if (style === "solid") {
+      const look = attrs.replace(/\s*(xmlns|viewBox)='[^']*'/g, "").split(SVG_DEFAULT_FILL).join("#000");
+      return "<svg xmlns='http://www.w3.org/2000/svg' width='1360' height='1360' " + RING_BOX + "><defs><mask id='" + CUT_ID + "' maskUnits='userSpaceOnUse' x='-5' y='-5' width='34' height='34'>" +
+        "<rect x='-5' y='-5' width='34' height='34' fill='#fff'/><g" + look + ">" + body.split(SVG_DEFAULT_FILL).join("#000") + "</g></mask></defs>" +
+        "<circle cx='12' cy='12' r='16.4' fill='" + SVG_DEFAULT_FILL + "' mask='url(#" + CUT_ID + ")'/></svg>";
+    }
     /* The ring carries the same colour token as the artwork, so one swap
        recolours both and the picker needs to know nothing about styles. */
     const ring = style === "square"
@@ -8284,7 +8297,8 @@ import "./canvas-letter-spacing.js";
   function svgStylePreview(key, style) {
     const def = SVG_SHAPES[key];
     if (!def) return "";
-    return styledSvg(def, style).split(SVG_DEFAULT_FILL).join("currentColor");
+    // Drawn into the page itself, where two masks with one name would clash.
+    return styledSvg(def, style).split(SVG_DEFAULT_FILL).join("currentColor").split(CUT_ID).join(CUT_ID + "-" + (++_cutCount));
   }
 
   // Insert an SVG-as-image element. The SVG is encoded as a data URI so
@@ -13521,7 +13535,7 @@ import "./canvas-letter-spacing.js";
       // and `svgFill` records the current colour. Raster images don't
       // get this picker because we'd have nothing meaningful to recolour.
       if (el.svgKey) {
-        /* Four ways to set the icon, shown rather than named: "In a circle"
+        /* The ways to set the icon, shown rather than named: "In a circle"
            takes longer to read than a circle does. Each one is still the
            icon, so the colour below goes on whichever is chosen. */
         const _styles = svgStylesFor(el.svgKey);
