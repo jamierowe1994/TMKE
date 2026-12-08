@@ -19,7 +19,12 @@
 //   Download  the designs as PNGs in a zip, and a PDF of date, design and
 //             caption, for SocialPilot
 //
-// Tables: dfy_clients (supabase/dfy_clients.sql); dfy_client_months,
+// A post can be sent for approval from its pop-out (8 Dec): to Abigail, Sam or
+// both, by email. The sending, the emails and the page they answer on are in
+// worker/src/dfy-approval.js; this page shows where it's up to.
+//
+// Tables: dfy_post_approvals (supabase/dfy_approvals.sql);
+// dfy_clients (supabase/dfy_clients.sql); dfy_client_months,
 // dfy_client_posts and content_months.dfy_picks (supabase/dfy_posts.sql).
 // Photos go to the pack-images bucket under dfy/<client id>/. A client's
 // designs are templates with collection 'dfy', kept off every other list.
@@ -237,6 +242,15 @@ import "../../styles/money-os.css";
     .dfy .dfy-pg-cap textarea { height: 100%; min-height: 160px; resize: vertical; line-height: 1.4; }
     .dfy .dfy-pg-btn { height: 38px; }
     .dfy .dfy-pg-tags { height: 38px; width: 100%; border: 1px solid var(--stone); border-radius: 4px; padding: 0 10px; }
+    .dfy .dfy-appr { display: grid; gap: 8px; min-height: 112px; align-content: start; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--stone); border-radius: 4px; }
+    .dfy .dfy-appr p { margin: 0; }
+    .dfy .dfy-appr-q { display: grid; gap: 4px; max-height: 180px; overflow: auto; padding: 10px 14px; background: var(--linen); border-left: 3px solid var(--wine); border-radius: 4px; overflow-wrap: anywhere; }
+    .dfy .dfy-appr-q span { color: var(--tx); }
+    .dfy .dfy-appr-w { padding: 10px 14px; border: 1px solid var(--wine); border-radius: 4px; color: var(--wine); }
+    .dfy .dfy-appr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 4px; }
+    .dfy .dfy-appr-row > span:first-child { color: var(--tx); }
+    .dfy .dfy-appr-b { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+    .dfy .dfy-card-ok.dfy-card-wait-b { background: rgba(255,255,255,.94); color: var(--wine); }
     .dfy .dfy-fmt { display: grid; gap: 10px; padding: 12px 14px; background: var(--linen); border-radius: 4px; }
     .dfy .dfy-fmt-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
     .dfy .dfy-fmt-h b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
@@ -279,6 +293,7 @@ import "../../styles/money-os.css";
     import { EDITIONS, editionLabel, EDITION_BRAND } from '../../lib/content-months.js';
     import { zipFiles } from '../../lib/zip-store.js';
     import { fitScrim } from '../../lib/revenue.js';
+    import { DFY_REVIEWERS } from '../../lib/team-roles.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
@@ -333,6 +348,7 @@ import "../../styles/money-os.css";
     let SRC = [];                 // that month's posts (content_month_posts)
     let ROWS = [];                // the client's posts for it (dfy_client_posts)
     let TPL = new Map();          // templates by id: thumbs, renders, pages
+    let APPR = [];                // the open month's approvals, null until dfy_approvals.sql has run
     let PART2 = true;             // false until dfy_posts.sql has run
     let NOW_ROWS = [];            // every client's posts this month, for the list's progress
     let NOW_DONE = new Set();     // clients whose month is marked complete
@@ -388,6 +404,7 @@ import "../../styles/money-os.css";
       view = v; cur = id || null;
       const u = new URL(location.href);
       if (id) u.searchParams.set('c', id); else u.searchParams.delete('c');
+      u.searchParams.delete('post');
       history.replaceState(null, '', u);
       render(); window.scrollTo({ top: 0 });
     }
@@ -578,9 +595,26 @@ import "../../styles/money-os.css";
       const m = monthOf(monthId);
       const picks = ((m && m.dfy_picks) || []).filter((id) => SRC.some((p) => p.id === id));
       if (!ROWS.length && picks.length) await setTen(c, picks.slice(0, postLimit(c)));
-      await loadTemplates();
+      await Promise.all([loadTemplates(), loadApprovals()]);
       step = 3; render(); window.scrollTo({ top: 0 });
     }
+    /* Approvals (Danielle, 8 Dec). One row per person asked, per time it's sent;
+       where a post is up to is read from its newest round. */
+    async function loadApprovals() {
+      if (!ROWS.length) { APPR = []; return; }
+      const { data, error } = await supabase.from('dfy_post_approvals').select('*').in('post_id', ROWS.map((r) => r.id)).order('round', { ascending: false });
+      if (error && !/dfy_post_approvals/.test(error.message)) toast("Couldn't load the approvals: " + error.message, 7000);
+      APPR = error ? null : data || [];
+    }
+    function approvalOf(r) {
+      const mine = (APPR || []).filter((a) => a.post_id === r.id);
+      if (!mine.length) return { kind: 'none', rows: [] };
+      const round = Math.max(...mine.map((a) => a.round)), rows = mine.filter((a) => a.round === round);
+      const waiting = rows.filter((a) => a.status === 'pending'), fb = rows.filter((a) => a.status === 'feedback'), ok = rows.filter((a) => a.status === 'approved');
+      const kind = r.signed_off_at ? 'done' : fb.length ? 'feedback' : waiting.length ? 'waiting' : 'approved';
+      return { kind, rows, waiting, fb, ok, again: fb.filter((a) => a.rereview) };
+    }
+    const APPR_BADGE = { waiting: 'Awaiting approval', approved: 'Approved', feedback: 'Feedback to action', done: 'Changes done' };
     async function loadTemplates() {
       const ids = [...new Set([...ROWS.map((r) => r.template_id), ...SRC.map((p) => p.template_id)].filter(Boolean))].filter((id) => !TPL.has(id));
       for (let i = 0; i < ids.length; i += 60) {
@@ -624,7 +658,7 @@ import "../../styles/money-os.css";
         <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
-            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}${p.post_type === 'reel' ? REEL_ICON : ''}
+            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${((k) => APPR_BADGE[k] ? `<span class="dfy-card-ok${k === 'approved' || k === 'done' ? '' : ' dfy-card-wait-b'}">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '')(approvalOf(r).kind)}${p.post_type === 'reel' ? REEL_ICON : ''}
               <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
                 <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
@@ -685,15 +719,81 @@ import "../../styles/money-os.css";
           <div class="dfy-pg-txt">
             <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div>
               ${p.post_type === 'reel' && p.reel_prompt ? `<div class="dfy-fmt-f"><span class="mo-eye" style="margin:0">What to film</span><p>${esc(p.reel_prompt)}</p></div>` : ''}</div>
-            <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap">${esc(r.caption || '')}</textarea></label>
+            <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap">${esc(fillTags(r.caption, c))}</textarea></label>
           </div>
           <button type="button" class="mbtn primary dfy-pg-btn" data-act="studio" data-id="${r.id}">${r.template_id ? 'Open their copy' : 'Open in the Studio'}</button>
           <input class="dfy-pg-tags" id="dfy-tags" aria-label="Hashtags" value="${esc(r.hashtags || '')}" placeholder="Hashtags${kitOf(c).location ? `: #${esc(String(kitOf(c).location).replace(/\s+/g, ''))}` : ''}">
           <label class="dfy-tick"><input type="checkbox" id="dfy-ddone" ${r.design_done ? 'checked' : ''}><span>Design finished</span></label>
           <label class="dfy-tick"><input type="checkbox" id="dfy-cdone" ${r.caption_done ? 'checked' : ''}><span>Caption finished</span></label>
-        </div>`,
+        </div>
+        <div class="dfy-appr" id="dfy-appr">${approvalBox(r)}</div>`,
         `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
     }
+    /* ---- Send for approval (Danielle, 8 Dec) ---- */
+    const andList = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
+    const firstName = (e) => { const x = String(e || '').toLowerCase(), k = DFY_REVIEWERS.find((v) => v.email === x); return k ? k.name : x.split('@')[0].split(/[._-]/)[0].replace(/^./, (m) => m.toUpperCase()); };
+    const fmtWhen = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }).replace(',', '');
+    function approvalBox(r, warn, picked) {
+      const head = '<span class="mo-eye" style="margin:0">Approval</span>';
+      if (!APPR) return `${head}<p>Send for approval needs supabase/dfy_approvals.sql to be run in the Supabase SQL editor first. It's on the SQL to run list.</p>`;
+      const a = approvalOf(r), names = (l) => esc(andList(l.map((x) => x.reviewer_name)));
+      const last = (l) => esc(fmtWhen(l.map((x) => x.decided_at).sort().pop()));
+      const quotes = (a.fb || []).map((x) => `<div class="dfy-appr-q"><span>Feedback from ${esc(x.reviewer_name)}, ${esc(fmtWhen(x.decided_at))}:</span><p>${esc(x.feedback).replace(/\n/g, '<br>')}</p></div>`).join('');
+      const changed = a.kind === 'approved' && a.rows.some((x) => (x.caption || '') !== (r.caption || '') || (x.hashtags || '') !== (r.hashtags || ''));
+      const line = a.kind === 'none' ? "This post hasn't been sent for approval yet."
+        : a.kind === 'waiting' ? (a.ok.length ? `Approved by ${names(a.ok)}. Waiting for ${names(a.waiting)}.` : `Waiting for ${names(a.waiting)}. Sent ${esc(fmtWhen(a.rows[0].sent_at))}.`)
+        : a.kind === 'approved' ? `Approved by ${names(a.ok)}, ${last(a.ok)}.${changed ? ' The caption has been changed since this was approved. Send it again if it needs another look.' : ''}`
+        : a.kind === 'done' ? `Changes marked as done by ${esc(firstName(r.signed_off_by))}, ${esc(fmtWhen(r.signed_off_at))}.`
+        : a.again.length ? `${names(a.again)} would like to see it again. Make the changes, then press Send back for approval.` : "They don't need to see it again. Make the changes, then press Mark as done.";
+      // Ticked to start with: whoever wants another look, or whoever had it last.
+      const on = picked || (a.again && a.again.length ? a.again : a.rows).map((x) => (DFY_REVIEWERS.find((v) => v.email === x.reviewer_email) || {}).key);
+      const label = warn ? 'Send anyway' : a.kind === 'none' ? 'Send for approval' : a.again && a.again.length && a.kind === 'feedback' ? 'Send back for approval' : 'Send again';
+      const small = a.kind === 'feedback' && !a.again.length;
+      const me = (a.waiting || []).some((x) => x.reviewer_email === String(who || '').toLowerCase());
+      const main = a.kind === 'none' || label === 'Send back for approval' || warn;
+      return `${head}${a.kind === 'feedback' ? quotes : ''}<p>${line}</p>${warn ? `<p class="dfy-appr-w" role="alert">${warn.map(esc).join('<br>')}</p>` : ''}
+        <div class="dfy-appr-row"><span>Send to</span>${DFY_REVIEWERS.map((v) => `<label class="dfy-tick"><input type="checkbox" data-reviewer="${v.key}" ${on.includes(v.key) ? 'checked' : ''}><span>${esc(v.name)}</span></label>`).join('')}
+          <span class="dfy-appr-b">${me ? `<button type="button" class="mbtn primary" data-act="appr-mine" data-id="${r.id}">Review this post</button>` : ''}<button type="button" class="mbtn${main && !me ? ' primary' : ''}" data-act="appr-send" data-id="${r.id}" ${warn ? 'data-anyway="1"' : ''}>${label}</button>${small ? `<button type="button" class="mbtn primary" data-act="appr-done" data-id="${r.id}">Mark as done</button>` : ''}</span></div>`;
+    }
+    // What would look wrong in the email, said before it goes.
+    function approvalWarnings(r) {
+      const out = [], p = srcOf(r), t = TPL.get(r.template_id), cap = r.caption || '';
+      const gaps = [...new Set(cap.match(/\{[^{}\n]+\}|\[[^\[\]]+\]/g) || [])];
+      if (!cap.trim()) out.push("This post doesn't have a caption yet.");
+      if (gaps.length) out.push(`The caption still has gaps to fill in: ${gaps.map((g) => g.length > 60 ? g.slice(0, 57) + '…' : g).join(', ')}.`);
+      if (!r.template_id) out.push("The client's own copy of this design hasn't been made yet, so the email would show the month's original design.");
+      else if (slidesOf(r.template_id) > 1 && !(t && Array.isArray(t.page_images) && t.page_images.filter((x) => x && (x.thumb || x.render)).length > 1)) out.push(`Only the cover of this ${p.post_type === 'carousel' ? 'carousel' : 'design'} is saved, so the other slides won't be in the email. To fix it, open the client's copy in the Studio and save it.`);
+      return out;
+    }
+    async function sendApproval(btn) {
+      const id = btn.dataset.id, r = ROWS.find((x) => x.id === id);
+      const picked = [...document.querySelectorAll('[data-reviewer]:checked')].map((x) => x.dataset.reviewer);
+      if (!picked.length) return toast('Choose who to send it to first.');
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Sending…';
+      const back = () => { btn.disabled = false; btn.textContent = label; };
+      if (!(await savePost(id, true))) return back();
+      // Read fresh: it may have been saved in the Studio in another tab since.
+      [r.template_id, srcOf(r).template_id].forEach((x) => TPL.delete(x));
+      await loadTemplates();
+      const warn = approvalWarnings(r);
+      if (warn.length && !btn.dataset.anyway) { $('dfy-appr').innerHTML = approvalBox(r, warn, picked); fitScrim(); return; }
+      let out;
+      try { out = await api('/dfy/approval/send', { post_id: id, reviewers: picked }); } catch (e) { toast("Couldn't send it: " + e.message, 8000); return back(); }
+      r.signed_off_at = null; r.signed_off_by = null;
+      await loadApprovals(); closePop(); render();
+      toast(`Sent to ${andList(out.sent)} for approval.${out.failed.length ? ` The email to ${andList(out.failed)} didn't send, so try them again.` : ''}`, out.failed.length ? 9000 : 4200);
+    }
+    // After feedback that doesn't need another look: the post is finished.
+    async function approvalDone(id) {
+      $('dfy-ddone').checked = true; $('dfy-cdone').checked = true;
+      if (!(await savePost(id, true))) return;
+      const { data, error } = await supabase.from('dfy_client_posts').update({ signed_off_at: new Date().toISOString(), signed_off_by: who, updated_by: who }).eq('id', id).select().maybeSingle();
+      if (error || !data) return toast("Couldn't mark it as done: " + ((error && error.message) || 'nothing came back.'), 7000);
+      Object.assign(ROWS.find((x) => x.id === id), data);
+      closePop(); render(); toast('Marked as done.');
+    }
+
     async function savePost(id, andThen) {
       const r = ROWS.find((x) => x.id === id);
       const patch = { caption: $('dfy-cap').value, hashtags: $('dfy-tags').value.trim(), design_done: $('dfy-ddone').checked, caption_done: $('dfy-cdone').checked, updated_by: who };
@@ -1078,9 +1178,10 @@ import "../../styles/money-os.css";
 
     /* A portfolio: a Creative Studio folder, its photos picked and copied in. */
     let folio = { folders: null, q: '', open: null, files: [], picked: new Set(), busy: false };
-    async function api(path) {
+    async function api(path, send) {
       const { data } = await supabase.auth.getSession();
-      const res = await fetch(WORKER + path, { headers: { Authorization: 'Bearer ' + (data.session ? data.session.access_token : '') } });
+      const auth = { Authorization: 'Bearer ' + (data.session ? data.session.access_token : '') };
+      const res = await fetch(WORKER + path, send ? { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(send) } : { headers: auth });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || `Something went wrong (${res.status}).`);
       return body;
@@ -1281,6 +1382,13 @@ import "../../styles/money-os.css";
         case 'change': PICK = null; return changePop();
         case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their posts now.'); } else t.disabled = false; return; }
         case 'post-save': return savePost(d.id);
+        case 'appr-send': return sendApproval(t);
+        case 'appr-done': t.disabled = true; await approvalDone(d.id); t.disabled = false; return;
+        case 'appr-mine': {
+          t.disabled = true;
+          try { location.href = (await api(`/dfy/approval/mine?post=${encodeURIComponent(d.id)}`)).url; } catch (er) { t.disabled = false; toast(er.message, 7000); }
+          return;
+        }
         case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
         case 'dl-png': return downloadImages(t);
         case 'dl-pdf': return downloadPdf(t);
@@ -1369,8 +1477,14 @@ import "../../styles/money-os.css";
       }
       CLIENTS = data || [];
       await Promise.all([loadNowRows(), loadSmm()]);
-      const id = new URLSearchParams(location.search).get('c');
+      const qs = new URLSearchParams(location.search), id = qs.get('c'), postId = qs.get('post');
       if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; await loadMonths(client()); }
+      // ?post=: the link in an approval email or the bell, straight to that post.
+      if (cur && postId && PART2) {
+        const { data: pr } = await supabase.from('dfy_client_posts').select('id, month_id').eq('id', postId).eq('client_id', cur).maybeSingle();
+        if (pr && monthOf(pr.month_id)) { await openMonth(client(), pr.month_id); if (ROWS.some((x) => x.id === postId)) postPop(postId); return; }
+        toast("That post isn't there any more. It may have been swapped for another.", 7000);
+      }
       render();
     })();
   </script>

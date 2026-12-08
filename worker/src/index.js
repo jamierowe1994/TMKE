@@ -30,6 +30,7 @@ import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer } from "../../src/lib/team-roles.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
+import { dfyApprovalRoute } from "./dfy-approval.js";
 
 const PART_PREFIX = "deliverables";
 
@@ -9702,6 +9703,27 @@ Plan the edit:
         try { plan = JSON.parse(text); } catch (_) {}
         if (!plan) return json({ error: "Claude's plan couldn't be read.", stop: out.stop_reason || null }, 502, request, env);
         return json({ ok: true, plan, model: out.model || null, usage: out.usage || null, stop: out.stop_reason || null }, 200, request, env);
+      }
+
+      // ---- Done For You: Send for approval (Danielle, 8 Dec 2026) ----
+      // Sending is admins only; the review page is opened from the email, and
+      // its signed link is the proof. All of it is in dfy-approval.js.
+      if (path.includes("/dfy/approval/")) {
+        return dfyApprovalRoute({
+          base: unsubBase(env), site: invSite(env),
+          styles: { WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN },
+          user: async () => { const u = await getUser(request, env); return u && isAdminEmail(u) ? u.email : null; },
+          json: (body, status) => json(body, status, request, env),
+          sign: (prefix, id) => invSignFor(env, prefix, id),
+          verify: (prefix, token) => invVerifyFor(env, prefix, token),
+          sendEmail: (m) => sendEmail(env, m),
+          wrap: (h) => wrapInBrandedBase(env, h),
+          sbGet: (t, q) => sbGet(env, t, q),
+          sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
+          sbPatch: (t, q, b) => sbPatch(env, t, q, b),
+          sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
+          sbDelete: (t, q) => fetch(`${env.SUPABASE_URL}/rest/v1/${t}?${q}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, Prefer: "return=minimal" } }),
+        }, request, url, path);
       }
 
       // ---- Admin: What's New, written by Claude (Danielle, 20 Nov 2026) ----

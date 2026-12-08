@@ -10,3 +10,11 @@
 export const VIDEOGRAPHY_INVOICERS = ["jack@tmke.co.uk"];
 
 export const isVideographyInvoicer = (email) => VIDEOGRAPHY_INVOICERS.includes(String(email || "").trim().toLowerCase());
+
+// Who a Done For You post can be sent to for approval (Danielle, 8 Dec 2026).
+// Their admin sign-in addresses: the bell only shows a notification to the
+// address it was written to.
+export const DFY_REVIEWERS = [
+  { key: "abigail", name: "Abigail", email: "abigail.saunders@themarketingexperts.co.uk" },
+  { key: "sam", name: "Sam", email: "samantha@themarketingexperts.co.uk" },
+];

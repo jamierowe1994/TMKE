@@ -1,0 +1,299 @@
+// Done For You: Send for approval (Danielle, 8 Dec 2026).
+//
+// Angel sends a client's post to Abigail, Sam or both (supabase/dfy_approvals.sql).
+// Each gets an email with every slide, the caption and two buttons, and an admin
+// centre notification. The buttons open a private page, no sign-in, where they
+// approve it or send feedback: a typed box doesn't work inside an email, and
+// mail scanners open every link, so nothing is decided until a button on the
+// page is pressed. Whoever sent it gets the answer by email and in the bell.
+//
+//   POST /dfy/approval/send    admins: { post_id, reviewers: ["abigail", "sam"] }
+//   GET  /dfy/approval/mine    admins: ?post=<id>, the signed-in reviewer's own page
+//   GET  /dfy/approval/review  the page in the email (the signed link is the proof)
+//   POST /dfy/approval/review  its answer
+//
+// Everything it needs from the Worker is handed in as `d`, so it can be tested
+// without a database or sending an email.
+import { DFY_REVIEWERS } from "../../src/lib/team-roles.js";
+
+const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const br = (x) => esc(x).replace(/\r?\n/g, "<br>");
+const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? String(v[k]) : m));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIGN = "dfyapprove";
+const MAX_FEEDBACK = 4000;
+
+const COPY = {
+  noCaption: "No caption yet.",
+  ask: {
+    subject: "For approval: {client}, {title}.",
+    heading: "A Post for Your Approval.",
+    intro: "{sender} has sent you “{title}” for {client} to approve. It goes out on {date}, and the full design, caption and hashtags are below.",
+    introNoDate: "{sender} has sent you “{title}” for {client} to approve. The full design, caption and hashtags are below.",
+    again: {
+      subject: "Changed and back for approval: {client}, {title}.",
+      intro: "{sender} has made the changes you asked for on “{title}” for {client}, which goes out on {date}.",
+      introNoDate: "{sender} has made the changes you asked for on “{title}” for {client}.",
+    },
+    both: "{other} has been asked too, and the post is approved once you've both approved it.",
+    buttons: "Feedback can't be typed inside an email, so both buttons open a private page where you give your answer. You won't need to sign in.",
+    admin: "Open this post in the admin centre",
+  },
+  page: {
+    heading: "Review this post",
+    approveLine: "If the post is ready to go out as it is, approve it.",
+    approve: "Approve",
+    box: "What needs changing?",
+    tick: "I'd like to see it again once it's changed",
+    hint: "Leave this unticked and your changes will be made without the post coming back to you.",
+    send: "Send feedback",
+    empty: "Type your feedback in the box before you send it.",
+    thanks: { title: "You've approved this post", line: "We've let {sender} know." },
+    sentAgain: { title: "Feedback sent", line: "You'll get a new email once the changes have been made, so you can look at it again." },
+    sentSmall: { title: "Feedback sent", line: "{sender} will make your changes, and you won't need to look at this post again." },
+    used: { title: "You've already answered this one", line: "Your answer has been recorded, so there's nothing more to do here." },
+    replaced: { title: "This post has been updated", line: "This link is for an earlier version. Use the link in your most recent email to review the latest one." },
+    bad: { title: "This link isn't working", line: "Check you've used the full link from your email, or open the post in the admin centre." },
+    failed: { title: "That didn't save", line: "Your answer wasn't recorded. Go back and press the button again." },
+  },
+  answer: {
+    button: "Open the post",
+    approved: { subject: "Approved: {client}, {title}.", heading: "Your Post Is Approved.", body: "{reviewer} has approved “{title}” for {client}. There's nothing you need to change." },
+    oneOfTwo: { subject: "Approved by {reviewer}, waiting for {other}: {client}, {title}.", heading: "One Approval In, One to Go.", body: "{reviewer} has approved “{title}” for {client}. It'll be approved once {other} has approved it too." },
+    again: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} would like to see it again, so once you've made the changes, press **Send back for approval**." },
+    small: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} doesn't need to see it again. Once you've made the changes, press **Mark as done**." },
+  },
+  bell: {
+    asked: "For approval: {client}, {title}",
+    again: "Changed and back for approval: {client}, {title}",
+    approved: "Approved by {reviewer}: {client}, {title}",
+    feedback: "Feedback from {reviewer}: {client}, {title}",
+  },
+};
+
+// A first name for an address: the reviewers' own, otherwise angel@… is Angel.
+export function nameFor(email) {
+  const e = String(email || "").trim().toLowerCase();
+  const r = DFY_REVIEWERS.find((x) => x.email === e);
+  return r ? r.name : e.split("@")[0].split(/[._-]/)[0].replace(/^./, (m) => m.toUpperCase());
+}
+const dayLong = (iso) => (iso ? new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "");
+
+// The post, its client, its title and every slide, as they are now.
+async function loadPost(d, id) {
+  const r = (await d.sbGet("dfy_client_posts", `id=eq.${encodeURIComponent(id)}&select=*`))?.[0];
+  if (!r) return null;
+  const [cl, src] = await Promise.all([
+    d.sbGet("dfy_clients", `id=eq.${r.client_id}&select=id,name`),
+    r.source_post_id ? d.sbGet("content_month_posts", `id=eq.${r.source_post_id}&select=title,post_type,template_id`) : null,
+  ]);
+  const s = src?.[0] || {};
+  const tid = r.template_id || s.template_id;
+  const t = tid ? (await d.sbGet("templates", `id=eq.${encodeURIComponent(tid)}&select=thumb_url,render_url,page_images`))?.[0] || {} : {};
+  // The 1080 JPEG first: Outlook shows it, and ten of them still open quickly.
+  const pages = (Array.isArray(t.page_images) ? t.page_images : []).map((x) => x && (x.thumb || x.render)).filter(Boolean);
+  const slides = (pages.length ? pages : [t.thumb_url || t.render_url]).filter((u) => /^https:\/\//.test(String(u || "")));
+  return { row: r, client: cl?.[0]?.name || "the client", clientId: r.client_id, title: s.title || "Post", type: s.post_type || "", slides };
+}
+const adminHref = (p) => `/admin/done-for-you?c=${encodeURIComponent(p.clientId)}&post=${encodeURIComponent(p.row.id)}`;
+
+// Table cells, not CSS grid: Outlook on Windows lays emails out with Word.
+function slidesEmail(p) {
+  const n = p.slides.length;
+  const img = (u, i, w) => `<img src="${esc(u)}" width="${w}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0">`;
+  if (n === 1) return `<div style="margin:0 0 18px">${img(p.slides[0], 0, 380)}</div>`;
+  let rows = "";
+  for (let i = 0; i < n; i += 2) rows += `<tr>${[i, i + 1].map((k) => `<td width="50%" valign="top" style="padding:0 ${k % 2 ? 0 : 6}px 12px ${k % 2 ? 6 : 0}px">${k < n ? img(p.slides[k], k, 260) : ""}</td>`).join("")}</tr>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 6px;max-width:540px">${rows}</table>`;
+}
+const captionHtml = (p, S) => `<div style="${S.P};padding:14px 16px;background:#eae5e1;border-radius:4px">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>`;
+
+export function reviewerEmail(p, { name, sender, others, again, url, site }, S) {
+  const v = { name, sender, client: p.client, title: p.title, date: dayLong(p.row.post_date), other: others.join(" and ") };
+  const c = again ? COPY.ask.again : COPY.ask;
+  const two = `${S.BTN};background:#ffffff;color:#371e28;border:1px solid #371e28`;
+  return {
+    subject: fill(c.subject, v),
+    html: `<div style="${S.WRAP}">
+      <h1 style="${S.H1}">${esc(fill(COPY.ask.heading, v))}</h1>
+      <p style="${S.P}">Hi ${esc(name)},</p>
+      <p style="${S.P}">${esc(fill(v.date ? c.intro : c.introNoDate, v))}</p>
+      ${slidesEmail(p)}
+      ${captionHtml(p, S)}
+      ${others.length ? `<p style="${S.P}">${esc(fill(COPY.ask.both, v))}</p>` : ""}
+      <p style="${S.P}">${esc(COPY.ask.buttons)}</p>
+      <p style="${S.P}"><a href="${esc(url)}" style="${S.BTN}">${esc(COPY.page.approve)}</a>&nbsp;&nbsp;<a href="${esc(url)}#feedback" style="${two}">${esc(COPY.page.send)}</a></p>
+      <p style="${S.P}"><a href="${esc(site + adminHref(p))}" style="color:#371e28;text-decoration:underline">${esc(COPY.ask.admin)}</a></p>
+    </div>`,
+  };
+}
+
+export function answerEmail(p, { kind, sender, reviewer, other, feedback, site }, S) {
+  const c = COPY.answer[kind], v = { sender, reviewer, other, client: p.client, title: p.title };
+  return {
+    subject: fill(c.subject, v),
+    html: `<div style="${S.WRAP}">
+      <h1 style="${S.H1}">${esc(fill(c.heading, v))}</h1>
+      <p style="${S.P}">Hi ${esc(sender)},</p>
+      <p style="${S.P}">${esc(fill(c.body, v))}</p>
+      ${feedback ? `<p style="${S.P};padding:11px 14px;background:#eae5e1;border-left:3px solid #371e28;border-radius:4px">${br(feedback)}</p>` : ""}
+      ${c.after ? `<p style="${S.P}">${esc(fill(c.after, v)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</p>` : ""}
+      <p style="${S.P}"><a href="${esc(site + adminHref(p))}" style="${S.BTN}">${esc(COPY.answer.button)}</a></p>
+    </div>`,
+  };
+}
+
+const shell = (title, inner) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>${esc(title)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#371e28;font:400 14px/1.55 Verdana,Geneva,sans-serif}
+main{max-width:960px;margin:0 auto;padding:40px 24px 64px}h1{font-size:24px;font-weight:400;line-height:1.35;margin:0 0 6px}p{margin:0 0 14px}.sub{color:#7e6765;margin-bottom:24px}
+.slides{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}.slides.one{grid-template-columns:minmax(0,420px)}.slides img{width:100%;height:auto;display:block;box-shadow:0 0 0 1px #eae5e1}
+.cap{padding:16px 18px;background:#eae5e1;border-radius:4px;margin:0 0 26px;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.box{border:1px solid #c9bcb7;border-radius:4px;padding:18px}
+textarea{display:block;width:100%;min-height:130px;margin:8px 0 12px;padding:10px 12px;border:1px solid #c9bcb7;border-radius:4px;font:inherit;color:inherit;resize:vertical}
+.tick{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;cursor:pointer}.tick input{width:16px;height:16px;margin:3px 0 0;accent-color:#371e28;flex:none}.hint{color:#7e6765}
+button{height:40px;padding:0 20px;border:1px solid #371e28;border-radius:4px;background:#371e28;color:#fff;font:inherit;cursor:pointer}button.line{background:#fff;color:#371e28}button:disabled{opacity:.5}
+.err{padding:10px 12px;border:1px solid #371e28;border-radius:4px}a{color:#371e28}
+@media(max-width:720px){.two{grid-template-columns:1fr}.slides{grid-template-columns:1fr 1fr}.slides.one{grid-template-columns:1fr}main{padding-top:26px}}
+</style></head><body><main>${inner}</main></body></html>`;
+
+const said = (c, v = {}) => shell(fill(c.title, v), `<h1>${esc(fill(c.title, v))}</h1><p>${esc(fill(c.line, v))}</p>`);
+
+export function reviewPage(p, ap, token, { error, text, again } = {}) {
+  const C = COPY.page, n = p.slides.length, v = { sender: nameFor(ap.sent_by), client: p.client, title: p.title };
+  const form = (inner) => `<form method="post" action="?t=${encodeURIComponent(token)}" onsubmit="var b=this.querySelector('button');setTimeout(function(){b.disabled=true},0)">${inner}</form>`;
+  return shell(fill(C.heading, v), `
+    <h1>${esc(fill(C.heading, v))}</h1>
+    <p class="sub">${esc([p.title, p.client, dayLong(p.row.post_date), n > 1 ? `${n} slides` : ""].filter(Boolean).join(" · "))}</p>
+    ${n ? `<div class="slides${n > 1 ? "" : " one"}">${p.slides.map((u, i) => `<img src="${esc(u)}" alt="${esc(n > 1 ? `Slide ${i + 1} of ${n}` : p.title)}">`).join("")}</div>` : ""}
+    <div class="cap">${p.row.caption ? br(p.row.caption) : esc(COPY.noCaption)}${p.row.hashtags ? `<br><br>${br(p.row.hashtags)}` : ""}</div>
+    <div class="two">
+      <div class="box">${form(`<input type="hidden" name="a" value="approve"><p>${esc(C.approveLine)}</p><button type="submit">${esc(C.approve)}</button>`)}</div>
+      <div class="box" id="feedback">${form(`<input type="hidden" name="a" value="feedback">${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <label>${esc(C.box)}<textarea name="feedback" maxlength="${MAX_FEEDBACK}" required>${esc(text || "")}</textarea></label>
+        <label class="tick"><input type="checkbox" name="again" value="1"${again ? " checked" : ""}><span>${esc(C.tick)}</span></label>
+        <p class="hint">${esc(fill(C.hint, v))}</p><button type="submit" class="line">${esc(C.send)}</button>`)}</div>
+    </div>`);
+}
+
+const reviewUrl = async (d, id) => `${d.base}/dfy/approval/review?t=${encodeURIComponent(await d.sign(SIGN, id))}`;
+// The bell is the record; a failure there never undoes an answer or an email.
+async function bell(d, { event, key, title, body, href, to }) {
+  try {
+    const res = await d.sbPost("admin_notifications", { area: "social", event, title, body: body || null, href, recipients: [String(to).toLowerCase()], meta: { key } });
+    if (!res || !res.ok) console.error("dfy approval bell", res && res.status);
+  } catch (e) { console.error("dfy approval bell", e && e.message); }
+}
+
+export async function sendForApproval(d, me, body) {
+  const id = String((body && body.post_id) || "");
+  const want = DFY_REVIEWERS.filter((r) => Array.isArray(body && body.reviewers) && body.reviewers.includes(r.key));
+  if (!UUID.test(id)) return { code: 400, error: "Which post?" };
+  if (!want.length) return { code: 400, error: "Choose who to send it to." };
+  const p = await loadPost(d, id);
+  if (!p) return { code: 404, error: "That post isn't there any more." };
+  if (!p.slides.length) return { code: 400, error: "This post has no picture yet. Open their copy in the Studio and save it first." };
+  const before = await d.sbGet("dfy_post_approvals", `post_id=eq.${id}&select=id,round,status,reviewer_email`);
+  if (!before) return { code: 503, error: "Approvals need supabase/dfy_approvals.sql to be run first. It's on the SQL to run list." };
+  const round = before.reduce((m, x) => Math.max(m, x.round), 0) + 1;
+  const sender = nameFor(me);
+  const ins = await d.sbPost("dfy_post_approvals", want.map((r) => ({
+    post_id: id, round, reviewer_email: r.email, reviewer_name: r.name, caption: p.row.caption, hashtags: p.row.hashtags, sent_by: String(me).toLowerCase(),
+  })), "return=representation");
+  if (!ins || !ins.ok) return { code: 502, error: "Couldn't record the request, so nothing was sent. Try again." };
+  const rows = await ins.json();
+
+  const sent = [], failed = [];
+  for (const row of rows) {
+    // "You asked for changes" only if that was the last thing they said.
+    const said = before.filter((x) => x.reviewer_email === row.reviewer_email && ["approved", "feedback"].includes(x.status)).sort((a, b) => b.round - a.round)[0];
+    const again = !!said && said.status === "feedback";
+    const mail = reviewerEmail(p, { name: row.reviewer_name, sender, again, others: want.filter((r) => r.email !== row.reviewer_email).map((r) => r.name), url: await reviewUrl(d, row.id), site: d.site }, d.styles);
+    let out;
+    try { out = await d.sendEmail({ to: row.reviewer_email, subject: mail.subject, html: await d.wrap(mail.html) }); } catch (e) { out = { ok: false, error: e && e.message }; }
+    if (!out || !out.ok) {
+      // Nobody is waited on for an email they never got.
+      console.error("dfy approval email", out && out.error);
+      await d.sbDelete("dfy_post_approvals", `id=eq.${row.id}`);
+      failed.push(row.reviewer_name); continue;
+    }
+    sent.push(row.reviewer_name);
+    await bell(d, { event: "dfy_approval_asked", key: `asked:${row.id}`, to: row.reviewer_email, href: adminHref(p),
+      title: fill(again ? COPY.bell.again : COPY.bell.asked, { client: p.client, title: p.title }) });
+  }
+  if (!sent.length) return { code: 502, error: `The email to ${failed.join(" and ")} didn't send, so it isn't waiting for approval. Try again.` };
+  // Only the newest request can be answered.
+  await d.sbPatch("dfy_post_approvals", `post_id=eq.${id}&round=lt.${round}&status=eq.pending`, { status: "superseded" });
+  await d.sbPatch("dfy_client_posts", `id=eq.${id}`, { signed_off_at: null, signed_off_by: null });
+  return { ok: true, sent, failed };
+}
+
+export async function decide(d, apId, { action, feedback, again }) {
+  const ap = (await d.sbGet("dfy_post_approvals", `id=eq.${encodeURIComponent(apId)}&select=*`))?.[0];
+  const p = ap && await loadPost(d, ap.post_id);
+  if (!ap || !p) return { page: said(COPY.page.bad), status: 404 };
+  const who = { sender: nameFor(ap.sent_by), reviewer: ap.reviewer_name };
+  if (ap.status === "superseded") return { page: said(COPY.page.replaced), status: 410 };
+  if (ap.status !== "pending") return { page: said(COPY.page.used, who), status: 409 };
+  if (!action) return { ap, p };
+
+  const ok = action === "approve";
+  // Still pending at the moment it's written, so a double press counts once.
+  const done = await d.sbPatchReturn("dfy_post_approvals", `id=eq.${ap.id}&status=eq.pending`, {
+    status: ok ? "approved" : "feedback", feedback: ok ? null : feedback, rereview: !ok && !!again,
+    caption: p.row.caption, hashtags: p.row.hashtags, decided_at: new Date().toISOString(),
+  });
+  if (!done) return { page: said(COPY.page.failed), status: 502 };
+  if (!done.length) return { page: said(COPY.page.used, who), status: 409 };
+
+  // Feedback from the second person after it was marked as done reopens it.
+  if (!ok) await d.sbPatch("dfy_client_posts", `id=eq.${ap.post_id}`, { signed_off_at: null, signed_off_by: null });
+  const rest = (await d.sbGet("dfy_post_approvals", `post_id=eq.${ap.post_id}&round=eq.${ap.round}&status=eq.pending&select=reviewer_name`)) || [];
+  const other = rest.map((x) => x.reviewer_name).join(" and ");
+  const kind = ok ? (rest.length ? "oneOfTwo" : "approved") : again ? "again" : "small";
+  const mail = answerEmail(p, { kind, ...who, other, feedback: ok ? "" : feedback, site: d.site }, d.styles);
+  try {
+    const out = await d.sendEmail({ to: ap.sent_by, subject: mail.subject, html: await d.wrap(mail.html) });
+    if (!out || !out.ok) console.error("dfy approval answer email", out && out.error);
+  } catch (e) { console.error("dfy approval answer email", e && e.message); }
+  await bell(d, { event: ok ? "dfy_approved" : "dfy_feedback", key: `answered:${ap.id}`, to: ap.sent_by, href: adminHref(p),
+    title: fill(ok ? COPY.bell.approved : COPY.bell.feedback, { reviewer: who.reviewer, client: p.client, title: p.title }), body: ok ? (other ? `Waiting for ${other}.` : null) : feedback.slice(0, 200) });
+  return { page: said(ok ? COPY.page.thanks : again ? COPY.page.sentAgain : COPY.page.sentSmall, who), status: 200 };
+}
+
+/* The routes. `d.user()` gives the signed-in admin, or null. */
+export async function dfyApprovalRoute(d, request, url, path) {
+  const html = (body, status = 200) => new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" } });
+
+  if (path.endsWith("/dfy/approval/review")) {
+    const token = url.searchParams.get("t") || "";
+    const id = await d.verify(SIGN, token);
+    if (!id || !UUID.test(id)) return html(said(COPY.page.bad), 404);
+    if (request.method === "POST") {
+      const f = await request.formData().catch(() => null);
+      const action = f && f.get("a"), text = String((f && f.get("feedback")) || "").trim().slice(0, MAX_FEEDBACK), again = !!(f && f.get("again"));
+      if (action !== "approve" && action !== "feedback") return html(said(COPY.page.failed), 400);
+      if (action === "feedback" && !text) {
+        const o = await decide(d, id, {});
+        return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token, { error: COPY.page.empty, again }), 400);
+      }
+      const o = await decide(d, id, { action, feedback: text, again });
+      return html(o.page, o.status);
+    }
+    const o = await decide(d, id, {});
+    return o.page ? html(o.page, o.status) : html(reviewPage(o.p, o.ap, token));
+  }
+
+  const me = await d.user();
+  if (!me) return d.json({ error: "Admins only." }, 403);
+  if (path.endsWith("/dfy/approval/send") && request.method === "POST") {
+    const out = await sendForApproval(d, me, await request.json().catch(() => ({})));
+    return d.json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code);
+  }
+  if (path.endsWith("/dfy/approval/mine") && request.method === "GET") {
+    const post = url.searchParams.get("post") || "";
+    const ap = UUID.test(post) ? (await d.sbGet("dfy_post_approvals", `post_id=eq.${post}&reviewer_email=eq.${encodeURIComponent(String(me).toLowerCase())}&status=eq.pending&select=id&order=round.desc&limit=1`))?.[0] : null;
+    return ap ? d.json({ ok: true, url: await reviewUrl(d, ap.id) }) : d.json({ error: "This one isn't waiting for you any more." }, 404);
+  }
+  return d.json({ error: "Not found" }, 404);
+}
