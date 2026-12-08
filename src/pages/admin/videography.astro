@@ -338,7 +338,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
             <input type="text" id="vid-svc-other" placeholder="What is it?" hidden />
             <input type="hidden" data-f="service" />
           </div>
-          <div class="vid-field"><label>Shoot date</label><input type="datetime-local" data-f="shoot_date" step="900" /></div>
+          <div class="vid-field"><label>Shoot date</label><input type="datetime-local" data-f="shoot_date" step="900" /><p class="vid-hint" id="vid-date-hint" hidden>To change the date, use Reschedule on the booking, so it can move in Jack's calendar too.</p></div>
         </div>
         <div class="vid-field-row">
           <div class="vid-field">
@@ -1292,6 +1292,29 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     /* The modal's header already names the action, so the heading each of these
        renders for itself would be saying it twice. */
     .vid-act-body > h4:first-child { display: none; }
+    /* Cancel shoot and Reschedule: one size from loading to done. */
+    .vid-act-modal.is-shoot { max-width: 720px; height: min(88vh, 820px); }
+    .is-shoot .vid-act-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+    .vsh-b { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 28px; display: flex; flex-direction: column; gap: 16px; }
+    .vsh-b > * { flex: none; }
+    .vsh-b, .vsh-b :is(p, li, .vid-check, .vsh-hint), .vsh-msg { font-family: var(--sans); font-size: 14px; font-weight: 400; line-height: 1.5; color: #371e28; }
+    .vsh-b p, .vsh-msg, .vsh-b .vid-check { margin: 0; }
+    .vsh-b strong { font-weight: 600; }
+    .vsh-b .vsh-hint { margin-top: 4px; color: #7e6765; }
+    .vsh-b .vsh-hint[hidden], .vsh-b .vsh-warn[hidden] { display: none; }
+    .vsh-b label.vid-check { display: flex; align-items: flex-start; gap: 0; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+    .vsh-b .vid-field input { resize: none; }
+    .vsh-b .vid-field select { appearance: none; -webkit-appearance: none; height: 40px; padding-right: 34px; text-overflow: ellipsis; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23371e28' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center; }
+    .vsh-b label.vid-check input { flex: none; margin: 2px 10px 0 0; }
+    .vsh-b .vsh-warn { padding: 12px 16px; background: #eae5e1; border-left: 3px solid #371e28; }
+    .vsh-b ul { margin: 6px 0 0; padding-left: 18px; }
+    .vsh-mail { border: 1px solid #c9bcb7; }
+    .vsh-mail.is-off { opacity: 0.4; }
+    .vsh-b .vsh-mail p { padding: 10px 14px; border-bottom: 1px solid #c9bcb7; }
+    .vsh-mail iframe { display: block; width: 100%; height: 320px; border: 0; background: #fff; }
+    .vsh-msg:empty { display: none; }
+    .is-shoot .modal-foot .admin-btn:disabled { opacity: 0.45; cursor: default; }
+    @media (max-width: 640px) { .vsh-b { padding: 18px; } .is-shoot .modal-foot { padding: 14px 18px; } .is-shoot .modal-foot .admin-btn { flex: 1; justify-content: center; letter-spacing: 0.1em; } .is-shoot .modal-foot .spacer { display: none; } .vsh-msg { flex-basis: 100%; } }
     .vid-add-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     @media (max-width: 640px) { .vid-add-opts { grid-template-columns: 1fr; } }
     .vid-add-opt {
@@ -2218,6 +2241,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       gallery_ready: { sub: "Gallery ready", next: "Add the gallery link, expiry date and PIN, then send it to the client.",  advance: null },
       sent:          { sub: "Sent",          next: "They have their content. Waiting on payment and any edits.",              advance: { to: "delivered",     label: "Close this job" } },
       delivered:     { sub: "Delivered",     next: "Paid, edits settled, nothing left to do.",                                advance: null },
+      cancelled:     { sub: "Cancelled",     next: "Cancelled. It's kept on file.",                                           advance: null },
     };
     // A shoot inside a social media package is a different job: the footage is
     // ours to make their content from, so there is no client gallery, no PIN and
@@ -2321,6 +2345,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (isSmmCovered(b)) return ["is-good", "Package"];
       if (vbPaid(b)) return ["is-good", "Paid"];
       const iv = VBMONEY.get(b.id);
+      if (b.stage === "cancelled" && (!iv || iv.status === "draft")) return ["is-plain", iv ? "Draft invoice" : "Not invoiced"];
       if (!iv) return vbInvoiceDue(b) ? ["is-bad", "Not invoiced"] : ["is-plain", "Invoice " + new Date(Date.parse(b.shoot_date) - 2 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short" })];
       if (vbOverdue(iv)) return ["is-bad", "Overdue"];
       if (iv.status === "sent") return ["is-info", "Invoice sent"];
@@ -2330,6 +2355,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     // The one thing holding the shoot up, as the client file's callout says it.
     function vbNext(b) {
       const smm = isSmmCovered(b), st = b.stage, iv = VBMONEY.get(b.id);
+      if (st === "cancelled") return iv && ["draft", "sent"].includes(iv.status) ? ["", "Cancelled: sort the invoice"] : ["is-none", "Cancelled"];
       if (editsRequested(b)) return ["", "Edits requested"];
       const dateOf = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
       if (st === "delivered") return ["is-done", "Delivered"];
@@ -2374,17 +2400,19 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       // Due now (two days before the shoot, or already shot) and not sent, at any stage:
       // not raised, a draft, or with Jack to approve.
       ["toinvoice", "To invoice", vbNeedsInvoice],
+      // Off the board, but kept on file and found by a search (Danielle, 8 Dec).
+      ["cancelled", "Cancelled", (b) => b.stage === "cancelled"],
     ];
     function vbChips(rows) {
       const host = document.getElementById("vid-chips");
       if (!host) return;
-      host.innerHTML = VB_FILTERS.map(([k, label, f]) => `<button type="button" data-vbf="${k}" aria-pressed="${vbFilter === k}">${escapeHtml(label)}${k === "all" ? "" : ` <i>${rows.filter((b) => b.stage !== "delivered" && f(b)).length}</i>`}</button>`).join("");
+      host.innerHTML = VB_FILTERS.filter(([k]) => k !== "cancelled" || rows.some((b) => b.stage === "cancelled")).map(([k, label, f]) => `<button type="button" data-vbf="${k}" aria-pressed="${vbFilter === k}">${escapeHtml(label)}${k === "all" ? "" : ` <i>${rows.filter((b) => b.stage !== "delivered" && (k === "cancelled" || b.stage !== "cancelled") && f(b)).length}</i>`}</button>`).join("");
     }
     function vbCard(b) {
       const pay = vbPay(b), next = vbNext(b);
       const when = b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
       const row = (k, v) => `<div class="vb-r"><dt>${k}</dt><dd title="${escapeHtml(v)}">${v ? escapeHtml(v) : '<span class="vb-none">—</span>'}</dd></div>`;
-      return `<article class="vb-card${b.cover_url ? " has-cover" : ""}" draggable="true" data-id="${escapeHtml(b.id)}" tabindex="0">
+      return `<article class="vb-card${b.cover_url ? " has-cover" : ""}" draggable="${b.stage !== "cancelled"}" data-id="${escapeHtml(b.id)}" tabindex="0">
         ${b.cover_url ? `<img class="vb-cover" src="${escapeHtml(b.cover_url)}" alt="" loading="lazy">` : ""}
         <header class="vb-card-h"><h3 title="${escapeHtml(b.client_name || "")}">${escapeHtml(b.client_name || "Client")}</h3><span class="vc-chip ${pay[0]}">${escapeHtml(pay[1])}</span></header>
         <dl class="vb-rows">${row("Service", (b.service || "") + (isPhotographyOnly(b) ? " (photography only)" : ""))}${row("Shoot", when)}${row("Brand", BRAND_LABEL[b.brand] || b.brand || "")}</dl>
@@ -2404,10 +2432,11 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       wrap.className = "vb-board";
       const q = filter.trim().toLowerCase();
       const live = bookings.filter((b) => b.stage !== "cancelled");
-      vbChips(live);
+      if (vbFilter === "cancelled" && live.length === bookings.length) vbFilter = "all";
+      vbChips(bookings);
       const pass = (VB_FILTERS.find((f) => f[0] === vbFilter) || VB_FILTERS[0])[2];
-      const rows = live.filter((b) => pass(b) && (!q || [b.client_name, b.client_company, b.service, b.client_email].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))));
-      const stageKey = (b) => (STAGES.some((s) => s.key === b.stage) ? b.stage : STAGES[0].key);
+      const rows = (vbFilter === "cancelled" || (q && vbFilter === "all") ? bookings : live).filter((b) => pass(b) && (!q || [b.client_name, b.client_company, b.service, b.client_email].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))));
+      const stageKey = (b) => (b.stage === "cancelled" || STAGES.some((s) => s.key === b.stage) ? b.stage : STAGES[0].key);
       const filtering = !!q || vbFilter !== "all";
       let html = "", quiet = [];
       const flush = () => { if (!filtering && quiet.length) html += `<div class="vb-quiet"><span>Nothing in</span>${quiet.map((s) => `<span class="vb-quiet-s" data-stage="${s.key}">${escapeHtml(s.label)}</span>`).join("")}</div>`; quiet = []; };
@@ -2423,6 +2452,9 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         html += `<section class="vb-stage"><div class="vb-strip" data-stage="${s.key}"><h2>${escapeHtml(s.label)}<span class="vb-n">${cards.length}</span></h2>${more}</div><div class="vb-grid">${shown.map(vbCard).join("")}</div></section>`;
       });
       flush();
+      // No data-stage on this strip: a shoot is cancelled from its file, never by dropping it here.
+      const off = rows.filter((b) => b.stage === "cancelled").sort((a, c) => String(c.shoot_date || "").localeCompare(String(a.shoot_date || "")));
+      if (off.length) html += `<section class="vb-stage"><div class="vb-strip"><h2>Cancelled<span class="vb-n">${off.length}</span></h2></div><div class="vb-grid">${off.map(vbCard).join("")}</div></section>`;
       wrap.innerHTML = html || `<div class="vb-empty">Nothing matches. Try All, or clear the search.</div>`;
       const inProgress = live.filter((b) => b.stage !== "delivered").length;
       const sum = document.getElementById("vb-sum");
@@ -2433,7 +2465,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         el.addEventListener("dragstart", onDragStart);
         el.addEventListener("dragend", onDragEnd);
       });
-      wrap.querySelectorAll(".vb-strip, .vb-quiet-s").forEach((t) => {
+      wrap.querySelectorAll(".vb-strip[data-stage], .vb-quiet-s").forEach((t) => {
         t.addEventListener("dragover", onDragOver);
         t.addEventListener("dragleave", onDragLeave);
         t.addEventListener("drop", onDrop);
@@ -2486,10 +2518,11 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
                 <p class="vc-sub">${escapeHtml([svcLabel, where.split("\n")[0], whenStr || "Awaiting a date"].filter(Boolean).join(" · "))}</p>
               </div>
               <div class="vc-acts">
-                <button type="button" class="vc-btn" data-act="reschedule">Reschedule</button>
-                <button type="button" class="vc-btn" data-act="add">Add</button>
+                ${b.stage === "cancelled" ? "" : `<button type="button" class="vc-btn" data-act="reschedule">Reschedule</button>
+                <button type="button" class="vc-btn" data-act="cancel">Cancel shoot</button>
+                <button type="button" class="vc-btn" data-act="add">Add</button>`}
                 <button type="button" class="vc-btn" data-act="contact">${b.contact_id ? "Contact" : "Link contact"}</button>
-                ${b.stage !== "booked" ? `<button type="button" class="vc-btn" data-act="back">Move back a step</button>` : ""}
+                ${!["booked", "cancelled"].includes(b.stage) ? `<button type="button" class="vc-btn" data-act="back">Move back a step</button>` : ""}
                 ${f.advance ? `<button type="button" class="vc-btn vc-btn--primary" data-advance>${escapeHtml(f.advance.label)} &rarr;</button>` : ""}
               </div>
             </div>
@@ -2786,6 +2819,12 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const item = (ok, t) => `<li class="${ok ? "ok" : ""}">${escapeHtml(t)}</li>`;
       const btn = (key, label, primary) => `<button type="button" class="vc-hb${primary ? " vc-hb--primary" : ""}" data-vc-open="${key}">${escapeHtml(label)}</button>`;
       const box = (h, items, acts, done) => `<div class="vc-call${done ? " is-done" : ""}"><div><h4>${escapeHtml(h)}</h4><ul>${items.join("")}</ul></div>${acts ? `<div class="vc-call-acts">${acts}</div>` : ""}</div>`;
+      if (st === "cancelled") {
+        const iv = smm ? null : VBMONEY.get(b.id);
+        const left = iv && ["draft", "sent"].includes(iv.status);
+        return box("Cancelled", [item(true, "Kept on file, with the reason in Notes"),
+          left ? item(false, iv.status === "draft" ? "The draft invoice still needs sorting" : "The unpaid invoice still needs sorting") : ""], btn("notes", "Notes") + (left ? btn("invoice", "Invoicing", true) : ""), !left);
+      }
       if (st === "delivered") {
         const items = [
           item(true, smm ? "Covered by their package" : (b.paid_at ? "Paid " + vcDay(b.paid_at) : "Paid")),
@@ -2855,7 +2894,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         if (full) newest = Object.assign({}, newest, full);
       }
       if (b.id !== candId) return;
-      let label = "Awaiting invoice", cls = "pay-awaiting";
+      let label = b.stage === "cancelled" ? (newest ? "Draft invoice" : "Not invoiced") : "Awaiting invoice", cls = "pay-awaiting";
       if (b.paid_at || invs.some((iv) => iv.status === "paid")) { label = "Paid"; cls = "pay-paid"; }
       else if (invs.some((iv) => iv.status === "sent")) {
         const sent = invs.find((iv) => iv.status === "sent");
@@ -2992,7 +3031,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const brandOpts = [...document.querySelectorAll('[data-f="brand"] option')].map((o) => [o.value, o.value ? o.textContent : "Not set"]);
       const shoot = E ? [
         vcPF("Service", vcSel("service", [...VIDEO_SERVICES.map((sv) => [sv.label, sv.label]), ["__other", "Other…"]], cur ? cur.label : "__other", true) + (cur ? "" : vcIn("service_other", d.service, "text", ' placeholder="What is it?" style="margin-top:6px"'))),
-        vcPF("Shoot date", `<div class="vc-pair"><span>${escapeHtml(vcWhenLong(d) || "No date yet")}</span>${vcFootBtn('data-vc-resched', "Reschedule")}</div>`, "Moving the date also moves it in Jack's calendar."),
+        vcPF("Shoot date", `<div class="vc-pair"><span>${escapeHtml(vcWhenLong(d) || "No date yet")}</span>${b.stage === "cancelled" ? "" : vcFootBtn('data-vc-resched', "Reschedule")}</div>`, b.stage === "cancelled" ? "" : "Reschedule can move it in Jack's calendar and email the client too."),
         vcPF("Shoot location", vcIn("location", d.location)),
         vcPF("Property address", vcTa("property_address", d.property_address, 3)),
       ] : [
@@ -5099,24 +5138,9 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (act === "back") { advanceStage(prevStageOf(b.stage)); return; }
       const drawer = document.getElementById("vid-cand-drawer");
       if (!drawer) return;
-      openActModal({ reschedule: "Reschedule shoot", add: "Add to this job", contact: "Contact" }[act] || "Booking");
+      if (act === "reschedule" || act === "cancel") { shootChangeForm(b, act === "cancel" ? "cancel" : "move"); return; }
+      openActModal({ add: "Add to this job", contact: "Contact" }[act] || "Booking");
       if (act === "contact") { renderContactDrawer(b); return; }
-      if (act === "reschedule") {
-        drawer.innerHTML = `<h4>Reschedule shoot</h4>
-          <div class="vid-cand-form">
-            <div class="vid-field"><label>New date &amp; time</label><input type="datetime-local" id="vid-resch" value="${b.shoot_date ? new Date(b.shoot_date).toISOString().slice(0, 16) : ""}" /></div>
-            <button type="button" class="admin-btn admin-btn-primary" id="vid-resch-save">Save date</button>
-          </div>`;
-        document.getElementById("vid-resch-save").addEventListener("click", async () => {
-          const v = document.getElementById("vid-resch").value;
-          const iso = v ? new Date(v).toISOString() : null;
-          const { error } = await supabase.from("videography_bookings").update({ shoot_date: iso }).eq("id", b.id);
-          if (error) { alert("Couldn't save: " + error.message); return; }
-          b.shoot_date = iso; renderCandidate();
-          renderClients(document.getElementById("vid-client-search")?.value || "");
-        });
-        return;
-      }
       if (act === "add") {
         drawer.innerHTML = `<h4>Add to this job — one thing at a time</h4>
           <div class="vid-add-opts">
@@ -5127,6 +5151,126 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           <div id="vid-add-form"></div>`;
         drawer.querySelectorAll("[data-add]").forEach((btn) => btn.addEventListener("click", () => addThing(btn.getAttribute("data-add"))));
       }
+    }
+    /* Cancel shoot and Reschedule (Danielle, 8 Dec 2026). The Worker does all of
+       it (worker/src/shoot-change.js): the booking, Jack's calendar, the emails
+       and the note on file. This asks it what would happen, shows that, then
+       says what did. Invoices are never touched. */
+    async function shootChangeForm(b, action) {
+      const moving = action === "move";
+      const drawer = document.getElementById("vid-cand-drawer");
+      const modal = drawer.closest(".vid-act-modal");
+      openActModal(moving ? "Reschedule shoot" : "Cancel shoot");
+      modal.classList.add("is-shoot");
+      drawer.innerHTML = `<div class="vsh-b"><p>Checking Jack's calendar…</p></div>`;
+      const here = drawer.firstElementChild;                 // gone once the pop-out closes
+      const call = async (body) => {
+        const token = await authToken();
+        const res = await fetch(`${WORKER_URL}/videography/shoot-change`, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ booking_id: b.id, action, ...body }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) throw Object.assign(new Error(d.error || "Something went wrong. Try again."), { answered: !!d.error });
+        return d;
+      };
+      let pre;
+      try { pre = await call({ preview: true }); }
+      catch (e) { if (here.isConnected) here.innerHTML = `<p>${escapeHtml(e.message)}</p>`; return; }
+      if (!here.isConnected) return;
+      const cal = pre.calendar, was = pre.was;
+      const iv = VBMONEY.get(b.id), smm = isSmmCovered(b);
+      const warn = [];
+      if (!moving) {
+        const hours = was ? (new Date(`${was.date}T${was.start}`) - Date.now()) / 36e5 : null;
+        if (hours != null && hours > 0 && hours < 48 && !smm) warn.push("This shoot is within 48 hours. Our terms say a cancellation this close is charged in full.");
+        if (!smm && vbPaid(b)) warn.push("This shoot has been paid for. Cancelling doesn't refund anything or change the invoice, so you'll need to sort it separately in Invoicing.");
+        else if (!smm && iv && iv.status === "sent") warn.push("An invoice for this shoot has been sent and hasn't been paid. Cancelling doesn't change it, so you'll need to sort it separately in Invoicing.");
+        else if (!smm && iv && iv.status === "draft") warn.push("There's a draft invoice for this shoot. Cancelling doesn't change it, so you'll need to sort it separately in Invoicing.");
+      }
+      const day = (ymd) => new Date(ymd + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      const byHand = moving ? "moving" : "taking out";
+      const calendar = cal.error ? `<p>We couldn't read Jack's calendar just now. You can carry on, but if the shoot is in there it'll need ${byHand} by hand.</p>`
+        : cal.linked ? `<p>${escapeHtml(cal.linked.title)}, ${escapeHtml(cal.linked.when.toLowerCase())}. This will be ${moving ? "moved" : "taken out"}.</p>`
+        : cal.choices.length ? `<select id="vsh-event" aria-label="Entry in Jack's calendar"><option value="">None of these</option>${cal.choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === cal.suggest ? " selected" : ""}>${escapeHtml(c.when + ": " + c.title)}</option>`).join("")}</select><p class="vsh-hint">This booking isn't linked to Jack's calendar, so choose the entry that needs ${byHand}.</p>`
+        : `<p>${was ? "There's nothing in Jack's calendar that day, so there's nothing to change." : "This booking has no date yet, so there's nothing to change."}</p>`;
+      here.innerHTML = `
+        <p><strong>${escapeHtml([b.client_name, b.service].filter(Boolean).join(", "))}</strong><br>${was ? `${escapeHtml(day(was.date))} at ${escapeHtml(was.start)}` : "No date yet"}</p>
+        ${warn.map((w) => `<p class="vsh-warn">${escapeHtml(w)}</p>`).join("")}
+        ${moving ? `<div class="vid-field-row"><div class="vid-field"><label for="vsh-date">New date</label><input type="date" id="vsh-date" value="${was ? was.date : ""}"></div><div class="vid-field"><label for="vsh-start">New start time</label><input type="time" id="vsh-start" step="900" value="${was ? was.start : ""}"></div></div><p class="vsh-warn" id="vsh-clash" hidden></p>` : ""}
+        <div class="vid-field"><label${cal.choices.length && !cal.linked ? ' for="vsh-event"' : ""}>Jack's calendar</label>${calendar}</div>
+        <div class="vid-field"><label for="vsh-reason">${moving ? "Reason for moving" : "Reason for cancelling"}</label><textarea id="vsh-reason" rows="2" maxlength="1000"></textarea><p class="vsh-hint">For our records only. The client doesn't see this.</p></div>
+        ${pre.code ? `<label class="vid-check"><input type="checkbox" id="vsh-code"><span>Let them use booking code ${escapeHtml(pre.code)} again</span></label>` : ""}
+        <div>${pre.to ? `<label class="vid-check"><input type="checkbox" id="vsh-email" checked><span>Email ${escapeHtml(pre.to)} to say the shoot ${moving ? "has moved" : "is cancelled"}</span></label>`
+          : `<p>There's no email address on this booking, so you'll need to let the client know yourself.</p>`}
+        <p class="vsh-hint" id="vsh-invited" hidden>The client was sent a calendar invite, so Outlook will also send them its own ${moving ? "update" : "cancellation"} notice, whether or not this box is ticked.</p></div>
+        ${pre.to ? `<div class="vsh-mail" id="vsh-mail"><p id="vsh-subject"></p><iframe id="vsh-frame" sandbox="" title="The email the client will get"></iframe></div>` : ""}`;
+      drawer.insertAdjacentHTML("beforeend", `<footer class="modal-foot"><p class="vsh-msg" id="vsh-msg" role="alert"></p><span class="spacer"></span><button type="button" class="admin-btn admin-btn-ghost" id="vsh-back">${moving ? "Keep this date" : "Keep shoot"}</button><button type="button" class="admin-btn admin-btn-primary" id="vsh-go">${moving ? "Move shoot" : "Yes, cancel shoot"}</button></footer>`);
+      const $ = (id) => drawer.querySelector("#" + id);
+      const go = $("vsh-go");
+      const eventId = () => (cal.linked ? cal.linked.id : $("vsh-event")?.value || null);
+      const fields = () => ({ event_id: eventId(), reuse_code: !!$("vsh-code")?.checked, ...(moving ? { date: $("vsh-date").value, start: $("vsh-start").value } : {}) });
+      const ready = () => { const f = fields(); return !moving || (!!f.date && !!f.start && !(was && f.date === was.date && f.start === was.start)); };
+      const showMail = (m) => {
+        if (!$("vsh-mail")) return;
+        $("vsh-subject").textContent = m ? "Subject: " + m.subject : "Choose the new date and time to see the email.";
+        $("vsh-frame").srcdoc = m ? m.html : "";
+      };
+      const showTicks = () => {
+        const ev = cal.linked || cal.choices.find((c) => c.id === eventId());
+        $("vsh-invited").hidden = !(ev && ev.invited);
+        $("vsh-mail")?.classList.toggle("is-off", !$("vsh-email").checked);
+      };
+      // The button waits for the email to catch up, so what goes is what was shown.
+      let turn = 0, timer;
+      const refresh = () => {
+        const mine = ++turn;
+        clearTimeout(timer);
+        go.disabled = true;
+        $("vsh-msg").textContent = "";
+        showTicks();
+        if (!ready()) { showMail(null); $("vsh-clash").hidden = true; return; }
+        timer = setTimeout(async () => {
+          try {
+            const d = await call({ preview: true, ...fields() });
+            if (mine !== turn || !here.isConnected) return;
+            showMail(d.email);
+            if (moving) {
+              $("vsh-clash").hidden = !d.clash.length && !d.unread;
+              $("vsh-clash").textContent = d.clash.length ? `Jack already has this on: ${d.clash.join("; ")}. This is only a warning, so you can still move the shoot.` : "We couldn't check Jack's calendar for the new time, so check it's free first.";
+            }
+            go.disabled = false;
+          } catch (e) { if (mine === turn && here.isConnected) $("vsh-msg").textContent = e.message; }
+        }, 350);
+      };
+      ["vsh-date", "vsh-start", "vsh-event", "vsh-code"].forEach((id) => $(id)?.addEventListener("change", refresh));
+      $("vsh-email")?.addEventListener("change", showTicks);
+      $("vsh-back").addEventListener("click", closeActModal);
+      showTicks();
+      if (moving) { showMail(null); go.disabled = true; } else showMail(pre.email);
+      go.addEventListener("click", async () => {
+        const body = { ...fields(), reason: $("vsh-reason").value, email: !!$("vsh-email")?.checked };
+        drawer.querySelectorAll("input, select, textarea, button").forEach((x) => { x.disabled = true; });
+        go.textContent = moving ? "Moving…" : "Cancelling…";
+        let d;
+        try { d = await call(body); }
+        catch (e) {
+          // No answer isn't the same as no: it may have gone through.
+          const text = e.answered ? e.message : "We didn't hear back, so it may have gone through. Reload the page and check the booking before trying again.";
+          if (!here.isConnected) { alert(text); return; }
+          $("vsh-msg").textContent = text;
+          go.textContent = moving ? "Move shoot" : "Yes, cancel shoot";
+          drawer.querySelectorAll("input, select, textarea, button").forEach((x) => { x.disabled = x === go && !e.answered; });
+          return;
+        }
+        Object.assign(b, d.booking);
+        renderClients(document.getElementById("vid-client-search")?.value || "");
+        if (candId === b.id) renderCandidate();
+        // Closed while it was working: anything left to do still has to be seen.
+        if (!here.isConnected) { if (d.todo.length) alert("Still to do:\n\n" + d.todo.join("\n")); return; }
+        document.getElementById("vid-act-title").textContent = moving ? "Shoot moved" : "Shoot cancelled";
+        const list = (rows) => `<ul>${rows.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`;
+        drawer.innerHTML = `<div class="vsh-b">${d.todo.length ? `<div class="vsh-warn"><strong>Still to do</strong>${list(d.todo)}</div>` : ""}<div><strong>Done</strong>${list(d.done)}</div></div><footer class="modal-foot"><span class="spacer"></span><button type="button" class="admin-btn admin-btn-primary" id="vsh-close">Close</button></footer>`;
+        $("vsh-close").addEventListener("click", closeActModal);
+        $("vsh-close").focus();
+      });
     }
     function addThing(kind) {
       const b = bookings.find((x) => x.id === candId);
@@ -5643,6 +5787,9 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       set("service", b?.service);
       showServicePick(b?.service || "");
       set("shoot_date", b?.shoot_date ? new Date(b.shoot_date).toISOString().slice(0, 16) : "");
+      // Once it's booked, Reschedule moves the date: this form can't reach Jack's calendar.
+      document.querySelector('[data-f="shoot_date"]').disabled = !!b;
+      document.getElementById("vid-date-hint").hidden = !b;
       set("location", b?.location);
       set("amount_gbp", b?.amount_pence != null ? (b.amount_pence / 100).toString() : "");
       set("notes", b?.notes);
@@ -5734,6 +5881,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const el = document.getElementById("vid-act-modal");
       if (!el) return;
       el.hidden = true;
+      el.querySelector(".vid-act-modal")?.classList.remove("is-shoot");
       const body = document.getElementById("vid-cand-drawer");
       if (body) body.innerHTML = "";
     }
@@ -5983,7 +6131,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         brand: get("brand") || null,
         service: get("service") || null,
         ...((() => { const sv = serviceByLabel(get("service")); return sv && sv.type ? { service_type: sv.type } : {}; })()),
-        shoot_date: get("shoot_date") ? new Date(get("shoot_date")).toISOString() : null,
+        ...(editingId ? {} : { shoot_date: get("shoot_date") ? new Date(get("shoot_date")).toISOString() : null }),
         location: get("location") || null,
         amount_pence: gbp ? Math.round(parseFloat(gbp) * 100) : null,
         notes: get("notes") || null,
@@ -6096,7 +6244,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
 
     async function deleteBooking() {
       if (!editingId) return;
-      if (!confirm("Delete this booking? This can't be undone.")) return;
+      if (!confirm("Delete this booking? This can't be undone.\n\nDeleting doesn't change Jack's calendar or tell the client. If the shoot isn't going ahead, use Cancel shoot instead, which keeps it on file.")) return;
       const deletedId = editingId;
       const { error } = await supabase.from("videography_bookings").delete().eq("id", deletedId);
       if (error) { alert("Delete failed: " + error.message); return; }

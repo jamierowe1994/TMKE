@@ -31,6 +31,7 @@ import { isVideographyInvoicer } from "../../src/lib/team-roles.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
+import { shootChange } from "./shoot-change.js";
 
 const PART_PREFIX = "deliverables";
 
@@ -1941,6 +1942,15 @@ async function agentSheetWrite(env, email, fields, pre) {
         out.wrote.push("link (cleared)");
         continue;
       }
+      // booked: false takes a cancelled shoot's date off (Danielle, 8 Dec). A
+      // note typed by hand stays.
+      if (v === false) {
+        if (k === "booked" && c >= 0 && cur && SHEET_CELL_IS_DATE.test(cur)) {
+          await googleSheetUpdate(env, AGENT_SHEET_ID, `${AGENT_SHEET_TAB}!${colLetter(c)}${2 + i}`, [[""]]);
+          out.wrote.push("booked (cleared)");
+        }
+        continue;
+      }
       if (v == null || v === "") continue;
       if (c < 0) { out.missing.push(k); continue; }
       // A booked cell holding a date follows the booking, so a moved shoot
@@ -2018,7 +2028,8 @@ async function agentSheetFieldsFor(env, emails, name) {
   }
   if (!bk) return { _why: "no booking under " + list.join(" / ") + (name ? ` or the name ${name}` : "") };
   const fields = { _booking: bk.id, _stage: bk.stage, _shoot: bk.shoot_date || null, _created: bk.created_at || null, _matchedBy: matchedBy, _bookingEmail: bk.client_email || null, _folder: bk.archive_folder || null, _paid: bk.paid_at || null, _sentAt: bk.gallery_sent_at || null, _settledAt: bk.edits_settled_at || null, _settledBy: bk.edits_settled_by || null, _name: bk.client_name || null };
-  if (bk.shoot_date) fields.booked = sheetWhenText(bk.shoot_date);
+  // Not a cancelled one: its date comes off the sheet and stays off (8 Dec).
+  if (bk.shoot_date && bk.stage !== "cancelled") fields.booked = sheetWhenText(bk.shoot_date);
   /* The Content Link is OUR gallery page (/deliver), once the delivery has
      been sent: the files come from our storage, so downloads there never use
      up the Pixieset allowance (Dani, 4 Nov: Michelle mustn't take one of the
@@ -15656,6 +15667,40 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         if (!bk) return json({ error: "Booking not found" }, 404, request, env);
         const days = bk.shoot_date ? (new Date(bk.shoot_date) - new Date()) / 86400000 : null;
         return json({ booking: bk, can_cancel: days != null && days >= 3, can_reschedule: days != null && days >= 2 }, 200, request, env);
+      }
+
+      // ---- Admin: cancel or move a shoot (Danielle, 8 Dec 2026) ---------------
+      // All of it is in shoot-change.js. Below are the client's own versions.
+      if (path.endsWith("/videography/shoot-change") && request.method === "POST") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const jackBox = `/users/${encodeURIComponent(env.JACK_UPN)}`;
+        const out = await shootChange({
+          site: invSite(env), jack: env.JACK_NOTIFY || env.JACK_UPN, studioBlock: NEW_STARTER_BLOCK_SUBJECT,
+          styles: { H1: EM_H1, P: EM_P, BTN: EM_BTN },
+          parts: londonParts, toUtc: londonToUtcIso,
+          graph: (method, p, body) => graph(env, method, jackBox + p, body),
+          sbGet: (t, q) => sbGet(env, t, q),
+          sbPatch: (t, q, b) => sbPatch(env, t, q, b),
+          sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
+          sendEmail: (m) => sendEmail(env, m),
+          wrap: (h) => wrapInBrandedBase(env, h),
+          log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
+          // The client's social media manager too, when it's one of their shoots.
+          notify: async ({ lead, ...n }) => {
+            const l = lead ? (await sbGet(env, "smm_leads", `id=eq.${encodeURIComponent(lead)}&select=social_media_manager`))?.[0] : null;
+            return notifyAdmins(env, { area: "videography", also: [l && SMM_MANAGER_EMAILS[l.social_media_manager]], ...n });
+          },
+          sheet: async (email, booked) => { const w = await agentSheetWrite(env, email, { booked }); return !!(w && w.wrote.length); },
+          invite: (bk, to, endHm) => {
+            const inv = shootInvite({ serviceType: bk.service_type, service: bk.service, name: bk.client_name, company: bk.company || bk.client_company, email: bk.client_email, phone: bk.client_phone,
+              pkgKey: bk.package, address: bk.property_address, postcode: bk.postcode, totalPence: bk.total_pence, lead: "Rescheduled booking.",
+              manageUrl: bk.reschedule_token ? `${invSite(env)}/manage?token=${encodeURIComponent(bk.reschedule_token)}` : null });
+            const ics = buildICS({ uid: `${bk.id}@tmke.co.uk`, date: to.date, start: to.start, endHm, summary: inv.subject, description: inv.text, location: inv.where || "", organizer: env.JACK_UPN, attendeeEmail: bk.client_email, attendeeName: bk.client_name });
+            return { filename: "booking.ics", content: bufToBase64(new TextEncoder().encode(ics).buffer), contentType: "text/calendar" };
+          },
+        }, user.email, await request.json().catch(() => ({})));
+        return json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code, request, env);
       }
 
       // ---- Cancel a booking (≥3 days' notice; enforced server-side) ----------
