@@ -3,6 +3,7 @@ import AdminShell from "../../components/admin/AdminShell.astro";
 import "../../styles/admin.css";
 import "../../styles/client-portal-admin.css";
 import { VIDEO_SERVICES } from "../../data/videography-services.js";
+import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
 
 ---
 
@@ -25,6 +26,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           <!-- Deliver work came off this menu (Dani, 4 Nov): the same uploader is in each client file, under Content. -->
           <button type="button" data-go="portals">Client portals</button>
           <button type="button" data-go="settings">Pricing &amp; travel settings</button>
+          <button type="button" data-go="hours">Brand shoot hours</button>
           <button type="button" data-go="connections">Connections</button>
           <a href="/admin/video-captions" class="vid-cog-link">Video captions</a>
           <a href="/admin/videography-promos" class="vid-cog-link">Promo codes</a>
@@ -230,6 +232,27 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         <p class="vid-rate-foot" id="vid-rate-foot"></p>
   </section>
 
+  <!-- ===================== BRAND SHOOT HOURS (Danielle, 8 Dec 2026) =====================
+       What Sam invoices the brands from: every brand shoot whose hours Jack sent
+       in the dates chosen, added up by brand, with the travel. -->
+  <section class="vid-panel wrap vh" data-panel="hours">
+    <button type="button" class="vid-cand-back" data-backto="clients" data-smart-back>&larr; Back</button>
+    <div class="vid-panel-head">
+      <div>
+        <h2 class="vid-panel-title">Brand shoot hours</h2>
+        <p class="vid-panel-sub">The hours and travel for each brand, from the day they were sent to Sam.</p>
+      </div>
+    </div>
+    <div class="vh-bar">
+      <button type="button" class="vb-btn" data-vh-month="0">This month</button>
+      <button type="button" class="vb-btn" data-vh-month="-1">Last month</button>
+      <label>From <input type="date" id="vh-from" /></label>
+      <label>To <input type="date" id="vh-to" /></label>
+      <button type="button" class="vb-btn vb-btn--primary" id="vh-csv" disabled>Download spreadsheet</button>
+    </div>
+    <div id="vh-out"></div>
+  </section>
+
   <!-- ===================== CONNECTIONS (integrations) ===================== -->
   <section class="vid-panel wrap" data-panel="connections">
     <button type="button" class="vid-cand-back" data-backto="clients" data-smart-back>&larr; Back</button>
@@ -340,12 +363,32 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           </div>
           <div class="vid-field"><label>Shoot date</label><input type="datetime-local" data-f="shoot_date" step="900" /><p class="vid-hint" id="vid-date-hint" hidden>To change the date, use Reschedule on the booking, so it can move in Jack's calendar too.</p></div>
         </div>
+        <!-- A brand shoot isn't invoiced (Danielle, 8 Dec 2026): Yes takes the
+             quote and the payment questions off, and Jack records hours instead. -->
+        <div class="vid-field-row">
+          <div class="vid-field">
+            <div class="vid-eye-row"><label for="vid-bs">Is this a brand shoot? *</label><button type="button" class="vid-eye" data-eye="vid-bs-what" aria-expanded="false" aria-controls="vid-bs-what" aria-label="What is a brand shoot?" title="What is a brand shoot?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
+            <select id="vid-bs">
+              <option value="">— Select —</option>
+              <option value="no">No</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+          <div class="vid-field" id="vid-bs-brand-wrap" hidden>
+            <label for="vid-bs-brand">Which brand is it for? *</label>
+            <select id="vid-bs-brand">
+              <option value="">— Select —</option>
+              {BRAND_SHOOT_BRANDS.map((x) => <option value={x.key}>{x.label}</option>)}
+            </select>
+          </div>
+        </div>
+        <p class="vid-hint vid-bs-what" id="vid-bs-what" hidden>A shoot for one of our brands, The Experts Group or an MD, such as a Success Day. A shoot for an agent isn't a brand shoot, even when their brand is paying. Brand shoots aren't invoiced: Jack records the hours and travel, and they go to Sam when the shoot is finished.</p>
         <div class="vid-field-row">
           <div class="vid-field">
             <label>Shoot location</label>
             <input type="text" data-f="location" placeholder="Where Jack is going — this is what his calendar says" />
           </div>
-          <div class="vid-field"><label>Quote (£)</label><input type="number" data-f="amount_gbp" min="0" step="0.01" /></div>
+          <div class="vid-field" id="vid-quote-wrap"><label>Quote (£)</label><input type="number" data-f="amount_gbp" min="0" step="0.01" /></div>
         </div>
         <div class="vid-field">
           <label>Property address <span class="vid-lbl-note">shown on a Fine &amp; Country invoice</span></label>
@@ -369,6 +412,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         <p class="vid-travel-result" id="vid-travel-result"></p>
         <div class="vid-field"><label>Notes</label><textarea data-f="notes" rows="3"></textarea></div>
 
+        <div id="vid-pay-section">
         <!-- Who settles this booking. The data model has carried this since the
              Fine & Country work; nothing surfaced it until now. -->
         <div class="vid-deliver-head">
@@ -453,6 +497,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
             <span>Payment received</span>
           </label>
           <p class="vid-hint">The PIN is released on this. Nothing goes to the client until it is ticked.</p>
+        </div>
         </div>
 
         <!-- Delivery. Filled in after the shoot, once the Pixieset gallery
@@ -1739,6 +1784,33 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     .vid-conn-meta code, .vid-conn-note code { background: rgba(var(--violet-rgb),0.1); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
     @media (max-width: 720px) { .vid-frow { grid-template-columns: 1fr auto; } .vid-frow-meta { display: none; } }
 
+    /* ---- Brand shoots ---- */
+    #vid-pay-section { display: flex; flex-direction: column; gap: 14px; }
+    #vid-pay-section[hidden] { display: none; }
+    .vid-eye-row { display: flex; align-items: center; gap: 6px; }
+    .vid-eye, #vid-cand .vc .vc-sec-b button.vid-eye[data-eye][type] { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; margin: -3px 0; padding: 0; border: 0; background: none; color: #371e28; cursor: pointer; }
+    .vid-eye svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .vid-eye:focus-visible { outline: 1px solid #371e28; outline-offset: 1px; border-radius: 4px; }
+    .vid-hint.vid-bs-what { margin: -6px 0 0; font-size: 13px; color: #371e28; }
+    .vh-oth { display: grid; grid-template-columns: minmax(0, 1fr) 7em auto; gap: 8px; align-items: center; margin: 0 0 8px; }
+    #vid-cand .vc .vh-hrs { width: 7em; flex: none; }
+    .vh-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 22px; }
+    .vh-bar label { display: inline-flex; align-items: center; gap: 8px; }
+    .vh-bar input { height: 32px; box-sizing: border-box; padding: 0 9px; border: 1px solid #c9bcb7; border-radius: 4px; background: #fff; color: #371e28; font-family: var(--sans); font-size: 14px; }
+    .vh-bar #vh-csv { margin-left: auto; }
+    .vh-bar [disabled] { opacity: .45; cursor: default; }
+    .vh :is(.vh-bar label, .vh-t, .vh-note) { font-family: var(--sans); font-size: 14px; font-weight: 400; color: #371e28; }
+    .vh-box { margin-bottom: 20px; border: 1px solid #c9bcb7; border-radius: 4px; overflow-x: auto; background: #fff; }
+    .vh-box h3 { position: sticky; left: 0; display: flex; align-items: center; height: 30px; margin: 0; padding: 0 14px; background: #371e28; color: #fff; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
+    .vh-t { width: 100%; min-width: 860px; border-collapse: collapse; table-layout: fixed; }
+    .vh-t :is(th, td) { height: 36px; padding: 6px 14px; box-sizing: border-box; border-top: 1px solid #eae5e1; text-align: left; font-weight: 400; }
+    .vh-t thead th { border-top: 0; }
+    .vh-t :is(th, td).n { width: 7.6em; text-align: right; font-variant-numeric: tabular-nums; }
+    .vh-t :is(th, td).d { width: 8.6em; }
+    .vh-t tr.is-sum td { background: #eae5e1; }
+    .vh-t button { padding: 0; border: 0; background: none; color: #371e28; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .vh-note { margin: 0 0 20px; }
+
     /* ---- Connections ---- */
     .vid-conn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     .vid-conn-card {
@@ -1843,6 +1915,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
     import { isVideographyInvoicer } from "../../lib/team-roles.js";
+    import { otherHours, otherTotal, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
     import { listVideoNotes, setVideoNoteDone, noteAuthor } from "../../lib/video-notes.js";
     import { archiveFolderName, folderFor } from "../../lib/archive-folder.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
@@ -1851,7 +1924,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     import { renderInvoiceHtml } from "../../lib/invoice-render.js";
     import { supabase, gbpFromPence } from "../../lib/supabase.js";
     import { defaultEmailSubject, defaultEmailBody, payLine, invoiceEmail } from "../../lib/invoice-email.js";
-    import { bookingLocation, bookingInvoiceDraft, invoiceItemLabel, travelCharge, travelInvoiceLine, SERVICES, SURCHARGE_DEFAULTS, VAT_RATE, RATE_CARD, PHOTOGRAPHY, photoInclusions, photoCostPence, packageBrief, briefTimes, FC_OFFICES, TEG_BRANDS, TEG_REASONS, SMM_REASON, reasonsForRoute, isPackageCovered, TEG_ACCOUNTS_EMAIL, tegBrandLabel, tegBrandAddress, tegReasonLabel, STUDIO_LOCATION, archiveFoldersFor } from "../../lib/videography-config.js";
+    import { bookingLocation, bookingInvoiceDraft, invoiceItemLabel, travelCharge, travelInvoiceLine, SERVICES, SURCHARGE_DEFAULTS, VAT_RATE, RATE_CARD, PHOTOGRAPHY, photoInclusions, photoCostPence, packageBrief, briefTimes, FC_OFFICES, TEG_BRANDS, TEG_REASONS, SMM_REASON, reasonsForRoute, isPackageCovered, isBrandShoot, isSettled, nothingToPay, BRAND_SHOOT, BRAND_SHOOT_BRANDS, travelCost, TEG_ACCOUNTS_EMAIL, tegBrandLabel, tegBrandAddress, tegReasonLabel, STUDIO_LOCATION, archiveFoldersFor } from "../../lib/videography-config.js";
 
     // Deployed Cloudflare Worker URL (worker/). Set PUBLIC_R2_WORKER_URL in env.
     const WORKER_URL = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
@@ -1952,6 +2025,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         const go = btn.getAttribute("data-go");
         showPanel(go);
         if (go === "deliver") populateDeliverBookings();
+        if (go === "hours") openHoursReport();
         if (go === "clients") renderClients(document.getElementById("vid-client-search")?.value || "");
       });
       document.querySelectorAll("[data-backto]").forEach((btn) =>
@@ -2025,7 +2099,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
        invoiced separately — and nothing raised for it that actually went out.
        A draft does not count; a draft is a shoot still waiting to be billed. */
     function needsInvoice(b) {
-      if (!b || isSmmCovered(b)) return false;
+      if (!b || nothingToPay(b)) return false;
       const sent = INVOICED.get(b.id);
       return !sent;
     }
@@ -2062,6 +2136,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (!dragId || !newStage) return;
       const b = bookings.find((x) => x.id === dragId);
       if (!b || b.stage === newStage) return;
+      if (newStage === "invoiced" && isBrandShoot(b)) { alert("This is a brand shoot, so it isn't invoiced and doesn't go into Invoiced."); return; }
       if (newStage === "delivered" && !canDeliver(b)) return;
       const prev = b.stage;
       b.stage = newStage;        // optimistic
@@ -2262,7 +2337,19 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       gallery_ready: { sub: "Content ready", next: "It shows in their portal once Content ready is Yes and it's paid, or released before payment.", advance: null },
       sent:          { sub: "In their portal", next: "They have their content. Waiting on payment and any edits.",               advance: { to: "delivered",     label: "Close this job" } },
     };
+    // A brand shoot (Danielle, 8 Dec): no invoice and no waiting for payment.
+    // The last step is the hours going to Sam, which closes it.
+    const BRAND_FLOW = {
+      booked:        { sub: "Booked in",     next: "Confirm the details. There's nothing to invoice on a brand shoot.",       advance: { to: "shoot_day",     label: "Start shoot day" } },
+      invoiced:      { sub: "Booked in",     next: "There's nothing to invoice on a brand shoot.",                             advance: { to: "shoot_day",     label: "Start shoot day" } },
+      sent:          { sub: "Sent",          next: "They have their content. Settle any edits, then submit the hours.",       advance: { to: "hours",         label: "Submit hours" } },
+      delivered:     { sub: "Delivered",     next: "The hours are with Sam. Nothing left to do.",                              advance: null },
+    };
     function stageFlow(b) {
+      if (isBrandShoot(b) && BRAND_FLOW[b.stage]) {
+        if (b.stage === "sent" && hoursSent(b)) return { ...BRAND_FLOW.sent, advance: { to: "delivered", label: "Close this job" } };
+        return BRAND_FLOW[b.stage];
+      }
       const base = STAGE_FLOW[b.stage] || STAGE_FLOW.booked;
       if (isPortalDelivery(b) && PORTAL_FLOW[b.stage]) return PORTAL_FLOW[b.stage];
       return isSmmCovered(b) && SMM_FLOW[b.stage] ? SMM_FLOW[b.stage] : base;
@@ -2279,9 +2366,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const isStudio = /content|studio/i.test((b.service_type || "") + " " + (b.service || ""));
       // Numbers are indices into STAGE_ORDER, so they had to move when the
       // stages were reordered - 'Shoot day' is no longer index 1.
-      const steps = isStudio
+      const steps = (isStudio
         ? [["Booked", 0], ["Prepped", 0.5], ["Invoiced", 1], ["Shoot day", 2], ["Edited", 3], ["Gallery ready", 4], ["Sent", 5], ["Delivered", 6]]
-        : [["Booked", 0], ["Invoiced", 1], ["Shoot day", 2], ["Edited", 3], ["Gallery ready", 4], ["Sent", 5], ["Delivered", 6]];
+        : [["Booked", 0], ["Invoiced", 1], ["Shoot day", 2], ["Edited", 3], ["Gallery ready", 4], ["Sent", 5], ["Delivered", 6]])
+        .filter(([label]) => label !== "Invoiced" || !isBrandShoot(b));
       const cancelled = b.stage === "cancelled";
       const cur = STAGE_ORDER.indexOf(b.stage);
       const curIdx = cur < 0 ? 0 : cur;
@@ -2331,7 +2419,8 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     const vbOpen = new Set();         // stages showing all their cards
     const VB_CAP = { delivered: 4 };
     function vbOverdue(iv) { return iv && iv.status === "sent" && iv.due_date && new Date(iv.due_date + "T23:59:59") < new Date(); }
-    function vbPaid(b) { return !!b.paid_at || (VBMONEY.get(b.id) || {}).status === "paid"; }
+    // Paid, or a brand shoot, which has nothing to wait for.
+    function vbPaid(b) { return !!b.paid_at || isBrandShoot(b) || (VBMONEY.get(b.id) || {}).status === "paid"; }
     // An invoice is due two days before the shoot (or now, with no date).
     // Before that there's nothing to do yet (Dani, 10 Nov 2026).
     let VBPENDING = new Set();        // invoice ids with someone to approve them
@@ -2343,6 +2432,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     }
     function vbPay(b) {
       if (isSmmCovered(b)) return ["is-good", "Package"];
+      if (isBrandShoot(b)) return ["is-plain", "Brand shoot"];
       if (vbPaid(b)) return ["is-good", "Paid"];
       const iv = VBMONEY.get(b.id);
       if (b.stage === "cancelled" && (!iv || iv.status === "draft")) return ["is-plain", iv ? "Draft invoice" : "Not invoiced"];
@@ -2358,9 +2448,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (st === "cancelled") return iv && ["draft", "sent"].includes(iv.status) ? ["", "Cancelled: sort the invoice"] : ["is-none", "Cancelled"];
       if (editsRequested(b)) return ["", "Edits requested"];
       const dateOf = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-      if (st === "delivered") return ["is-done", "Delivered"];
+      if (st === "delivered") return isBrandShoot(b) && !hoursSent(b) ? ["", "Submit the hours"] : ["is-done", "Delivered"];
       if (st === "booked" || st === "awaiting_invoice") {
         if (smm) return ["is-none", "Nothing to invoice: their package"];
+        if (isBrandShoot(b)) return ["is-none", b.shoot_date ? "Shoot " + dateOf(b.shoot_date) : "Waiting for a date"];
         if (isBrandInvoiced(b) && !b.brand_fee_confirmed) return ["", "Fee check: " + ((FC_OFFICES.find((o) => o.key === b.fc_office) || {}).label || "the F&C office")];
         if (!iv) return ["", "Raise the invoice"];
         if (iv.status === "draft") return ["", VBPENDING.has(iv.id) ? "With Jack to approve" : "Invoice waiting to go"];
@@ -2388,7 +2479,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         if (smm) return ["is-none", "With the team"];
         if (!vbPaid(b)) return ["", vbOverdue(iv) ? "Payment overdue" : "Waiting on payment"];
         if (!b.edits_settled_at) return ["", b.gallery_sent_at ? "Edits open until " + new Date(Date.parse(b.gallery_sent_at) + 10 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Waiting on edits"];
-        return ["", "Close the job"];
+        return ["", isBrandShoot(b) && !hoursSent(b) ? "Submit the hours" : "Close the job"];
       }
       return ["is-none", ""];
     }
@@ -2415,7 +2506,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       return `<article class="vb-card${b.cover_url ? " has-cover" : ""}" draggable="${b.stage !== "cancelled"}" data-id="${escapeHtml(b.id)}" tabindex="0">
         ${b.cover_url ? `<img class="vb-cover" src="${escapeHtml(b.cover_url)}" alt="" loading="lazy">` : ""}
         <header class="vb-card-h"><h3 title="${escapeHtml(b.client_name || "")}">${escapeHtml(b.client_name || "Client")}</h3><span class="vc-chip ${pay[0]}">${escapeHtml(pay[1])}</span></header>
-        <dl class="vb-rows">${row("Service", (b.service || "") + (isPhotographyOnly(b) ? " (photography only)" : ""))}${row("Shoot", when)}${row("Brand", BRAND_LABEL[b.brand] || b.brand || "")}</dl>
+        <dl class="vb-rows">${row("Service", (b.service || "") + (isPhotographyOnly(b) ? " (photography only)" : ""))}${row("Shoot", when)}${row("Brand", isBrandShoot(b) ? tegBrandLabel(b.teg_brand) : BRAND_LABEL[b.brand] || b.brand || "")}</dl>
         ${next[1] ? `<div class="vb-next ${next[0]}" title="What's holding it up">${escapeHtml(next[1])}</div>` : `<div class="vb-next is-none"></div>`}
       </article>`;
     }
@@ -2501,8 +2592,8 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const brandName = vcBrandName(b);
       if (vcFor !== b.id) { vcFor = b.id; vcCache = {}; }
       const started = ["editing", "gallery_ready", "sent", "delivered"].includes(b.stage);
-      const payCls = isSmmCovered(b) || b.paid_at ? "pay-paid" : (vcCache.payCls || "pay-awaiting");
-      const payTxt = isSmmCovered(b) ? "Covered by package" : (b.paid_at ? "Paid" : (vcCache.pay || "…"));
+      const payCls = nothingToPay(b) || b.paid_at ? "pay-paid" : (vcCache.payCls || "pay-awaiting");
+      const payTxt = isBrandShoot(b) ? "Brand shoot" : isSmmCovered(b) ? "Covered by package" : (b.paid_at ? "Paid" : (vcCache.pay || "…"));
       el.innerHTML = `
         <div class="vc">
           <div class="vc-banner" style="background-image:url('${vcPicture(b)}')">
@@ -2535,7 +2626,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           <div class="vc-grid">
             ${vcBookingBox(b)}
             ${vcTravelBox(b)}
-            ${vcInvoiceBox(b)}
+            ${isBrandShoot(b) ? vcHoursBox(b) : vcInvoiceBox(b)}
             ${vcDeliveryBox(b)}
             ${vcContentBox(b)}
             ${vcNotesBox(b)}
@@ -2550,6 +2641,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
                 <div class="vc-pane" data-pane="view"></div>
                 <div class="vc-pane" data-pane="edit"></div>
                 <div class="vc-pane" data-pane="travel"></div>
+                <div class="vc-pane" data-pane="hours"></div>
                 <div class="vc-pane" data-pane="invoice">${renderBrandGate(b) ? vcSec("Before invoicing", `<div class="vc-gate-slot">${renderBrandGate(b)}</div>`) : ""}<div id="vid-cand-invoice"></div></div>
                 <div class="vc-pane" data-pane="delivery">
                   ${vcSec(isSmmCovered(b) ? "1 · Pixieset gallery" : "1 · How it's delivered", `<div id="vd-method"></div><div id="vd-cover"></div>${started ? "" : `<p class="vc-hint" style="margin:10px 0 6px">What the client sees and downloads. It opens up once the shoot is filmed and in editing.</p>`}<div id="vid-cand-delivery" hidden></div>`)}
@@ -2575,6 +2667,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       el.querySelector("#vid-fc-send")?.addEventListener("click", () => sendFcConfirm(b));
       el.querySelector("#vid-edits-done")?.addEventListener("change", (e) => saveEditsSettled(b, e.target.checked));
       if (f.advance) el.querySelector("[data-advance]")?.addEventListener("click", async () => {
+        if (f.advance.to === "hours") { vcOpen("hours"); return; }
         // Editing -> Gallery ready assumes both uploads are done. Neither is
         // recoverable later without redoing work, so it asks.
         if (f.advance.to === "gallery_ready") {
@@ -2627,6 +2720,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       loadThread(b);
       // A section that was open stays open across a re-render (saving in it
       // re-draws the card).
+      if (vcPane === "invoice" && isBrandShoot(b)) vcPane = null;
       if (vcPane && vcPane !== "edit" && vcPane !== "travel") vcOpen(vcPane, true); else vcPane = null;
     }
 
@@ -2660,8 +2754,8 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     function vcWhen(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""; }
     function vcWhenLong(b) { return b.shoot_date ? new Date(b.shoot_date).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : ""; }
     function vcIsStudio(b) { return /content|studio/i.test((b.service_type || "") + " " + (b.service || "")); }
-    function vcBrandName(b) { if (!b.brand) return ""; const o = document.querySelector(`[data-f="brand"] option[value="${CSS.escape(b.brand)}"]`); return o ? o.textContent : b.brand; }
-    function vcRouteName(route) { const o = document.querySelector(`#vid-route option[value="${CSS.escape(route || "agent_card")}"]`); return o ? o.textContent : ""; }
+    function vcBrandName(b) { if (isBrandShoot(b)) return tegBrandLabel(b.teg_brand); if (!b.brand) return ""; const o = document.querySelector(`[data-f="brand"] option[value="${CSS.escape(b.brand)}"]`); return o ? o.textContent : b.brand; }
+    function vcRouteName(route) { if (route === BRAND_SHOOT) return "Not invoiced: brand shoot"; const o = document.querySelector(`#vid-route option[value="${CSS.escape(route || "agent_card")}"]`); return o ? o.textContent : ""; }
     function vcPostcode(b) {
       if (b.postcode) return String(b.postcode).toUpperCase();
       const m = String((b.property_address || "") + " " + (b.location || "")).match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/i);
@@ -2709,7 +2803,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       ];
       const q = vcQuote(b);
       const col3 = [
-        vcR("Quote", isSmmCovered(b) ? "Covered by their package" : (q ? escapeHtml(q) + (b.total_pence != null && b.amount_pence == null ? " inc. travel" : " + travel") : ""), !isSmmCovered(b)),
+        isBrandShoot(b) ? vcR("Brand shoot", "Yes, for " + escapeHtml(tegBrandLabel(b.teg_brand) || "a brand still to choose")) : vcR("Quote", isSmmCovered(b) ? "Covered by their package" : (q ? escapeHtml(q) + (b.total_pence != null && b.amount_pence == null ? " inc. travel" : " + travel") : ""), !isSmmCovered(b)),
         vcR("Who pays", escapeHtml(vcRouteName(b.payment_route)), true),
         vcR("Booked on", b.created_at ? escapeHtml(vcDayYear(b.created_at)) : ""),
         vcR("Booking notes", escapeHtml(notes)),
@@ -2718,21 +2812,57 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         `<div class="vc-cols"><dl class="vc-dl">${col1.join("")}</dl><dl class="vc-dl">${col2.join("")}</dl><dl class="vc-dl">${col3.join("")}</dl></div>`);
     }
 
-    /* Travel: six rows. Calculate opens the calculator. */
+    /* Travel: what the whole journey costs, then, for a client who's charged
+       for it, the free miles, their charge and whether it's on the invoice. A
+       brand shoot stops at the cost: it's what Jack invoices us (Danielle,
+       8 Dec 2026). Calculate opens the calculator. */
     function vcTravelBox(b) {
-      const studio = vcIsStudio(b);
+      const studio = vcIsStudio(b), brand = isBrandShoot(b);
       const has = b.distance_miles != null && b.distance_miles !== "";
       const t = has ? travelCharge(Number(b.distance_miles), vidSettings) : null;
+      const cost = brand ? shootTravel(b, HOURS.get(b.id), vidSettings) : has ? travelCost(Number(b.distance_miles), vidSettings).pence : null;
       const charge = b.surcharge_pence != null ? (b.surcharge_pence ? gbpFromPence(b.surcharge_pence) + " + VAT" : "None") : (studio ? "None" : "");
       const rows = [
         vcR("Shoot postcode", escapeHtml(vcPostcode(b) || (studio ? "At the studio" : "")), !studio),
         vcR("Distance", has ? `${Math.round(t.oneWay)} miles each way` : (studio ? "" : '<span class="vc-none">Not worked out</span>')),
+        vcR("Overall cost", cost == null ? "" : cost ? escapeHtml(gbpFromPence(cost)) + (has ? ` for ${Math.round(t.returnMiles)} miles` : "") : "None", brand),
+      ];
+      if (!brand) rows.push(
         vcR("Free", escapeHtml(`${vidSettings.free_radius_miles || 40} miles each way`)),
-        vcR("Charged", has ? (t.chargeable ? `${t.chargeable} miles there and back` : "None") : ""),
         vcR("Travel charge", escapeHtml(charge)),
         vcR("On invoice", isSmmCovered(b) ? "Covered by their package" : (vcCache.travelOn || ""), false, "vc-travel-on"),
-      ];
+      );
       return vcBox("travel", "vc-third", "Travel", vcAct("travel", "Calculate"), `<dl class="vc-dl">${rows.join("")}</dl>`);
+    }
+
+    /* Hours: where Invoicing sits on every other shoot (Danielle, 8 Dec 2026). */
+    var HOURS = new Map();             // booking id -> its videography_hours row
+    var HOURS_OFF = "";                // why hours can't be saved, if they can't
+    function hoursSent(b) { return !!(HOURS.get(b.id) || {}).submitted_at; }
+    async function loadHours() {
+      const all = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from("videography_hours").select("*").order("booking_id").range(from, from + 999);
+        if (error) { HOURS_OFF = /videography_hours/.test(error.message || "") ? "Run supabase/brand_shoots.sql first." : "The hours couldn't be loaded. Reload the page."; return false; }
+        all.push(...data);
+        if (data.length < 1000) break;
+      }
+      HOURS_OFF = "";
+      HOURS = new Map(all.map((h) => [h.booking_id, h]));
+      return true;
+    }
+    function vcHoursBox(b) {
+      const h = HOURS.get(b.id) || {};
+      const hrs = (v) => (v == null ? "" : escapeHtml(hoursText(v)));
+      const rows = [
+        vcR("Brand", escapeHtml(tegBrandLabel(b.teg_brand)), true),
+        vcR("Shooting", hrs(h.shooting_hours)),
+        vcR("Editing", hrs(h.editing_hours)),
+        vcR("Other", otherHours(h).map((o) => `${escapeHtml(o.what)} ${o.hours}`).join(", ")),
+        vcR("Total", totalHours(h) ? escapeHtml(hoursText(totalHours(h))) : ""),
+        vcR("Sent to Sam", h.submitted_at ? vcChip("is-good", vcDay(h.resent_at || h.submitted_at)) : "Not yet"),
+      ];
+      return vcBox("hours", "vc-third", "Hours", vcAct("hours", "Open"), `<dl class="vc-dl">${rows.join("")}</dl>`);
     }
 
     /* Invoicing: what the invoice needs. Before one is raised it shows what
@@ -2764,7 +2894,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const editsUntil = b.gallery_sent_at ? vcDay(new Date(Date.parse(b.gallery_sent_at) + 10 * 864e5).toISOString()) : "";
       const exp = vcExpires(b);
       if (isPortalDelivery(b)) {
-        const pay = b.paid_at ? vcChip("is-good", "Paid") : b.released_unpaid_at ? vcChip("is-wait", "Released before payment") : vcChip("is-wait", "Held until paid");
+        const pay = isBrandShoot(b) ? "Nothing to pay" : b.paid_at ? vcChip("is-good", "Paid") : b.released_unpaid_at ? vcChip("is-wait", "Released before payment") : vcChip("is-wait", "Held until paid");
         return vcBox("delivery", "vc-third", "Delivery", vcAct("delivery", "Open"), `<dl class="vc-dl">${[
           vcR("Deliver by", "Client portal"),
           vcR("Client portal", vcCache.portal || "", false, "vc-portal"),
@@ -2776,7 +2906,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       }
       const pin = smm ? "Not needed"
         : b.pin_released_at ? vcChip("is-good", "Released " + vcDay(b.pin_released_at))
-        : vcCache.pin ? (b.paid_at ? "Goes with the gallery" : vcChip("is-wait", "Held until paid"))
+        : vcCache.pin ? (isSettled(b) ? "Goes with the gallery" : vcChip("is-wait", "Held until paid"))
         : vcCache.pin === false && started ? '<span class="vc-missing">Not added</span>' : "";
       const rows = [
         vcR("Pixieset gallery", b.gallery_url
@@ -2822,20 +2952,21 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const btn = (key, label, primary) => `<button type="button" class="vc-hb${primary ? " vc-hb--primary" : ""}" data-vc-open="${key}">${escapeHtml(label)}</button>`;
       const box = (h, items, acts, done) => `<div class="vc-call${done ? " is-done" : ""}"><div><h4>${escapeHtml(h)}</h4><ul>${items.join("")}</ul></div>${acts ? `<div class="vc-call-acts">${acts}</div>` : ""}</div>`;
       if (st === "cancelled") {
-        const iv = smm ? null : VBMONEY.get(b.id);
+        const iv = nothingToPay(b) ? null : VBMONEY.get(b.id);
         const left = iv && ["draft", "sent"].includes(iv.status);
         return box("Cancelled", [item(true, "Kept on file, with the reason in Notes"),
           left ? item(false, iv.status === "draft" ? "The draft invoice still needs sorting" : "The unpaid invoice still needs sorting") : ""], btn("notes", "Notes") + (left ? btn("invoice", "Invoicing", true) : ""), !left);
       }
+      const brand = isBrandShoot(b), sentHours = brand && hoursSent(b);
       if (st === "delivered") {
         const items = [
-          item(true, smm ? "Covered by their package" : (b.paid_at ? "Paid " + vcDay(b.paid_at) : "Paid")),
+          brand ? item(sentHours, sentHours ? "Hours sent to Sam " + vcDay((HOURS.get(b.id) || {}).submitted_at) : "Hours sent to Sam") : item(true, smm ? "Covered by their package" : (b.paid_at ? "Paid " + vcDay(b.paid_at) : "Paid")),
           b.gallery_sent_at ? item(true, (smm ? "Handed over " : "Gallery sent ") + vcDay(b.gallery_sent_at)) : "",
           b.edits_settled_at ? item(true, "Edits settled " + vcDay(b.edits_settled_at)) : "",
         ];
-        return box("Delivered", items, "", true);
+        return box("Delivered", items, brand && !sentHours ? btn("hours", "Submit hours", true) : "", !brand || sentHours);
       }
-      if ((st === "booked" || st === "awaiting_invoice") && !smm) {
+      if ((st === "booked" || st === "awaiting_invoice") && !nothingToPay(b)) {
         const fc = isBrandInvoiced(b);
         const office = (FC_OFFICES.find((o) => o.key === b.fc_office) || {}).label || "the Fine & Country office";
         const items = [item(b.amount_pence != null || b.total_pence != null, "Quote in")];
@@ -2848,14 +2979,16 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         const files = !!(vcCache.files || b.archived_at);
         const early = !!b.released_unpaid_at;
         const items = [item(files, "Files in our storage"), item(!!b.portal_ready_at, "Content ready")];
-        items.push(item(!!b.paid_at || early, b.paid_at ? "Invoice paid" : early ? "Released before payment" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
-        if (early && !b.paid_at) items.push(item(false, vcCache.invRow ? "Invoice still to be paid" : "Invoice still to be raised"));
+        if (!brand) items.push(item(!!b.paid_at || early, b.paid_at ? "Invoice paid" : early ? "Released before payment" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
+        if (early && !isSettled(b)) items.push(item(false, vcCache.invRow ? "Invoice still to be paid" : "Invoice still to be raised"));
         if (st === "sent") items.push(item(!!b.edits_settled_at, "Edits settled"));
+        if (st === "sent" && brand) items.push(item(sentHours, "Hours sent to Sam"));
         let acts = "";
         if (!files) acts = btn("content", "Upload files", true);
         else if (!b.portal_ready_at) acts = btn("delivery", "Content ready", true);
-        else if (!b.paid_at) acts = btn("invoice", vcCache.invRow ? "Open invoice" : "Raise invoice", true);
+        else if (!isSettled(b)) acts = btn("invoice", vcCache.invRow ? "Open invoice" : "Raise invoice", true);
         else if (st === "sent" && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
+        else if (st === "sent" && brand && !sentHours) acts = btn("hours", "Submit hours", true);
         return box("Before delivery", items, acts);
       }
       if (["editing", "gallery_ready", "sent"].includes(st)) {
@@ -2864,14 +2997,16 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         const items = [item(files, "Files in our storage")];
         if (!smm) {
           items.push(item(gallery, "Pixieset gallery and PIN added"));
-          items.push(item(!!b.paid_at, b.paid_at ? "Invoice paid" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
+          if (!brand) items.push(item(!!b.paid_at, b.paid_at ? "Invoice paid" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
         }
         if (st === "sent" && !smm) items.push(item(!!b.edits_settled_at, "Edits settled"));
+        if (st === "sent" && brand) items.push(item(sentHours, "Hours sent to Sam"));
         let acts = "";
         if (!files) acts = btn("content", "Upload files", true);
         else if (!smm && !gallery) acts = `<button type="button" class="vc-hb vc-hb--primary" data-vc-gallery>${b.gallery_url ? "Add the PIN" : "Add gallery"}</button>`;
-        else if (!smm && !b.paid_at) acts = btn("invoice", "Open invoice", true);
+        else if (!isSettled(b)) acts = btn("invoice", "Open invoice", true);
         else if (st === "sent" && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
+        else if (st === "sent" && brand && !sentHours) acts = btn("hours", "Submit hours", true);
         return box("Before delivery", items, acts);
       }
       return "";
@@ -2887,7 +3022,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
 
     // Where the money is: the flag on the banner, the invoice row, and the callout.
     async function vcFillMoney(b) {
-      if (isSmmCovered(b)) return;
+      if (nothingToPay(b)) { vcDrawCall(b); return; }
       const invs = (await fetchInvoicesFor(b)).filter((iv) => iv.status !== "void");
       if (b.id !== candId) return;
       let newest = invs[0];
@@ -3028,16 +3163,22 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     }
     // Booking › View and Booking › Edit: the same three sections.
     function vcBookingPane(b, E, draft) {
-      const d = draft || b;
+      const d = draft || b, brand = isBrandShoot(d);
+      const bsBrand = [["", "Choose the brand"], ...BRAND_SHOOT_BRANDS.map((o) => [o.key, o.label])];
+      const bsRows = E ? vcPF("Brand shoot", `<div class="vc-pair">${vcSel("brand_shoot", [["no", "No"], ["yes", "Yes"]], brand ? "yes" : "no", true)}<button type="button" class="vid-eye" data-eye="vc-bs-what" aria-expanded="false" aria-controls="vc-bs-what" aria-label="What is a brand shoot?" title="What is a brand shoot?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div><span id="vc-bs-what" hidden><small class="vc-hint">${escapeHtml(document.getElementById("vid-bs-what")?.textContent || "")}</small></span>`)
+          + (brand ? vcPF("Which brand", vcSel("bs_brand", bsBrand, d.teg_brand)) : "")
+        : vcPR("Brand shoot", brand ? "Yes, for " + escapeHtml(tegBrandLabel(d.teg_brand) || "a brand still to choose") : "No");
       const cur = d._svcOther ? null : serviceByLabel(d.service);
       const brandOpts = [...document.querySelectorAll('[data-f="brand"] option')].map((o) => [o.value, o.value ? o.textContent : "Not set"]);
       const shoot = E ? [
         vcPF("Service", vcSel("service", [...VIDEO_SERVICES.map((sv) => [sv.label, sv.label]), ["__other", "Other…"]], cur ? cur.label : "__other", true) + (cur ? "" : vcIn("service_other", d.service, "text", ' placeholder="What is it?" style="margin-top:6px"'))),
+        bsRows,
         vcPF("Shoot date", `<div class="vc-pair"><span>${escapeHtml(vcWhenLong(d) || "No date yet")}</span>${b.stage === "cancelled" ? "" : vcFootBtn('data-vc-resched', "Reschedule")}</div>`, b.stage === "cancelled" ? "" : "Reschedule can move it in Jack's calendar and email the client too."),
         vcPF("Shoot location", vcIn("location", d.location)),
         vcPF("Property address", vcTa("property_address", d.property_address, 3)),
       ] : [
         vcPR("Service", escapeHtml(d.service || "")),
+        bsRows,
         vcPR("Shoot date", escapeHtml(vcWhenLong(d))),
         vcPR("Shoot location", escapeHtml(d.location || "")),
         vcPR("Property address", escapeHtml(d.property_address || "")),
@@ -3053,7 +3194,11 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         vcPR("Email", d.client_email ? `<a href="mailto:${escapeHtml(d.client_email)}">${escapeHtml(d.client_email)}</a>` : ""),
         vcPR("Phone", escapeHtml(d.client_phone || "")),
       ];
-      const deal = E ? [
+      const deal = brand ? [
+        vcPR("Invoice", "None: it's a brand shoot, so Jack's hours and travel go to Sam"),
+        vcPR("Booked on", d.created_at ? escapeHtml(vcDayYear(d.created_at)) : ""),
+        E ? vcPF("Booking notes", vcTa("notes", d.notes, 5)) : vcPR("Booking notes", escapeHtml(d.notes || "")),
+      ] : E ? [
         vcPF("Quote", vcIn("amount_gbp", d.amount_pence != null ? (d.amount_pence / 100).toFixed(2) : "", "number", ` min="0" step="0.01"${d.total_pence != null ? ` placeholder="${(d.total_pence / 100).toFixed(2)}"` : ""}`), "Before travel and VAT."),
         vcRouteRows(d, true),
         vcPF("Brand", vcSel("brand", brandOpts, d.brand || ""), "The price tier."),
@@ -3082,11 +3227,12 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       p.client_company = val("client_company") || null;
       p.client_email = val("client_email") || null;
       p.client_phone = val("client_phone") || null;
-      p.brand = val("brand") || null;
+      if (has("brand")) p.brand = val("brand") || null;
       if (val("notes") !== String(b.notes || "").trim()) p.notes = val("notes") || null;
-      const route = val("payment_route") || "agent_card";
+      const route = val("brand_shoot") === "yes" ? BRAND_SHOOT : val("payment_route") || (isBrandShoot(b) || !b.payment_route ? "agent_card" : b.payment_route);
       p.payment_route = route;
-      p.amount_pence = money("amount_gbp");
+      if (route === BRAND_SHOOT && has("bs_brand")) p.teg_brand = val("bs_brand") || null;
+      if (has("amount_gbp")) p.amount_pence = money("amount_gbp");
       if (route === "brand_invoice" && has("fc_office")) p.fc_office = val("fc_office") || null;
       if ((route === "brand_invoice_teg" || route === "smm_package") && has("teg_brand")) p.teg_brand = val("teg_brand") || null;
       if (route === "brand_invoice_teg" && has("teg_reason")) {
@@ -3097,15 +3243,40 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       else p.smm_lead_id = null;
       return p;
     }
+    /* Changing a booking to a brand shoot, or back (Danielle, 8 Dec). Nothing
+       invoiced can become one, and once the hours have gone to Sam it stays one.
+       Travel inside an online booking's total comes out, and goes back in. */
+    async function brandSwitch(b, toBrand) {
+      if (isBrandShoot(b) === toBrand) return {};
+      const patch = {}, was = b.surcharge_pence || 0;
+      if (toBrand) {
+        // Read fresh, and a failed read isn't the same as none.
+        const { data, error } = await supabase.from("invoices").select("number, status").eq("booking_id", b.id).neq("status", "void");
+        if (error) return { error: "We couldn't check this shoot's invoices, so nothing has changed. Try again." };
+        if (data.length) { const iv = data[0]; return { error: `${iv.number || "An invoice"} is already raised for this shoot (${iv.status}). A brand shoot isn't invoiced, so ${iv.status === "draft" ? "delete the draft" : "void it in Invoicing"} first, then change this to Yes.` }; }
+        patch.surcharge_pence = null;
+        if (b.stage === "invoiced") patch.stage = "booked";
+      } else {
+        if (hoursSent(b)) return { error: "The hours for this shoot have already gone to Sam, so it needs to stay a brand shoot." };
+        patch.surcharge_pence = b.distance_miles != null && b.distance_miles !== "" ? travelCharge(Number(b.distance_miles), vidSettings).pence : null;
+      }
+      if (b.total_pence != null) patch.total_pence = b.total_pence - was + (patch.surcharge_pence || 0);
+      return { patch };
+    }
+    const saveFailed = (error) => (/payment_route_check/.test(error.message || "") ? "Run supabase/brand_shoots.sql first: the database doesn't know about brand shoots yet." : error.message);
     async function vcSaveBooking(b, box, btn) {
       const p = vcCollect(box, b);
       Object.keys(p).forEach((k) => { if (k.startsWith("_")) delete p[k]; });
       if (!p.client_name) { alert("The client's name can't be empty."); return; }
+      if (isBrandShoot(p) && !p.teg_brand) { alert("Choose which brand the shoot is for."); return; }
+      const sw = await brandSwitch(b, isBrandShoot(p));
+      if (sw.error) { alert(sw.error); return; }
+      Object.assign(p, sw.patch || {});
       const sv = serviceByLabel(p.service); if (sv && sv.type) p.service_type = sv.type;
       if (!b.archive_folder) { const nm = archiveFolderName(b); if (nm) p.archive_folder = nm; }
       btn.disabled = true; btn.textContent = "Saving…";
       const { error } = await supabase.from("videography_bookings").update(p).eq("id", b.id);
-      if (error) { alert("Couldn't save: " + error.message); btn.disabled = false; btn.textContent = "Save"; return; }
+      if (error) { alert("Couldn't save: " + saveFailed(error)); btn.disabled = false; btn.textContent = "Save"; return; }
       const movedLocation = (b.location || "") !== (p.location || "") || ("property_address" in p && (b.property_address || "") !== (p.property_address || ""));
       const newEmail = (b.client_email || "") !== (p.client_email || "") && !!p.client_email;
       Object.assign(b, p);
@@ -3125,23 +3296,26 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     // Travel › Calculate: driving miles from Jack's base, as the booking page works them out.
     function vcTravelPane(b) {
       const has = b.distance_miles != null && b.distance_miles !== "";
+      const cost = shootTravel(b, HOURS.get(b.id), vidSettings), rate = escapeHtml(String(vidSettings.surcharge_pence_per_mile || 55));
       return vcSec("The journey", `<dl class="vc-pdl">
           ${vcPR("From", escapeHtml((vidSettings.base_postcode || "") + ", our base"))}
           ${vcPF("Shoot postcode", `<div class="vc-pair">${vcIn("postcode", vcPostcode(b))}${vcFootBtn("data-vc-calc", "Calculate")}</div>`)}
         </dl>`) +
-        vcSec("The charge", `<dl class="vc-pdl" id="vc-calc-sum">${vcTravelSum(has ? Number(b.distance_miles) : null)}</dl>
-          <dl class="vc-pdl">${vcPF("Travel charge", `<div class="vc-pair"><span>£</span>${vcIn("surcharge_gbp", b.surcharge_pence != null ? (b.surcharge_pence / 100).toFixed(2) : "", "number", ' min="0" step="0.01"')}<span>+ VAT</span></div>`, "Filled in by Calculate. Change it by hand if something else was agreed.")}</dl>`) +
-        `<p class="vc-hint" style="margin:14px 0 0">Driving distance from Google. The first ${escapeHtml(String(vidSettings.free_radius_miles || 40))} miles each way are free, then ${escapeHtml(String(vidSettings.surcharge_pence_per_mile || 55))}p a mile, there and back. Studio shoots carry no travel.</p>`;
+        vcSec(isBrandShoot(b) ? "The cost" : "The charge", `<dl class="vc-pdl" id="vc-calc-sum">${vcTravelSum(b, has ? Number(b.distance_miles) : null)}</dl>
+          <dl class="vc-pdl">${isBrandShoot(b)
+            ? vcPF("Overall cost", `<div class="vc-pair"><span>£</span>${vcIn("travel_gbp", cost != null ? (cost / 100).toFixed(2) : "", "number", ' min="0" step="0.01"')}</div>`, "Filled in by Calculate. Change it by hand if it came to something else.")
+            : vcPF("Travel charge", `<div class="vc-pair"><span>£</span>${vcIn("surcharge_gbp", b.surcharge_pence != null ? (b.surcharge_pence / 100).toFixed(2) : "", "number", ' min="0" step="0.01"')}<span>+ VAT</span></div>`, "Filled in by Calculate. Change it by hand if something else was agreed.")}</dl>`) +
+        `<p class="vc-hint" style="margin:14px 0 0">Driving distance from Google. ${isBrandShoot(b)
+          ? `Every mile there and back, at ${rate}p a mile. This is what Jack puts on the invoice to The Marketing Experts, and it goes to Sam with the hours.`
+          : `The overall cost is every mile there and back, at ${rate}p a mile. For the travel charge, the first ${escapeHtml(String(vidSettings.free_radius_miles || 40))} miles each way are free. Studio shoots carry no travel.`}</p>`;
     }
-    function vcTravelSum(miles) {
+    function vcTravelSum(b, miles) {
       if (miles == null || isNaN(miles)) return vcPR("Distance", '<span class="vc-none">Not worked out yet</span>');
       const t = travelCharge(miles, vidSettings);
       return vcPR("Distance", `${Math.round(t.oneWay)} miles each way, ${Math.round(t.returnMiles)} there and back`)
-        + vcPR("Free", `${t.radius} miles each way`)
-        + vcPR("Charged", t.chargeable ? `${t.chargeable} miles there and back, at ${t.rate}p a mile` : "None")
-        + vcPR("Comes to", t.pence ? gbpFromPence(t.pence) + " + VAT" : "Nothing");
+        + (isBrandShoot(b) ? "" : vcPR("Overall cost", escapeHtml(gbpFromPence(travelCost(miles, vidSettings).pence))) + vcPR("Free", `${t.radius} miles each way`));
     }
-    async function vcCalc(box) {
+    async function vcCalc(b, box) {
       const pc = (box.querySelector('[data-vcf="postcode"]')?.value || "").trim();
       const sum = box.querySelector("#vc-calc-sum");
       if (!pc) { sum.innerHTML = vcPR("Distance", '<span class="vc-missing">Add the postcode first</span>'); return; }
@@ -3153,29 +3327,173 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         const settings = { free_radius_miles: d.free_radius_miles ?? vidSettings.free_radius_miles, pence_per_mile: d.pence_per_mile ?? vidSettings.surcharge_pence_per_mile };
         const t = travelCharge(d.miles, settings);
         box.dataset.miles = String(d.miles);
-        sum.innerHTML = vcTravelSum(d.miles) + (d.source === "estimate" ? vcPR("Note", "Straight-line estimate: Google couldn't give a driving distance.") : "");
+        sum.innerHTML = vcTravelSum(b, d.miles) + (d.source === "estimate" ? vcPR("Note", "Straight-line estimate: Google couldn't give a driving distance.") : "");
         const g = box.querySelector('[data-vcf="surcharge_gbp"]');
         if (g) g.value = (t.pence / 100).toFixed(2);
+        const c = box.querySelector('[data-vcf="travel_gbp"]');
+        if (c) c.value = (travelCost(d.miles, settings).pence / 100).toFixed(2);
       } catch (e) { sum.innerHTML = vcPR("Distance", `<span class="vc-missing">${escapeHtml(e.message)}</span>`); }
     }
     async function vcSaveTravel(b, box, btn) {
       const val = (k) => (box.querySelector(`[data-vcf="${k}"]`)?.value || "").trim();
       const pc = val("postcode").toUpperCase();
-      const v = parseFloat(val("surcharge_gbp"));
-      const p = { postcode: pc || null, surcharge_pence: isNaN(v) ? null : Math.round(v * 100) };
+      const brand = isBrandShoot(b);
+      const v = parseFloat(val("surcharge_gbp")), c = parseFloat(val("travel_gbp"));
+      if (brand && c < 0) { alert("The cost can't be less than nothing."); return; }
+      const p = { postcode: pc || null, ...(brand ? {} : { surcharge_pence: isNaN(v) ? null : Math.round(v * 100) }) };
       if (box.dataset.miles) p.distance_miles = Number(box.dataset.miles);
       else if (pc !== vcPostcode(b)) p.distance_miles = null;   // a new postcode: the old distance no longer applies
       // A booking made online has travel inside its total; it moves by the difference.
       if (b.total_pence != null && p.surcharge_pence != null && p.surcharge_pence !== (b.surcharge_pence || 0)) {
         p.total_pence = b.total_pence - (b.surcharge_pence || 0) + p.surcharge_pence;
       }
+      const label = btn.textContent;
       btn.disabled = true; btn.textContent = "Saving…";
+      const failed = (t) => { alert("Couldn't save: " + t); btn.disabled = false; btn.textContent = label; };
       const { error } = await supabase.from("videography_bookings").update(p).eq("id", b.id);
-      if (error) { alert("Couldn't save: " + error.message); btn.disabled = false; btn.textContent = "Use this charge"; return; }
+      if (error) { failed(error.message); return; }
       Object.assign(b, p);
-      vcPane = null;
+      if (brand) { const err = await saveHoursRow(b, { travel_cost_pence: isNaN(c) ? null : Math.round(c * 100) }); if (err) { failed(err); return; } }
+      vcPane = brand && (hrsFrom || hoursSent(b)) ? "hours" : null;   // back to the hours, so they can go with it
       renderCandidate();
     }
+
+    /* Hours › Open (Danielle, 8 Dec 2026): shooting, editing and anything else,
+       saved as Jack goes. Submit emails them to Sam with the travel and closes
+       the shoot (worker/src/brand-hours.js). Corrected later, they can be sent
+       again. What's typed and not saved is kept in this browser. */
+    var hrsFrom = false;               // the travel calculator was opened from here
+    const hrsKey = (b) => "tmke-vid-hours-" + b.id;
+    function hrsTyped(b) { try { return JSON.parse(localStorage.getItem(hrsKey(b)) || "null"); } catch (_) { return null; } }
+    function hrsForget(b) { try { localStorage.removeItem(hrsKey(b)); } catch (_) {} }
+    async function saveHoursRow(b, patch) {
+      const { data, error } = await supabase.from("videography_hours").upsert({ booking_id: b.id, ...patch, updated_at: new Date().toISOString(), updated_by: adminEmail || null }, { onConflict: "booking_id" }).select().single();
+      if (error || !data) return error && /videography_hours/.test(error.message || "") ? "run supabase/brand_shoots.sql first." : (error && error.message) || "the database didn't confirm it";
+      HOURS.set(b.id, data); HOURS_OFF = "";
+      return "";
+    }
+    function hrsRead(box) {
+      const v = (k) => box.querySelector(`[data-h="${k}"]`).value.trim();
+      return { shooting_hours: v("shooting"), editing_hours: v("editing"), other_hours: [...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })) };
+    }
+    function hrsBlock(b) {
+      if (b.stage === "cancelled") return "This shoot is cancelled.";
+      if (!["sent", "delivered"].includes(b.stage)) return "Save as you go. You can submit once the content has been sent and any edits are settled.";
+      if (b.stage === "sent" && !b.edits_settled_at) return "Settle the edits in Delivery first, then you can submit.";
+      return "";
+    }
+    function renderHours(b, pane, foot, say) {
+      const h = HOURS.get(b.id) || {}, d = hrsTyped(b) || h, sent = !!h.submitted_at;
+      const travel = shootTravel(b, h, vidSettings), stop = hrsBlock(b);
+      const field = (k, v) => `<div class="vc-pair"><input class="vc-in vh-hrs" data-h="${k}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="${k === "shooting" ? "Shooting" : "Editing"} hours" value="${escapeHtml(v == null ? "" : String(v))}"><span>hours</span></div>`;
+      const oth = (o) => `<div class="vh-oth"><input class="vc-in" data-what type="text" maxlength="120" placeholder="What for?" aria-label="What the hours were for" value="${escapeHtml(o.what || "")}"><input class="vc-in" data-hrs type="number" min="0" step="0.25" inputmode="decimal" placeholder="Hours" aria-label="Hours" value="${escapeHtml(o.hours == null ? "" : String(o.hours))}"><button type="button" class="vc-hb" data-h-del>Remove</button></div>`;
+      pane.innerHTML = vcSec("Hours", `<dl class="vc-pdl">
+          ${vcPF("Shooting", field("shooting", d.shooting_hours))}
+          ${vcPF("Editing", field("editing", d.editing_hours))}
+          ${vcPF("Other", `<div id="vh-others">${otherHours(d).map(oth).join("")}</div><button type="button" class="vc-hb" data-h-add>Add other hours</button>`)}
+          ${vcPR("Total", `<span id="vh-total"></span>`)}
+        </dl>`)
+        + vcSec("Travel", `<dl class="vc-pdl">${vcPF("Overall cost", `<div class="vc-pair"><span>${travel == null ? '<span class="vc-missing">Not worked out</span>' : travel ? escapeHtml(gbpFromPence(travel)) : "None"}</span><button type="button" class="vc-hb" data-h-travel>${travel == null ? "Work out travel" : "Change"}</button></div>`)}</dl>`);
+      foot.innerHTML = `<span class="vc-say" id="vh-say" role="status">${escapeHtml(say || HOURS_OFF || (sent ? `Sent to Sam ${vcDay(h.resent_at || h.submitted_at)}. If anything's changed, send the updated hours.` : stop || "Submitting emails the hours and travel to Sam, and moves the shoot to Delivered."))}</span>`
+        + vcFootBtn("data-vc-close", "Close") + (sent ? "" : vcFootBtn("data-h-save", "Save", !!stop)) + (sent || !stop ? vcFootBtn("data-h-send", sent ? "Send updated hours" : "Submit hours", true) : "");
+      const tell = (t) => { const el = document.getElementById("vh-say"); if (el) el.textContent = t; };
+      const total = () => { const r = hrsRead(pane); pane.querySelector("#vh-total").textContent = hoursText(totalHours(r)); return r; };
+      const typed = () => { try { localStorage.setItem(hrsKey(b), JSON.stringify(total())); } catch (_) { total(); } };
+      total();
+      pane.oninput = (e) => { if (e.target.matches("[data-h], [data-what], [data-hrs]")) typed(); };
+      pane.onclick = async (e) => {
+        if (e.target.closest("[data-h-add]")) { const host = pane.querySelector("#vh-others"); host.insertAdjacentHTML("beforeend", oth({})); host.lastElementChild.querySelector("[data-what]").focus(); }
+        else if (e.target.closest("[data-h-del]")) { e.target.closest(".vh-oth").remove(); typed(); }
+        else if (e.target.closest("[data-h-travel]")) { vcOpen("travel"); hrsFrom = true; }
+      };
+      const busy = (on) => foot.querySelectorAll("button").forEach((x) => { x.disabled = on; });
+      foot.querySelector("[data-h-save]")?.addEventListener("click", async () => {
+        const c = cleanHours(hrsRead(pane));
+        if (c.error) { tell(c.error); return; }
+        busy(true); tell("Saving…");
+        const err = await saveHoursRow(b, c.row);
+        busy(false);
+        if (err) { tell("Couldn't save: " + err); return; }
+        hrsForget(b);
+        renderCandidate();
+        if (vcPane === "hours") document.getElementById("vh-say").textContent = "Saved.";
+      });
+      foot.querySelector("[data-h-send]")?.addEventListener("click", async () => {
+        const c = cleanHours(hrsRead(pane), true);
+        if (c.error) { tell(c.error); return; }
+        if (shootTravel(b, HOURS.get(b.id), vidSettings) == null) { tell("Work out the travel first. If there wasn't any, put 0."); return; }
+        busy(true); tell("Sending to Sam…");
+        try {
+          const token = await authToken();
+          const res = await fetch(`${WORKER_URL}/videography/hours-submit`, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ booking_id: b.id, ...c.row }) });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok || !out.ok) { busy(false); tell(out.error || "That didn't send. Try again."); return; }
+          HOURS.set(b.id, out.hours); b.stage = out.stage;
+          hrsForget(b);
+          renderCandidate();
+          renderClients(document.getElementById("vid-client-search")?.value || "");
+        } catch (_) { busy(false); tell("We didn't hear back, so it may have gone. Reload the page and check before trying again."); }
+      });
+    }
+
+    /* Settings › Brand shoot hours: what Sam invoices the brands from. */
+    let hrsReport = null;
+    const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    function hrsMonth(off) {
+      const n = new Date();
+      document.getElementById("vh-from").value = ymdOf(new Date(n.getFullYear(), n.getMonth() + off, 1));
+      document.getElementById("vh-to").value = ymdOf(new Date(n.getFullYear(), n.getMonth() + off + 1, 0));
+    }
+    async function openHoursReport() {
+      const out = document.getElementById("vh-out");
+      if (!document.getElementById("vh-from").value) hrsMonth(0);
+      out.innerHTML = '<p class="vh-note">Loading…</p>';
+      // Read again each time, so hours sent since the page opened are in it.
+      const [ok, bk] = await Promise.all([loadHours(), supabase.from("videography_bookings").select("*").eq("payment_route", BRAND_SHOOT).order("shoot_date").range(0, 999)]);
+      if (!ok || bk.error) { hrsReport = null; document.getElementById("vh-csv").disabled = true; out.innerHTML = `<p class="vh-note">${escapeHtml(HOURS_OFF || "The shoots couldn't be loaded. Reload the page.")}</p>`; return; }
+      hrsShoots = bk.data || [];
+      drawHoursReport();
+    }
+    let hrsShoots = [];
+    function drawHoursReport() {
+      const out = document.getElementById("vh-out"), csv = document.getElementById("vh-csv");
+      const from = document.getElementById("vh-from").value, to = document.getElementById("vh-to").value;
+      hrsReport = null; csv.disabled = true;
+      if (!from || !to || from > to) { out.innerHTML = '<p class="vh-note">Choose a start date and an end date after it.</p>'; return; }
+      const rep = hoursReport(hrsShoots.map((b) => ({ b, h: HOURS.get(b.id) })), from, to);
+      const day = (ymd) => (ymd ? new Date(ymd + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
+      const n = (v) => `<td class="n">${v}</td>`, hs = (x) => n(x.shooting) + n(x.editing) + n(x.other) + n(x.total) + n(escapeHtml(gbpFromPence(x.travel)));
+      const heads = '<th class="n">Shooting</th><th class="n">Editing</th><th class="n">Other</th><th class="n">Total hours</th><th class="n">Travel cost</th>';
+      const open = (b) => `<button type="button" data-vh-open="${escapeHtml(b.id)}">${escapeHtml([b.client_name, b.service].filter(Boolean).join(", "))}</button>`;
+      const late = hrsShoots.filter((b) => b.stage !== "cancelled" && !hoursSent(b) && b.shoot_date && String(b.shoot_date).slice(0, 10) <= (to < ymdOf(new Date()) ? to : ymdOf(new Date())));
+      out.innerHTML = (rep.sum.shoots ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
+        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t"><thead><tr><th>Shoot</th><th class="d">Shoot date</th><th class="d">Sent to Sam</th>${heads}</tr></thead><tbody>${g.shoots.map((x) => `<tr><td>${open(x.b)}</td><td class="d">${day(x.shot)}</td><td class="d">${day(x.sent)}</td>${n(x.shooting)}${n(x.editing)}<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>${n(x.total)}${n(escapeHtml(gbpFromPence(x.travel)))}</tr>`).join("")}</tbody></table></div>`).join("")
+        : '<p class="vh-note">No hours were sent between these dates.</p>')
+        + (late.length ? `<div class="vh-box"><h3>Filmed, hours not sent yet</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
+      if (rep.sum.shoots) { hrsReport = { rep, from, to }; csv.disabled = false; }
+    }
+    document.querySelectorAll("[data-vh-month]").forEach((x) => x.addEventListener("click", () => { hrsMonth(Number(x.getAttribute("data-vh-month"))); openHoursReport(); }));
+    ["vh-from", "vh-to"].forEach((id) => document.getElementById(id)?.addEventListener("change", drawHoursReport));
+    document.getElementById("vh-out")?.addEventListener("click", (e) => {
+      const id = e.target.closest("[data-vh-open]")?.getAttribute("data-vh-open");
+      if (id && bookings.some((b) => b.id === id)) openCandidate(id);
+    });
+    document.getElementById("vh-csv")?.addEventListener("click", () => {
+      if (!hrsReport) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([hoursCsv(hrsReport.rep)], { type: "text/csv;charset=utf-8" }));
+      a.download = `Brand shoot hours ${hrsReport.from} to ${hrsReport.to}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+    // The eye beside "Is this a brand shoot?", in the form and in Edit.
+    document.addEventListener("click", (e) => {
+      const eye = e.target.closest("[data-eye]");
+      const what = eye && document.getElementById(eye.getAttribute("data-eye"));
+      if (!what) return;
+      what.hidden = !what.hidden;
+      eye.setAttribute("aria-expanded", String(!what.hidden));
+    });
 
     // Content › Open: our storage. The uploader is the one from Deliver work,
     // lifted into the pop-out while it's open and put back after.
@@ -3212,6 +3530,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       view:     { t: "The booking in full", eye: "Booking" },
       edit:     { t: "Edit this booking", eye: "Booking" },
       travel:   { t: "Work out the travel charge", eye: "Travel", narrow: true },
+      hours:    { t: "Hours for this shoot", eye: "Hours" },
       invoice:  { t: "Invoices", eye: "Invoicing" },
       delivery: { t: "Deliver this shoot", eye: "Delivery" },
       content:  { t: "Our storage", eye: "Content" },
@@ -3226,7 +3545,9 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     function vcOpen(key, keep, draft) {
       const panel = document.getElementById("vc-panel");
       const b = bookings.find((x) => x.id === candId);
+      if (key === "invoice" && isBrandShoot(b)) key = "hours";
       if (!panel || !b || !VC_PANES[key]) return;
+      if (key !== "travel") hrsFrom = false;
       if (vcPane === "content" && key !== "content") vcUplOut();
       vcPane = key;
       const cfg = VC_PANES[key];
@@ -3235,7 +3556,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       panel.querySelector(".vc-panel").classList.toggle("is-narrow", !!cfg.narrow);
       panel.querySelector(".vc-panel").classList.toggle("is-edit", key === "edit" || key === "travel");
       document.getElementById("vc-panel-eye").textContent = `${cfg.eye} · ${b.client_name || "Client"}`;
-      document.getElementById("vc-panel-t").textContent = cfg.t;
+      document.getElementById("vc-panel-t").textContent = key === "travel" && isBrandShoot(b) ? "Work out the travel cost" : cfg.t;
       const chip = document.getElementById("vc-panel-chip");
       chip.innerHTML = key === "invoice" && vcCache.pay ? vcChip(vcCache.payCls === "pay-paid" ? "is-good" : vcCache.payCls === "pay-overdue" ? "is-bad" : vcCache.payCls === "pay-sent" ? "is-info" : "is-plain", vcCache.pay)
         : key === "delivery" ? (b.stage === "delivered" ? vcChip("is-good", "Delivered") : b.gallery_sent_at ? vcChip("is-info", "Sent " + vcDay(b.gallery_sent_at)) : vcChip("is-plain", "Not sent"))
@@ -3258,11 +3579,13 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         if (!draft) setTimeout(() => pane.querySelector("[data-vcf]")?.focus(), 0);
       } else if (key === "travel") {
         pane.innerHTML = vcTravelPane(b);
-        foot.innerHTML = `<span class="vc-say">${vcCache.invRow && vcCache.invRow.status !== "draft" ? "The invoice is already raised: change it in Invoicing too." : "It goes on the invoice when it's raised."}</span>` + vcFootBtn("data-vc-close", "Cancel") + vcFootBtn("data-vc-save", "Use this charge", true);
-        pane.querySelector("[data-vc-calc]").addEventListener("click", () => vcCalc(pane));
-        pane.querySelector('[data-vcf="postcode"]').addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); vcCalc(pane); } });
+        foot.innerHTML = `<span class="vc-say">${isBrandShoot(b) ? "It goes to Sam with the hours." : vcCache.invRow && vcCache.invRow.status !== "draft" ? "The invoice is already raised: change it in Invoicing too." : "It goes on the invoice when it's raised."}</span>` + vcFootBtn("data-vc-close", "Cancel") + vcFootBtn("data-vc-save", isBrandShoot(b) ? "Use this cost" : "Use this charge", true);
+        pane.querySelector("[data-vc-calc]").addEventListener("click", () => vcCalc(b, pane));
+        pane.querySelector('[data-vcf="postcode"]').addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); vcCalc(b, pane); } });
         foot.querySelector("[data-vc-save]").addEventListener("click", (e) => vcSaveTravel(b, pane, e.currentTarget));
         delete pane.dataset.miles;
+      } else if (key === "hours") {
+        renderHours(b, pane, foot);
       } else if (key === "content") {
         if (!keep || !vcUplHome) { pane.innerHTML = vcContentPane(b); vcUplIn(b); }
         const folder = folderFor(b);
@@ -3282,7 +3605,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     }
     function vcClose() {
       const wasContent = vcPane === "content";
-      vcPane = null;
+      vcPane = null; hrsFrom = false;
       if (wasContent) vcUplOut();
       const panel = document.getElementById("vc-panel");
       if (panel) panel.hidden = true;
@@ -3400,7 +3723,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const canTick = b.stage === "sent" || b.stage === "delivered";
       const settled = b.edits_settled_at
         ? `Settled ${escapeHtml(vcDay(b.edits_settled_at))}${b.edits_settled_by ? " by " + escapeHtml(b.edits_settled_by) : ""}.`
-        : b.gallery_sent_at && !smm ? `If they haven't asked for any by ${escapeHtml(until)}, this ticks itself at 8am the next morning and the shoot closes, with a note saying so.` : "";
+        : b.gallery_sent_at && !smm ? `If they haven't asked for any by ${escapeHtml(until)}, this ticks itself at 8am the next morning${isBrandShoot(b) ? ", and then the hours can be submitted." : " and the shoot closes, with a note saying so."}` : "";
       return `<dl class="vc-pdl">
           ${vcPR("Sent", b.gallery_sent_at ? escapeHtml(vcDay(b.gallery_sent_at)) : "Not yet")}
           ${smm ? "" : vcPR("Edits open until", until ? escapeHtml(until) : isPortalDelivery(b) ? "10 days after the portal email is sent" : "10 days after the gallery is sent")}
@@ -3732,7 +4055,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (isSmmCovered(b)) { host.innerHTML = ""; return; }
       const ready = "delivery_method" in b;
       const by = isPortalDelivery(b) ? "portal" : "pixieset";
-      host.innerHTML = `<dl class="vc-pdl is-form">${vcPF("Deliver by", `<select class="vc-in" id="vd-method-sel"${ready ? "" : " disabled"}><option value="pixieset"${by === "pixieset" ? " selected" : ""}>Pixieset</option><option value="portal"${by === "portal" ? " selected" : ""}>Client portal</option></select>`, !ready ? "Run supabase/videography_delivery_method.sql first." : by === "portal" ? "No gallery and no PIN. It shows in their portal once Content ready is Yes and it's paid, or released before payment." : "A gallery and PIN. If you pick a portal below too, it also shows there once sent and paid.")}</dl>`;
+      host.innerHTML = `<dl class="vc-pdl is-form">${vcPF("Deliver by", `<select class="vc-in" id="vd-method-sel"${ready ? "" : " disabled"}><option value="pixieset"${by === "pixieset" ? " selected" : ""}>Pixieset</option><option value="portal"${by === "portal" ? " selected" : ""}>Client portal</option></select>`, !ready ? "Run supabase/videography_delivery_method.sql first." : isBrandShoot(b) ? (by === "portal" ? "No gallery and no PIN. It shows in their portal once Content ready is Yes." : "A gallery and PIN. If you pick a portal below too, it also shows there once sent.") : by === "portal" ? "No gallery and no PIN. It shows in their portal once Content ready is Yes and it's paid, or released before payment." : "A gallery and PIN. If you pick a portal below too, it also shows there once sent and paid.")}</dl>`;
       if ("shoot_name" in b) {
         host.insertAdjacentHTML("beforeend", `<dl class="vc-pdl is-form">${vcPF("Shoot name", `<div style="display:flex;gap:8px;align-items:center"><input class="vc-in" type="text" id="vd-shoot-name" value="${escapeHtml(b.shoot_name || "")}" placeholder="Optional" autocomplete="off"><button type="button" class="vc-hb vc-hb--primary" id="vd-shoot-name-save" disabled>Save</button></div>`, "The title in their portal. Left blank, it uses the first line of the address, then the client's name.")}</dl>`);
         const nameIn = document.getElementById("vd-shoot-name"), nameSave = document.getElementById("vd-shoot-name-save");
@@ -3858,7 +4181,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         if (b.id !== candId) return;
         const files = vcCache.files || 0, stored = !!(files || b.archived_at);
         const live = (allInv || []).filter((iv) => iv.status !== "void"), inv = live[0] || null;
-        const paid = !!b.paid_at || live.some((iv) => iv.status === "paid"), early = !!b.released_unpaid_at, clear = paid || early;
+        const paid = isSettled(b) || live.some((iv) => iv.status === "paid"), early = !!b.released_unpaid_at, clear = paid || early;
         const yes = !!b.portal_ready_at, canSave = "portal_ready_at" in b;
         const whenDay = (iso) => escapeHtml(vcDay(iso));
         const missing = (t) => `<span class="vc-missing">${escapeHtml(t)}</span>`;
@@ -3871,6 +4194,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           : !clear ? (inv ? "No: waiting on payment" : "No: no invoice yet")
           : b.stage === "sent" || b.stage === "delivered" ? (b.gallery_sent_at ? `Yes, since ${whenDay(b.gallery_sent_at)}` : "Yes")
           : "Within about 5 minutes";
+        const brand = isBrandShoot(b);
         // Who gets the email is kept on the portal, so it's the same for all its shoots.
         // Sending it starts the 10 days for edits (Dani, 7 Nov).
         const canSend = !!port && port.enabled && yes && clear;
@@ -3888,7 +4212,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           vcPF("Their portal", '<div class="cpt-shoot" id="vd-portal"></div>'),
           vcPR("Files", (stored ? (files ? `All ${files} in our storage` : "In our storage") : missing("Not uploaded")) + rowBtn("data-vd-store", stored ? "Open files" : "Upload")),
           form,
-          vcPR("Invoice", invLine + rowBtn("data-vd-inv", inv ? "Open invoice" : "Raise invoice")),
+          brand ? vcPR("Payment", "Nothing to pay: brand shoot") : vcPR("Invoice", invLine + rowBtn("data-vd-inv", inv ? "Open invoice" : "Raise invoice")),
           paid ? "" : vcPR("Released early", (early ? `Yes, by ${escapeHtml(b.released_unpaid_by || "management")}, ${whenDay(b.released_unpaid_at)}` : "No") + (mgmt ? rowBtn('id="vd-early"', early ? "Take it back" : "Release before payment") : "")),
           vcPR("Showing", showing),
           port ? vcPF("Send to", `<div style="display:flex;gap:8px;align-items:center"><input class="vc-in" type="text" id="vd-share-to" value="${escapeHtml(port.notify_email || "")}" placeholder="Email addresses, separated by commas" autocomplete="off" spellcheck="false"><button type="button" class="vc-hb vc-hb--primary" id="vd-share-save"${canSend && port.notify_email ? "" : " disabled"}>${shareLabel}</button></div>`, shareHint) : "",
@@ -3994,16 +4318,16 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         host.innerHTML = intro + `<dl class="vc-pdl is-form">
             ${vcPF("Gallery link", `<input class="vc-in" type="text" inputmode="url" spellcheck="false" id="vd-gallery" value="${escapeHtml(b.gallery_url || "")}" placeholder="Paste the Pixieset link" />`)}
             ${vcPF("Gallery email", `<input class="vc-in" type="email" id="vd-email" value="${escapeHtml(b.gallery_email || b.client_email || "")}" />`, "What the client types to download. The PIN goes to this address, so it must be the one the gallery was set up with.")}
-            ${vcPF("PIN", `<input class="vc-in" type="text" id="vd-pin" autocomplete="off" value="${escapeHtml(pin)}" placeholder="From Pixieset" />`, "Only goes out in the gallery email, once the invoice is paid. Never shown on the card.")}
+            ${vcPF("PIN", `<input class="vc-in" type="text" id="vd-pin" autocomplete="off" value="${escapeHtml(pin)}" placeholder="From Pixieset" />`, isBrandShoot(b) ? "Goes out in the gallery email. Never shown on the card." : "Only goes out in the gallery email, once the invoice is paid. Never shown on the card.")}
             ${vcPF("Gallery expires", `<input class="vc-in" type="date" id="vd-expires" value="${escapeHtml(exp)}" />`, "Pixieset keeps a gallery about three months. Filled in from the shoot date.")}
-            ${vcPF("360 tour", `<input class="vc-in" type="text" inputmode="url" spellcheck="false" id="vd-tour360" value="${escapeHtml(tourUrl)}" placeholder="Pixieset can't hold these" />`, "Held back until paid, like the PIN.")}
+            ${vcPF("360 tour", `<input class="vc-in" type="text" inputmode="url" spellcheck="false" id="vd-tour360" value="${escapeHtml(tourUrl)}" placeholder="Pixieset can't hold these" />`, isBrandShoot(b) ? "" : "Held back until paid, like the PIN.")}
             ${vcPF("Anything else", `<div class="vc-pair"><input class="vc-in" type="text" id="vd-extra-label" value="${escapeHtml(b.extra_link_label || "")}" placeholder="What it is, e.g. drone stills" /><input class="vc-in" type="text" inputmode="url" spellcheck="false" id="vd-extra-url" value="${escapeHtml(b.extra_link_url || "")}" placeholder="Link" /></div>`)}
           </dl>
           <p class="vid-warn" id="vd-msg" hidden></p>
           <div class="vc-inline-acts"><button type="button" class="vc-hb" data-vd="cancel">Cancel</button><button type="button" class="vc-hb vc-hb--primary" data-vd="save">Save gallery</button></div>` + reminder;
       } else {
         const pinLine = pin
-          ? (b.pin_released_at ? "Released " + escapeHtml(vcDay(b.pin_released_at)) + " in the gallery email." : b.paid_at ? "Added. It goes with the gallery email." : "Added. Held until the invoice is paid.")
+          ? (b.pin_released_at ? "Released " + escapeHtml(vcDay(b.pin_released_at)) + " in the gallery email." : isSettled(b) ? "Added. It goes with the gallery email." : "Added. Held until the invoice is paid.")
           : '<span class="vc-missing">Not added</span>';
         host.innerHTML = intro + `<dl class="vc-pdl">
             ${vcPR("Gallery link", b.gallery_url ? `<a href="${escapeHtml(b.gallery_url)}" target="_blank" rel="noopener">${escapeHtml(String(b.gallery_url).replace(/^https?:\/\//, ""))}</a>` : '<span class="vc-missing">Not added</span>')}
@@ -4037,9 +4361,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const say = !["editing", "gallery_ready", "sent", "delivered"].includes(b.stage) ? "Nothing to send until the shoot is in editing."
         : b.stage === "editing" ? "Saving the gallery with its link and PIN moves this shoot to Gallery ready."
         : !b.gallery_url ? "Add the gallery link first."
+        : isBrandShoot(b) ? "It's a brand shoot, so the email includes the PIN and they can download."
         : b.paid_at ? "Paid, so the email includes the PIN and they can download."
         : "Not paid yet, so the email holds back the PIN and asks for payment. The PIN follows by itself once it's paid.";
-      const pinNow = b.gallery_sent_at && b.paid_at && !b.pin_released_at;
+      const pinNow = b.gallery_sent_at && isSettled(b) && !b.pin_released_at;
       foot.innerHTML = `<span class="vc-say">${escapeHtml(say)}</span>`
         + (pinNow ? vcFootBtn('id="vd-releasepin"', "Send the PIN now") : "")
         + vcFootBtn(`id="vd-send"${canSend ? "" : " disabled"}`, b.gallery_sent_at ? "Send the gallery email again" : "Send the gallery email", true);
@@ -4110,10 +4435,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
 
     async function sendGalleryEmail(b) {
       if (!b.gallery_url) { vdMsg("Add the gallery link first.", true); return; }
-      const paid = !!b.paid_at;
+      const paid = isSettled(b);
       const to = b.gallery_email || b.client_email || "";
       if (!confirm(`Send the gallery email to ${to}?\n\n${paid
-        ? "They've paid, so this includes the PIN and they can download."
+        ? `${isBrandShoot(b) ? "It's a brand shoot" : "They've paid"}, so this includes the PIN and they can download.`
         : "They haven't paid, so this withholds the PIN, asks for payment and attaches the invoice."}`)) return;
       const btn = document.getElementById("vd-send");
       const label = btn ? btn.textContent : "";
@@ -5081,14 +5406,15 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
     function canDeliver(b) {
       if (isSmmCovered(b)) return true;
       const missing = [];
-      if (!b.paid_at) missing.push("• Payment hasn't been received: the invoice isn't marked paid.");
+      if (!isSettled(b)) missing.push("• Payment hasn't been received: the invoice isn't marked paid.");
       if (!b.edits_settled_at) missing.push("• The client's round of edits hasn't been settled.");
+      if (isBrandShoot(b) && !hoursSent(b)) missing.push("• The hours haven't been submitted to Sam. Open Hours on the client file; submitting them moves the shoot to Delivered.");
       if (!missing.length) return true;
       alert("This shoot can't be marked delivered yet:\n\n" + missing.join("\n") +
-        "\n\nOnce " + (missing.length > 1 ? "both are" : "that's") + " ticked on the client file, mark it delivered.");
+        (isBrandShoot(b) ? "" : "\n\nOnce " + (missing.length > 1 ? "both are" : "that's") + " ticked on the client file, mark it delivered."));
       return false;
     }
-    function prevStageOf(k) { const i = STAGES.findIndex((s) => s.key === k); return i > 0 ? STAGES[i - 1].key : k; }
+    function prevStageOf(k, b) { if (k === "shoot_day" && isBrandShoot(b)) return "booked"; const i = STAGES.findIndex((s) => s.key === k); return i > 0 ? STAGES[i - 1].key : k; }
     async function advanceStage(to) {
       const b = bookings.find((x) => x.id === candId);
       if (!b) return;
@@ -5137,7 +5463,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const b = bookings.find((x) => x.id === candId);
       if (!b) return;
       if (act === "edit") { openModal(b.id); return; }
-      if (act === "back") { advanceStage(prevStageOf(b.stage)); return; }
+      if (act === "back") { advanceStage(prevStageOf(b.stage, b)); return; }
       const drawer = document.getElementById("vid-cand-drawer");
       if (!drawer) return;
       if (act === "reschedule" || act === "cancel") { shootChangeForm(b, act === "cancel" ? "cancel" : "move"); return; }
@@ -5147,7 +5473,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         drawer.innerHTML = `<h4>Add to this job — one thing at a time</h4>
           <div class="vid-add-opts">
             <button type="button" class="vid-add-opt" data-add="service"><strong>Additional service</strong><span>Add another service to the shoot.</span></button>
-            <button type="button" class="vid-add-opt" data-add="cost"><strong>Extra cost</strong><span>Add a charge to the quote.</span></button>
+            ${isBrandShoot(b) ? "" : '<button type="button" class="vid-add-opt" data-add="cost"><strong>Extra cost</strong><span>Add a charge to the quote.</span></button>'}
             <button type="button" class="vid-add-opt" data-add="file"><strong>Edit the file</strong><span>Open the full details to edit.</span></button>
           </div>
           <div id="vid-add-form"></div>`;
@@ -5178,7 +5504,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       catch (e) { if (here.isConnected) here.innerHTML = `<p>${escapeHtml(e.message)}</p>`; return; }
       if (!here.isConnected) return;
       const cal = pre.calendar, was = pre.was;
-      const iv = VBMONEY.get(b.id), smm = isSmmCovered(b);
+      const iv = VBMONEY.get(b.id), smm = nothingToPay(b);
       const warn = [];
       if (!moving) {
         const hours = was ? (new Date(`${was.date}T${was.start}`) - Date.now()) / 36e5 : null;
@@ -5713,6 +6039,12 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       const clear = document.getElementById("vid-travel-clear");
       if (note) { out.textContent = note; out.className = "vid-travel-result is-err"; return; }
       out.className = "vid-travel-result";
+      if (document.getElementById("vid-bs")?.value === "yes") {
+        if (clear) clear.hidden = true;
+        const c = isNaN(miles) ? null : travelCost(miles, vidSettings);
+        out.innerHTML = c ? `<strong>${Math.round(c.miles / 2)} miles each way</strong> (${Math.round(c.miles)} there and back), at ${c.rate}p a mile: <strong>${gbpFromPence(c.pence)}</strong>. It isn't charged to anyone; it goes to Sam with the hours.` : "Not worked out yet. Add the postcode and click Work out travel.";
+        return;
+      }
       if (isNaN(miles)) { out.textContent = pence === 0 ? "No travel charge on this booking." : "Not worked out yet. Add the postcode and click Work out travel."; if (clear) clear.hidden = pence === 0; return; }
       const t = travelCharge(miles, vidSettings);
       if (clear) clear.hidden = !pence;
@@ -5788,6 +6120,11 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       set("brand", b?.brand);
       set("service", b?.service);
       showServicePick(b?.service || "");
+      // A new booking has to be answered; one already on the board has been.
+      document.getElementById("vid-bs").value = isBrandShoot(b) ? "yes" : b ? "no" : "";
+      document.getElementById("vid-bs-brand").value = isBrandShoot(b) ? b.teg_brand || "" : "";
+      document.getElementById("vid-bs-what").hidden = true;
+      syncBrandShoot();
       set("shoot_date", b?.shoot_date ? new Date(b.shoot_date).toISOString().slice(0, 16) : "");
       // Once it's booked, Reschedule moves the date: this form can't reach Jack's calendar.
       document.querySelector('[data-f="shoot_date"]').disabled = !!b;
@@ -5829,7 +6166,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       // Built for this booking's route before the value is set, so a saved
       // reason lands on an option that actually exists.
       syncReasonOptions(b?.payment_route || "agent_card");
-      set("payment_route", b?.payment_route || "agent_card");
+      set("payment_route", isBrandShoot(b) ? "agent_card" : b?.payment_route || "agent_card");
       set("fc_office", b?.fc_office);
       // "Not asked" is right for a booking added by hand - nobody put the
       // question to the agent - but it has to be settable when they have said.
@@ -6120,10 +6457,22 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       sel.value = selected || "";
     }
 
+    // Yes to a brand shoot takes off everything about being paid.
+    function syncBrandShoot() {
+      const yes = document.getElementById("vid-bs")?.value === "yes";
+      document.getElementById("vid-bs-brand-wrap").hidden = !yes;
+      document.getElementById("vid-quote-wrap").hidden = yes;
+      document.getElementById("vid-pay-section").hidden = yes;
+    }
+    document.getElementById("vid-bs")?.addEventListener("change", () => { syncBrandShoot(); showTravel(); });
+
     async function saveBooking() {
       const get = (f) => { const el = document.querySelector(`[data-f="${f}"]`); return el ? el.value.trim() : ""; };
       const name = get("client_name");
       if (!name) { alert("Client name is required."); return; }
+      const bs = document.getElementById("vid-bs").value, bsBrand = document.getElementById("vid-bs-brand").value;
+      if (!bs) { alert("Say whether this is a brand shoot."); document.getElementById("vid-bs").focus(); return; }
+      if (bs === "yes" && !bsBrand) { alert("Choose which brand the shoot is for."); document.getElementById("vid-bs-brand").focus(); return; }
       const gbp = get("amount_gbp");
       const payload = {
         client_name: name,
@@ -6178,6 +6527,20 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
           payload.total_pence = was.total_pence - (was.surcharge_pence || 0) + payload.surcharge_pence;
         }
       }
+      if (bs === "yes") {
+        // The quote and who paid stay as they were, in case it's changed back.
+        ["amount_pence", "surcharge_pence", "total_pence", "paid_at", "fc_office", "marketing_fee_claimed", "brand_fee_confirmed", "brand_fee_confirmed_at", "brand_fee_confirmed_by", "teg_reason", "teg_reason_other"].forEach((k) => { delete payload[k]; });
+        Object.assign(payload, { payment_route: BRAND_SHOOT, teg_brand: bsBrand, smm_lead_id: null });
+      }
+      if (editingId) {
+        const was = bookings.find((x) => x.id === editingId);
+        if (was && isBrandShoot(was) !== (bs === "yes")) {
+          const sw = await brandSwitch(was, bs === "yes");
+          if (sw.error) { alert(sw.error); return; }
+          // Travel worked out in this form wins over working it out again.
+          Object.assign(payload, sw.patch, bs === "no" && payload.surcharge_pence != null ? { surcharge_pence: payload.surcharge_pence, ...(was.total_pence != null ? { total_pence: was.total_pence + payload.surcharge_pence } : {}) } : {});
+        }
+      }
       const pinValue = get("gallery_pin");
       const tourUrlValue = get("tour_360_url");
       let savedId = editingId;
@@ -6185,6 +6548,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (btn) btn.textContent = "Saving…";
       if (editingId) {
         const before = bookings.find((x) => x.id === editingId) || {};
+        const newMiles = String(before.distance_miles ?? "") !== String(payload.distance_miles ?? "");
         const movedLocation = (before.location || "") !== (payload.location || "")
           || (before.property_address || "") !== (payload.property_address || "");
         // The Library folder's name is fixed on the booking the first time it
@@ -6193,8 +6557,13 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         // booking at an empty folder (what happened to Raj Chinger).
         if (!before.archive_folder) { const nm = archiveFolderName(before); if (nm) payload.archive_folder = nm; }
         const { error } = await supabase.from("videography_bookings").update(payload).eq("id", editingId);
-        if (error) { alert("Save failed: " + error.message); if (btn) btn.textContent = "Save booking"; return; }
+        if (error) { alert("Save failed: " + saveFailed(error)); if (btn) btn.textContent = "Save booking"; return; }
         Object.assign(bookings.find((x) => x.id === editingId), payload);
+        // A new distance replaces the travel cost saved from the old one.
+        if (bs === "yes" && newMiles && (HOURS.get(editingId) || {}).travel_cost_pence != null) {
+          const err = await saveHoursRow({ id: editingId }, { travel_cost_pence: payload.distance_miles == null ? null : travelCost(payload.distance_miles, vidSettings).pence });
+          if (err) alert("The booking saved, but the travel cost didn't: " + err);
+        }
         // A location Jack can't see on the day is no use to him.
         if (movedLocation && WORKER_URL) {
           try {
@@ -6210,7 +6579,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         payload.stage = "booked";
         { const nm = archiveFolderName(payload); if (nm) payload.archive_folder = nm; }
         const { data, error } = await supabase.from("videography_bookings").insert(payload).select().single();
-        if (error) { alert("Save failed: " + error.message); if (btn) btn.textContent = "Save booking"; return; }
+        if (error) { alert("Save failed: " + saveFailed(error)); if (btn) btn.textContent = "Save booking"; return; }
         bookings.unshift(data);
         savedId = data && data.id;
       }
@@ -6691,10 +7060,10 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       if (error) { alert("Couldn't update: " + error.message); return; }
       currentDelivery = data;
       setDeliveryStatusUI(data.status, data.token);
-      // Paid → the job completes itself.
+      // Paid → the job completes itself. A brand shoot's hours close it instead.
       if (status === "paid") {
         const b = bookings.find((x) => x.id === currentDelivery.booking_id);
-        if (b && b.stage !== "delivered") {
+        if (b && b.stage !== "delivered" && !isBrandShoot(b)) {
           b.stage = "delivered";
           await supabase.from("videography_bookings").update({ stage: "delivered" }).eq("id", b.id);
           renderClients(document.getElementById("vid-client-search")?.value || "");
@@ -6930,6 +7299,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
       // with ?panel=... Honour it so returning lands where you clicked.
       const wanted = new URLSearchParams(location.search).get("panel");
       if (wanted && document.querySelector(`[data-panel="${wanted}"]`)) showPanel(wanted);
+      if (wanted === "hours") openHoursReport();   // the link in Sam's email
       // Draw the rate card straight away. It comes entirely from static config,
       // so it has no business sitting behind the bookings fetch below - if that
       // call is slow or fails, the tables would just stay blank with no error.
@@ -6959,6 +7329,7 @@ import { VIDEO_SERVICES } from "../../data/videography-services.js";
         const l = document.getElementById("vid-clients-loading");
         if (l) l.textContent = "Could not load clients: " + bRes.error.message + " — have you run supabase/videography.sql?";
       } else {
+        await loadHours();
         await autoAdvance();
         renderClients();
         // A "link back to the booking" in an email (e.g. an edit-request

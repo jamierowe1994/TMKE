@@ -552,6 +552,7 @@ export const TEG_BRANDS = [
   { key: "other",              label: "Other",                       address: TEG_STANDARD_ADDRESS },
 ];
 export function tegBrandLabel(key) {
+  if (key === "experts_group") return "The Experts Group";
   return (TEG_BRANDS.find((o) => o.key === key) || {}).label || key || "";
 }
 export function tegBrandAddress(key) {
@@ -590,8 +591,25 @@ export function isPackageCovered(b) {
 
 // The one question the gallery, the tour, the PIN and the amends link all ask.
 export function isSettled(b) {
-  return !!b && (!!b.paid_at || isPackageCovered(b));
+  return !!b && (!!b.paid_at || nothingToPay(b));
 }
+
+// A brand shoot (Danielle, 8 Dec 2026): for one of our brands, The Experts
+// Group or an MD, never an agent. It isn't invoiced, so nothing waits for
+// payment; Jack's hours and travel go to Sam instead (src/lib/brand-shoots.js).
+export const BRAND_SHOOT = "brand_shoot";
+export function isBrandShoot(b) {
+  return !!b && b.payment_route === BRAND_SHOOT;
+}
+export function nothingToPay(b) {
+  return isPackageCovered(b) || isBrandShoot(b);
+}
+// The brands a brand shoot can be for: the same list, with the group itself
+// first and no "Other", so the hours always add up under a real name.
+export const BRAND_SHOOT_BRANDS = [
+  { key: "experts_group", label: "The Experts Group" },
+  ...TEG_BRANDS.filter((o) => o.key !== "other").map(({ key, label }) => ({ key, label })),
+];
 
 export function tegReasonLabel(key) {
   if (key === SMM_REASON.key) return SMM_REASON.label;
@@ -710,6 +728,13 @@ export function travelCharge(oneWayMiles, settings = SURCHARGE_DEFAULTS) {
   const chargeable = overEachWay * 2;
   return { oneWay, returnMiles: Math.round(oneWay * 2 * 10) / 10, radius, rate, overEachWay, chargeable, pence: chargeable * rate };
 }
+/** What the whole journey costs us: every mile there and back, with nothing
+ *  taken off. It's what Jack invoices TMKE, and all a brand shoot records
+ *  (Danielle, 8 Dec 2026). travelCharge is the part a client pays. */
+export function travelCost(oneWayMiles, settings = SURCHARGE_DEFAULTS) {
+  const t = travelCharge(oneWayMiles, settings);
+  return { miles: t.returnMiles, rate: t.rate, pence: Math.round(t.returnMiles * t.rate) };
+}
 export function surchargePence(distanceMiles, settings = SURCHARGE_DEFAULTS) {
   return travelCharge(distanceMiles, settings).pence;
 }
@@ -740,7 +765,7 @@ export function invoiceItemLabel(b) {
    - Fine & Country: billed to the office, to the address the fee
      confirmation went to, no card; the agent and property in the notes.
    - TEG brand: billed to the brand at its address, to TEG accounts, no card.
-   - Social media package: nothing to invoice (returns null).
+   - Social media package, or a brand shoot: nothing to invoice (returns null).
    Returns the fields createInvoiceDraft takes. */
 /* Who a shoot's invoice goes to, by how it's paid for: Danielle's
    "Invoicing Automation" sheet, 21 Oct 2026. Accounts at Newman see every
@@ -751,7 +776,7 @@ export const VIDEO_INVOICE_ROUTES = {
   brand_invoice_teg: { to: "Paula@newman.uk.com", cc: "accountspayable@newman.uk.com, Rosie-Anne@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
 };
 export function bookingInvoiceDraft(b, { accountsCc = null, settings = SURCHARGE_DEFAULTS } = {}) {
-  if (!b || b.payment_route === "smm_package") return null;
+  if (!b || nothingToPay(b)) return null;
   const brand = b.payment_route === "brand_invoice";
   const teg = b.payment_route === "brand_invoice_teg";
   const officeName = (FC_OFFICES.find((o) => o.key === b.fc_office) || {}).label || "";

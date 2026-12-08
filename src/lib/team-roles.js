@@ -19,3 +19,6 @@ export const DFY_REVIEWERS = [
   { key: "sam", name: "Sam", email: "samantha@themarketingexperts.co.uk" },
   { key: "danielle", name: "Danielle", email: "danielle@tmke.co.uk" },
 ];
+
+// Who a brand shoot's hours and travel go to (Danielle, 8 Dec 2026).
+export const BRAND_HOURS_TO = DFY_REVIEWERS.find((r) => r.key === "sam").email;

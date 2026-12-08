@@ -466,7 +466,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
   <script>
     import { supabase, gbpFromPence, signOutEverywhere} from '../../lib/supabase.js';
     import { isTrainingDemo } from '../../lib/demo.js';
-    import { bookingLocation, isSettled, isPackageCovered } from '../../lib/videography-config.js';
+    import { bookingLocation, isSettled, isPackageCovered, isBrandShoot } from '../../lib/videography-config.js';
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
 
     const $ = (id) => document.getElementById(id);
@@ -686,7 +686,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
         paid_at: r.paid_at, pin_released_at: r.pin_released_at, payment_route: r.payment_route,
         // One question for the gallery, the tour and the PIN alike. A package
         // shoot has no invoice and never gets a paid_at, but it is settled.
-        settled: isSettled(r), packageCovered: isPackageCovered(r),
+        settled: isSettled(r), packageCovered: isPackageCovered(r), brandShoot: isBrandShoot(r),
       };
     }
     function normSmm(r) {
@@ -839,6 +839,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
       // us — but the client is not paying it, so a price here would read as a
       // bill they owe.
       if (r.packageCovered) metaBits.push('Included in your package');
+      else if (r.brandShoot) metaBits.push('Nothing to pay');
       else if (r.total_pence != null) metaBits.push(gbpFromPence(r.total_pence) + ' inc. VAT');
       else if (r.service_type === 'discovery') metaBits.push('Complimentary');
       return `<div class="bk-card ${cancelled ? 'is-cancelled' : ''}" data-open="${escapeHtml(keyOf(r))}" role="button" tabindex="0">
@@ -897,6 +898,8 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
       } else if (r.packageCovered) {
         facts.push(`<div class="bk-fact"><span>Cost</span><strong>Included in your package</strong></div>`);
         facts.push(`<div class="bk-fact bk-fact--note"><span></span><span>Covered by your social media management — there is nothing to pay for this shoot.</span></div>`);
+      } else if (r.brandShoot) {
+        facts.push(`<div class="bk-fact"><span>Cost</span><strong>Nothing to pay</strong></div>`);
       } else if (r.total_pence != null) {
         facts.push(`<div class="bk-fact"><span>Total</span><strong>${gbpFromPence(r.total_pence)} inc. VAT</strong></div>`);
         if (r.surcharge_pence) facts.push(`<div class="bk-fact bk-fact--sub"><span>Includes travel</span><span>${gbpFromPence(r.surcharge_pence)}</span></div>`);

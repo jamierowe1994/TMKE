@@ -1358,7 +1358,7 @@ const LEARN_SLIDES = learnSlides({ blogTitle: latestPost?.title, blogHref: lates
         .then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const [shootInv, smmInv] = DASH_WORKER ? await Promise.all([get('/booking/invoices/mine'), get('/smm/invoices')]) : [null, null];
       if (!shootInv && !smmInv) {
-        const unpaid = vid.filter((b) => !b.paid_at && b.payment_route !== 'smm_package' && b.stage && b.stage !== 'booked');
+        const unpaid = vid.filter((b) => !b.paid_at && !['smm_package', 'brand_shoot'].includes(b.payment_route) && b.stage && b.stage !== 'booked');
         reportQuiet('due', unpaid.length === 0);
         if (unpaid.length) claimSlot(1, 'due', `${unpaid.length} payment${unpaid.length === 1 ? '' : 's'}`, 'due on your shoots', '/account/bookings');
         return;

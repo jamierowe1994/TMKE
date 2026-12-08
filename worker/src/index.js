@@ -19,7 +19,7 @@
 // bundle into the Worker.)
 import { renderTemplate, mergeContextFor, defaultBrand } from "../../src/lib/email-render.js";
 import { EMAIL_STYLE_DEFAULTS, emailStyleStrings, styleEmailContent, tableEmailButtons } from "../../src/lib/email-styles.js";
-import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft } from "../../src/lib/videography-config.js";
+import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft, isBrandShoot } from "../../src/lib/videography-config.js";
 // Invoice PDF: reuse the same pure renderer the admin preview uses, then print
 // it to a real A4 PDF with Browser Rendering (headless Chrome).
 import { renderInvoiceHtml, money } from "../../src/lib/invoice-render.js";
@@ -27,11 +27,12 @@ import { invoiceEmail, invoiceReminderEmail, isBrandInvoice, PAY_TOKEN, PORTAL_T
 import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue.js";
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
-import { isVideographyInvoicer } from "../../src/lib/team-roles.js";
+import { isVideographyInvoicer, BRAND_HOURS_TO } from "../../src/lib/team-roles.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { shootChange } from "./shoot-change.js";
+import { submitHours } from "./brand-hours.js";
 
 const PART_PREFIX = "deliverables";
 
@@ -613,7 +614,7 @@ async function runInvoiceAutomation(env) {
     const fourDays = invAddDays(today.ymd, 4), twoDays = invAddDays(today.ymd, 2);
     for (const b of shoots) {
       const day = invToday((Date.parse(b.shoot_date) - Date.now()) / 86400000).ymd;
-      if (["cancelled", "delivered"].includes(b.stage) || b.payment_route === "smm_package" || b.paid_at) continue;
+      if (["cancelled", "delivered"].includes(b.stage) || b.payment_route === "smm_package" || isBrandShoot(b) || b.paid_at) continue;
       const who = b.client_name || b.client_company || "a client";
       const when = new Date(b.shoot_date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
       const fc = b.payment_route === "brand_invoice";
@@ -2082,7 +2083,8 @@ function starterReadyForTeg(stage, paidAt) {
    "Edit request not received. Shoot marked as closed." goes on the booking,
    and a paid one moves to Delivered. Reopen by unticking "edits settled" and
    moving it back a step. Package shoots have no round of edits, so they're
-   left alone. 8am, before the TEG sheet check, so Michelle sees "Final" the
+   left alone. A brand shoot's edits settle, but only its hours going to Sam
+   move it to Delivered (8 Dec). 8am, before the TEG sheet check, so Michelle sees "Final" the
    same morning. */
 async function runEditAutoClose(env) {
   const cutoff = new Date(Date.now() - EDIT_WINDOW_DAYS * 864e5).toISOString();
@@ -2102,17 +2104,18 @@ async function runEditAutoClose(env) {
       if (heard && heard.length) continue;
       const now = new Date().toISOString();
       const patch = { edits_settled_at: now, edits_settled_by: "Automatic: no edit request in 10 days" };
-      if (b.paid_at) patch.stage = "delivered";
+      const hoursDue = isBrandShoot(b);
+      if (b.paid_at && !hoursDue) patch.stage = "delivered";
       const r = await sbPatch(env, "videography_bookings", `id=eq.${encodeURIComponent(b.id)}&edits_settled_at=is.null`, patch);
       if (!r || !r.ok) continue;
       await logBookingMessage(env, {
         booking_id: b.id, booking_source: "videography", client_email: b.client_email || null,
-        channel: "note", kind: "audit", body: "Edit request not received. Shoot marked as closed.", created_by: "automatic",
+        channel: "note", kind: "audit", body: hoursDue ? "Edit request not received. Edits marked as settled." : "Edit request not received. Shoot marked as closed.", created_by: "automatic",
       });
       await notifyAdmins(env, {
         area: "videography", event: "edits_auto_closed",
-        title: `${b.client_name || "A shoot"} closed: no edit request in ${EDIT_WINDOW_DAYS} days`,
-        body: b.paid_at ? "Moved to Delivered. Reopen it if they get in touch." : "Edits marked settled; it moves to Delivered once paid. Reopen it if they get in touch.",
+        title: `${b.client_name || "A shoot"} ${hoursDue ? "is ready for its hours" : "closed"}: no edit request in ${EDIT_WINDOW_DAYS} days`,
+        body: hoursDue ? "Edits marked settled. Submit the hours to Sam and it moves to Delivered." : b.paid_at ? "Moved to Delivered. Reopen it if they get in touch." : "Edits marked settled; it moves to Delivered once paid. Reopen it if they get in touch.",
         href: `/admin/videography?booking=${encodeURIComponent(b.id)}`, key: b.id,
       });
     } catch (_) {}
@@ -2423,7 +2426,7 @@ async function runPortalDeliveries(env) {
     const r = await sbPatch(env, "videography_bookings", `id=eq.${encodeURIComponent(b.id)}&stage=in.(editing,gallery_ready)`, { stage: "sent" });
     if (!r || !r.ok) continue;
     await logBookingMessage(env, { booking_id: b.id, booking_source: "videography", client_email: b.client_email || null, channel: "note", kind: "audit",
-      body: b.paid_at ? "Now showing in their client portal." : "Now showing in their client portal, released before payment.", is_automated: true, created_by: "automatic" });
+      body: isSettled(b) ? "Now showing in their client portal." : "Now showing in their client portal, released before payment.", is_automated: true, created_by: "automatic" });
   }
 }
 
@@ -4278,8 +4281,9 @@ async function invoicePayVerify(env, token) {
 // paid_at, but it is as paid as anything here gets — the money arrived with
 // the monthly package. Testing paid_at alone locks those clients out of work
 // they have already paid for, so every release check goes through here.
+// A brand shoot isn't invoiced either: its hours go to Sam (Danielle, 8 Dec).
 function isSettled(bk) {
-  return !!bk && (!!bk.paid_at || bk.payment_route === "smm_package");
+  return !!bk && (!!bk.paid_at || bk.payment_route === "smm_package" || isBrandShoot(bk));
 }
 
 async function invoicePayUrl(env, invoiceId) {
@@ -5443,7 +5447,7 @@ function deliveryEmail(kind, d) {
     + P("Once payment has been received, we'll unlock your gallery and send you a link to request your included round of edits.")
     + P("Your gallery will remain available for three months, and we'll send you a reminder before it expires.") + P("We look forward to hearing what you think.") + team);
   if (kind === "pin") return wrap("Your gallery is unlocked.", "Your Gallery Is Unlocked.",
-    hi + P("Thanks for your payment. Your gallery is now unlocked and ready to download.") + box("Download PIN", d.pin) + how
+    hi + P(`${d.nothingDue ? "" : "Thanks for your payment. "}Your gallery is now unlocked and ready to download.`) + box("Download PIN", d.pin) + how
     + row(d.galleryUrl && main("View gallery", d.galleryUrl), tour, extra)
     + (d.inStudio ? P("You can also find the shoot, gallery and booking details under Previous Bookings in the TMKE Studio.") : "")
     + edits + P("We hope you love your content.") + team);
@@ -6210,9 +6214,10 @@ function shootDoneForPortal(b) {
   // Content ready is its own Yes, saved by a person: never read from the stage.
   // And £0 doesn't count here: a bespoke shoot sits at £0 until Jack's finished
   // and it's priced, so with no invoice it needs paying or releasing like any other.
-  if (b.delivery_method === "portal") return !!b.portal_ready_at && (!!b.paid_at || !!b.released_unpaid_at);
+  // A brand shoot has nothing to pay, so it only waits for Content ready.
+  if (b.delivery_method === "portal") return !!b.portal_ready_at && (isSettled(b) || !!b.released_unpaid_at);
   if (!["sent", "delivered"].includes(b.stage)) return false;
-  return !!b.paid_at || nothingToPay(b);
+  return isSettled(b) || nothingToPay(b);
 }
 // £0 on the shoot isn't enough: a bespoke shoot sits at £0 until it's priced, with
 // an invoice out (Dani, 6 Nov). withInvoicesDue marks those first.
@@ -8748,7 +8753,7 @@ async function monthlyInvoiceChecklist(env, fromYm, n = 6) {
     const shootDay = String(b.shoot_date || "").slice(0, 10);
     const dueBy = shootDay ? new Date(Date.parse(shootDay + "T12:00:00Z") - 2 * 864e5).toISOString().slice(0, 10) : null;
     let status;
-    if (b.payment_route === "smm_package") status = "package";
+    if (b.payment_route === "smm_package" || isBrandShoot(b)) status = "package";
     else if (b.paid_at || mine.some((iv) => iv.status === "paid")) status = "paid";
     else if (sent.length) status = sent.some((iv) => iv.due_date && iv.due_date < todayIso) ? "payment_overdue" : "sent";
     else if (mine.some((iv) => iv.status === "draft" && withJack.has(iv.id))) status = "with_jack";
@@ -8762,7 +8767,7 @@ async function monthlyInvoiceChecklist(env, fromYm, n = 6) {
       earlier: shootDay.slice(0, 7) < nowYm,
     };
   // Shoots covered by a social package never need an invoice, so they're left
-  // off altogether (Danielle, 30 Sep 2026).
+  // off altogether (Danielle, 30 Sep 2026). So are brand shoots (8 Dec 2026).
   }).filter((x) => x.status !== "package" && (pastView ? String(x.shoot_date || "").slice(0, 7) === nowYm : (!x.earlier || x.status !== "paid")));
   return { months, rows, shoots, recurringReady, notesReady, today: londonToday().ym, warnings, found: { social: leads.length, invoices: invs.length, shoots: shoots.length } };
 }
@@ -8778,7 +8783,7 @@ async function runLateVideoInvoiceCheck(env) {
     `shoot_date=gte.${day(now - 30 * 864e5)}T00:00:00&shoot_date=lt.${day(now + 3 * 864e5)}T00:00:00&kind=eq.booking&stage=neq.cancelled&select=*&order=shoot_date.asc,id.asc`)) || [];
   const today = day(now);
   for (const b of bookings) {
-    if (b.payment_route === "smm_package" || b.paid_at) continue;
+    if (isSettled(b)) continue;
     const shootDay = String(b.shoot_date || "").slice(0, 10);
     if (!shootDay) continue;
     const dueBy = day(Date.parse(shootDay + "T12:00:00Z") - 2 * 864e5);
@@ -8829,6 +8834,8 @@ async function runInvoicePrompt(env) {
 
   const needing = [];
   for (const bk of shoots) {
+    // Package and brand shoots are never invoiced.
+    if (bk.payment_route === "smm_package" || isBrandShoot(bk)) continue;
     const invs = (await sbGet(env, "invoices",
       `booking_id=eq.${encodeURIComponent(bk.id)}&select=id,status`)) || [];
     // A voided invoice is not an invoice. If the only one was cancelled, this
@@ -9164,7 +9171,8 @@ async function runVideographyChasers(env) {
     `shoot_date=gte.${iso(yesterday)}T00:00:00&shoot_date=lte.${iso(yesterday)}T23:59:59`
     // A package shoot has no invoice to chase — reminding those clients to pay
     // for something their package already covers is worse than staying quiet.
-    + `&paid_at=is.null&payment_route=neq.smm_package`
+    // A brand shoot isn't invoiced at all.
+    + `&paid_at=is.null&payment_route=not.in.(smm_package,brand_shoot)`
     + `&reminder_sent_at=is.null&stage=neq.cancelled&select=*`)) || [];
 
   for (const bk of due) {
@@ -15696,11 +15704,32 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           sheet: async (email, booked) => { const w = await agentSheetWrite(env, email, { booked }); return !!(w && w.wrote.length); },
           invite: (bk, to, endHm) => {
             const inv = shootInvite({ serviceType: bk.service_type, service: bk.service, name: bk.client_name, company: bk.company || bk.client_company, email: bk.client_email, phone: bk.client_phone,
-              pkgKey: bk.package, address: bk.property_address, postcode: bk.postcode, totalPence: bk.total_pence, lead: "Rescheduled booking.",
+              pkgKey: bk.package, address: bk.property_address, postcode: bk.postcode, totalPence: isBrandShoot(bk) ? null : bk.total_pence, lead: "Rescheduled booking.",
               manageUrl: bk.reschedule_token ? `${invSite(env)}/manage?token=${encodeURIComponent(bk.reschedule_token)}` : null });
             const ics = buildICS({ uid: `${bk.id}@tmke.co.uk`, date: to.date, start: to.start, endHm, summary: inv.subject, description: inv.text, location: inv.where || "", organizer: env.JACK_UPN, attendeeEmail: bk.client_email, attendeeName: bk.client_name });
             return { filename: "booking.ics", content: bufToBase64(new TextEncoder().encode(ics).buffer), contentType: "text/calendar" };
           },
+        }, user.email, await request.json().catch(() => ({})));
+        return json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code, request, env);
+      }
+
+      // ---- Admin: a brand shoot's hours, sent to Sam (Danielle, 8 Dec 2026) ----
+      // All of it is in brand-hours.js.
+      if (path.endsWith("/videography/hours-submit") && request.method === "POST") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const out = await submitHours({
+          site: invSite(env), to: BRAND_HOURS_TO, styles: { H1: EM_H1, P: EM_P },
+          sbGet: (t, q) => sbGet(env, t, q),
+          sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
+          upsert: async (t, key, row) => {
+            const r = await sbPost(env, `${t}?on_conflict=${key}`, row, "resolution=merge-duplicates,return=representation");
+            if (!r.ok) { console.error("hours save", r.status); return null; }
+            return ((await r.json().catch(() => null)) || [])[0] || null;
+          },
+          sendEmail: (m) => sendEmail(env, m),
+          wrap: (h) => wrapInBrandedBase(env, h),
+          log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
         }, user.email, await request.json().catch(() => ({})));
         return json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code, request, env);
       }
@@ -18758,7 +18787,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // or nothing would push anyone to raise the invoice (Dani, 6 Nov).
         let released = [];
         try {
-          const rows = (await sbGet(env, "videography_bookings", "released_unpaid_at=not.is.null&paid_at=is.null&select=id,client_name,client_company,company,service")) || [];
+          const rows = (await sbGet(env, "videography_bookings", "released_unpaid_at=not.is.null&paid_at=is.null&or=(payment_route.is.null,payment_route.neq.brand_shoot)&select=id,client_name,client_company,company,service")) || [];
           const invs = rows.length ? (await sbGet(env, "invoices", `booking_id=in.(${rows.map((r) => `"${r.id}"`).join(",")})&status=neq.void&select=booking_id,number,status&order=created_at.desc`)) || [] : [];
           released = rows.map((r) => {
             const iv = invs.find((x) => x.booking_id === r.id);
@@ -20943,7 +20972,7 @@ async function sendGalleryPinEmail(env, bookingId) {
     first: deliveryFirstName(bk.client_name), shoot: deliveryShootLine(bk), cover: bk.cover_url || "",
     pin, email: to, galleryUrl: bk.gallery_url, tourUrl,
     extra: bk.extra_link_url ? { label: bk.extra_link_label, url: bk.extra_link_url } : null,
-    editsUrl: `${siteUrl}/edits?token=${encodeURIComponent(editsToken)}`, inStudio: !!account,
+    editsUrl: `${siteUrl}/edits?token=${encodeURIComponent(editsToken)}`, inStudio: !!account, nothingDue: isBrandShoot(bk),
   });
   const sent = await sendEmail(env, { to, subject: mail.subject, html: mail.html });
   if (!sent.ok) return { ok: false, reason: sent.error || "send failed" };
@@ -20953,7 +20982,7 @@ async function sendGalleryPinEmail(env, bookingId) {
     booking_id: bookingId, booking_source: "videography",
     account_user_id: bk.account_user_id, client_email: to,
     channel: "email", kind: "pin_released", subject: mail.subject,
-    body: "Payment received - PIN sent.", is_automated: true, created_by: "system",
+    body: isBrandShoot(bk) ? "PIN sent." : "Payment received - PIN sent.", is_automated: true, created_by: "system",
   });
   return { ok: true, sent_to: to };
 }
@@ -21051,7 +21080,7 @@ async function sendGalleryPinEmail(env, bookingId) {
         if (paid) {
           const prow = await sbGet(env, "videography_gallery_pins", `booking_id=eq.${encodeURIComponent(id)}&select=pin`);
           pin = (prow && prow[0] && prow[0].pin) || "";
-          if (!pin) return json({ error: "This shoot is paid but has no PIN saved - add it before sending." }, 400, request, env);
+          if (!pin) return json({ error: isBrandShoot(bk) ? "This shoot has no PIN saved. Add it before sending." : "This shoot is paid but has no PIN saved - add it before sending." }, 400, request, env);
           // Same rule as the PIN: only ever fetched, and only ever mentioned in
           // the email, once paid is confirmed here from the database.
           const trow = await sbGet(env, "videography_tour_links", `booking_id=eq.${encodeURIComponent(id)}&select=url`);
@@ -21106,6 +21135,7 @@ async function sendGalleryPinEmail(env, bookingId) {
       // faux twilight, agent/induction shoots get the extra-images bundle,
       // everything else (Content Studio) gets the free-text box only.
       function editRequestUpsellKind(bk) {
+        if (isBrandShoot(bk)) return null;  // nothing on a brand shoot is paid for by card
         const hay = `${bk.service_type || ""} ${bk.service || ""}`.toLowerCase();
         if (/property/.test(hay)) return "twilight";
         // Agent shoots proper, and the new-starter induction Studio Day

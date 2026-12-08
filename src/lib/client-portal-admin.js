@@ -12,6 +12,8 @@
  * src/styles/client-portal-admin.css.
  */
 
+import { isSettled, isBrandShoot } from "./videography-config.js";
+
 const ROOT = "deliverables/";
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0/O, 1/I: it gets read out
 const TOKEN_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -342,11 +344,11 @@ export async function renderShootPortal(host, booking, folderName, deps) {
   // The Worker's rule (shootDoneForPortal): a ticked folder shows once the
   // shoot is sent and paid, or has nothing to pay.
   // Delivered by portal: Content ready is a saved Yes, and management can release
-  // it before payment.
+  // it before payment. isSettled: paid, a social media package or a brand shoot.
   const byPortal = booking.delivery_method === "portal";
   const doneForPortal = byPortal
-    ? !!booking.portal_ready_at && (!!booking.paid_at || !!booking.released_unpaid_at)
-    : ["sent", "delivered"].includes(booking.stage) && (!!booking.paid_at || booking.payment_route === "smm_package" || booking.amount_pence === 0);
+    ? !!booking.portal_ready_at && (!!booking.paid_at || !!booking.released_unpaid_at || isBrandShoot(booking))
+    : ["sent", "delivered"].includes(booking.stage) && (isSettled(booking) || booking.amount_pence === 0);
   const isStarter = /new.?starter/i.test(String(booking.service || ""));
   const tegPortal = portals.find((p) => p.enabled && /\bteg\b.*new.?starter|new.?starter.*\bteg\b/i.test(p.name || ""));
   function draw(kind, text) {
