@@ -244,7 +244,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
               {POST_TYPES.map((t) => <button type="button" data-fmt={t.key} aria-pressed="false">{t.label}</button>)}
             </div>
           </div>
-          <label class="cc-f" data-in="1234"><span>Note <em>(team only)</em></span><textarea id="cc-d-note" rows="3" placeholder="Anything the team needs to know about this post"></textarea></label>
+          {/* On Captioning and guidance the note starts closed (Danielle, 8 Dec), so
+              the boxes to fill in come first. Closed, it says if Claude flagged anything. */}
+          <button type="button" class="cc-note-t" id="cc-note-t" data-in="3" aria-expanded="false" aria-controls="cc-d-note-wrap"><span>Note (team only)</span><span class="cc-note-s" id="cc-note-s"></span><i aria-hidden="true"></i></button>
+          <label class="cc-f" id="cc-d-note-wrap" data-in="1234"><span>Note <em>(team only)</em></span><textarea id="cc-d-note" rows="3" aria-label="Note (team only)" placeholder="Anything the team needs to know about this post"></textarea></label>
         </div>
         {/* Pictures in the design (Danielle, 18 Nov): set at planning, and Draft with Claude
             writes How to edit to it. Not set = Claude decides from the post. */}
@@ -642,6 +645,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
 
     /* Fields, pop-outs. Pop-outs keep one size; the body scrolls. */
     .cc-f { display: grid; gap: 6px; margin: 0; font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+    /* The admin's own label style (small bold capitals) was winning inside the post pop-out. */
+    #ccb .cc-drawer label.cc-f, #ccb .cc-drawer label.cc-f :is(span, em, input, select, textarea) { font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
     .cc-f > span { color: var(--tx); }
     .cc-f > span em { font-style: normal; }
     .cc-f input, .cc-f select, .cc-f textarea, .cc-pick-q { width: 100%; box-sizing: border-box; border: 1px solid var(--stone); border-radius: 4px; padding: 8px 10px; background: #fff; }
@@ -688,6 +693,15 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-tpl-acts { grid-column: 1; grid-row: 3; align-self: start; }
     .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-open { grid-column: 1; grid-row: 4; }
     .cc-d-r1 { display: contents; }
+    /* The closed note on Captioning and guidance. Open, its own label would repeat it. */
+    #ccb .cc-note-t { display: flex; align-items: center; gap: 12px; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--stone); border-radius: 4px; background: var(--linen); color: var(--ink); font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; text-align: left; cursor: pointer; }
+    #ccb .cc-note-t[hidden] { display: none; }
+    #ccb .cc-note-t:hover { border-color: var(--wine); }
+    .cc-note-s { margin-left: auto; color: var(--wine); }
+    .cc-note-t i { flex: none; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--wine); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+    .cc-note-t[aria-expanded="true"] i { margin-top: 4px; transform: rotate(225deg); }
+    .cc-drawer[data-stage="3"] #cc-d-note-wrap { margin-top: -8px; }
+    .cc-drawer[data-stage="3"] #cc-d-note-wrap > span { display: none; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1; align-self: stretch; min-height: 0; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 > .cc-f { margin: 0; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) label:has(#cc-d-note) { display: grid; flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
@@ -1294,7 +1308,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       d.flags ? FLAG_HEAD + '\n' + String(d.flags).trim() : ''].filter(Boolean).join('\n\n');
     const typosOf = (p) => { const n = String(p.note || ''), i = n.indexOf(TYPO_HEAD); if (i < 0) return []; return n.slice(i + TYPO_HEAD.length).split('\n\n')[0].split('\n').map((l) => l.replace(/^•\s*/, '').trim()).filter(Boolean); };
     // Every box in the post grows to show all of its words, no inner scrolling.
-    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+    const grow = (ta) => { ta.style.height = 'auto'; if (!ta.offsetParent) return; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
     const growAll = () => document.querySelectorAll('#cc-drawer textarea').forEach(grow);
     document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('#cc-drawer textarea')) grow(e.target); });
     async function draftWords(p) {
@@ -1385,10 +1399,19 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const st = String(stageOf());
       document.querySelectorAll('#cc-drawer [data-in]').forEach((el) => { el.hidden = !el.dataset.in.includes(st); });
       $('cc-drawer').dataset.stage = st;
+      syncNote();
       $('cc-d-film-wrap').hidden = !((st === '3' || st === '4') && $('cc-d-type').value === 'reel');
+    }
+    let noteOpen = false;
+    function syncNote() {
+      const n = $('cc-d-note').value, fold = String(stageOf()) === '3';
+      $('cc-note-t').setAttribute('aria-expanded', String(noteOpen));
+      $('cc-note-s').textContent = [TYPO_HEAD, FLAG_HEAD].some((h) => n.includes(h)) ? 'Claude flagged something' : n.trim() ? '' : 'Empty';
+      $('cc-d-note-wrap').hidden = fold && !noteOpen;
     }
     function openDrawer(p) {
       OPEN = p;
+      noteOpen = false;
       renderRows();
       const at = POSTS.findIndex((x) => x.id === p.id);
       $('cc-d-prev').disabled = at <= 0;
@@ -1425,6 +1448,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       syncStageFields();
       $('cc-shade').hidden = false;
       $('cc-drawer').hidden = false;
+      growAll();
     }
     function closeDrawer() {
       flushSave();
@@ -2243,6 +2267,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       flushSave();
       openDrawer(next);
     }
+    $('cc-note-t').addEventListener('click', () => { noteOpen = !noteOpen; syncNote(); if (noteOpen) grow($('cc-d-note')); });
+    $('cc-d-note').addEventListener('input', syncNote);
     $('cc-d-prev').addEventListener('click', () => stepPost(-1));
     $('cc-d-next').addEventListener('click', () => stepPost(1));
     $('cc-shade').addEventListener('click', closeDrawer);
@@ -2262,6 +2288,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           const cap = document.querySelector('.cc-cap');
           if (![...document.querySelectorAll('.cc-cap')].some((t) => t.value.trim()) && d.caption) cap.value = d.caption;
           $('cc-d-note').value = flagNote($('cc-d-note').value, d);
+          syncNote();
           growAll();
           await flushSave();
         }
