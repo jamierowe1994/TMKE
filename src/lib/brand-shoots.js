@@ -4,9 +4,12 @@
 //
 // `h` is a videography_hours row: shooting_hours, editing_hours, other_hours
 // [{ what, hours }], travel_cost_pence, submitted_at.
-// Amends (changes asked for after the content was sent) have their own box and
-// column, and are kept in other_hours as { what: "Amends", hours, amends: true }.
-// On the form they're `amends_hours`. Read them with amendsHours, never directly.
+//
+// Submitting the hours delivers the shoot and settles what it costs. Amends that
+// come back after that are extra: their own row in the report, dated the day
+// they're submitted, so they can fall in a later month (Danielle, 8 Dec 2026).
+// They're kept in other_hours as { what: "Amends", hours, amends: true, sent_at };
+// one with no sent_at went with the shoot's own hours. Read them with amendsList.
 import { travelCost, tegBrandLabel } from "./videography-config.js";
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -14,12 +17,14 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 const extraHours = (h) => (h && Array.isArray(h.other_hours) ? h.other_hours : []);
 export const otherHours = (h) => extraHours(h).filter((o) => o && !o.amends);
-// null = nothing put in.
-export const amendsHours = (h) => (h && h.amends_hours !== undefined ? h.amends_hours : (extraHours(h).find((o) => o && o.amends) || {}).hours ?? null);
+export const amendsList = (h) => extraHours(h).filter((o) => o && o.amends).map((o) => ({ ...o, sent_at: o.sent_at || (h && h.submitted_at) || null }));
+export const amendsTotal = (h) => round2(amendsList(h).reduce((t, o) => t + num(o.hours), 0));
 // Where it was filmed: the address, or the place typed on the booking.
 export const shootWhere = (b) => String((b && (b.property_address || b.location || b.postcode)) || "").trim().replace(/\s*\n\s*/g, ", ");
 export const otherTotal = (h) => round2(otherHours(h).reduce((t, o) => t + num(o.hours), 0));
-export const totalHours = (h) => round2(num(h && h.shooting_hours) + num(h && h.editing_hours) + num(amendsHours(h)) + otherTotal(h));
+// The shoot itself, without any amends; then everything.
+export const shootHours = (h) => round2(num(h && h.shooting_hours) + num(h && h.editing_hours) + otherTotal(h));
+export const totalHours = (h) => round2(shootHours(h) + amendsTotal(h));
 export const hoursText = (n) => `${round2(num(n))} hour${round2(num(n)) === 1 ? "" : "s"}`;
 
 // What the travel comes to: the amount saved, or worked out from the distance.
@@ -35,37 +40,41 @@ export function shootTravel(b, h, settings) {
 export function cleanHours(input, full) {
   const bad = (v) => v !== "" && v != null && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 999);
   const val = (v) => (v === "" || v == null ? null : round2(Number(v)));
-  const amends = amendsHours(input);
+  const sentAmends = extraHours(input).filter((o) => o && o.amends);
   const other = otherHours(input).slice(0, 20)
     .map((o) => ({ what: String((o && o.what) || "").trim().slice(0, 120), hours: o && o.hours }))
     .filter((o) => o.what || (o.hours !== "" && o.hours != null && Number(o.hours) !== 0));
-  if (bad(input.shooting_hours) || bad(input.editing_hours) || bad(amends) || other.some((o) => bad(o.hours))) return { error: "Hours need to be a number, such as 1.5." };
+  if (bad(input.shooting_hours) || bad(input.editing_hours) || sentAmends.some((o) => bad(o.hours)) || other.some((o) => bad(o.hours))) return { error: "Hours need to be a number, such as 1.5." };
   if (other.some((o) => !o.what)) return { error: "Say what the other hours were for." };
   if (other.some((o) => !Number(o.hours))) return { error: `Add the hours for ${other.find((o) => !Number(o.hours)).what}.` };
-  const row = { shooting_hours: val(input.shooting_hours), editing_hours: val(input.editing_hours), other_hours: [...(val(amends) ? [{ what: "Amends", hours: val(amends), amends: true }] : []), ...other.map((o) => ({ what: o.what, hours: round2(Number(o.hours)) }))] };
+  const amends = sentAmends.filter((o) => Number(o.hours)).map((o) => ({ what: "Amends", hours: round2(Number(o.hours)), amends: true, ...(o.sent_at ? { sent_at: String(o.sent_at).slice(0, 40) } : {}) }));
+  const row = { shooting_hours: val(input.shooting_hours), editing_hours: val(input.editing_hours), other_hours: [...amends, ...other.map((o) => ({ what: o.what, hours: round2(Number(o.hours)) }))] };
   if (full) {
     if (row.shooting_hours == null) return { error: "Add the hours spent shooting, or 0 if there were none." };
     if (row.editing_hours == null) return { error: "Add the hours spent editing, or 0 if there were none." };
-    if (!totalHours(row)) return { error: "There are no hours to send yet." };
+    if (!shootHours(row)) return { error: "There are no hours to send yet." };
   }
   return { row };
 }
 
-// Sam's report: every brand shoot whose hours were sent in the period, by brand.
-// `from` and `to` are UK dates, both included. Sending the hours is what moves a
-// shoot to Delivered, so that day is its delivered date (Danielle, 8 Dec 2026).
+// Sam's report: every brand shoot delivered in the period, by brand, then any
+// amends submitted in it, each on its own row. `from` and `to` are UK dates, both
+// included. A shoot still under way isn't in it: it goes in whole, once delivered.
 const ukDay = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 export function hoursReport(rows, from, to) {
-  const list = rows.filter((r) => r.h && r.h.submitted_at && ukDay(r.h.submitted_at) >= from && ukDay(r.h.submitted_at) <= to)
-    .map(({ b, h }) => ({
-      b, h, brand: tegBrandLabel(b.teg_brand) || "No brand chosen", where: shootWhere(b), delivered: ukDay(h.submitted_at), updated: h.resent_at ? ukDay(h.resent_at) : "", shot: String(b.shoot_date || "").slice(0, 10),
-      shooting: num(h.shooting_hours), editing: num(h.editing_hours), amends: num(amendsHours(h)), other: otherTotal(h), total: totalHours(h), travel: num(h.travel_cost_pence),
-    }));
-  const sum = (xs) => ["shooting", "editing", "amends", "other", "total", "travel"].reduce((o, k) => ({ ...o, [k]: round2(xs.reduce((t, x) => t + x[k], 0)) }), { shoots: xs.length });
+  const inIt = (iso) => !!iso && ukDay(iso) >= from && ukDay(iso) <= to;
+  const list = rows.filter((r) => r.h && r.h.submitted_at).flatMap(({ b, h }) => {
+    const base = { b, h, amend: false, brand: tegBrandLabel(b.teg_brand) || "No brand chosen", what: b.service || "Shoot", where: shootWhere(b), shot: String(b.shoot_date || "").slice(0, 10), updated: "", shooting: 0, editing: 0, amends: 0, other: 0, travel: 0 };
+    return [
+      ...(inIt(h.submitted_at) ? [{ ...base, delivered: ukDay(h.submitted_at), updated: h.resent_at ? ukDay(h.resent_at) : "", shooting: num(h.shooting_hours), editing: num(h.editing_hours), other: otherTotal(h), total: shootHours(h), travel: num(h.travel_cost_pence) }] : []),
+      ...amendsList(h).filter((o) => inIt(o.sent_at)).map((o) => ({ ...base, amend: true, what: `Amends: ${base.what}`, delivered: ukDay(o.sent_at), amends: num(o.hours), total: num(o.hours) })),
+    ];
+  });
+  const sum = (xs) => ["shooting", "editing", "amends", "other", "total", "travel"].reduce((o, k) => ({ ...o, [k]: round2(xs.reduce((t, x) => t + x[k], 0)) }), { shoots: xs.filter((x) => !x.amend).length });
   const names = [...new Set(list.map((x) => x.brand))].sort((a, c) => a.localeCompare(c));
   return {
-    brands: names.map((name) => { const xs = list.filter((x) => x.brand === name).sort((a, c) => a.shot.localeCompare(c.shot)); return { name, shoots: xs, sum: sum(xs) }; }),
-    sum: sum(list),
+    brands: names.map((name) => { const xs = list.filter((x) => x.brand === name).sort((a, c) => a.shot.localeCompare(c.shot)); return { name, rows: xs, sum: sum(xs) }; }),
+    sum: sum(list), any: list.length > 0,
   };
 }
 
@@ -74,7 +83,9 @@ export function hoursCsv(rep) {
   const money = (p) => (p / 100).toFixed(2);
   const out = [["Brand", "Who", "What", "Shoot date", "Where", "Shooting hours", "Editing hours", "Amends hours", "Other hours", "Other, what for", "Total hours", "Miles there and back", "Travel cost (£)", "Delivered", "Hours updated"]];
   rep.brands.forEach((g) => {
-    g.shoots.forEach((x) => out.push([g.name, x.b.client_name || "", x.b.service || "", x.shot, x.where, x.shooting, x.editing, x.amends, x.other, otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join("; "), x.total, x.b.distance_miles != null && x.b.distance_miles !== "" ? travelCost(Number(x.b.distance_miles)).miles : "", money(x.travel), x.delivered, x.updated]));
+    g.rows.forEach((x) => out.push(x.amend
+      ? [g.name, x.b.client_name || "", x.what, x.shot, x.where, "", "", x.amends, "", "", x.total, "", "", x.delivered, ""]
+      : [g.name, x.b.client_name || "", x.what, x.shot, x.where, x.shooting, x.editing, "", x.other, otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join("; "), x.total, x.b.distance_miles != null && x.b.distance_miles !== "" ? travelCost(Number(x.b.distance_miles)).miles : "", money(x.travel), x.delivered, x.updated]));
     out.push([`${g.name} total`, "", "", "", "", g.sum.shooting, g.sum.editing, g.sum.amends, g.sum.other, "", g.sum.total, "", money(g.sum.travel), "", ""]);
   });
   out.push(["All brands", "", "", "", "", rep.sum.shooting, rep.sum.editing, rep.sum.amends, rep.sum.other, "", rep.sum.total, "", money(rep.sum.travel), "", ""]);

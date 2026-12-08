@@ -2083,15 +2083,16 @@ function starterReadyForTeg(stage, paidAt) {
    "Edit request not received. Shoot marked as closed." goes on the booking,
    and a paid one moves to Delivered. Reopen by unticking "edits settled" and
    moving it back a step. Package shoots have no round of edits, so they're
-   left alone. A brand shoot's edits settle, but only its hours going to Sam
-   move it to Delivered (8 Dec). 8am, before the TEG sheet check, so Michelle sees "Final" the
+   left alone. A brand shoot is delivered when its hours go to Sam, which can be
+   before the 10 days are up, so its edits settle from Delivered too, and never
+   move it (8 Dec). 8am, before the TEG sheet check, so Michelle sees "Final" the
    same morning. */
 async function runEditAutoClose(env) {
   const cutoff = new Date(Date.now() - EDIT_WINDOW_DAYS * 864e5).toISOString();
   const bks = (await sbGet(env, "videography_bookings",
-    `stage=eq.sent&edits_settled_at=is.null&gallery_sent_at=lte.${encodeURIComponent(cutoff)}`
-    + `&and=(or(payment_route.is.null,payment_route.neq.smm_package),or(kind.is.null,kind.eq.booking))`
-    + `&select=id,client_name,client_email,paid_at,gallery_sent_at,pin_released_at,payment_route`)) || [];
+    `edits_settled_at=is.null&gallery_sent_at=lte.${encodeURIComponent(cutoff)}`
+    + `&and=(or(stage.eq.sent,and(stage.eq.delivered,payment_route.eq.brand_shoot)),or(payment_route.is.null,payment_route.neq.smm_package),or(kind.is.null,kind.eq.booking))`
+    + `&select=id,stage,client_name,client_email,paid_at,gallery_sent_at,pin_released_at,payment_route`)) || [];
   for (const b of bks) {
     try {
       // The PIN email promises 10 days, so a late payer's run from that (Dani, 7 Nov).
@@ -2112,9 +2113,10 @@ async function runEditAutoClose(env) {
         booking_id: b.id, booking_source: "videography", client_email: b.client_email || null,
         channel: "note", kind: "audit", body: hoursDue ? "Edit request not received. Edits marked as settled." : "Edit request not received. Shoot marked as closed.", created_by: "automatic",
       });
+      if (b.stage === "delivered") continue;   // a brand shoot with its hours in: nothing left to do
       await notifyAdmins(env, {
         area: "videography", event: "edits_auto_closed",
-        title: `${b.client_name || "A shoot"} ${hoursDue ? "is ready for its hours" : "closed"}: no edit request in ${EDIT_WINDOW_DAYS} days`,
+        title: `${b.client_name || "A shoot"} ${hoursDue ? "still needs its hours submitting" : "closed"}: no edit request in ${EDIT_WINDOW_DAYS} days`,
         body: hoursDue ? "Edits marked settled. Submit the hours to Sam and it moves to Delivered." : b.paid_at ? "Moved to Delivered. Reopen it if they get in touch." : "Edits marked settled; it moves to Delivered once paid. Reopen it if they get in touch.",
         href: `/admin/videography?booking=${encodeURIComponent(b.id)}`, key: b.id,
       });

@@ -1,24 +1,29 @@
 // A brand shoot's hours, sent to Sam (Danielle, 8 Dec 2026).
 //
 //   POST /videography/hours-submit   admins:
-//     { booking_id, shooting_hours, editing_hours, other_hours: [{ what, hours }] }
+//     { booking_id, shooting_hours, editing_hours, other_hours: [{ what, hours }], seen }
+//       (seen: the updated_at of the hours on screen, when they've been sent before)
+//     { booking_id, amends: hours }    amends made after it was delivered
 //
 // A brand shoot isn't invoiced, so this is how it ends: once the content has
-// gone and any edits are settled, Jack submits the hours. They're saved, emailed
-// to Sam with the travel, and the shoot moves to Delivered. Sent again later,
-// they go as an update and keep the date they were first sent, so a shoot never
-// counts in two months of the report.
+// gone, Jack submits the hours. They're saved, emailed to Sam with the travel,
+// and the shoot moves to Delivered: that's what it costs. It doesn't wait for
+// amends, or a December shoot could miss December. Any that come back are sent
+// separately and get their own row in the report, dated the day they're sent.
+// Hours sent again go as a correction and keep the date they were first sent.
 //
 // The email goes before the shoot closes: if Sam can't be told, it stays open.
 // Everything it needs from the Worker is handed in as `d`, so it can be tested
 // without a database or an email.
 import { isBrandShoot, travelCharge, tegBrandLabel } from "../../src/lib/videography-config.js";
-import { cleanHours, otherHours, amendsHours, shootWhere, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
+import { cleanHours, otherHours, amendsList, shootWhere, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const gbp = (p) => `£${((p || 0) / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const niceDate = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "No date");
+const ukDate = (t) => niceDate(new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/London" }));
+const shortDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" });
 
 // [label, value] for everything Sam needs, in the order the email shows it.
 export function hoursLines(bk, h, settings) {
@@ -31,12 +36,50 @@ export function hoursLines(bk, h, settings) {
     ["Where", shootWhere(bk) || "Not on the booking"],
     ["Shooting", hoursText(h.shooting_hours)],
     ["Editing", hoursText(h.editing_hours)],
-    ["Amends", hoursText(amendsHours(h))],
     ...otherHours(h).map((o) => [o.what, hoursText(o.hours)]),
+    ...amendsList(h).map((o) => [`Amends${o.sent_at ? `, ${shortDate(o.sent_at)}` : ""}`, hoursText(o.hours)]),
     ["Total hours", hoursText(totalHours(h))],
     ["Full travel cost", h.travel_cost_pence ? `${gbp(h.travel_cost_pence)}${miles ? ` (${Math.round(miles)} miles there and back)` : ""}` : "None"],
-    ["Delivered", niceDate(new Date(h.submitted_at || Date.now()).toLocaleDateString("en-CA", { timeZone: "Europe/London" }))],
+    ["Delivered", ukDate(h.submitted_at || Date.now())],
   ];
+}
+
+function hoursMail(d, id, heading, intro, lines) {
+  const S = d.styles;
+  return `<h1 style="${S.H1}">${heading}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${intro}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table><p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`;
+}
+
+// Amends after delivery: on top of the shoot's hours, which don't change.
+async function submitAmends(d, me, bk, typed) {
+  const n = Math.round(Number(typed) * 100) / 100;
+  if (!Number.isFinite(n) || n <= 0 || n > 999) return { code: 400, error: "Add the hours the amends took, such as 1.5." };
+  const was = await d.sbGet("videography_hours", `booking_id=eq.${bk.id}&select=*`);
+  if (!was) return { code: 502, error: "Couldn't read the hours. Try again." };
+  const before = was[0];
+  if (!before || !before.submitted_at) return { code: 409, error: "Submit the shoot's own hours first, then the amends." };
+  const now = new Date().toISOString(), had = Array.isArray(before.other_hours) ? before.other_hours : [];
+  const save = (other_hours) => d.upsert("videography_hours", "booking_id", { booking_id: bk.id, other_hours, updated_at: now, updated_by: me });
+  const saved = await save([...had, { what: "Amends", hours: n, amends: true, sent_at: now }]);
+  if (!saved) return { code: 502, error: "The amends didn't save, so nothing has been sent. Try again." };
+  const brand = tegBrandLabel(bk.teg_brand);
+  let out;
+  try {
+    out = await d.sendEmail({
+      to: d.to, subject: `Amends for ${brand}: ${[bk.client_name, bk.service].filter(Boolean).join(", ") || "Shoot"}.`,
+      html: await d.wrap(hoursMail(d, bk.id, "Brand Shoot Amends.", `Amends have been made to this brand shoot since it was delivered. These hours are extra to charge to ${esc(brand)}, and they have their own row in the report.`, [
+        ["Brand", brand], ["Who", bk.client_name || ""], ["What", bk.service || "Shoot"], ["Shoot date", niceDate(bk.shoot_date)], ["Where", shootWhere(bk) || "Not on the booking"],
+        ["Delivered", ukDate(before.submitted_at)], ["Amends", hoursText(n)], ["Amends submitted", ukDate(now)],
+      ])),
+    });
+  } catch (e) { out = { ok: false, error: e && e.message }; }
+  if (!out || !out.ok) {
+    console.error("amends email", out && out.error);
+    // Taken back off, so trying again can't count them twice.
+    const back = await save(had);
+    return { code: 502, error: back ? "The email to Sam didn't send, so the amends haven't been recorded. Try again." : "The email to Sam didn't send, but the amends are in the report. Let Sam know, and don't submit them again." };
+  }
+  await d.log({ booking_id: bk.id, account_user_id: bk.account_user_id, client_email: bk.client_email, channel: "system", kind: "audit", is_automated: true, created_by: me, subject: "Amends sent to Sam", body: `Amends: ${hoursText(n)}` });
+  return { ok: true, hours: saved, stage: bk.stage };
 }
 
 export async function submitHours(d, me, b) {
@@ -49,13 +92,15 @@ export async function submitHours(d, me, b) {
   if (!isBrandShoot(bk)) return { code: 409, error: "This isn't a brand shoot any more. Reload the page." };
   if (!bk.teg_brand) return { code: 409, error: "Choose which brand the shoot is for first, in Booking." };
   if (!["sent", "delivered"].includes(bk.stage)) return { code: 409, error: "The content hasn't been sent yet, so the hours can't be submitted." };
-  if (bk.stage === "sent" && !bk.edits_settled_at) return { code: 409, error: "Settle the edits in Delivery first, then submit the hours." };
+  if (b.amends != null) return submitAmends(d, me, bk, b.amends);
   const c = cleanHours(b, true);
   if (c.error) return { code: 400, error: c.error };
 
   const was = await d.sbGet("videography_hours", `booking_id=eq.${id}&select=*`);
   if (!was) return { code: 502, error: "Couldn't read the hours. Try again." };
   const before = was[0] || {}, again = !!before.submitted_at;
+  // A page opened before the last change would put the old hours, or amends, back.
+  if (again && b.seen !== before.updated_at) return { code: 409, error: "These hours have changed since you opened the page. Reload it, then try again." };
   const settings = ((await d.sbGet("videography_settings", "id=eq.1&select=*")) || [])[0] || undefined;
   const travel = shootTravel(bk, before, settings);
   if (travel == null) return { code: 409, error: "Work out the travel first. If there wasn't any, put 0." };
@@ -68,12 +113,13 @@ export async function submitHours(d, me, b) {
 
   const lines = hoursLines(bk, saved, settings);
   const title = [bk.client_name, bk.service].filter(Boolean).join(", ") || "Shoot";
-  const S = d.styles;
   let out;
   try {
     out = await d.sendEmail({
       to: d.to, subject: `${again ? "Updated hours" : "Hours"} for ${tegBrandLabel(bk.teg_brand)}: ${title}.`,
-      html: await d.wrap(`<h1 style="${S.H1}">${again ? "Updated Brand Shoot Hours." : "Brand Shoot Hours."}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${again ? "The hours for this shoot have changed. These replace the ones you were sent before." : `This brand shoot is finished. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}.`}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table><p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`),
+      html: await d.wrap(hoursMail(d, id, again ? "Updated Brand Shoot Hours." : "Brand Shoot Hours.", again
+        ? "The hours for this shoot have changed. These replace the ones you were sent before."
+        : `This brand shoot has been delivered. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}. If any amends come back, they'll be sent to you separately.`, lines)),
     });
   } catch (e) { out = { ok: false, error: e && e.message }; }
   if (!out || !out.ok) {

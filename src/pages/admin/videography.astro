@@ -240,7 +240,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     <div class="vid-panel-head">
       <div>
         <h2 class="vid-panel-title">Brand shoot hours</h2>
-        <p class="vid-panel-sub">The hours and full travel cost to charge each brand, by delivered date: the day Jack submitted the hours.</p>
+        <p class="vid-panel-sub">The hours and full travel cost to charge each brand, by the day Jack submitted them. A shoot goes in whole once it's delivered, and amends that come back later have their own row.</p>
       </div>
     </div>
     <div class="vh-bar">
@@ -875,6 +875,8 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
        wine strip; a plain scroll bar; buttons at the foot. */
     .vc-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: rgba(55,30,40,.32); display: flex; align-items: center; justify-content: center; padding: max(24px, 9vh) 16px; }
     .vc-scrim[hidden] { display: none; }
+    /* In front of the page banner (z-index 30, for the Settings menu), which hid the top of a tall pop-out. */
+    .vid-panel.is-active:has(.vc-scrim:not([hidden])) { z-index: 40; }
     .vc-panel { width: min(780px, 100%); max-height: 100%; min-height: 0; background: #fff; display: flex; flex-direction: column; border-radius: 6px; overflow: hidden; box-shadow: 0 24px 60px -20px rgba(55,30,40,.45); }
     .vc-panel.is-narrow { width: min(560px, 100%); }
     .vc-panel-h { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 34px 26px 22px; background: #eae5e1; }
@@ -1922,7 +1924,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
     import { isVideographyInvoicer } from "../../lib/team-roles.js";
-    import { otherHours, amendsHours, otherTotal, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
+    import { otherHours, amendsList, amendsTotal, shootHours, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
     import { listVideoNotes, setVideoNoteDone, noteAuthor } from "../../lib/video-notes.js";
     import { archiveFolderName, folderFor } from "../../lib/archive-folder.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
@@ -2345,12 +2347,13 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       sent:          { sub: "In their portal", next: "They have their content. Waiting on payment and any edits.",               advance: { to: "delivered",     label: "Close this job" } },
     };
     // A brand shoot (Danielle, 8 Dec): no invoice and no waiting for payment.
-    // The last step is the hours going to Sam, which closes it.
+    // The last step is the hours going to Sam, which closes it. It doesn't wait for
+    // edits: amends that come back are sent to Sam on their own.
     const BRAND_FLOW = {
       booked:        { sub: "Booked in",     next: "Confirm the details. There's nothing to invoice on a brand shoot.",       advance: { to: "shoot_day",     label: "Start shoot day" } },
       invoiced:      { sub: "Booked in",     next: "There's nothing to invoice on a brand shoot.",                             advance: { to: "shoot_day",     label: "Start shoot day" } },
-      sent:          { sub: "Sent",          next: "They have their content. Settle any edits, then submit the hours.",       advance: { to: "hours",         label: "Submit hours" } },
-      delivered:     { sub: "Delivered",     next: "The hours are with Sam. Nothing left to do.",                              advance: null },
+      sent:          { sub: "Sent",          next: "They have their content. Submit the hours and it's delivered.",               advance: { to: "hours",         label: "Submit hours" } },
+      delivered:     { sub: "Delivered",     next: "The hours are with Sam. If amends come back, submit those in Hours.",                              advance: null },
     };
     function stageFlow(b) {
       if (isBrandShoot(b) && BRAND_FLOW[b.stage]) {
@@ -2485,8 +2488,9 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       if (st === "sent") {
         if (smm) return ["is-none", "With the team"];
         if (!vbPaid(b)) return ["", vbOverdue(iv) ? "Payment overdue" : "Waiting on payment"];
-        if (!b.edits_settled_at) return ["", b.gallery_sent_at ? "Edits open until " + new Date(Date.parse(b.gallery_sent_at) + 10 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Waiting on edits"];
-        return ["", isBrandShoot(b) && !hoursSent(b) ? "Submit the hours" : "Close the job"];
+        if (isBrandShoot(b) && !hoursSent(b)) return ["", "Submit the hours"];
+        if (!b.edits_settled_at && !isBrandShoot(b)) return ["", b.gallery_sent_at ? "Edits open until " + new Date(Date.parse(b.gallery_sent_at) + 10 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "Waiting on edits"];
+        return ["", "Close the job"];
       }
       return ["is-none", ""];
     }
@@ -2865,7 +2869,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         vcR("Brand", escapeHtml(tegBrandLabel(b.teg_brand)), true),
         vcR("Shooting", hrs(h.shooting_hours)),
         vcR("Editing", hrs(h.editing_hours)),
-        vcR("Amends", hrs(amendsHours(h))),
+        vcR("Amends", amendsTotal(h) ? hrs(amendsTotal(h)) : ""),
         vcR("Other", otherHours(h).map((o) => `${escapeHtml(o.what)} ${o.hours}`).join(", ")),
         vcR("Total", totalHours(h) ? escapeHtml(hoursText(totalHours(h))) : ""),
         vcR("Sent to Sam", h.submitted_at ? vcChip("is-good", vcDay(h.resent_at || h.submitted_at)) : "Not yet"),
@@ -2971,8 +2975,12 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
           brand ? item(sentHours, sentHours ? "Hours sent to Sam " + vcDay((HOURS.get(b.id) || {}).submitted_at) : "Hours sent to Sam") : item(true, smm ? "Covered by their package" : (b.paid_at ? "Paid " + vcDay(b.paid_at) : "Paid")),
           b.gallery_sent_at ? item(true, (smm ? "Handed over " : "Gallery sent ") + vcDay(b.gallery_sent_at)) : "",
           b.edits_settled_at ? item(true, "Edits settled " + vcDay(b.edits_settled_at)) : "",
+          ...(brand ? amendsList(HOURS.get(b.id)).filter((o) => o.sent_at).map((o) => item(true, `Amends sent to Sam ${vcDay(o.sent_at)}`)) : []),
         ];
-        return box("Delivered", items, brand && !sentHours ? btn("hours", "Submit hours", true) : "", !brand || sentHours);
+        // Amends on a brand shoot come back after it's delivered.
+        const back = brand && sentHours && editsRequested(b);
+        if (back) items.push(item(false, "Edits requested: make them, submit the hours as amends, then settle them"));
+        return box("Delivered", items, back ? btn("delivery", "Edits") + btn("hours", "Submit amends", true) : brand && !sentHours ? btn("hours", "Submit hours", true) : "", !back && (!brand || sentHours));
       }
       if ((st === "booked" || st === "awaiting_invoice") && !nothingToPay(b)) {
         const fc = isBrandInvoiced(b);
@@ -2989,13 +2997,13 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         const items = [item(files, "Files in our storage"), item(!!b.portal_ready_at, "Content ready")];
         if (!brand) items.push(item(!!b.paid_at || early, b.paid_at ? "Invoice paid" : early ? "Released before payment" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
         if (early && !isSettled(b)) items.push(item(false, vcCache.invRow ? "Invoice still to be paid" : "Invoice still to be raised"));
-        if (st === "sent") items.push(item(!!b.edits_settled_at, "Edits settled"));
+        if (st === "sent" && !brand) items.push(item(!!b.edits_settled_at, "Edits settled"));
         if (st === "sent" && brand) items.push(item(sentHours, "Hours sent to Sam"));
         let acts = "";
         if (!files) acts = btn("content", "Upload files", true);
         else if (!b.portal_ready_at) acts = btn("delivery", "Content ready", true);
         else if (!isSettled(b)) acts = btn("invoice", vcCache.invRow ? "Open invoice" : "Raise invoice", true);
-        else if (st === "sent" && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
+        else if (st === "sent" && !brand && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
         else if (st === "sent" && brand && !sentHours) acts = btn("hours", "Submit hours", true);
         return box("Before delivery", items, acts);
       }
@@ -3007,13 +3015,13 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
           items.push(item(gallery, "Pixieset gallery and PIN added"));
           if (!brand) items.push(item(!!b.paid_at, b.paid_at ? "Invoice paid" : `Invoice paid${vcCache.invNo ? ": " + vcCache.invNo : ""}`));
         }
-        if (st === "sent" && !smm) items.push(item(!!b.edits_settled_at, "Edits settled"));
+        if (st === "sent" && !smm && !brand) items.push(item(!!b.edits_settled_at, "Edits settled"));
         if (st === "sent" && brand) items.push(item(sentHours, "Hours sent to Sam"));
         let acts = "";
         if (!files) acts = btn("content", "Upload files", true);
         else if (!smm && !gallery) acts = `<button type="button" class="vc-hb vc-hb--primary" data-vc-gallery>${b.gallery_url ? "Add the PIN" : "Add gallery"}</button>`;
         else if (!isSettled(b)) acts = btn("invoice", "Open invoice", true);
-        else if (st === "sent" && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
+        else if (st === "sent" && !brand && !b.edits_settled_at) acts = btn("delivery", "Edits", true);
         else if (st === "sent" && brand && !sentHours) acts = btn("hours", "Submit hours", true);
         return box("Before delivery", items, acts);
       }
@@ -3373,6 +3381,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     var hrsFrom = false;               // the travel calculator was opened from here
     const hrsKey = (b) => "tmke-vid-hours-" + b.id;
     function hrsTyped(b) { try { return JSON.parse(localStorage.getItem(hrsKey(b)) || "null"); } catch (_) { return null; } }
+    function hrsKeep(b, d) { try { localStorage.setItem(hrsKey(b), JSON.stringify(d)); } catch (_) {} }
     function hrsForget(b) { try { localStorage.removeItem(hrsKey(b)); } catch (_) {} }
     async function saveHoursRow(b, patch) {
       const { data, error } = await supabase.from("videography_hours").upsert({ booking_id: b.id, ...patch, updated_at: new Date().toISOString(), updated_by: adminEmail || null }, { onConflict: "booking_id" }).select().single();
@@ -3382,12 +3391,15 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     }
     function hrsRead(box) {
       const v = (k) => box.querySelector(`[data-h="${k}"]`).value.trim();
-      return { shooting_hours: v("shooting"), editing_hours: v("editing"), amends_hours: v("amends"), other_hours: [...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })) };
+      return { shooting_hours: v("shooting"), editing_hours: v("editing"), amends_new: box.querySelector("[data-h-new]")?.value.trim() || "",
+        other_hours: [
+          ...[...box.querySelectorAll("[data-am]")].map((x) => ({ what: "Amends", amends: true, sent_at: x.getAttribute("data-am"), hours: x.value.trim() })),
+          ...[...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })),
+        ] };
     }
     function hrsBlock(b) {
       if (b.stage === "cancelled") return "This shoot is cancelled.";
-      if (!["sent", "delivered"].includes(b.stage)) return "Save as you go. You can submit once the content has been sent and any edits are settled.";
-      if (b.stage === "sent" && !b.edits_settled_at) return "Settle the edits in Delivery first, then you can submit.";
+      if (!["sent", "delivered"].includes(b.stage)) return "Save as you go. You can submit once the content has been sent.";
       return "";
     }
     function renderHours(b, pane, foot, say) {
@@ -3398,18 +3410,21 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       pane.innerHTML = vcSec("Hours", `<dl class="vc-pdl">
           ${vcPF("Shooting", field("shooting", d.shooting_hours))}
           ${vcPF("Editing", field("editing", d.editing_hours))}
-          ${vcPF("Amends", field("amends", amendsHours(d)), "Changes they asked for after the content was sent. Leave it blank if there weren't any.")}
           ${vcPF("Other", `<div id="vh-others">${otherHours(d).map(oth).join("")}</div><button type="button" class="vc-hb" data-h-add>Add other hours</button>`)}
           ${vcPR("Total", `<span id="vh-total"></span>`)}
         </dl>`)
+        + (sent ? vcSec("Amends", `<dl class="vc-pdl">
+          ${amendsList({ ...d, submitted_at: h.submitted_at }).map((o) => vcPF("Submitted " + escapeHtml(vcDay(o.sent_at)), `<div class="vc-pair"><input class="vc-in vh-hrs" data-am="${escapeHtml(o.sent_at)}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="Amends hours submitted ${escapeHtml(vcDay(o.sent_at))}" value="${escapeHtml(String(o.hours ?? ""))}"><span>hours</span></div>`)).join("")}
+          ${vcPF("New amends", `<div class="vc-pair"><input class="vc-in vh-hrs" data-h-new type="number" min="0" step="0.25" inputmode="decimal" aria-label="New amends hours" value="${escapeHtml(d.amends_new || "")}"><span>hours</span></div>`, "Changes asked for since it was delivered. They go to Sam on their own, and have their own row in the report for the month you submit them.")}
+        </dl>`) : "")
         + vcSec("Travel", `<dl class="vc-pdl">${vcPF("Overall cost", `<div class="vc-pair"><span>${travel == null ? '<span class="vc-missing">Not worked out</span>' : travel ? escapeHtml(gbpFromPence(travel)) : "None"}</span><button type="button" class="vc-hb" data-h-travel>${travel == null ? "Work out travel" : "Change"}</button></div>`)}</dl>`);
-      foot.innerHTML = `<span class="vc-say" id="vh-say" role="status">${escapeHtml(say || HOURS_OFF || (sent ? `Sent to Sam ${vcDay(h.resent_at || h.submitted_at)}. If anything's changed, send the updated hours.` : stop || "Submitting emails the hours and travel to Sam, and moves the shoot to Delivered."))}</span>`
-        + vcFootBtn("data-vc-close", "Close") + (sent ? "" : vcFootBtn("data-h-save", "Save", !!stop)) + (sent || !stop ? vcFootBtn("data-h-send", sent ? "Send updated hours" : "Submit hours", true) : "");
+      foot.innerHTML = `<span class="vc-say" id="vh-say" role="status">${escapeHtml(say || HOURS_OFF || (sent ? `Hours sent to Sam ${vcDay(h.resent_at || h.submitted_at)}. Only send updated hours to put a mistake right.` : stop || "Submitting emails the hours and travel to Sam, and moves the shoot to Delivered."))}</span>`
+        + vcFootBtn("data-vc-close", "Close") + (sent ? "" : vcFootBtn("data-h-save", "Save", !!stop)) + (sent || !stop ? vcFootBtn("data-h-send", sent ? "Send updated hours" : "Submit hours", !sent) : "") + (sent ? vcFootBtn("data-h-amend", "Submit amends", true) : "");
       const tell = (t) => { const el = document.getElementById("vh-say"); if (el) el.textContent = t; };
-      const total = () => { const r = hrsRead(pane); pane.querySelector("#vh-total").textContent = hoursText(totalHours(r)); return r; };
+      const total = () => { const r = hrsRead(pane); pane.querySelector("#vh-total").textContent = hoursText(shootHours(r)); return r; };
       const typed = () => { try { localStorage.setItem(hrsKey(b), JSON.stringify(total())); } catch (_) { total(); } };
       total();
-      pane.oninput = (e) => { if (e.target.matches("[data-h], [data-what], [data-hrs]")) typed(); };
+      pane.oninput = (e) => { if (e.target.matches("[data-h], [data-h-new], [data-am], [data-what], [data-hrs]")) typed(); };
       pane.onclick = async (e) => {
         if (e.target.closest("[data-h-add]")) { const host = pane.querySelector("#vh-others"); host.insertAdjacentHTML("beforeend", oth({})); host.lastElementChild.querySelector("[data-what]").focus(); }
         else if (e.target.closest("[data-h-del]")) { e.target.closest(".vh-oth").remove(); typed(); }
@@ -3431,18 +3446,32 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         const c = cleanHours(hrsRead(pane), true);
         if (c.error) { tell(c.error); return; }
         if (shootTravel(b, HOURS.get(b.id), vidSettings) == null) { tell("Work out the travel first. If there wasn't any, put 0."); return; }
+        // New amends typed but not submitted stay in their box.
+        const left = hrsRead(pane).amends_new;
+        await post({ ...c.row, seen: h.updated_at }, (row) => { hrsForget(b); if (left) hrsKeep(b, { ...row, amends_new: left }); });
+      });
+      foot.querySelector("[data-h-amend]")?.addEventListener("click", async () => {
+        const r = hrsRead(pane), bad = cleanHours(r);
+        if (!(Number(r.amends_new) > 0)) { tell("Add the hours the new amends took, such as 1.5."); return; }
+        if (bad.error) { tell(bad.error); return; }
+        // Anything else that's been changed needs Send updated hours, so it isn't lost.
+        if (JSON.stringify(bad.row) !== JSON.stringify(cleanHours({ ...h, other_hours: [...amendsList(h), ...otherHours(h)] }).row)) { tell("You've changed the hours above too. Send updated hours first, then submit the amends."); return; }
+        await post({ amends: Number(r.amends_new) }, () => hrsForget(b));
+      });
+      async function post(body, done) {
         busy(true); tell("Sending to Sam…");
         try {
           const token = await authToken();
-          const res = await fetch(`${WORKER_URL}/videography/hours-submit`, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ booking_id: b.id, ...c.row }) });
+          const res = await fetch(`${WORKER_URL}/videography/hours-submit`, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ booking_id: b.id, ...body }) });
           const out = await res.json().catch(() => ({}));
           if (!res.ok || !out.ok) { busy(false); tell(out.error || "That didn't send. Try again."); return; }
           HOURS.set(b.id, out.hours); b.stage = out.stage;
-          hrsForget(b);
+          done(out.hours);
           renderCandidate();
           renderClients(document.getElementById("vid-client-search")?.value || "");
+          if (vcPane === "hours") tell(body.amends ? "Amends sent to Sam." : "Sent to Sam.");
         } catch (_) { busy(false); tell("We didn't hear back, so it may have gone. Reload the page and check before trying again."); }
-      });
+      }
     }
 
     /* Settings › Brand shoot hours: what Sam invoices the brands from. */
@@ -3475,11 +3504,11 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const heads = '<th class="n">Shooting</th><th class="n">Editing</th><th class="n">Amends</th><th class="n">Other</th><th class="n">Total hours</th><th class="n">Travel cost</th>';
       const open = (b, text) => `<button type="button" data-vh-open="${escapeHtml(b.id)}">${escapeHtml(text || [b.client_name, b.service].filter(Boolean).join(", "))}</button>`;
       const late = hrsShoots.filter((b) => b.stage !== "cancelled" && !hoursSent(b) && b.shoot_date && String(b.shoot_date).slice(0, 10) <= (to < ymdOf(new Date()) ? to : ymdOf(new Date())));
-      out.innerHTML = (rep.sum.shoots ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
-        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.shoots.map((x) => `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.b.service || "")}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${n(x.shooting)}${n(x.editing)}${n(x.amends)}<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>${n(x.total)}${n(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")
-        : '<p class="vh-note">No hours were sent between these dates.</p>')
-        + (late.length ? `<div class="vh-box"><h3>Filmed, hours not sent yet</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
-      if (rep.sum.shoots) { hrsReport = { rep, from, to }; csv.disabled = false; }
+      out.innerHTML = (rep.any ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
+        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.rows.map((x) => { const h = (v) => (x.amend ? "<td></td>" : n(v)); return `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.what)}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${h(x.shooting)}${h(x.editing)}${x.amend ? n(x.amends) : "<td></td>"}${x.amend ? "<td></td>" : `<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>`}${n(x.total)}${h(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>`; }).join("")}</tbody></table></div>`).join("")
+        : '<p class="vh-note">Nothing was delivered between these dates.</p>')
+        + (late.length ? `<div class="vh-box"><h3>Filmed, not delivered yet: not in these totals</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
+      if (rep.any) { hrsReport = { rep, from, to }; csv.disabled = false; }
     }
     document.querySelectorAll("[data-vh-month]").forEach((x) => x.addEventListener("click", () => { hrsMonth(Number(x.getAttribute("data-vh-month"))); openHoursReport(); }));
     ["vh-from", "vh-to"].forEach((id) => document.getElementById(id)?.addEventListener("change", drawHoursReport));
@@ -3732,7 +3761,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const canTick = b.stage === "sent" || b.stage === "delivered";
       const settled = b.edits_settled_at
         ? `Settled ${escapeHtml(vcDay(b.edits_settled_at))}${b.edits_settled_by ? " by " + escapeHtml(b.edits_settled_by) : ""}.`
-        : b.gallery_sent_at && !smm ? `If they haven't asked for any by ${escapeHtml(until)}, this ticks itself at 8am the next morning${isBrandShoot(b) ? ", and then the hours can be submitted." : " and the shoot closes, with a note saying so."}` : "";
+        : b.gallery_sent_at && !smm ? `If they haven't asked for any by ${escapeHtml(until)}, this ticks itself at 8am the next morning${isBrandShoot(b) ? "." : " and the shoot closes, with a note saying so."}` : "";
       return `<dl class="vc-pdl">
           ${vcPR("Sent", b.gallery_sent_at ? escapeHtml(vcDay(b.gallery_sent_at)) : "Not yet")}
           ${smm ? "" : vcPR("Edits open until", until ? escapeHtml(until) : isPortalDelivery(b) ? "10 days after the portal email is sent" : "10 days after the gallery is sent")}
@@ -5416,7 +5445,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       if (isSmmCovered(b)) return true;
       const missing = [];
       if (!isSettled(b)) missing.push("• Payment hasn't been received: the invoice isn't marked paid.");
-      if (!b.edits_settled_at) missing.push("• The client's round of edits hasn't been settled.");
+      if (!b.edits_settled_at && !isBrandShoot(b)) missing.push("• The client's round of edits hasn't been settled.");
       if (isBrandShoot(b) && !hoursSent(b)) missing.push("• The hours haven't been submitted to Sam. Open Hours on the client file; submitting them moves the shoot to Delivered.");
       if (!missing.length) return true;
       alert("This shoot can't be marked delivered yet:\n\n" + missing.join("\n") +
