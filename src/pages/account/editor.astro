@@ -7621,7 +7621,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           const { data: dp, error: e1 } = await supabase.from('dfy_client_posts').select('client_id').eq('id', dfyPost).maybeSingle();
           if (e1 || !dp) dfyMiss = e1 ? e1.message : 'the post was not found';
           else {
-            (window as any).__TMKE_DFY_BACK__ = `/admin/done-for-you?c=${encodeURIComponent(dp.client_id)}`;
+            (window as any).__TMKE_DFY_BACK__ = `/admin/done-for-you?c=${encodeURIComponent(dp.client_id)}&post=${encodeURIComponent(dfyPost)}`;
             const { data: cl, error: e2 } = await supabase.from('dfy_clients').select('name, kit').eq('id', dp.client_id).maybeSingle();
             if (e2 || !cl) dfyMiss = e2 ? e2.message : 'the client was not found';
             else if (!cl.kit || !Object.keys(cl.kit).length) dfyMiss = `${cl.name} has no brand kit yet`;
@@ -10482,7 +10482,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         let from = null;
         try { from = sessionStorage.getItem(FROM_KEY); } catch (_) {}
         // The team stays in the admin section, a member out of it.
-        // A client's copy goes back to that client in Done For You.
+        // A client's copy goes back to that post's pop-out in Done For You (Danielle, 8 Dec).
         if (isDfy && (window as any).__TMKE_DFY_BACK__) return (window as any).__TMKE_DFY_BACK__;
         /* A design started from a pack goes back to that pack's designs, not
            the start of the Studio (Danielle, 3 Dec): the pack's own address

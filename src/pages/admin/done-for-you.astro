@@ -403,15 +403,61 @@ import "../../styles/money-os.css";
     /* ---------- Views ---------- */
     function go(v, id) {
       view = v; cur = id || null;
-      const u = new URL(location.href);
-      if (id) u.searchParams.set('c', id); else u.searchParams.delete('c');
-      u.searchParams.delete('post');
-      history.replaceState(null, '', u);
       render(); window.scrollTo({ top: 0 });
     }
     function render() {
       $('dfy-app').innerHTML = view === 'client' && client() ? clientView(client()) : listView();
+      const u = addressOf(null);
+      if (!restoring && u !== addressOf(null, location.href)) history.pushState(null, '', u);
     }
+    /* Back goes to where you were (Danielle, 8 Dec: it always landed on the
+       profile). The address holds the client, the step, the month and the open
+       post, so the Studio's arrow, the browser's back button and a reload all
+       come back to the same screen, pop-out included. */
+    const ADDRESS = ['c', 'step', 'm', 'post'];
+    function addressOf(post, href) {
+      const u = new URL(location.href), was = href && new URL(href).searchParams;
+      const on = view === 'client' && cur;
+      const now = was ? Object.fromEntries(ADDRESS.map((k) => [k, was.get(k)])) : { c: on ? cur : null, step: on && step > 1 ? String(step) : null, m: on && step > 2 ? OPEN_MONTH : null };
+      now.post = post;
+      ADDRESS.forEach((k) => { u.searchParams.delete(k); if (now[k]) u.searchParams.set(k, now[k]); });
+      return u.pathname + u.search;
+    }
+    const postInAddress = () => new URLSearchParams(location.search).get('post');
+    let restoring = false, again = false;
+    async function restore() {
+      if (restoring) { again = true; return; }
+      restoring = true;
+      try { do { again = false; await showAddress(); } while (again); } finally { restoring = false; }
+    }
+    async function showAddress() {
+      const q = new URLSearchParams(location.search), id = q.get('c'), postId = q.get('post');
+      let s2 = Math.min(4, Math.max(1, +q.get('step') || 1)), mId = q.get('m'), gone = false;
+      $('dfy-pop').innerHTML = '';
+      if (!id || !CLIENTS.some((c) => c.id === id)) { view = 'list'; cur = null; step = 1; OPEN_MONTH = null; render(); return; }
+      if (view !== 'client' || cur !== id) {
+        $('dfy-app').innerHTML = '<p class="state">Opening their profile…</p>';
+        view = 'client'; cur = id; step = 0; storyAt = 0; picFilter = 'all'; OPEN_MONTH = null; ROWS = []; SRC = []; MONTHS = []; CMONTHS = [];
+        await loadMonths(client());
+      }
+      // ?post= on its own: the link in an approval email or the bell, or back from the Studio.
+      if (postId && PART2 && !(mId && s2 === 3)) {
+        const { data: pr } = await supabase.from('dfy_client_posts').select('id, month_id').eq('id', postId).eq('client_id', id).maybeSingle();
+        if (pr && monthOf(pr.month_id)) { s2 = 3; mId = pr.month_id; } else gone = true;
+      }
+      if (s2 > 2 && (!PART2 || !monthOf(mId))) s2 = PART2 ? 2 : 1;
+      if (s2 > 2 && OPEN_MONTH !== mId) await openMonth(client(), mId, s2);
+      else if (step !== s2) { step = s2; render(); }
+      if (again) return;
+      const there = postId && step === 3 && ROWS.some((x) => x.id === postId);
+      if (there) postPop(postId);
+      else if (postId) gone = true;
+      if (gone) toast("That post isn't there any more. It may have been swapped for another.", 7000);
+      history.replaceState(there ? history.state : null, '', addressOf(there ? postId : null));
+    }
+    window.addEventListener('popstate', restore);
+    // The browser can bring this page back exactly as it was left, with the design as it was before the Studio.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
     function listView() {
       const open = CLIENTS.filter((c) => !c.ended_on), past = CLIENTS.filter((c) => c.ended_on);
@@ -584,7 +630,7 @@ import "../../styles/money-os.css";
     }
 
     // Open a month: its posts, and the client's own (made from the month's picks the first time: the first 10 picked for a subscriber, all of them for a social media client).
-    async function openMonth(c, monthId) {
+    async function openMonth(c, monthId, to = 3) {
       OPEN_MONTH = monthId; SRC = []; ROWS = [];
       $('dfy-app').innerHTML = '<p class="state">Opening the month…</p>';
       const [sp, rp] = await Promise.all([
@@ -597,7 +643,7 @@ import "../../styles/money-os.css";
       const picks = ((m && m.dfy_picks) || []).filter((id) => SRC.some((p) => p.id === id));
       if (!ROWS.length && picks.length) await setTen(c, picks.slice(0, postLimit(c)));
       await Promise.all([loadTemplates(), loadApprovals()]);
-      step = 3; render(); window.scrollTo({ top: 0 });
+      step = to; render(); window.scrollTo({ top: 0 });
     }
     /* Approvals (Danielle, 8 Dec). One row per person asked, per time it's sent;
        where a post is up to is read from its newest round. */
@@ -737,6 +783,7 @@ import "../../styles/money-os.css";
         </div>
         <div class="dfy-appr" id="dfy-appr">${approvalBox(r)}</div>`,
         `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
+      if (!restoring && postInAddress() !== id) history.pushState({ pop: true }, '', addressOf(id));
     }
     /* ---- Send for approval (Danielle, 8 Dec) ---- */
     const andList = (l) => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
@@ -962,7 +1009,11 @@ import "../../styles/money-os.css";
       fitScrim();
     }
     addEventListener('resize', fitScrim);
-    const closePop = () => { $('dfy-pop').innerHTML = ''; };
+    const closePop = () => {
+      $('dfy-pop').innerHTML = '';
+      if (!postInAddress()) return;
+      if (history.state && history.state.pop) history.back(); else history.replaceState(null, '', addressOf(null));
+    };
 
     function progressPop() {
       const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW)), today = ukToday();
@@ -1356,7 +1407,7 @@ import "../../styles/money-os.css";
         const s2 = +d.step, c = client();
         if (s2 >= 3 && !OPEN_MONTH && PART2) {
           const open = visibleMonths(c).filter((m) => monthState(c, m).open && mKey(m.month) >= NOW).sort((a, b) => a.month.localeCompare(b.month))[0];
-          if (open) { await openMonth(c, open.id); if (s2 === 4) { step = 4; render(); } return; }
+          if (open) return openMonth(c, open.id, s2);
         }
         step = s2; render(); window.scrollTo({ top: 0 }); return;
       }
@@ -1492,15 +1543,7 @@ import "../../styles/money-os.css";
       }
       CLIENTS = data || [];
       await Promise.all([loadNowRows(), loadSmm()]);
-      const qs = new URLSearchParams(location.search), id = qs.get('c'), postId = qs.get('post');
-      if (id && CLIENTS.some((c) => c.id === id)) { view = 'client'; cur = id; await loadMonths(client()); }
-      // ?post=: the link in an approval email or the bell, straight to that post.
-      if (cur && postId && PART2) {
-        const { data: pr } = await supabase.from('dfy_client_posts').select('id, month_id').eq('id', postId).eq('client_id', cur).maybeSingle();
-        if (pr && monthOf(pr.month_id)) { await openMonth(client(), pr.month_id); if (ROWS.some((x) => x.id === postId)) postPop(postId); return; }
-        toast("That post isn't there any more. It may have been swapped for another.", 7000);
-      }
-      render();
+      await restore();
     })();
   </script>
 </AdminShell>
