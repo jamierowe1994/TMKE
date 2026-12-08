@@ -11,9 +11,11 @@
 //             photos (uploaded or pulled from a Creative Studio portfolio)
 //   Months    the published months of their edition; a subscriber's open once
 //             paid; past months say whether the service was used
-//   The 10    copies of the month's recommended ten (picked at Final checks in
-//             the calendar builder), changeable; each opens in the Studio as
-//             the client's own copy, with one caption and hashtags
+//   The 10    copies of the month's recommended posts (up to 15, picked at
+//             Final checks in the calendar builder), changeable; each opens in
+//             the Studio as the client's own copy, with one caption and
+//             hashtags. A subscriber gets 10 of those 15; a TEG social media
+//             client gets up to 15, so theirs is called The 15 (Danielle, 8 Dec)
 //   Download  the designs as PNGs in a zip, and a PDF of date, design and
 //             caption, for SocialPilot
 //
@@ -324,12 +326,12 @@ import "../../styles/money-os.css";
 
     let CLIENTS = [], who = null;
     let view = 'list', cur = null, listTab = 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
-    let step = 1;                 // 1 Profile, 2 Months, 3 The 10, 4 Download
+    let step = 1;                 // 1 Profile, 2 Months, 3 The 10 (or 15), 4 Download
     let MONTHS = [];              // the open client's edition: content_months rows
     let CMONTHS = [];             // dfy_client_months for the open client
     let OPEN_MONTH = null;        // the month The 10 and Download are on
     let SRC = [];                 // that month's posts (content_month_posts)
-    let ROWS = [];                // the client's ten for it (dfy_client_posts)
+    let ROWS = [];                // the client's posts for it (dfy_client_posts)
     let TPL = new Map();          // templates by id: thumbs, renders, pages
     let PART2 = true;             // false until dfy_posts.sql has run
     let NOW_ROWS = [];            // every client's posts this month, for the list's progress
@@ -359,6 +361,8 @@ import "../../styles/money-os.css";
     const storyCount = (c) => STORY.reduce((n, g) => n + answered(c, g.key), 0);
     const photos = (c) => Array.isArray(c.photos) ? c.photos : [];
     const inMonth = (c, k) => c.kind === 'teg_social' || (c.months || []).includes(k);
+    // How many posts a month they get (Danielle, 8 Dec): a subscriber 10, a TEG social media client up to 15.
+    const postLimit = (c) => c.kind === 'subscription' ? 10 : 15;
     const typeChip = (c) => c.kind === 'subscription' ? '<span class="chip wait">Subscriber</span>' : '<span class="chip plain">TEG social media</span>';
     function checks(c) {
       return [
@@ -428,7 +432,7 @@ import "../../styles/money-os.css";
     }
 
     function clientView(c) {
-      const steps = ['Profile', 'Months', 'The 10', 'Download'];
+      const steps = ['Profile', 'Months', `The ${postLimit(c)}`, 'Download'];
       const pics = photos(c);
       const cover = c.cover_url || (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
       return `
@@ -502,14 +506,14 @@ import "../../styles/money-os.css";
 
       <section class="section">
         <div class="strip"><span class="strip-t">Social accounts</span><span class="aside">Coming next</span></div>
-        <p class="lead">Their Instagram and Facebook link here, through Zernio as members' do: posting and insights only. Once linked, their ten can be scheduled from here instead of SocialPilot.</p>
+        <p class="lead">Their Instagram and Facebook link here, through Zernio as members' do: posting and insights only. Once linked, their posts can be scheduled from here instead of SocialPilot.</p>
         <div class="dfy-socials">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([n, l]) => `<div class="dfy-soc"><span class="dfy-soc-i">${SOC_ICON[n]}</span><div class="dfy-soc-m"><span style="color:var(--ink)">${l}</span><span>Not linked</span></div><button type="button" class="mbtn" disabled>Link ${l}</button></div>`).join('')}</div>
       </section>
       <div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="2">Next: Months</button></div>`;
     }
 
     /* ---------- Part 2: Months, The 10, Download ---------- */
-    const needsSql = () => '<p class="empty">Months, The 10 and Download need supabase/dfy_posts.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p>';
+    const needsSql = () => '<p class="empty">Months, their posts and Download need supabase/dfy_posts.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.</p>';
     const mKey = (iso) => String(iso).slice(0, 7);
     const monthOf = (id) => MONTHS.find((m) => m.id === id);
     const srcOf = (r) => SRC.find((p) => p.id === r.source_post_id) || {};
@@ -561,7 +565,7 @@ import "../../styles/money-os.css";
       </section>`;
     }
 
-    // Open a month: its posts, and the client's ten (made from the month's ten the first time).
+    // Open a month: its posts, and the client's own (made from the month's picks the first time: the first 10 picked for a subscriber, all of them for a social media client).
     async function openMonth(c, monthId) {
       OPEN_MONTH = monthId; SRC = []; ROWS = [];
       $('dfy-app').innerHTML = '<p class="state">Opening the month…</p>';
@@ -572,7 +576,8 @@ import "../../styles/money-os.css";
       if (sp.error || rp.error) { toast("Couldn't open the month: " + (sp.error || rp.error).message, 7000); step = 2; render(); return; }
       SRC = sp.data || []; ROWS = rp.data || [];
       const m = monthOf(monthId);
-      if (!ROWS.length && m && (m.dfy_picks || []).length) await setTen(c, m.dfy_picks);
+      const picks = ((m && m.dfy_picks) || []).filter((id) => SRC.some((p) => p.id === id));
+      if (!ROWS.length && picks.length) await setTen(c, picks.slice(0, postLimit(c)));
       await loadTemplates();
       step = 3; render(); window.scrollTo({ top: 0 });
     }
@@ -584,13 +589,13 @@ import "../../styles/money-os.css";
         (data || []).forEach((t) => TPL.set(t.id, { ...t, pages: Array.isArray(t.pages) ? t.pages.map(() => 1) : null }));
       }
     }
-    /* Make the client's ten match `ids`: posts kept keep their edits; posts
+    /* Make the client's posts match `ids`: posts kept keep their edits; posts
        dropped go, with their copy of the design. */
     async function setTen(c, ids) {
       const keep = ROWS.filter((r) => ids.includes(r.source_post_id)), drop = ROWS.filter((r) => !ids.includes(r.source_post_id));
       if (drop.length) {
         const { error } = await supabase.from('dfy_client_posts').delete().in('id', drop.map((r) => r.id));
-        if (error) { toast("Couldn't change the ten: " + error.message, 7000); return false; }
+        if (error) { toast("Couldn't change their posts: " + error.message, 7000); return false; }
         const copies = drop.map((r) => r.template_id).filter(Boolean);
         if (copies.length) await supabase.from('templates').delete().in('id', copies).eq('collection', 'dfy');
       }
@@ -613,10 +618,10 @@ import "../../styles/money-os.css";
     function tenStep(c) {
       const m = monthOf(OPEN_MONTH);
       if (!m) return `<p class="empty">Choose a month first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
-      const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length;
+      const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, lim = postLimit(c);
       return `<section class="section">
-        <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their ten</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions</span></div>
-        <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change the 10' : 'Choose the 10'}</button></div>
+        <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their posts</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions</span></div>
+        <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
             <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${both ? '<span class="dfy-card-ok">Ready</span>' : ''}${p.post_type === 'reel' ? REEL_ICON : ''}
@@ -624,13 +629,13 @@ import "../../styles/money-os.css";
                 <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
             </button><span class="dfy-card-d">${dateField(r, p, m)}<i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></div>`; }).join('')}</div>`
-        : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The ten for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose ten here, or pick them there first.`}</p>`}
+        : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The posts for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose theirs here, or pick them there first.`}</p>`}
       </section>
       ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download</button></div>' : ''}`;
     }
 
     const REEL_ICON = '<b class="dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>';
-    /* Their dates (Danielle, 30 Nov): a client may want the ten spread out
+    /* Their dates (Danielle, 30 Nov): a client may want their posts spread out
        differently from the calendar, so each date can be changed within the
        month. A post that belongs to its day (Christmas Eve) can't be moved. */
     function dateField(r, p, m) {
@@ -655,14 +660,20 @@ import "../../styles/money-os.css";
     function changePop() {
       const c = client(), m = monthOf(OPEN_MONTH);
       if (!PICK) PICK = ROWS.map((r) => r.source_post_id);
-      const full = PICK.length >= 10, rec = m.dfy_picks || [];
-      const posts = SRC.filter((p) => p.post_date);
+      const paid = c.kind === 'subscription', lim = postLimit(c), n = PICK.length;
+      const full = n >= lim, rec = m.dfy_picks || [];
+      /* A subscriber's 10 come from the month's picks only, plus any they
+         already have. Until more than 10 are picked there is nothing to choose
+         between, so the whole month shows. A social media client's come from
+         the whole month. */
+      const only = paid && SRC.filter((p) => p.post_date && rec.includes(p.id)).length > lim;
+      const posts = SRC.filter((p) => p.post_date && (!only || rec.includes(p.id) || ROWS.some((r) => r.source_post_id === p.id)));
       const sc = $('dfy-pop-b') ? $('dfy-pop-b').scrollTop : 0;
-      pop(`${c.name} · ${monthName(mKey(m.month))}`, ROWS.length ? 'Change the 10' : 'Choose the 10', `
-        <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${PICK.length} of 10 chosen.</b> ${full ? 'Untick one to choose another.' : `Choose ${10 - PICK.length} more.`}</p>
+      pop(`${c.name} · ${monthName(mKey(m.month))}`, `${ROWS.length ? 'Change' : 'Choose'} the ${lim}`, `
+        <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${n} of ${lim} chosen.</b> ${full ? 'Untick one to choose another.' : paid ? `Choose ${lim - n} more.` : `You can choose ${lim - n} more.`}</p>
         <div class="dfy-five">${posts.map((p) => { const on = PICK.includes(p.id), off = !on && full, t = TPL.get(p.template_id);
           return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? REEL_ICON : ''}</span><small><span>${esc(fmtDay(p.post_date))}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div>`,
-        `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${PICK.length === 10 ? '' : 'disabled'}>Use these 10</button>`, 'xl');
+        `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${(paid ? n === lim : n > 0 && n <= lim) ? '' : 'disabled'}>Use ${n === 1 ? 'this one' : `these ${n || ''}`}</button>`, 'xl');
       $('dfy-pop-b').scrollTop = sc;
     }
 
@@ -719,7 +730,7 @@ import "../../styles/money-os.css";
 
     function downloadStep(c) {
       const m = monthOf(OPEN_MONTH);
-      if (!m || !ROWS.length) return `<p class="empty">Open a month and choose their ten first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
+      if (!m || !ROWS.length) return `<p class="empty">Open a month and choose their posts first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
       const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, cm = CMONTHS.find((x) => x.month_id === OPEN_MONTH);
       return `<div class="dfy-call"><div class="dfy-call-row"><h4>Ready for SocialPilot?</h4>
           <div class="mo-acts"><button type="button" class="mbtn" data-act="dl-png">Download the images</button><button type="button" class="mbtn primary" data-act="dl-pdf">Download the PDF</button></div></div>
@@ -810,13 +821,13 @@ import "../../styles/money-os.css";
     }
 
     /* The list's first figure: how far this month has got. Each post is due a
-       week before it goes out; the profile and choosing the ten before the 1st. */
+       week before it goes out; the profile and choosing their posts before the 1st. */
     function monthTasks(c) {
       const first = NOW + '-01', out = [];
       if (NOW_DONE.has(c.id)) return [{ t: 'Month complete', done: true, due: first }];
       checks(c).forEach(([t, ok]) => out.push({ t, done: ok, due: first }));
       const rows = NOW_ROWS.filter((r) => r.client_id === c.id);
-      out.push({ t: 'Their ten chosen', done: rows.length > 0, due: first });
+      out.push({ t: 'Their posts chosen', done: rows.length > 0, due: first });
       rows.forEach((r) => {
         const miss = [!r.design_done && 'design', !r.caption_done && 'caption'].filter(Boolean);
         const due = r.post_date ? new Date(Date.parse(r.post_date + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10) : first;
@@ -847,7 +858,7 @@ import "../../styles/money-os.css";
     function progressPop() {
       const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW)), today = ukToday();
       const dueWords = (d) => d < today ? `Late, was due ${fmtDay(d)}` : d === today ? 'Due today' : `Due ${fmtDay(d)}`;
-      pop(monthName(NOW), "What's left this month", '<p style="margin:0;color:var(--tx)">Each post is due a week before it goes out. Profiles and the ten are due before the 1st.</p>' + (now.length ? now.map((c) => {
+      pop(monthName(NOW), "What's left this month", '<p style="margin:0;color:var(--tx)">Each post is due a week before it goes out. Profiles and choosing their posts are due before the 1st.</p>' + (now.length ? now.map((c) => {
         const ks = monthTasks(c), open = ks.filter((k) => !k.done).sort((a, b) => a.due.localeCompare(b.due)), n = ks.length - open.length;
         return `<div class="dfy-pl"><div class="dfy-pl-h"><div><b>${esc(c.name)}</b><span>${c.kind === 'subscription' ? 'Subscriber' : 'TEG social media'} · ${n} of ${ks.length} done</span></div>
           <div class="dfy-bar"><i style="width:${Math.round(n / ks.length * 100)}%"></i></div><button type="button" class="mbtn" data-open="${c.id}">Open</button></div>
@@ -1243,7 +1254,7 @@ import "../../styles/money-os.css";
       if (d.post) return postPop(d.post);
       if (d.pk) {
         const i = PICK.indexOf(d.pk);
-        if (i >= 0) PICK.splice(i, 1); else if (PICK.length < 10) PICK.push(d.pk); else return toast('Ten is the most. Untick one first.');
+        if (i >= 0) PICK.splice(i, 1); else if (PICK.length < postLimit(client())) PICK.push(d.pk); else return toast(`${postLimit(client())} is the most. Untick one first.`);
         return changePop();
       }
       if (d.story !== undefined) { const y = document.querySelector('.dfy-story').getBoundingClientRect().top + scrollY - 20; storyAt = Math.max(0, Math.min(2, +d.story)); render(); window.scrollTo({ top: y }); return; }
@@ -1268,7 +1279,7 @@ import "../../styles/money-os.css";
       switch (d.act) {
         case 'list': step = 1; OPEN_MONTH = null; return go('list');
         case 'change': PICK = null; return changePop();
-        case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their ten now.'); } else t.disabled = false; return; }
+        case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their posts now.'); } else t.disabled = false; return; }
         case 'post-save': return savePost(d.id);
         case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
         case 'dl-png': return downloadImages(t);

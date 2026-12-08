@@ -1056,11 +1056,11 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         // The go-live date (Danielle, 18 Nov): publish ahead, and members see the month
         // blurred, "locked and loaded", until this day. Starts as the 1st of the month.
         const golive = `<label class="cc-golive" title="Goes live on"><input type="date" id="cc-golive" aria-label="Goes live on" value="${esc(goLiveOf(CUR))}" /></label>`;
-        // Done For You's ten (Danielle, 30 Nov): not needed to publish, so outside checks().
-        const tenN = dfyPicks().length;
+        // Done For You's posts (Danielle, 30 Nov): not needed to publish, so outside checks().
+        const dfyN = dfyPicks().length;
         // One line, the list in a pop-out (Danielle, 30 Nov: the eight ticks were too busy).
         const list = finalList(), okN = list.filter(([ok]) => ok).length;
-        html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('dfy', tenN ? 'Change the ten' : 'Pick the ten') + golive + excel + boards + (live
+        html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('dfy', dfyN ? 'Change Done For You' : 'Pick Done For You') + golive + excel + boards + (live
           ? btn('publish', 'Back to draft')
           : `<button type="button" class="mbtn primary" data-call="publish"${ready ? '' : ' disabled title="Finish the checks first"'}>Publish</button>`));
       }
@@ -2412,16 +2412,19 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (k === 'checklist') openChecklist();
     });
 
-    /* ===== The ten for Done For You (Danielle, 30 Nov) =====
-       At Final checks: the ten posts a Done For You client starts from, one ten
-       per month and edition (content_months.dfy_picks). Each client gets copies
-       of these in Studio › Content calendar › Done For You, and can be given a
-       different ten there. Clients already working on the month keep theirs. */
+    /* ===== The posts for Done For You (Danielle, 30 Nov; up to 15 from 8 Dec) =====
+       At Final checks: the 10 to 15 posts Done For You clients start from, one
+       set per month and edition (content_months.dfy_picks, in the order
+       picked). A TEG social media client gets copies of all of them; a paying
+       subscriber gets the first 10, and can swap within the 15. Both are done
+       in Studio › Content calendar › Done For You. Clients already working on
+       the month keep theirs. */
+    const DFY_MIN = 10, DFY_MAX = 15;
     // Every final check, for the summary line and the checklist pop-out: [done, words].
     function finalList() {
-      const tenN = dfyPicks().length;
+      const dfyN = dfyPicks().length, dfyOk = dfyN >= DFY_MIN;
       return [...checks().map(([l, a, b]) => [a === b, a === b ? l : `${l} (${b - a} to do)`]),
-        [tenN === 10, tenN === 10 ? 'Ten picked for Done For You' : `Ten picked for Done For You (${tenN} of 10)`]];
+        [dfyOk, dfyOk ? `${dfyN} picked for Done For You` : `Posts picked for Done For You (${dfyN} of at least ${DFY_MIN})`]];
     }
     function openChecklist() {
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
@@ -2438,17 +2441,17 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!CUR) return;
       if (!('dfy_picks' in CUR)) { alert('This needs supabase/dfy_posts.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.'); return; }
       if (!DFY_DRAFT) DFY_DRAFT = [...dfyPicks()];
-      const full = DFY_DRAFT.length >= 10;
+      const n = DFY_DRAFT.length, full = n >= DFY_MAX;
       const posts = POSTS.filter((p) => p.post_date).slice().sort((a, b) => a.post_date.localeCompare(b.post_date));
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
       if (!host.parentNode) $('ccb').appendChild(host);
       const sc = host.querySelector('.pop-b') ? host.querySelector('.pop-b').scrollTop : 0;
-      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop cc-dfy" role="dialog" aria-modal="true" aria-label="The ten for Done For You">
-        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">The ten for Done For You</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b"><p class="cc-dfy-count"><b>${DFY_DRAFT.length} of 10 chosen.</b> ${full ? 'Untick one to choose another.' : `Choose ${10 - DFY_DRAFT.length} more.`} New Done For You clients start from these.</p>
+      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop cc-dfy" role="dialog" aria-modal="true" aria-label="Posts for Done For You">
+        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Posts for Done For You</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
+        <div class="pop-b"><p class="cc-dfy-count"><b>${n} of ${DFY_MAX} chosen.</b> ${full ? 'Untick one to choose another.' : n < DFY_MIN ? `Choose at least ${DFY_MIN - n} more.` : `You can choose ${DFY_MAX - n} more.`} Social media clients get them all. Subscribers start with numbers 1 to ${DFY_MIN} and can swap for the others.</p>
           <div class="cc-dfy-grid">${posts.map((p) => { const on = DFY_DRAFT.includes(p.id), off = !on && full, t = p.template_id ? TPLS.get(p.template_id) : null, d = dayLabel(p.post_date);
-            return `<button type="button" class="cc-dfy-t${on ? ' on' : ''}${off ? ' off' : ''}" data-dfy="${p.id}" aria-pressed="${on}"><span class="cc-dfy-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"><i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? `<b class="cc-dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>` : ''}</span><small><span>${esc(d.day)} ${esc(d.wd)}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div></div>
-        <div class="pop-f"><button type="button" class="mbtn" data-dfy-close>Cancel</button><button type="button" class="mbtn primary" data-dfy-save ${DFY_DRAFT.length === 10 ? '' : 'disabled'}>Use these ten</button></div></div></div>`;
+            return `<button type="button" class="cc-dfy-t${on ? ' on' : ''}${off ? ' off' : ''}" data-dfy="${p.id}" aria-pressed="${on}"><span class="cc-dfy-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"><i>${on ? DFY_DRAFT.indexOf(p.id) + 1 : ''}</i>${p.post_type === 'reel' ? `<b class="cc-dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>` : ''}</span><small><span>${esc(d.day)} ${esc(d.wd)}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div></div>
+        <div class="pop-f"><button type="button" class="mbtn" data-dfy-close>Cancel</button><button type="button" class="mbtn primary" data-dfy-save ${n >= DFY_MIN && n <= DFY_MAX ? '' : 'disabled'}>Use these ${n || ''}</button></div></div></div>`;
       fitScrim();
       host.querySelector('.pop-b').scrollTop = sc;
     }
@@ -2458,13 +2461,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (t.hasAttribute('data-dfy-close')) { if (t === e.target || t.tagName === 'BUTTON') { DFY_DRAFT = null; document.getElementById('cc-dfy-pop').remove(); } return; }
       if (t.dataset.dfy) {
         const i = DFY_DRAFT.indexOf(t.dataset.dfy);
-        if (i >= 0) DFY_DRAFT.splice(i, 1); else if (DFY_DRAFT.length < 10) DFY_DRAFT.push(t.dataset.dfy);
+        if (i >= 0) DFY_DRAFT.splice(i, 1); else if (DFY_DRAFT.length < DFY_MAX) DFY_DRAFT.push(t.dataset.dfy);
         return openDfyPicks();
       }
       if (t.hasAttribute('data-dfy-save')) {
         t.disabled = true;
         const { data, error } = await supabase.from('content_months').update({ dfy_picks: DFY_DRAFT }).eq('id', CUR.id).select('id, dfy_picks').maybeSingle();
-        if (error || !data) { t.disabled = false; alert(`Couldn't save the ten: ${error ? error.message : 'nothing came back.'}`); return; }
+        if (error || !data) { t.disabled = false; alert(`Couldn't save the posts: ${error ? error.message : 'nothing came back.'}`); return; }
         CUR.dfy_picks = data.dfy_picks; const m = MONTHS.find((x) => x.id === CUR.id); if (m) m.dfy_picks = data.dfy_picks;
         DFY_DRAFT = null; document.getElementById('cc-dfy-pop').remove(); renderProgress();
       }
