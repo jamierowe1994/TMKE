@@ -124,7 +124,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     </div>
     <div id="cc-months-body" hidden>
       <div class="bar">
-        <label class="pick"><span>Edition</span><select id="cc-edition">{EDITIONS.map((e) => <option value={e.key}>{e.label}</option>)}</select></label>
+        {/* Every brand on show, not in a dropdown (Danielle, 8 Dec). Each in its
+            brand kit's first colour; independent agents have no brand, so taupe. */}
+        <input type="hidden" id="cc-edition" value={EDITIONS[0].key} />
+        <div class="cc-brands" id="cc-brands" role="group" aria-label="Brand">{EDITIONS.map((e, i) => <button type="button" class="mbtn" data-ed={e.key} aria-pressed={i === 0 ? "true" : "false"} style={`--b:${{ property: "#e31f36", prestige: "#272726", lettings: "#56423e" }[e.key] || "#7e6765"}`}>{e.label}</button>)}</div>
         <div class="mo-acts" style="margin-left:auto"><button type="button" id="cc-new-month" class="mbtn primary">Start new month</button></div>
       </div>
       <div class="cc-months" id="ccm-list"></div>
@@ -513,6 +516,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-checklist li::before { content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--wine); box-sizing: border-box; }
     .cc-checklist li.ok { color: var(--tx); }
     .cc-checklist li.ok::before { border-color: var(--good); background: var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
+    .mo .cc-brands { display: flex; flex-wrap: wrap; gap: 10px 12px; }
+    .mo .cc-brands .mbtn, .mo .cc-brands .mbtn:hover { background: var(--b); border-color: var(--b); color: #fff; }
+    .mo .cc-brands .mbtn:hover { box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--b); }
+    .mo .cc-brands .mbtn[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--b); }
     .cc-dfy.pop { width: min(1100px, 100%); height: 820px; }
     .cc-dfy-count { margin: 0; color: var(--tx); } .cc-dfy-count b { font-weight: 400; color: var(--wine); }
     .cc-dfy-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
@@ -837,7 +844,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     import { escapeHtml as esc } from '../../lib/design-preview.js';
     import { upcomingDays } from '../../data/content-calendar.js';
     import {
-      EDITIONS, editionLabel, EDITION_BRAND, POST_TYPES, PLATFORMS, MAX_CAPTIONS, PILLARS, weekdaysOf, postDaysOf, postingDatesOf, WEEK, MONTHS_MISSING,
+      EDITIONS, editionLabel, EDITION_BRAND, dfyRange, POST_TYPES, PLATFORMS, MAX_CAPTIONS, PILLARS, weekdaysOf, postDaysOf, postingDatesOf, WEEK, MONTHS_MISSING,
     } from '../../lib/content-months.js';
 
     const DEV = import.meta.env.DEV;
@@ -2416,7 +2423,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       saved($('cc-saved'));
       renderProgress();
     });
-    $('cc-edition').addEventListener('change', renderMonths);
+    $('cc-brands').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ed]');
+      if (b) { $('cc-edition').value = b.dataset.ed; renderMonths(); }
+    });
     $('cc-new-month').addEventListener('click', openNewMonth);
     $('cc-new-go').addEventListener('click', createMonth);
     $('cc-newtpl-go').addEventListener('click', createTemplate);
@@ -2445,13 +2455,13 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        picked). A TEG social media client gets copies of all of them; a paying
        subscriber gets the first 10, and can swap within the 15. Both are done
        in Studio › Content calendar › Done For You. Clients already working on
-       the month keep theirs. */
-    const DFY_MIN = 10, DFY_MAX = 15;
+       the month keep theirs. Lettings is 8 to 10, so everyone gets them all
+       (dfyRange in content-months.js). */
     // Every final check, for the summary line and the checklist pop-out: [done, words].
     function finalList() {
-      const dfyN = dfyPicks().length, dfyOk = dfyN >= DFY_MIN;
+      const dfyN = dfyPicks().length, { min } = dfyRange(CUR.edition), dfyOk = dfyN >= min;
       return [...checks().map(([l, a, b]) => [a === b, a === b ? l : `${l} (${b - a} to do)`]),
-        [dfyOk, dfyOk ? `${dfyN} picked for Done For You` : `Posts picked for Done For You (${dfyN} of at least ${DFY_MIN})`]];
+        [dfyOk, dfyOk ? `${dfyN} picked for Done For You` : `Posts picked for Done For You (${dfyN} of at least ${min})`]];
     }
     function openChecklist() {
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
@@ -2468,17 +2478,17 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!CUR) return;
       if (!('dfy_picks' in CUR)) { alert('This needs supabase/dfy_posts.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list.'); return; }
       if (!DFY_DRAFT) DFY_DRAFT = [...dfyPicks()];
-      const n = DFY_DRAFT.length, full = n >= DFY_MAX;
+      const n = DFY_DRAFT.length, { min, max } = dfyRange(CUR.edition), full = n >= max;
       const posts = POSTS.filter((p) => p.post_date).slice().sort((a, b) => a.post_date.localeCompare(b.post_date));
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
       if (!host.parentNode) $('ccb').appendChild(host);
       const sc = host.querySelector('.pop-b') ? host.querySelector('.pop-b').scrollTop : 0;
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop cc-dfy" role="dialog" aria-modal="true" aria-label="Posts for Done For You">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Posts for Done For You</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b"><p class="cc-dfy-count"><b>${n} of ${DFY_MAX} chosen.</b> ${full ? 'Untick one to choose another.' : n < DFY_MIN ? `Choose at least ${DFY_MIN - n} more.` : `You can choose ${DFY_MAX - n} more.`} Social media clients get them all. Subscribers start with numbers 1 to ${DFY_MIN} and can swap for the others.</p>
+        <div class="pop-b"><p class="cc-dfy-count"><b>${n} of ${max} chosen.</b> ${n > max ? `Untick ${n - max} to save.` : full ? 'Untick one to choose another.' : n < min ? `Choose at least ${min - n} more.` : `You can choose ${max - n} more.`} ${max > 10 ? 'Social media clients get them all. Subscribers start with numbers 1 to 10 and can swap for the others.' : 'Social media clients and subscribers get them all.'}</p>
           <div class="cc-dfy-grid">${posts.map((p) => { const on = DFY_DRAFT.includes(p.id), off = !on && full, t = p.template_id ? TPLS.get(p.template_id) : null, d = dayLabel(p.post_date);
             return `<button type="button" class="cc-dfy-t${on ? ' on' : ''}${off ? ' off' : ''}" data-dfy="${p.id}" aria-pressed="${on}"><span class="cc-dfy-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}"><i>${on ? DFY_DRAFT.indexOf(p.id) + 1 : ''}</i>${p.post_type === 'reel' ? `<b class="cc-dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>` : ''}</span><small><span>${esc(d.day)} ${esc(d.wd)}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div></div>
-        <div class="pop-f"><button type="button" class="mbtn" data-dfy-close>Cancel</button><button type="button" class="mbtn primary" data-dfy-save ${n >= DFY_MIN && n <= DFY_MAX ? '' : 'disabled'}>Use these ${n || ''}</button></div></div></div>`;
+        <div class="pop-f"><button type="button" class="mbtn" data-dfy-close>Cancel</button><button type="button" class="mbtn primary" data-dfy-save ${n >= min && n <= max ? '' : 'disabled'}>Use these ${n || ''}</button></div></div></div>`;
       fitScrim();
       host.querySelector('.pop-b').scrollTop = sc;
     }
@@ -2488,7 +2498,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (t.hasAttribute('data-dfy-close')) { if (t === e.target || t.tagName === 'BUTTON') { DFY_DRAFT = null; document.getElementById('cc-dfy-pop').remove(); } return; }
       if (t.dataset.dfy) {
         const i = DFY_DRAFT.indexOf(t.dataset.dfy);
-        if (i >= 0) DFY_DRAFT.splice(i, 1); else if (DFY_DRAFT.length < DFY_MAX) DFY_DRAFT.push(t.dataset.dfy);
+        if (i >= 0) DFY_DRAFT.splice(i, 1); else if (DFY_DRAFT.length < dfyRange(CUR.edition).max) DFY_DRAFT.push(t.dataset.dfy);
         return openDfyPicks();
       }
       if (t.hasAttribute('data-dfy-save')) {
@@ -2562,6 +2572,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
     function renderMonths() {
       const ed = $('cc-edition').value, list = MONTHS.filter((m) => m.edition === ed);
+      $('cc-brands').querySelectorAll('[data-ed]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ed === ed)));
       $('ccm-list').innerHTML = list.map((m) => {
         const ps = MONTH_POSTS.filter((p) => p.month_id === m.id), withD = ps.filter((p) => p.template_id);
         const firstT = withD.map((p) => TPLS.get(p.template_id)).find((t) => t && t.thumb_url);
@@ -2570,7 +2581,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         const name = d.toLocaleDateString('en-GB', { month: 'long' });
         const goes = !m.goes_live_on && live && m.published_at ? shortDate(m.published_at) : shortDate(goLiveOf(m) + 'T12:00:00');
         return `<button type="button" class="cc-mcard" data-ccm-open="${m.id}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ''}<div class="cc-mcard-h"><div><div class="cc-mcard-t">${esc(name)}</div><div class="cc-mcard-y">${d.getFullYear()}</div></div><span class="chip ${live ? 'good' : 'wait'}">${live ? 'Live' : wait ? 'Published' : 'Draft'}</span></div><dl><div><dt>Posts</dt><dd>${ps.length}</dd></div><div><dt>With a design</dt><dd>${withD.length}</dd></div><div><dt>${live ? 'Went live' : 'Goes live'}</dt><dd>${esc(goes)}</dd></div></dl></button>`;
-      }).join('') || '<div class="empty" style="grid-column:1/-1">No months for this edition yet. Click Start new month to begin one.</div>';
+      }).join('') || `<div class="empty" style="grid-column:1/-1">No months for ${esc(editionLabel(ed))} yet. Click Start new month to begin one.</div>`;
     }
     $('ccm-list').addEventListener('click', async (e) => {
       const b = e.target.closest('[data-ccm-open]');

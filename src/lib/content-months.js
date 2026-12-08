@@ -96,3 +96,7 @@ export function weekdaysOf(start) {
 }
 
 export const MONTHS_MISSING = /content_months|content_month_posts|relation .* does not exist|schema cache/i;
+
+/* How many of a month's posts are picked for Done For You at Final checks:
+   10 to 15, and 8 to 10 for Lettings (Danielle, 8 Dec 2026). */
+export const dfyRange = (edition) => edition === "lettings" ? { min: 8, max: 10 } : { min: 10, max: 15 };

@@ -291,7 +291,7 @@ import "../../styles/money-os.css";
     import { requireAdmin } from '../../lib/admin-gate.js';
     import { supabase } from '../../lib/supabase.js';
     import { normaliseKit } from '../../lib/brand-cache.js';
-    import { EDITIONS, editionLabel, EDITION_BRAND } from '../../lib/content-months.js';
+    import { EDITIONS, editionLabel, EDITION_BRAND, dfyRange } from '../../lib/content-months.js';
     import { zipFiles } from '../../lib/zip-store.js';
     import { fitScrim } from '../../lib/revenue.js';
     import { DFY_REVIEWERS } from '../../lib/team-roles.js';
@@ -380,6 +380,8 @@ import "../../styles/money-os.css";
     const inMonth = (c, k) => c.kind === 'teg_social' || (c.months || []).includes(k);
     // How many posts a month they get (Danielle, 8 Dec): a subscriber 10, a TEG social media client up to 15.
     const postLimit = (c) => c.kind === 'subscription' ? 10 : 15;
+    // The fewest a subscriber's list can be saved with: all 10, or 8 for Lettings.
+    const postLeast = (c) => Math.min(dfyRange(c.edition).min, postLimit(c));
     const typeChip = (c) => c.kind === 'subscription' ? '<span class="chip wait">Subscriber</span>' : '<span class="chip plain">TEG social media</span>';
     function checks(c) {
       return [
@@ -749,7 +751,7 @@ import "../../styles/money-os.css";
     function changePop() {
       const c = client(), m = monthOf(OPEN_MONTH);
       if (!PICK) PICK = ROWS.map((r) => r.source_post_id);
-      const paid = c.kind === 'subscription', lim = postLimit(c), n = PICK.length;
+      const paid = c.kind === 'subscription', lim = postLimit(c), least = postLeast(c), n = PICK.length;
       const full = n >= lim, rec = m.dfy_picks || [];
       /* A subscriber's 10 come from the month's picks only, plus any they
          already have. Until more than 10 are picked there is nothing to choose
@@ -759,10 +761,10 @@ import "../../styles/money-os.css";
       const posts = SRC.filter((p) => p.post_date && (!only || rec.includes(p.id) || ROWS.some((r) => r.source_post_id === p.id)));
       const sc = $('dfy-pop-b') ? $('dfy-pop-b').scrollTop : 0;
       pop(`${c.name} · ${monthName(mKey(m.month))}`, `${ROWS.length ? 'Change' : 'Choose'} the ${lim}`, `
-        <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${n} of ${lim} chosen.</b> ${full ? 'Untick one to choose another.' : paid ? `Choose ${lim - n} more.` : `You can choose ${lim - n} more.`}</p>
+        <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${n} of ${lim} chosen.</b> ${full ? 'Untick one to choose another.' : paid && n < least ? `Choose ${least < lim ? 'at least ' : ''}${least - n} more.` : `You can choose ${lim - n} more.`}</p>
         <div class="dfy-five">${posts.map((p) => { const on = PICK.includes(p.id), off = !on && full, t = TPL.get(p.template_id);
           return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? REEL_ICON : ''}</span><small><span>${esc(fmtDay(p.post_date))}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div>`,
-        `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${(paid ? n === lim : n > 0 && n <= lim) ? '' : 'disabled'}>Use ${n === 1 ? 'this one' : `these ${n || ''}`}</button>`, 'xl');
+        `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${n >= (paid ? least : 1) && n <= lim ? '' : 'disabled'}>Use ${n === 1 ? 'this one' : `these ${n || ''}`}</button>`, 'xl');
       $('dfy-pop-b').scrollTop = sc;
     }
 
