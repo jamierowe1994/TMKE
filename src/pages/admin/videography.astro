@@ -240,7 +240,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     <div class="vid-panel-head">
       <div>
         <h2 class="vid-panel-title">Brand shoot hours</h2>
-        <p class="vid-panel-sub">The hours and full travel cost to charge each brand, by the day they were sent to Sam.</p>
+        <p class="vid-panel-sub">The hours and full travel cost to charge each brand, by delivered date: the day Jack submitted the hours.</p>
       </div>
     </div>
     <div class="vh-bar">
@@ -1807,6 +1807,13 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     .vh-t thead th { border-top: 0; }
     .vh-t :is(th, td).n { width: 7.6em; text-align: right; font-variant-numeric: tabular-nums; }
     .vh-t :is(th, td).d { width: 8.6em; }
+    .vh-t--shoots { min-width: 940px; }
+    .vh-t--shoots :is(th, td) { padding-inline: 6px; vertical-align: top; }
+    .vh-t--shoots :is(th, td):first-child { padding-left: 14px; }
+    .vh-t--shoots :is(th, td):last-child { padding-right: 14px; }
+    .vh-t--shoots :is(th, td).n { width: 4.7em; }
+    .vh-t--shoots :is(th, td).d { width: 7.4em; padding-left: 12px; }
+    .vh-t--shoots :is(th, td).w { width: 17%; }
     .vh-t tr.is-sum td { background: #eae5e1; }
     .vh-t button { padding: 0; border: 0; background: none; color: #371e28; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .vh-note { margin: 0 0 20px; }
@@ -1915,7 +1922,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
     import { isVideographyInvoicer } from "../../lib/team-roles.js";
-    import { otherHours, otherTotal, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
+    import { otherHours, amendsHours, otherTotal, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
     import { listVideoNotes, setVideoNoteDone, noteAuthor } from "../../lib/video-notes.js";
     import { archiveFolderName, folderFor } from "../../lib/archive-folder.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
@@ -2858,6 +2865,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         vcR("Brand", escapeHtml(tegBrandLabel(b.teg_brand)), true),
         vcR("Shooting", hrs(h.shooting_hours)),
         vcR("Editing", hrs(h.editing_hours)),
+        vcR("Amends", hrs(amendsHours(h))),
         vcR("Other", otherHours(h).map((o) => `${escapeHtml(o.what)} ${o.hours}`).join(", ")),
         vcR("Total", totalHours(h) ? escapeHtml(hoursText(totalHours(h))) : ""),
         vcR("Sent to Sam", h.submitted_at ? vcChip("is-good", vcDay(h.resent_at || h.submitted_at)) : "Not yet"),
@@ -3374,7 +3382,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     }
     function hrsRead(box) {
       const v = (k) => box.querySelector(`[data-h="${k}"]`).value.trim();
-      return { shooting_hours: v("shooting"), editing_hours: v("editing"), other_hours: [...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })) };
+      return { shooting_hours: v("shooting"), editing_hours: v("editing"), amends_hours: v("amends"), other_hours: [...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })) };
     }
     function hrsBlock(b) {
       if (b.stage === "cancelled") return "This shoot is cancelled.";
@@ -3385,11 +3393,12 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     function renderHours(b, pane, foot, say) {
       const h = HOURS.get(b.id) || {}, d = hrsTyped(b) || h, sent = !!h.submitted_at;
       const travel = shootTravel(b, h, vidSettings), stop = hrsBlock(b);
-      const field = (k, v) => `<div class="vc-pair"><input class="vc-in vh-hrs" data-h="${k}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="${k === "shooting" ? "Shooting" : "Editing"} hours" value="${escapeHtml(v == null ? "" : String(v))}"><span>hours</span></div>`;
+      const field = (k, v) => `<div class="vc-pair"><input class="vc-in vh-hrs" data-h="${k}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="${k[0].toUpperCase() + k.slice(1)} hours" value="${escapeHtml(v == null ? "" : String(v))}"><span>hours</span></div>`;
       const oth = (o) => `<div class="vh-oth"><input class="vc-in" data-what type="text" maxlength="120" placeholder="What for?" aria-label="What the hours were for" value="${escapeHtml(o.what || "")}"><input class="vc-in" data-hrs type="number" min="0" step="0.25" inputmode="decimal" placeholder="Hours" aria-label="Hours" value="${escapeHtml(o.hours == null ? "" : String(o.hours))}"><button type="button" class="vc-hb" data-h-del>Remove</button></div>`;
       pane.innerHTML = vcSec("Hours", `<dl class="vc-pdl">
           ${vcPF("Shooting", field("shooting", d.shooting_hours))}
           ${vcPF("Editing", field("editing", d.editing_hours))}
+          ${vcPF("Amends", field("amends", amendsHours(d)), "Changes they asked for after the content was sent. Leave it blank if there weren't any.")}
           ${vcPF("Other", `<div id="vh-others">${otherHours(d).map(oth).join("")}</div><button type="button" class="vc-hb" data-h-add>Add other hours</button>`)}
           ${vcPR("Total", `<span id="vh-total"></span>`)}
         </dl>`)
@@ -3462,12 +3471,12 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       if (!from || !to || from > to) { out.innerHTML = '<p class="vh-note">Choose a start date and an end date after it.</p>'; return; }
       const rep = hoursReport(hrsShoots.map((b) => ({ b, h: HOURS.get(b.id) })), from, to);
       const day = (ymd) => (ymd ? new Date(ymd + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
-      const n = (v) => `<td class="n">${v}</td>`, hs = (x) => n(x.shooting) + n(x.editing) + n(x.other) + n(x.total) + n(escapeHtml(gbpFromPence(x.travel)));
-      const heads = '<th class="n">Shooting</th><th class="n">Editing</th><th class="n">Other</th><th class="n">Total hours</th><th class="n">Travel cost</th>';
-      const open = (b) => `<button type="button" data-vh-open="${escapeHtml(b.id)}">${escapeHtml([b.client_name, b.service].filter(Boolean).join(", "))}</button>`;
+      const n = (v) => `<td class="n">${v}</td>`, hs = (x) => n(x.shooting) + n(x.editing) + n(x.amends) + n(x.other) + n(x.total) + n(escapeHtml(gbpFromPence(x.travel)));
+      const heads = '<th class="n">Shooting</th><th class="n">Editing</th><th class="n">Amends</th><th class="n">Other</th><th class="n">Total hours</th><th class="n">Travel cost</th>';
+      const open = (b, text) => `<button type="button" data-vh-open="${escapeHtml(b.id)}">${escapeHtml(text || [b.client_name, b.service].filter(Boolean).join(", "))}</button>`;
       const late = hrsShoots.filter((b) => b.stage !== "cancelled" && !hoursSent(b) && b.shoot_date && String(b.shoot_date).slice(0, 10) <= (to < ymdOf(new Date()) ? to : ymdOf(new Date())));
       out.innerHTML = (rep.sum.shoots ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
-        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t"><thead><tr><th>Shoot</th><th class="d">Shoot date</th><th class="d">Sent to Sam</th>${heads}</tr></thead><tbody>${g.shoots.map((x) => `<tr><td>${open(x.b)}</td><td class="d">${day(x.shot)}</td><td class="d">${day(x.sent)}</td>${n(x.shooting)}${n(x.editing)}<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>${n(x.total)}${n(escapeHtml(gbpFromPence(x.travel)))}</tr>`).join("")}</tbody></table></div>`).join("")
+        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.shoots.map((x) => `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.b.service || "")}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${n(x.shooting)}${n(x.editing)}${n(x.amends)}<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>${n(x.total)}${n(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")
         : '<p class="vh-note">No hours were sent between these dates.</p>')
         + (late.length ? `<div class="vh-box"><h3>Filmed, hours not sent yet</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
       if (rep.sum.shoots) { hrsReport = { rep, from, to }; csv.disabled = false; }

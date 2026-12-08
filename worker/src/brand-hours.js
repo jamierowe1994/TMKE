@@ -13,7 +13,7 @@
 // Everything it needs from the Worker is handed in as `d`, so it can be tested
 // without a database or an email.
 import { isBrandShoot, travelCharge, tegBrandLabel } from "../../src/lib/videography-config.js";
-import { cleanHours, otherHours, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
+import { cleanHours, otherHours, amendsHours, shootWhere, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -25,14 +25,17 @@ export function hoursLines(bk, h, settings) {
   const miles = bk.distance_miles != null && bk.distance_miles !== "" ? travelCharge(Number(bk.distance_miles), settings).returnMiles : null;
   return [
     ["Brand", tegBrandLabel(bk.teg_brand)],
-    ["Client", bk.client_name || ""],
-    ["Shoot", bk.service || "Shoot"],
+    ["Who", bk.client_name || ""],
+    ["What", bk.service || "Shoot"],
     ["Shoot date", niceDate(bk.shoot_date)],
+    ["Where", shootWhere(bk) || "Not on the booking"],
     ["Shooting", hoursText(h.shooting_hours)],
     ["Editing", hoursText(h.editing_hours)],
+    ["Amends", hoursText(amendsHours(h))],
     ...otherHours(h).map((o) => [o.what, hoursText(o.hours)]),
     ["Total hours", hoursText(totalHours(h))],
     ["Full travel cost", h.travel_cost_pence ? `${gbp(h.travel_cost_pence)}${miles ? ` (${Math.round(miles)} miles there and back)` : ""}` : "None"],
+    ["Delivered", niceDate(new Date(h.submitted_at || Date.now()).toLocaleDateString("en-CA", { timeZone: "Europe/London" }))],
   ];
 }
 
@@ -83,6 +86,6 @@ export async function submitHours(d, me, b) {
   if (!done) return { code: 502, error: "Sam has been emailed, but the shoot couldn't be marked as sent. Let Danielle know before trying again." };
   const closed = bk.stage === "delivered" ? [bk] : await d.sbPatchReturn("videography_bookings", `id=eq.${id}&stage=eq.sent`, { stage: "delivered" });
   await d.log({ booking_id: id, account_user_id: bk.account_user_id, client_email: bk.client_email, channel: "system", kind: "audit", is_automated: true, created_by: me,
-    subject: again ? "Updated hours sent to Sam" : "Hours sent to Sam", body: lines.slice(4).map(([k, v]) => `${k}: ${v}`).join("\n") });
+    subject: again ? "Updated hours sent to Sam" : "Hours sent to Sam", body: lines.slice(5).map(([k, v]) => `${k}: ${v}`).join("\n") });
   return { ok: true, hours: done, stage: closed && closed.length ? "delivered" : bk.stage };
 }
