@@ -1816,6 +1816,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     .vh-t--shoots :is(th, td).n { width: 4.7em; }
     .vh-t--shoots :is(th, td).d { width: 7.4em; padding-left: 12px; }
     .vh-t--shoots :is(th, td).w { width: 17%; }
+    .vh-t tr.is-change td { border-top: 0; padding-top: 0; }
     .vh-t tr.is-sum td { background: #eae5e1; }
     .vh-t button { padding: 0; border: 0; background: none; color: #371e28; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .vh-note { margin: 0 0 20px; }
@@ -1924,7 +1925,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
     import { isVideographyInvoicer } from "../../lib/team-roles.js";
-    import { otherHours, amendsList, amendsTotal, shootHours, totalHours, hoursText, shootTravel, cleanHours, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
+    import { otherHours, amendsList, amendsTotal, shootHours, totalHours, hoursText, shootTravel, cleanHours, changeText, hoursReport, hoursCsv } from "../../lib/brand-shoots.js";
     import { listVideoNotes, setVideoNoteDone, noteAuthor } from "../../lib/video-notes.js";
     import { archiveFolderName, folderFor } from "../../lib/archive-folder.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
@@ -3312,7 +3313,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     // Travel › Calculate: driving miles from Jack's base, as the booking page works them out.
     function vcTravelPane(b) {
       const has = b.distance_miles != null && b.distance_miles !== "";
-      const cost = shootTravel(b, HOURS.get(b.id), vidSettings), rate = escapeHtml(String(vidSettings.surcharge_pence_per_mile || 55));
+      const cost = (hoursSent(b) ? (hrsTyped(b) || {}).travel_new : null) ?? shootTravel(b, HOURS.get(b.id), vidSettings), rate = escapeHtml(String(vidSettings.surcharge_pence_per_mile || 55));
       return vcSec("The journey", `<dl class="vc-pdl">
           ${vcPR("From", escapeHtml((vidSettings.base_postcode || "") + ", our base"))}
           ${vcPF("Shoot postcode", `<div class="vc-pair">${vcIn("postcode", vcPostcode(b))}${vcFootBtn("data-vc-calc", "Calculate")}</div>`)}
@@ -3369,7 +3370,10 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const { error } = await supabase.from("videography_bookings").update(p).eq("id", b.id);
       if (error) { failed(error.message); return; }
       Object.assign(b, p);
-      if (brand) { const err = await saveHoursRow(b, { travel_cost_pence: isNaN(c) ? null : Math.round(c * 100) }); if (err) { failed(err); return; } }
+      // Once the hours have gone to Sam, a new cost waits to be sent with them, so
+      // the report never changes without Sam being told.
+      if (brand && hoursSent(b)) { if (!isNaN(c)) hrsTravel(b, Math.round(c * 100)); }
+      else if (brand) { const err = await saveHoursRow(b, { travel_cost_pence: isNaN(c) ? null : Math.round(c * 100) }); if (err) { failed(err); return; } }
       vcPane = brand && (hrsFrom || hoursSent(b)) ? "hours" : null;   // back to the hours, so they can go with it
       renderCandidate();
     }
@@ -3382,6 +3386,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     const hrsKey = (b) => "tmke-vid-hours-" + b.id;
     function hrsTyped(b) { try { return JSON.parse(localStorage.getItem(hrsKey(b)) || "null"); } catch (_) { return null; } }
     function hrsKeep(b, d) { try { localStorage.setItem(hrsKey(b), JSON.stringify(d)); } catch (_) {} }
+    function hrsTravel(b, pence) { const h = HOURS.get(b.id) || {}; hrsKeep(b, { ...(hrsTyped(b) || { shooting_hours: h.shooting_hours, editing_hours: h.editing_hours, other_hours: [...amendsList(h), ...otherHours(h)] }), travel_new: pence }); }
     function hrsForget(b) { try { localStorage.removeItem(hrsKey(b)); } catch (_) {} }
     async function saveHoursRow(b, patch) {
       const { data, error } = await supabase.from("videography_hours").upsert({ booking_id: b.id, ...patch, updated_at: new Date().toISOString(), updated_by: adminEmail || null }, { onConflict: "booking_id" }).select().single();
@@ -3392,6 +3397,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     function hrsRead(box) {
       const v = (k) => box.querySelector(`[data-h="${k}"]`).value.trim();
       return { shooting_hours: v("shooting"), editing_hours: v("editing"), amends_new: box.querySelector("[data-h-new]")?.value.trim() || "",
+        ...(box.querySelector("[data-h-cost]") ? { travel_new: Number(box.querySelector("[data-h-cost]").getAttribute("data-h-cost")) } : {}),
         other_hours: [
           ...[...box.querySelectorAll("[data-am]")].map((x) => ({ what: "Amends", amends: true, sent_at: x.getAttribute("data-am"), hours: x.value.trim() })),
           ...[...box.querySelectorAll(".vh-oth")].map((x) => ({ what: x.querySelector("[data-what]").value.trim(), hours: x.querySelector("[data-hrs]").value.trim() })),
@@ -3404,7 +3410,8 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     }
     function renderHours(b, pane, foot, say) {
       const h = HOURS.get(b.id) || {}, d = hrsTyped(b) || h, sent = !!h.submitted_at;
-      const travel = shootTravel(b, h, vidSettings), stop = hrsBlock(b);
+      const newCost = sent && d.travel_new != null && d.travel_new !== h.travel_cost_pence ? d.travel_new : null;
+      const travel = newCost ?? shootTravel(b, h, vidSettings), stop = hrsBlock(b);
       const field = (k, v) => `<div class="vc-pair"><input class="vc-in vh-hrs" data-h="${k}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="${k[0].toUpperCase() + k.slice(1)} hours" value="${escapeHtml(v == null ? "" : String(v))}"><span>hours</span></div>`;
       const oth = (o) => `<div class="vh-oth"><input class="vc-in" data-what type="text" maxlength="120" placeholder="What for?" aria-label="What the hours were for" value="${escapeHtml(o.what || "")}"><input class="vc-in" data-hrs type="number" min="0" step="0.25" inputmode="decimal" placeholder="Hours" aria-label="Hours" value="${escapeHtml(o.hours == null ? "" : String(o.hours))}"><button type="button" class="vc-hb" data-h-del>Remove</button></div>`;
       pane.innerHTML = vcSec("Hours", `<dl class="vc-pdl">
@@ -3417,8 +3424,8 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
           ${amendsList({ ...d, submitted_at: h.submitted_at }).map((o) => vcPF("Submitted " + escapeHtml(vcDay(o.sent_at)), `<div class="vc-pair"><input class="vc-in vh-hrs" data-am="${escapeHtml(o.sent_at)}" type="number" min="0" step="0.25" inputmode="decimal" aria-label="Amends hours submitted ${escapeHtml(vcDay(o.sent_at))}" value="${escapeHtml(String(o.hours ?? ""))}"><span>hours</span></div>`)).join("")}
           ${vcPF("New amends", `<div class="vc-pair"><input class="vc-in vh-hrs" data-h-new type="number" min="0" step="0.25" inputmode="decimal" aria-label="New amends hours" value="${escapeHtml(d.amends_new || "")}"><span>hours</span></div>`, "Changes asked for since it was delivered. They go to Sam on their own, and have their own row in the report for the month you submit them.")}
         </dl>`) : "")
-        + vcSec("Travel", `<dl class="vc-pdl">${vcPF("Overall cost", `<div class="vc-pair"><span>${travel == null ? '<span class="vc-missing">Not worked out</span>' : travel ? escapeHtml(gbpFromPence(travel)) : "None"}</span><button type="button" class="vc-hb" data-h-travel>${travel == null ? "Work out travel" : "Change"}</button></div>`)}</dl>`);
-      foot.innerHTML = `<span class="vc-say" id="vh-say" role="status">${escapeHtml(say || HOURS_OFF || (sent ? `Hours sent to Sam ${vcDay(h.resent_at || h.submitted_at)}. Only send updated hours to put a mistake right.` : stop || "Submitting emails the hours and travel to Sam, and moves the shoot to Delivered."))}</span>`
+        + vcSec("Travel", `<dl class="vc-pdl">${vcPF("Overall cost", `<div class="vc-pair"><span${newCost == null ? "" : ` data-h-cost="${newCost}"`}>${travel == null ? '<span class="vc-missing">Not worked out</span>' : travel ? escapeHtml(gbpFromPence(travel)) : "None"}</span><button type="button" class="vc-hb" data-h-travel>${travel == null ? "Work out travel" : "Change"}</button></div>`, newCost == null ? "" : `Was ${escapeHtml(gbpFromPence(h.travel_cost_pence || 0))}. Send updated hours to tell Sam.`)}</dl>`);
+      foot.innerHTML = `<span class="vc-say" id="vh-say" role="status">${escapeHtml(say || HOURS_OFF || (sent ? `Hours sent to Sam ${vcDay(h.resent_at || h.submitted_at)}. If something was wrong, change it and send updated hours: Sam is told what it was and what it is now.` : stop || "Submitting emails the hours and travel to Sam, and moves the shoot to Delivered."))}</span>`
         + vcFootBtn("data-vc-close", "Close") + (sent ? "" : vcFootBtn("data-h-save", "Save", !!stop)) + (sent || !stop ? vcFootBtn("data-h-send", sent ? "Send updated hours" : "Submit hours", !sent) : "") + (sent ? vcFootBtn("data-h-amend", "Submit amends", true) : "");
       const tell = (t) => { const el = document.getElementById("vh-say"); if (el) el.textContent = t; };
       const total = () => { const r = hrsRead(pane); pane.querySelector("#vh-total").textContent = hoursText(shootHours(r)); return r; };
@@ -3448,14 +3455,14 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         if (shootTravel(b, HOURS.get(b.id), vidSettings) == null) { tell("Work out the travel first. If there wasn't any, put 0."); return; }
         // New amends typed but not submitted stay in their box.
         const left = hrsRead(pane).amends_new;
-        await post({ ...c.row, seen: h.updated_at }, (row) => { hrsForget(b); if (left) hrsKeep(b, { ...row, amends_new: left }); });
+        await post({ ...c.row, seen: h.updated_at, ...(newCost == null ? {} : { travel_cost_pence: newCost }) }, (row) => { hrsForget(b); if (left) hrsKeep(b, { ...row, amends_new: left }); });
       });
       foot.querySelector("[data-h-amend]")?.addEventListener("click", async () => {
         const r = hrsRead(pane), bad = cleanHours(r);
         if (!(Number(r.amends_new) > 0)) { tell("Add the hours the new amends took, such as 1.5."); return; }
         if (bad.error) { tell(bad.error); return; }
         // Anything else that's been changed needs Send updated hours, so it isn't lost.
-        if (JSON.stringify(bad.row) !== JSON.stringify(cleanHours({ ...h, other_hours: [...amendsList(h), ...otherHours(h)] }).row)) { tell("You've changed the hours above too. Send updated hours first, then submit the amends."); return; }
+        if (newCost != null || JSON.stringify(bad.row) !== JSON.stringify(cleanHours({ ...h, other_hours: [...amendsList(h), ...otherHours(h)] }).row)) { tell("You've changed the hours above too. Send updated hours first, then submit the amends."); return; }
         await post({ amends: Number(r.amends_new) }, () => hrsForget(b));
       });
       async function post(body, done) {
@@ -3505,7 +3512,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const open = (b, text) => `<button type="button" data-vh-open="${escapeHtml(b.id)}">${escapeHtml(text || [b.client_name, b.service].filter(Boolean).join(", "))}</button>`;
       const late = hrsShoots.filter((b) => b.stage !== "cancelled" && !hoursSent(b) && b.shoot_date && String(b.shoot_date).slice(0, 10) <= (to < ymdOf(new Date()) ? to : ymdOf(new Date())));
       out.innerHTML = (rep.any ? `<div class="vh-box"><h3>By brand</h3><table class="vh-t"><thead><tr><th>Brand</th><th class="n">Shoots</th>${heads}</tr></thead><tbody>${rep.brands.map((g) => `<tr><td>${escapeHtml(g.name)}</td>${n(g.sum.shoots)}${hs(g.sum)}</tr>`).join("")}<tr class="is-sum"><td>All brands</td>${n(rep.sum.shoots)}${hs(rep.sum)}</tr></tbody></table></div>`
-        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.rows.map((x) => { const h = (v) => (x.amend ? "<td></td>" : n(v)); return `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.what)}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${h(x.shooting)}${h(x.editing)}${x.amend ? n(x.amends) : "<td></td>"}${x.amend ? "<td></td>" : `<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>`}${n(x.total)}${h(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>`; }).join("")}</tbody></table></div>`).join("")
+        + rep.brands.map((g) => `<div class="vh-box"><h3>${escapeHtml(g.name)}</h3><table class="vh-t vh-t--shoots"><thead><tr><th>Who</th><th>What</th><th class="d">Shoot date</th><th class="w">Where</th>${heads.replace("Total hours", "Total").replace("Travel cost", "Travel")}<th class="d">Delivered</th></tr></thead><tbody>${g.rows.map((x) => { const h = (v) => (x.amend ? "<td></td>" : n(v)); return `<tr><td>${open(x.b, x.b.client_name || "Open")}</td><td>${escapeHtml(x.what)}</td><td class="d">${day(x.shot)}</td><td class="w">${escapeHtml(x.where)}</td>${h(x.shooting)}${h(x.editing)}${x.amend ? n(x.amends) : "<td></td>"}${x.amend ? "<td></td>" : `<td class="n" title="${escapeHtml(otherHours(x.h).map((o) => `${o.what} ${o.hours}`).join(", "))}">${x.other}</td>`}${n(x.total)}${h(escapeHtml(gbpFromPence(x.travel)))}<td class="d">${day(x.delivered)}${x.updated ? `<br>Updated ${day(x.updated).replace(/ \d{4}$/, "")}` : ""}</td></tr>${x.changed.map((c) => `<tr class="is-change"><td colspan="11">Changed ${day(c.at)}: ${escapeHtml(c.lines.map(changeText).join(", "))}.</td></tr>`).join("")}`; }).join("")}</tbody></table></div>`).join("")
         : '<p class="vh-note">Nothing was delivered between these dates.</p>')
         + (late.length ? `<div class="vh-box"><h3>Filmed, not delivered yet: not in these totals</h3><table class="vh-t"><thead><tr><th>Shoot</th><th>Brand</th><th class="d">Shoot date</th></tr></thead><tbody>${late.map((b) => `<tr><td>${open(b)}</td><td>${escapeHtml(tegBrandLabel(b.teg_brand))}</td><td class="d">${day(String(b.shoot_date).slice(0, 10))}</td></tr>`).join("")}</tbody></table></div>` : "");
       if (rep.any) { hrsReport = { rep, from, to }; csv.disabled = false; }
@@ -6599,8 +6606,13 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         Object.assign(bookings.find((x) => x.id === editingId), payload);
         // A new distance replaces the travel cost saved from the old one.
         if (bs === "yes" && newMiles && (HOURS.get(editingId) || {}).travel_cost_pence != null) {
-          const err = await saveHoursRow({ id: editingId }, { travel_cost_pence: payload.distance_miles == null ? null : travelCost(payload.distance_miles, vidSettings).pence });
-          if (err) alert("The booking saved, but the travel cost didn't: " + err);
+          const cost = payload.distance_miles == null ? null : travelCost(payload.distance_miles, vidSettings).pence;
+          if (hoursSent({ id: editingId })) {
+            if (cost != null) { hrsTravel({ id: editingId }, cost); alert("The booking has saved. The hours and travel have already gone to Sam, so open Hours and send updated hours to change the travel cost."); }
+          } else {
+            const err = await saveHoursRow({ id: editingId }, { travel_cost_pence: cost });
+            if (err) alert("The booking saved, but the travel cost didn't: " + err);
+          }
         }
         // A location Jack can't see on the day is no use to him.
         if (movedLocation && WORKER_URL) {

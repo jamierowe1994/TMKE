@@ -1,8 +1,9 @@
 // A brand shoot's hours, sent to Sam (Danielle, 8 Dec 2026).
 //
 //   POST /videography/hours-submit   admins:
-//     { booking_id, shooting_hours, editing_hours, other_hours: [{ what, hours }], seen }
-//       (seen: the updated_at of the hours on screen, when they've been sent before)
+//     { booking_id, shooting_hours, editing_hours, other_hours: [{ what, hours }], seen, travel_cost_pence }
+//       (seen: the updated_at of the hours on screen, when they've been sent before;
+//       travel_cost_pence: the corrected cost, if that's changed since)
 //     { booking_id, amends: hours }    amends made after it was delivered
 //
 // A brand shoot isn't invoiced, so this is how it ends: once the content has
@@ -10,13 +11,15 @@
 // and the shoot moves to Delivered: that's what it costs. It doesn't wait for
 // amends, or a December shoot could miss December. Any that come back are sent
 // separately and get their own row in the report, dated the day they're sent.
-// Hours sent again go as a correction and keep the date they were first sent.
+// Hours sent again go as a correction and keep the date they were first sent. Sam's
+// email says what each figure was and is, and what's still to charge if the brand
+// has already had the first ones.
 //
 // The email goes before the shoot closes: if Sam can't be told, it stays open.
 // Everything it needs from the Worker is handed in as `d`, so it can be tested
 // without a database or an email.
 import { isBrandShoot, travelCharge, tegBrandLabel } from "../../src/lib/videography-config.js";
-import { cleanHours, otherHours, amendsList, shootWhere, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
+import { cleanHours, otherHours, amendsList, shootWhere, hoursChanges, changeText, totalHours, hoursText, shootTravel } from "../../src/lib/brand-shoots.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const esc = (x) => String(x ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -44,9 +47,23 @@ export function hoursLines(bk, h, settings) {
   ];
 }
 
-function hoursMail(d, id, heading, intro, lines) {
+const rowsHtml = (S, lines) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table>`;
+
+// A correction: what each figure was and is, then what that means if the brand
+// has already been charged.
+function changedHtml(S, changes, before, after, brand) {
+  const hrs = Math.round((totalHours(after) - totalHours(before)) * 100) / 100, pence = (after.travel_cost_pence || 0) - (before.travel_cost_pence || 0);
+  const both = (h, p) => [h && hoursText(h), p && `${gbp(p)} of travel`].filter(Boolean).join(" and ");
+  const more = both(Math.max(hrs, 0), Math.max(pence, 0)), less = both(Math.max(-hrs, 0), Math.max(-pence, 0));
+  const then = [more && `the extra ${more} will still need to be charged`, less && `${less} will need to come off`].filter(Boolean).join(", and ");
+  const rows = changes.map((c) => [c.what, `Changed from ${c.from} to ${c.to}`]);
+  if (hrs) rows.push(["Total hours", `Changed from ${hoursText(totalHours(before))} to ${hoursText(totalHours(after))}`]);
+  return `<p style="${S.P}"><strong>What's changed</strong></p>${rowsHtml(S, rows)}<p style="${S.P}"><strong>${then ? `If you've already sent this shoot's hours to ${esc(brand)}, ${then}.` : "The totals are the same, so there's nothing more to charge."}</strong> If you haven't sent them yet, use the report as normal. It has the new figures.</p><p style="${S.P}"><strong>The shoot in full</strong></p>`;
+}
+
+function hoursMail(d, id, heading, intro, lines, extra = "") {
   const S = d.styles;
-  return `<h1 style="${S.H1}">${heading}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${intro}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px">${lines.map(([k, v]) => `<tr><td style="${S.P};margin:0;padding:8px 12px 8px 0;border-top:1px solid #eae5e1;width:42%;vertical-align:top">${esc(k)}</td><td style="${S.P};margin:0;padding:8px 0;border-top:1px solid #eae5e1;vertical-align:top">${esc(v)}</td></tr>`).join("")}</table><p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`;
+  return `<h1 style="${S.H1}">${heading}</h1><p style="${S.P}">Hi Sam,</p><p style="${S.P}">${intro}</p>${extra}${rowsHtml(S, lines)}<p style="${S.P}"><a href="${d.site}/admin/videography?booking=${id}" style="color:#371e28">Open the shoot</a>, or see every brand's hours and travel in <a href="${d.site}/admin/videography?panel=hours" style="color:#371e28">Brand shoot hours</a>.</p>`;
 }
 
 // Amends after delivery: on top of the shoot's hours, which don't change.
@@ -102,8 +119,11 @@ export async function submitHours(d, me, b) {
   // A page opened before the last change would put the old hours, or amends, back.
   if (again && b.seen !== before.updated_at) return { code: 409, error: "These hours have changed since you opened the page. Reload it, then try again." };
   const settings = ((await d.sbGet("videography_settings", "id=eq.1&select=*")) || [])[0] || undefined;
-  const travel = shootTravel(bk, before, settings);
+  const typed = b.travel_cost_pence, travel = again && Number.isInteger(typed) && typed >= 0 && typed < 1e7 ? typed : shootTravel(bk, before, settings);
   if (travel == null) return { code: 409, error: "Work out the travel first. If there wasn't any, put 0." };
+
+  const changes = again ? hoursChanges(before, { ...before, ...c.row, travel_cost_pence: travel }) : [];
+  if (again && !changes.length) return { code: 409, error: "Nothing has changed since these were sent to Sam." };
 
   // Saved first, so nothing typed is lost if the email doesn't go.
   const now = new Date().toISOString();
@@ -116,22 +136,28 @@ export async function submitHours(d, me, b) {
   let out;
   try {
     out = await d.sendEmail({
-      to: d.to, subject: `${again ? "Updated hours" : "Hours"} for ${tegBrandLabel(bk.teg_brand)}: ${title}.`,
-      html: await d.wrap(hoursMail(d, id, again ? "Updated Brand Shoot Hours." : "Brand Shoot Hours.", again
-        ? "The hours for this shoot have changed. These replace the ones you were sent before."
-        : `This brand shoot has been delivered. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}. If any amends come back, they'll be sent to you separately.`, lines)),
+      to: d.to, subject: `${again ? "Changed hours" : "Hours"} for ${tegBrandLabel(bk.teg_brand)}: ${title}.`,
+      html: await d.wrap(hoursMail(d, id, again ? "Brand Shoot Hours Changed." : "Brand Shoot Hours.", again
+        ? `This shoot was delivered on ${shortDate(before.submitted_at)}, and the figures you were sent have since been corrected.`
+        : `This brand shoot has been delivered. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}. If any amends come back, they'll be sent to you separately.`, lines, again ? changedHtml(d.styles, changes, before, saved, tegBrandLabel(bk.teg_brand)) : "")),
     });
   } catch (e) { out = { ok: false, error: e && e.message }; }
   if (!out || !out.ok) {
     console.error("hours email", out && out.error);
-    return { code: 502, error: `The hours are saved, but the email to Sam didn't send${again ? "" : ", so the shoot hasn't closed"}. Try again.` };
+    if (!again) return { code: 502, error: "The hours are saved, but the email to Sam didn't send, so the shoot hasn't closed. Try again." };
+    // Put back, so the report never has a change Sam wasn't told about, and trying
+    // again still knows what it changed from.
+    const { shooting_hours, editing_hours, other_hours, travel_cost_pence, updated_at, updated_by } = before;
+    const back = await d.upsert("videography_hours", "booking_id", { booking_id: id, shooting_hours, editing_hours, other_hours, travel_cost_pence, updated_at, updated_by });
+    return { code: 502, error: back ? "The email to Sam didn't send, so nothing has changed in the report. Try again." : `The report has changed, but the email to Sam didn't send. Tell Sam: ${changes.map(changeText).join(", ")}.` };
   }
 
-  const stamp = again ? { resent_at: now } : { submitted_at: now, submitted_by: me };
+  // `changes` is there once brand_shoot_changes.sql has run.
+  const stamp = again ? { resent_at: now, ...(Array.isArray(before.changes) ? { changes: [...before.changes, { at: now, by: me, lines: changes }] } : {}) } : { submitted_at: now, submitted_by: me };
   const done = await d.upsert("videography_hours", "booking_id", { booking_id: id, ...stamp });
   if (!done) return { code: 502, error: "Sam has been emailed, but the shoot couldn't be marked as sent. Let Danielle know before trying again." };
   const closed = bk.stage === "delivered" ? [bk] : await d.sbPatchReturn("videography_bookings", `id=eq.${id}&stage=eq.sent`, { stage: "delivered" });
   await d.log({ booking_id: id, account_user_id: bk.account_user_id, client_email: bk.client_email, channel: "system", kind: "audit", is_automated: true, created_by: me,
-    subject: again ? "Updated hours sent to Sam" : "Hours sent to Sam", body: lines.slice(5).map(([k, v]) => `${k}: ${v}`).join("\n") });
+    subject: again ? "Changed hours sent to Sam" : "Hours sent to Sam", body: again ? changes.map(changeText).join("\n") : lines.slice(5).map(([k, v]) => `${k}: ${v}`).join("\n") });
   return { ok: true, hours: done, stage: closed && closed.length ? "delivered" : bk.stage };
 }
