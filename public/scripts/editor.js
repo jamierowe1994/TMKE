@@ -648,7 +648,115 @@ import "./canvas-letter-spacing.js";
      it never goes onto another row). */
   function fitsItsBox(el) {
     if (!el || el.type !== "text" || el.curve) return false;
-    return lockState(el) === "light" || el.mergeSrc != null;
+    return lockState(el) === "light" || (el.mergeSrc != null && !(el.flowGrow && el.flowH != null && el.group));
+  }
+
+  /* Grouped text moves with the words above it (Danielle, 8 Dec: "it pushes
+     the text box down, so it's keeping the same distance"). When a text box in
+     a group takes another line, or loses one, whatever sits under it in the
+     group moves by the same amount. Position in box decides the direction: a
+     bottom-set box grows upwards, so what is above it moves up.
+
+     el.flowH is the height of the words the group is currently laid out for.
+     It is saved with the design, so a template drawn round a two-line
+     paragraph still knows that once a member's details make it three. Zero
+     means "measure again, move nothing" (after a resize).
+     el.flowGrow marks a paragraph, two lines or more and not a heading, that
+     takes another line when its merge tags fill instead of shrinking to fit.
+     Headings, one-line details and Fixed boxes still shrink, and so does a
+     template nobody has opened in the admin Studio since this was added. */
+  function inFlow(el) {
+    return !!el && el.type === "text" && !!el.group && !el.hidden && !el.curve && !el.inShape
+      && el.brandRole !== "logo" && !((Number(el.rotation) || 0) % 360);
+  }
+  const flowsNow = (el) => inFlow(el) && el.flowH != null && !fitsItsBox(el);
+  // What in its group sits under (or over) a text box, and moves with it.
+  function flowMates(el, els, over) {
+    const mid = el.y + (el.flowH || el.h) / 2;
+    const mates = els.filter((o) => o && o !== el && o.group === el.group).map((o) => ({ o: o, b: visBox(o) }))
+      .filter((m) => over ? m.b.y + m.b.h <= mid : m.b.y >= mid);
+    const out = mates.filter((m) => Math.min(m.b.x + m.b.w, el.x + el.w) - Math.max(m.b.x, el.x) > 0);
+    // An icon beside a line that moves goes with it.
+    const rows = out.filter((m) => m.o.type === "text");
+    mates.forEach(function (m) {
+      if (out.indexOf(m) !== -1 || m.o.type === "text") return;
+      const c = m.b.y + m.b.h / 2;
+      if (rows.some((r) => c >= r.b.y && c <= r.b.y + r.b.h && m.b.h <= r.b.h * 2.5)) out.push(m);
+    });
+    return out.map((m) => m.o);
+  }
+  // Lays the groups in `els` out again for their words. Returns what changed.
+  function settleFlow(els, innerOf) {
+    const changed = new Set();
+    els.filter(inFlow).sort((a, b) => a.y - b.y).forEach(function (el) {
+      if (fitsItsBox(el)) return;
+      const inner = innerOf(el), words = inner ? Math.ceil(inner.offsetHeight) : 0;
+      if (!words) return;
+      if (el.flowH == null) {
+        // Filled in before its template knew about this: it goes on shrinking.
+        if (el.mergeSrc != null || !(flowMates(el, els).length || flowMates(el, els, true).length)) return;
+        el.flowH = words;
+      }
+      if (el.mergeSrc == null) {
+        if (textRole(el) !== "heading" && words >= (el.size || 16) * (el.lineHeight || 1.3) * 1.5) el.flowGrow = true;
+        else delete el.flowGrow;
+      }
+      const d = el.flowH ? words - el.flowH : 0;
+      if (Math.abs(d) > 2) {
+        const va = textVAlign(el), down = va === "bottom" ? 0 : va === "middle" ? d / 2 : d;
+        const under = down ? flowMates(el, els) : [], over = d - down ? flowMates(el, els, true) : [];
+        under.forEach(function (o) { o.y += down; changed.add(o); });
+        over.forEach(function (o) { o.y -= d - down; changed.add(o); });
+        el.flowH = words;
+      } else if (!el.flowH) el.flowH = words;
+      if (Math.abs(d) > 2 || words > el.h + 1) { anchorTextHeight(el, words); changed.add(el); }
+    });
+    return changed;
+  }
+  /* Only measured in the real typeface: a stand-in wraps differently and would
+     move things about. A font not yet waited for is waited for, then the
+     groups are laid out. */
+  const _flowFonts = new Set();
+  function settleGroups() {
+    const els = state.elements, texts = els.filter(inFlow);
+    if (!texts.length) return;
+    const keys = [];
+    texts.forEach(function (el) {
+      [el.font].concat((el.runs || []).map((r) => r && r.font)).forEach(function (f) {
+        if (f) keys.push([f, el.weight || 400, el.italic ? 1 : 0].join("|"));
+      });
+    });
+    if (keys.some((k) => !_flowFonts.has(k))) {
+      ensureTextFontsLoaded().then(function () {
+        if (!keys.some((k) => !_flowFonts.has(k))) return;
+        keys.forEach((k) => _flowFonts.add(k));
+        settleGroups();
+        renderHandles();
+      }).catch(function () {});
+      return;
+    }
+    const changed = settleFlow(els, (el) => canvasEl.querySelector('.ed-element[data-id="' + el.id + '"] .ed-text-inner'));
+    changed.forEach(function (el) {
+      const node = canvasEl.querySelector('.ed-element[data-id="' + el.id + '"]');
+      if (node) applyElementStyles(node, el);
+    });
+  }
+  // A page about to be drawn, laid out the same way, on copies: the page may never have been opened.
+  function settledPage(src) {
+    if (!src || !(src.elements || []).some(flowsNow)) return src;
+    const els = src.elements.map((e) => e && e.group ? Object.assign({}, e) : e);
+    const stage = document.createElement("div");
+    stage.style.cssText = "position:fixed;left:-99999px;top:0;overflow:hidden;width:" + src.canvas.width + "px;height:" + src.canvas.height + "px;";
+    const nodes = new Map();
+    try {
+      els.filter(flowsNow).forEach(function (e) { const n = renderElement(e); nodes.set(e, n); stage.appendChild(n); });
+      document.body.appendChild(stage);
+      settleFlow(els, (e) => nodes.has(e) ? nodes.get(e).querySelector(".ed-text-inner") : null);
+    } catch (err) {
+      reportFallback("text_flow", err, "Heads up: this render couldn\u2019t lay out its grouped text, so spacing may differ from the Studio.");
+      return src;
+    } finally { stage.remove(); }
+    return Object.assign({}, src, { elements: els });
   }
   /* Position in box: top, middle or bottom, as in Canva (Danielle, 4 Dec).
      el.valign holds it; the older el.vcenter (an icon's label) reads as
@@ -4446,6 +4554,7 @@ import "./canvas-letter-spacing.js";
         fitLockedText(el, inner, true);
         return;
       }
+      if (flowsNow(el)) return;    // settleGroups, below
       const node = canvasEl.querySelector('.ed-element[data-id="' + el.id + '"]');
       if (!node) return;
       const inner = node.querySelector(".ed-text-inner");
@@ -4453,6 +4562,7 @@ import "./canvas-letter-spacing.js";
       const h = Math.ceil(inner.offsetHeight);
       if (h > 0 && h > el.h + 1) { anchorTextHeight(el, h); applyElementStyles(node, el); }
     });
+    settleGroups();
     matchContactLines();
   }
 
@@ -6156,6 +6266,7 @@ import "./canvas-letter-spacing.js";
       const els = selectedElements();
       if (lockBlocks(els)) return;
       const allGrouped = els.length && els.every((e2) => e2.group && e2.group === els[0].group);
+      els.forEach((e2) => { delete e2.flowH; delete e2.flowGrow; });   // measured afresh for the new group
       if (allGrouped) { els.forEach((e2) => { delete e2.group; }); }   // ungroup
       else { const gid = uid("grp"); els.forEach((e2) => { e2.group = gid; }); } // group
       pushHistory(); fullRender();
@@ -6433,7 +6544,8 @@ import "./canvas-letter-spacing.js";
 
   // Re-measure a single text element's height to its content and update the
   // node + bounds (used live during text scaling/resizing).
-  function fitTextHeight(el) {
+  // `still`: pulled by a top corner, so it grows upwards and its group stays put.
+  function fitTextHeight(el, still) {
     const node = canvasEl.querySelector('.ed-element[data-id="' + el.id + '"]');
     if (!node) return;
     const inner = node.querySelector(".ed-text-inner");
@@ -6442,6 +6554,7 @@ import "./canvas-letter-spacing.js";
     if (shapeOfText(el)) { seatShapeText(el); return; }   // words in a shape: the shape places them and grows for them
     // A light-locked or merge-filled box keeps its height; the words fit it instead.
     if (fitsItsBox(el)) { fitLockedText(el, inner, true); matchContactLines(); return; }
+    if (flowsNow(el)) { if (still) el.flowH = 0; settleGroups(); }
     const h = Math.ceil(inner.offsetHeight);
     if (h > 0) { anchorTextHeight(el, h); applyElementStyles(node, el); }
   }
@@ -6685,7 +6798,7 @@ import "./canvas-letter-spacing.js";
         el.size = Math.max(6, Math.round(o.size * scale));
         el.x = handle.includes("w") ? Math.round(o.x + (o.w - el.w)) : o.x;
         partialRenderElement(el);
-        fitTextHeight(el); // height follows the wrapped, rescaled text
+        fitTextHeight(el, handle.includes("n")); // height follows the wrapped, rescaled text
         el.y = handle.includes("n") ? Math.round(o.y + o.h - el.h) : o.y;
         place();
         partialRenderElement(el);
@@ -6797,6 +6910,8 @@ import "./canvas-letter-spacing.js";
           r.el.h = Math.max(4, Math.round(r.h * sy));
         }
         if (r.el.type === "text" && r.size) r.el.size = Math.max(6, Math.round(r.size * sAvg));
+        // Scaled, so measured again from here. Only narrower or wider: the lines it adds or loses still move its group.
+        if (r.el.flowH && handle !== "e" && handle !== "w") r.el.flowH = 0;
         partialRenderElement(r.el);
       });
       renderHandles();
@@ -6805,6 +6920,8 @@ import "./canvas-letter-spacing.js";
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerup", onUp);
       clearGuides();
+      settleGroups();
+      renderHandles();
       pushHistory();
       renderProps();
     }
@@ -7709,6 +7826,7 @@ import "./canvas-letter-spacing.js";
     function grow() {
       if (el.curve) return;   // edited straight, drawn curved: the box stays the curve's
       if (fitsItsBox(el)) { fitLockedText(el, inner, true); matchContactLines(); return; }
+      if (flowsNow(el)) { settleGroups(); renderHandles(); return; }   // its group moves with it
       const h = Math.ceil(inner.offsetHeight);
       if (h > 0 && h !== el.h) {
         // Words in a shape stay centred top to bottom as lines come and go;
@@ -9847,10 +9965,11 @@ import "./canvas-letter-spacing.js";
      That is the "randomly flicks to a different page", and with the undo fault
      it is how a page could be emptied. Dani, 10 Oct. */
   async function _renderDesignToCanvas({ transparent = false, page = null } = {}) {
-    const SRC = (page && typeof page === "object") ? page
+    let SRC = (page && typeof page === "object") ? page
       : (page != null && Array.isArray(state.pages) && state.pages[page]) ? state.pages[page]
       : { canvas: state.canvas, elements: state.elements };
     await ensureTextFontsLoaded();
+    SRC = settledPage(SRC);   // grouped text moved down for the words above it
     // Print: read the real layout out of the browser before drawing anything.
     try { _domText = measureDomText(SRC); } catch (_) { _domText = null; }
     const c = document.createElement("canvas");
@@ -20332,7 +20451,11 @@ import "./canvas-letter-spacing.js";
   const _RESIZE = createResizeEngine({
     textLineCount: function (el, size) { return textLineCount(el, size); },
   });
-  const resizePage = _RESIZE.resizePage;
+  const resizePage = function (page) {
+    const out = _RESIZE.resizePage.apply(_RESIZE, arguments);
+    ((page && page.elements) || []).forEach(function (el) { if (el && el.flowH) el.flowH = 0; });
+    return out;
+  };
   const resizeElementDetail = _RESIZE.resizeElementDetail;
 
 
@@ -20478,6 +20601,8 @@ import "./canvas-letter-spacing.js";
       const src = el && byId.get(el.id);
       if (!src) return;
       VARIANT_GEOM.forEach(function (k) { if (src[k] != null) el[k] = src[k]; });
+      // The words that layout was drawn round, not the ones filled in since.
+      if (el.flowH != null) el.flowH = src.flowH || src.h || 0;
     });
     // How a background photo is cropped is part of the layout too.
     const c = saved.canvas || {};
@@ -20855,6 +20980,7 @@ import "./canvas-letter-spacing.js";
     let put = 0;
     everyElement().forEach(function (el) {
       if (!el || el.type !== "text" || el.mergeSrc == null || el.text !== el.mergeOut) return;
+      if (el.flowGrow) return;   // a grouped paragraph is meant to have grown
       const t = drawn.get(el.id);
       if (!t || t.text !== el.mergeSrc || !t.h || !(el.h > t.h + 1)) return;
       if (!same(el.x, t.x) || !same(el.w, t.w) || !same(el.lockSize || el.size, t.lockSize || t.size)) return;
