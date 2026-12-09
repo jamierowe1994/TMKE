@@ -1211,6 +1211,7 @@ import "./canvas-letter-spacing.js";
     // No label when the section's own heading already says it.
     if (labelText) {
       const lab = document.createElement("div");
+      lab.className = "ed-slide-label";
       lab.style.cssText = "font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:rgba(28,29,34,0.55);margin:" + labelMargin + ";";
       lab.textContent = labelText;
       wrap.appendChild(lab);
@@ -1248,7 +1249,16 @@ import "./canvas-letter-spacing.js";
     };
     row.appendChild(range);
     row.appendChild(stepperBox(num, step, nudge));
-    if (unit) { const u = document.createElement("span"); u.textContent = unit; u.style.cssText = "opacity:0.5;font-size:12px;"; row.appendChild(u); }
+    /* The unit always takes the same room, even when there isn't one, so
+       every slider in a panel is the same length (Danielle, 9 Dec: Zoom,
+       Blur and Rotate were all different lengths). */
+    const u = document.createElement("span");
+    u.className = "ed-slide-unit";
+    u.textContent = unit || "";
+    u.style.cssText = "flex:none;width:12px;opacity:0.5;font-size:12px;";
+    row.appendChild(u);
+    wrap.className = "ed-slide";
+    row.className = "ed-slide-row";
     wrap.appendChild(row);
     return wrap;
   }
@@ -14003,7 +14013,7 @@ import "./canvas-letter-spacing.js";
       const fade = el.imgFade || "";
       const swOn = function (v) { return (fade.toLowerCase() === v.toLowerCase() ? " is-on" : ""); };
       html.push(
-        '<div class="ed-props-section ed-frame-photo"><h4>Photo</h4>' +
+        '<div class="ed-props-section ed-frame-photo ed-frame-panel"><h4>Photo</h4>' +
           (el.src ? "" : '<button type="button" class="ed-btn-ghost ed-bg-btn" id="ed-replace-img" aria-expanded="false" aria-controls="ed-sel-imgmenu" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center">Add an image ' + chev + '</button>' +
             '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>') +
           (el.src
@@ -14045,7 +14055,7 @@ import "./canvas-letter-spacing.js";
               '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>')
             : '<p class="ed-section-hint" style="margin:6px 0">Or drag one from the Images panel onto the frame.</p>') +
         '</div>' +
-        '<div class="ed-props-section"><h4>Frame</h4>' +
+        '<div class="ed-props-section ed-frame-panel"><h4>Frame</h4>' +
           '<div class="ed-props-field"><label>Shape</label>' +
             '<select data-prop="frameShape">' + shapeHtml + '</select>' +
           '</div>' +
@@ -14352,11 +14362,18 @@ import "./canvas-letter-spacing.js";
         function () { return Math.round(Number(el.imgBlur) || 0); },
         function (v) { const n = Math.max(0, Math.min(100, v)); if (n) el.imgBlur = n; else delete el.imgBlur; },
         live));
+      /* Rotate turns in tenths of a degree (Danielle, 9 Dec); Shift on
+         − or + moves a whole degree. The quarter turns sit on its row. */
       const rotM = frMount("frame-rot");
-      if (rotM) rotM.appendChild(sliderNumberRow("Rotate", "°", -180, 180, 1,
-        function () { const d = frameImgDeg(el); return d > 180 ? d - 360 : d; },
-        function (v) { const n = Math.max(-180, Math.min(180, v)); if (n) el.imgRot = n; else delete el.imgRot; },
-        live));
+      if (rotM) {
+        rotM.appendChild(sliderNumberRow("Rotate", "°", -180, 180, 0.1,
+          function () { const d = frameImgDeg(el); return Math.round((d > 180 ? d - 360 : d) * 10) / 10; },
+          function (v) { const n = Math.max(-180, Math.min(180, v)); if (n) el.imgRot = n; else delete el.imgRot; },
+          live));
+        const q = body.querySelector(".ed-frame-quarter");
+        const rotRow = rotM.querySelector(".ed-slide-row");
+        if (q && rotRow) rotRow.appendChild(q);
+      }
       const opM = frMount("frame-imgop");
       let wasSolid = frameImgOpacity(el) >= 1;
       if (opM) opM.appendChild(sliderNumberRow("Image transparency", "%", 0, 100, 1,
@@ -14393,6 +14410,7 @@ import "./canvas-letter-spacing.js";
         b.addEventListener("click", function () {
           let d = frameImgDeg(el) + Number(b.getAttribute("data-frrot"));
           d = ((d % 360) + 360) % 360; if (d > 180) d -= 360;
+          d = Math.round(d * 10) / 10;
           if (d) el.imgRot = d; else delete el.imgRot;
           if (el.imgFit !== "contain") clampFrameOffset(el);
           pushHistory(); partialRenderElement(el); renderProps();
@@ -14405,6 +14423,10 @@ import "./canvas-letter-spacing.js";
         function () { return Math.round((el.frameBorderOpacity != null ? el.frameBorderOpacity : 1) * 100); },
         function (v) { const n = Math.max(0, Math.min(100, v)); if (n >= 100) delete el.frameBorderOpacity; else el.frameBorderOpacity = n / 100; },
         function () { partialRenderElement(el); }));
+    }
+    // A frame's sliders are the slim kind, sized by .ed-frame-panel in editor.astro.
+    if (el.type === "frame") {
+      body.querySelectorAll(".ed-frame-panel .ed-slide input.ed-ctx-num").forEach(function (n) { n.style.cssText = ""; });
     }
 
     // Content box (text only) — overwrite the wording straight from the panel.
