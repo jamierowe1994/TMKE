@@ -6135,7 +6135,20 @@ import "./canvas-letter-spacing.js";
     if (state.selectedIds.length > 1) {
       hideFloatBar();
       const els = selectedElements().filter((e) => !isPinned(e));
-      if (!els.length) { hideGroupBar(); return; }
+      /* All locked: an outline round them, no handles, and the bar stays so
+         the lock can be taken off again. */
+      if (!els.length) {
+        const all = selectedElements();
+        if (!all.length) { hideGroupBar(); return; }
+        const lb = groupBoxOf(all);
+        const lbox = document.createElement("div");
+        lbox.className = "ed-bounds ed-bounds--multi";
+        lbox.style.left = lb.x + "px"; lbox.style.top = lb.y + "px";
+        lbox.style.width = lb.w + "px"; lbox.style.height = lb.h + "px";
+        handlesEl.appendChild(lbox);
+        positionGroupBar(lbox.getBoundingClientRect());
+        return;
+      }
       const gbox = groupBoxOf(els);   // round what you see, turned things included
       const mb = document.createElement("div");
       mb.className = "ed-bounds ed-bounds--multi";
@@ -6371,6 +6384,8 @@ import "./canvas-letter-spacing.js";
     comment: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>',
     duplicate: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     delete: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    unlock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
     more: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
     convert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>',
   };
@@ -6472,6 +6487,7 @@ import "./canvas-letter-spacing.js";
   groupBar.innerHTML =
     '<button type="button" class="ed-fb-btn ed-fb-text" data-gb="group"><span></span></button>' +
     '<span class="ed-fb-sep"></span>' +
+    '<button type="button" class="ed-fb-btn" data-gb="lock"></button>' +
     '<button type="button" class="ed-fb-btn" data-gb="duplicate" title="Duplicate">' + ICON_FB.duplicate + '</button>' +
     '<button type="button" class="ed-fb-btn ed-fb-danger" data-gb="delete" title="Delete">' + ICON_FB.delete + '</button>';
   document.body.appendChild(groupBar);
@@ -6481,6 +6497,22 @@ import "./canvas-letter-spacing.js";
     const act = b.dataset.gb;
     if (act === "duplicate") duplicateSelected();
     else if (act === "delete") deleteSelected();
+    else if (act === "lock") {
+      /* Lock a group (Danielle, 9 Dec): one press locks everything picked.
+         An admin steps through Unlocked, Fixed and Locked, as on one item;
+         a member locks and unlocks their own, never a template's. */
+      const els = selectedElements();
+      if (!els.length) return;
+      if (isAdminMode()) {
+        const next = LOCK_CYCLE[groupLockState(els) || "none"];
+        els.forEach((e2) => setLock(e2, next === "none" ? null : next));
+      } else {
+        if (els.some(isTemplateLock)) return;
+        const unlock = els.every((e2) => lockState(e2));
+        els.forEach((e2) => setLock(e2, unlock ? null : "dead", "member"));
+      }
+      pushHistory(); fullRender();
+    }
     else if (act === "group") {
       const els = selectedElements();
       if (lockBlocks(els)) return;
@@ -6492,12 +6524,28 @@ import "./canvas-letter-spacing.js";
     }
   });
   function hideGroupBar() { groupBar.hidden = true; }
+  // The one lock everything picked shares, or null when it's a mix.
+  function groupLockState(els) {
+    const st = els.map((e2) => lockState(e2) || "none");
+    return st.every((v) => v === st[0]) ? st[0] : null;
+  }
   function positionGroupBar(rect) {
     groupBar.hidden = false;
     const els = selectedElements();
     const grouped = els.length && els.every((e2) => e2.group && e2.group === els[0].group);
     const label = groupBar.querySelector('[data-gb="group"] span');
     if (label) label.textContent = grouped ? "Ungroup" : "Group";
+    const lockB = groupBar.querySelector('[data-gb="lock"]');
+    if (lockB) {
+      const lk = groupLockState(els);
+      const shut = isAdminMode() ? lk !== "none" : els.every((e2) => lockState(e2));
+      lockB.innerHTML = shut ? ICON_FB.lock : ICON_FB.unlock;
+      lockB.classList.toggle("is-on", !!shut);
+      lockB.disabled = false;
+      if (isAdminMode()) lockB.title = lk ? LOCK_TITLE[lk] : "Some are locked - click to fix them all in place";
+      else if (els.some(isTemplateLock)) { lockB.disabled = true; lockB.title = "Fixed in the template"; }
+      else lockB.title = shut ? "Unlock" : "Lock";
+    }
     const bw = groupBar.offsetWidth || 180, bh = groupBar.offsetHeight || 40;
     let left = rect.left + rect.width / 2 - bw / 2;
     let top = rect.top - bh - 12;
