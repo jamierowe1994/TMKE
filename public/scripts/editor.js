@@ -4741,7 +4741,7 @@ import "./canvas-letter-spacing.js";
   }
   // True when no run carries any per-run formatting → we can stay "plain".
   function runsAreUniform(runs) {
-    return runs.every(function (r) { return !r.bold && !r.italic && !r.underline && !r.color && !r.font; });
+    return runs.every(function (r) { return !r.bold && !r.weight && !r.italic && !r.underline && !r.color && !r.font; });
   }
   // The CSS stack behind a font's name, for putting a run's font into a span.
   function fontStackFor(name) {
@@ -4770,7 +4770,9 @@ import "./canvas-letter-spacing.js";
   function runsToHtml(runs) {
     return runs.map(function (r) {
       const css = [];
-      if (r.bold) css.push("font-weight:700");
+      // A weight chosen for these words (Light, Semibold...) beats plain bold.
+      if (r.weight) css.push("font-weight:" + r.weight);
+      else if (r.bold) css.push("font-weight:700");
       if (r.italic) css.push("font-style:italic");
       if (r.underline) css.push("text-decoration:underline");
       if (r.color) css.push("color:" + r.color);
@@ -4865,7 +4867,8 @@ import "./canvas-letter-spacing.js";
     runs.forEach(function (r) {
       if (!r.text) return;
       const last = out[out.length - 1];
-      if (last && !!last.bold === !!r.bold && !!last.italic === !!r.italic
+      if (last && !!last.bold === !!r.bold && (last.weight || null) === (r.weight || null)
+          && !!last.italic === !!r.italic
           && !!last.underline === !!r.underline
           && (last.color || null) === (r.color || null)
           && (last.font || null) === (r.font || null)) { last.text += r.text; return; }
@@ -5030,11 +5033,12 @@ import "./canvas-letter-spacing.js";
     function push(text, fmt) {
       if (!text) return;
       const last = runs[runs.length - 1];
-      if (last && last.bold === fmt.bold && last.italic === fmt.italic && last.underline === fmt.underline
+      if (last && last.bold === fmt.bold && (last.weight || null) === (fmt.weight || null)
+          && last.italic === fmt.italic && last.underline === fmt.underline
           && last.color === fmt.color && last.font === fmt.font) {
         last.text += text;
       } else {
-        runs.push({ text: text, bold: fmt.bold, italic: fmt.italic, underline: fmt.underline,
+        runs.push({ text: text, bold: fmt.bold, weight: fmt.weight || null, italic: fmt.italic, underline: fmt.underline,
                     color: fmt.color || null, font: fmt.font || null });
       }
     }
@@ -5052,7 +5056,7 @@ import "./canvas-letter-spacing.js";
         // Start from the inherited format, then let this node's tag / inline
         // styles set OR clear each flag — execCommand un-bolding writes an
         // explicit `font-weight: normal`, which must override an inherited bold.
-        const next = { bold: fmt.bold, italic: fmt.italic, underline: fmt.underline,
+        const next = { bold: fmt.bold, weight: fmt.weight || null, italic: fmt.italic, underline: fmt.underline,
                        color: fmt.color, font: fmt.font };
         /* Colour and font arrive either as our own data attribute or, when
            the browser wrote them, as an inline style. Ours is trusted first:
@@ -5061,8 +5065,12 @@ import "./canvas-letter-spacing.js";
         const famName = dataFont || fontNameFromFamily(st.fontFamily);
         if (famName) next.font = famName;
         if (st.color) { const hx = rgbHex(st.color); if (hx) next.color = hx; }
-        if (tag === "B" || tag === "STRONG" || st.fontWeight === "bold" || cw >= 600) next.bold = true;
-        else if (st.fontWeight === "normal" || (!isNaN(cw) && cw < 600)) next.bold = false;
+        /* A number other than 400 or 700 is a weight chosen for these words
+           and is kept as one; bold and normal (or 700 / 400) are the plain
+           bold switch, and clear any weight inherited from outside. */
+        if (!isNaN(cw) && cw !== 400 && cw !== 700) { next.weight = cw; next.bold = cw >= 600; }
+        else if (tag === "B" || tag === "STRONG" || st.fontWeight === "bold" || cw >= 600) { next.bold = true; next.weight = null; }
+        else if (st.fontWeight === "normal" || (!isNaN(cw) && cw < 600)) { next.bold = false; next.weight = null; }
         if (tag === "I" || tag === "EM" || st.fontStyle === "italic") next.italic = true;
         else if (st.fontStyle === "normal") next.italic = false;
         const deco = (st.textDecoration || "") + " " + (st.textDecorationLine || "");
@@ -5071,7 +5079,7 @@ import "./canvas-letter-spacing.js";
         walk(child, next);
       }
     }
-    walk(root, { bold: false, italic: false, underline: false, color: null, font: null });
+    walk(root, { bold: false, weight: null, italic: false, underline: false, color: null, font: null });
     // Drop one trailing newline (browsers leave a trailing <br>/empty block),
     // mirroring the legacy `.innerText.replace(/\n$/, "")`.
     for (let i = runs.length - 1; i >= 0; i--) {
@@ -5278,10 +5286,54 @@ import "./canvas-letter-spacing.js";
       fullRender(); pushHistory();
     });
   }
+  /* Bold or a weight set on the words themselves draws over the box's own
+     weight, so picking Light or taking bold off from the top bar changed the
+     box and nothing on screen (Danielle, 9 Dec: the agent name line on "My
+     kind of kitchen"). Her rule: highlighted words take a weight on their
+     own, so one box can mix weights; a weight chosen with nothing
+     highlighted goes on all of it, whatever the words had. */
+  function allWordsBold(el) {
+    if (!el || !Array.isArray(el.runs)) return false;
+    const words = el.runs.filter(function (r) { return r && /\S/.test(r.text || ""); });
+    return words.length > 0 && words.every(function (r) { return (r.weight || (r.bold ? 700 : (el.weight || 400))) >= 700; });
+  }
+  function looksBold(el) {
+    return Array.isArray(el.runs) && el.runs.length ? allWordsBold(el) : (el.weight || 400) >= 700;
+  }
+  function setTextWeight(el, w) {
+    if (!el) return;
+    if (Array.isArray(el.runs)) {
+      el.runs.forEach(function (r) { if (r) { r.bold = false; r.weight = null; } });
+      if (runsAreUniform(el.runs)) el.runs = null;
+    }
+    el.weight = w;
+    loadGoogleFont(el.font);
+  }
+  // A weight for the highlighted words only, or for the box if none are.
+  function applyWeightChoice(el, w) {
+    el = (el && getEl(el.id)) || el;
+    if (!el || el.type !== "text") return;
+    const r = pendingTextRange();
+    formattingText(function () {
+      if (r && r.el.id === el.id && !r.whole) {
+        const inner = editingInnerFor(el);
+        if (inner) commitTextFromDom(inner, el);
+        const base = el.weight || 400;
+        formatTextRange(el, r.start, r.end, w === base ? { weight: null, bold: false } : { weight: w === 700 ? null : w, bold: w >= 700 });
+        loadGoogleFont(el.font);
+        setTimeout(function () { selectChars(el, r.start, r.end); }, 0);
+      } else {
+        setTextWeight(el, w);
+      }
+      autosizeTextElements();
+      fullRender(); pushHistory();
+    });
+  }
   function applyBold(el, btn) {
+    el = (el && getEl(el.id)) || el;
     if (applyTextMark(el, "bold", btn)) return true;
-    el.weight = (el.weight || 400) >= 700 ? 400 : 700;
-    loadGoogleFont(el.font); fullRender(); pushHistory();
+    setTextWeight(el, looksBold(el) ? 400 : 700);
+    fullRender(); pushHistory();
     return false;
   }
 
@@ -10292,7 +10344,7 @@ import "./canvas-letter-spacing.js";
   function runFont(el, fmt) {
     const name = (fmt && fmt.font) || el.font;
     const stack = canvasStack(name);
-    const weight = fmt.bold ? 700 : (el.weight || 400);
+    const weight = fmt.weight || (fmt.bold ? 700 : (el.weight || 400));
     const italic = (fmt.italic || el.italic) ? "italic " : "";
     return italic + weight + " " + el.size + "px " + stack;
   }
@@ -16788,7 +16840,7 @@ import "./canvas-letter-spacing.js";
       const g2 = group();
       const boldBtn = document.createElement("button");
       boldBtn.type = "button";
-      boldBtn.className = "ed-ctx-btn" + ((el.weight || 400) >= 700 ? " is-on" : "");
+      boldBtn.className = "ed-ctx-btn" + (looksBold(el) ? " is-on" : "");
       boldBtn.textContent = "B";
       boldBtn.title = "Bold (Ctrl+B)";
       // Don't steal focus from the editing box — keeps the text selection alive
@@ -19411,9 +19463,22 @@ import "./canvas-letter-spacing.js";
     }, { rootMargin: "200px 0px" });
     _fbPvObs.observe(btn);
   }
+  // Upright weights uploaded for a brand font, or null for a font that has them all.
+  function uploadedWeights(name) {
+    const rows = (typeof window !== "undefined" && window.__TMKE_BRAND_FONTS__) || [];
+    const ws = [];
+    rows.forEach(function (r) {
+      if (!r || r.family !== name || (r.style && r.style !== "normal")) return;
+      const w = Number(r.weight) || 400;
+      if (ws.indexOf(w) < 0) ws.push(w);
+    });
+    return ws.length ? ws : null;
+  }
   function fbSignature() {
     const el = fontTextTarget();
-    return (el ? el.font + "|" + (el.weight || 400) : "none") + "|" + getFavFonts().join(",");
+    // The id too: two boxes in the same font and weight used to share one
+    // panel, so a weight chosen for the second landed on the first.
+    return (el ? el.id + "|" + el.font + "|" + (el.weight || 400) + "|" + (Array.isArray(el.runs) && el.runs.some(function (x) { return x && (x.bold || x.weight); }) ? "m" : "") : "none") + "|" + getFavFonts().join(",");
   }
 
   function renderFontBrowser() {
@@ -19437,13 +19502,22 @@ import "./canvas-letter-spacing.js";
       const wt = document.createElement("div"); wt.className = "ed-fb-title"; wt.textContent = "Weight";
       wsec.appendChild(wt);
       const chips = document.createElement("div"); chips.className = "ed-fb-chips";
-      FB_WEIGHTS.forEach(function (w) {
+      /* An uploaded font draws only the weights uploaded for it: Unitext has
+         Regular and Bold, so Light, Medium and Semibold looked like buttons
+         that did nothing (Danielle, 9 Dec). Show the ones it has. */
+      const have = uploadedWeights(el.font);
+      FB_WEIGHTS.filter(function (w) { return !have || have.indexOf(w[0]) >= 0; }).forEach(function (w) {
         const c = document.createElement("button");
         c.type = "button";
-        c.className = "ed-fb-chip" + ((el.weight || 400) == w[0] ? " is-on" : "");
+        c.className = "ed-fb-chip" + ((el.weight || 400) == w[0] && !(Array.isArray(el.runs) && el.runs.some(function (x) { return x && (x.bold || x.weight); })) ? " is-on" : "");
+        // Keep a highlight in the words alive through the click.
+        c.addEventListener("mousedown", function (e) { e.preventDefault(); });
         c.textContent = w[1]; c.style.fontWeight = w[0];
         c.addEventListener("click", function () {
-          el.weight = w[0]; loadGoogleFont(el.font); fullRender(); pushHistory();
+          // The box selected now, never the one the panel was drawn for.
+          const t = fontTextTarget() || getEl(el.id);
+          if (!t) return;
+          applyWeightChoice(t, w[0]);
         });
         chips.appendChild(c);
       });
@@ -23519,8 +23593,8 @@ import "./canvas-letter-spacing.js";
         if (lockBlocks(texts)) return;
         if (ccLocked()) return;
         // Toggle off only if every selected text is already bold; otherwise bold all.
-        const allBold = texts.every((el) => (el.weight || 400) >= 700);
-        texts.forEach((el) => { el.weight = allBold ? 400 : 700; loadGoogleFont(el.font); });
+        const allBold = texts.every((el) => looksBold(el));
+        texts.forEach((el) => { setTextWeight(el, allBold ? 400 : 700); });
         fullRender(); pushHistory();
       }
       return;
