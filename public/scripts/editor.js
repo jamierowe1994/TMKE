@@ -1050,6 +1050,7 @@ import "./canvas-letter-spacing.js";
   let _reopenColorKey = null;   // set when a selection change closes it, so it can come back
   let _openPopoverKey = null;   // which panel is open, by name
   let _reopenPopoverKey = null; // and which to restore after a rebuild
+  let _fxScroll = { id: null, top: 0 };   // how far the Effects box was scrolled, and for which item
 
   function disposePopovers() {
     _openPopoverKey = null;
@@ -16748,6 +16749,8 @@ import "./canvas-letter-spacing.js";
         const cur = parseFloat(num.value);
         settle((isFinite(cur) ? cur : parseFloat(range.value)) + d);
       }));
+      num.style.cssText = "";   // sized by .ed-fx-slide in editor.astro
+      num.parentNode.lastChild.style.borderRadius = "0 4px 4px 0";
     });
   }
 
@@ -17395,8 +17398,17 @@ import "./canvas-letter-spacing.js";
         render: function () {
           const panel = document.createElement("div");
           panel.className = "ed-pop-panel ed-pop-form ed-pop-effects";
+          panel.setAttribute("data-lenis-prevent", "");   // the wheel scrolls the box when it's long
           panel.innerHTML = renderEffectsSection(el);
           bindEffectsInputs(panel);
+          /* The box is rebuilt when a slider is let go: it stays scrolled
+             where it was for the same item, rather than jumping to the top. */
+          requestAnimationFrame(function () {
+            const box = panel.parentElement;
+            if (!box) return;
+            if (_fxScroll.id === el.id) box.scrollTop = _fxScroll.top;
+            box.addEventListener("scroll", function () { _fxScroll = { id: el.id, top: box.scrollTop }; }, { passive: true });
+          });
           return panel;
         },
       });

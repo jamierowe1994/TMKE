@@ -5933,16 +5933,44 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     }
     .ed-fx-controls[hidden] { display: none; }
     /* Effects sliders with − number + (fxAddSteppers): one to a row. */
-    .ed-fx-controls .ed-props-row:has(.ed-fx-slide) { grid-template-columns: 1fr; gap: 10px; }
+    .ed-fx-controls .ed-props-row:has(.ed-fx-slide) { grid-template-columns: 1fr; }
     .ed-fx-slide { display: flex; align-items: center; gap: 10px; }
     .ed-fx-slide input[type="range"] { flex: 1 1 auto; min-width: 0; width: auto; }
     .ed-fx-slide .ed-size-ctl { flex: none; }
-    .ed-pop-form .ed-fx-slide .ed-size-ctl input.ed-ctx-num,
-    .ed-panel .ed-fx-slide .ed-size-ctl input.ed-ctx-num {
-      width: 48px; padding: 5px 4px; margin: 0; text-align: center;
+    .ed-fx-slide .ed-size-ctl input.ed-ctx-num {
+      width: 40px; padding: 0 2px; margin: 0; text-align: center; box-sizing: border-box;
       border: 1px solid rgba(28,29,34,0.18); border-left: none; border-right: none; border-radius: 0;
-      font-size: var(--ws-t-body); color: var(--ink); background: #fff;
+      font-family: var(--sans); font-size: 12px; color: var(--ink); background: #fff;
     }
+
+    /* The Effects box, tidied (Danielle, 9 Dec: "smaller and closer
+       together"). Sized to fit inside its pop-out's padding, so the margin
+       is the same on both sides; it was 8px wider than the room it had. */
+    .ed-pop .ed-pop-effects { min-width: 0; max-width: none; width: 264px; }
+    /* With several effects on it runs past the bottom of the screen: it scrolls instead. */
+    .ed-pop:has(> .ed-pop-effects) { max-height: calc(100vh - 116px); overflow-y: auto; overscroll-behavior: contain; }
+    .ed-pop-effects .ed-props-section > h4 { display: none; }
+    .ed-pop-effects .ed-fx-preset-grid { gap: 4px; margin-bottom: 8px; }
+    .ed-pop-effects .ed-fx-preset { padding: 6px 2px; font-size: 11px; letter-spacing: 0.02em; }
+    .ed-pop-effects .ed-fx-toggle { padding: 9px 0 7px; margin-top: 2px; }
+    .ed-pop-effects .ed-fx-controls { padding: 0 0 8px; }
+    .ed-pop-effects .ed-props-row { gap: 8px; margin-bottom: 8px; }
+    .ed-pop-effects .ed-fx-controls .ed-props-row:last-child { margin-bottom: 0; }
+    .ed-pop-effects .ed-props-field { gap: 3px; }
+    .ed-pop-effects .ed-props-field > label { font-size: 10px; letter-spacing: 0.12em; }
+    .ed-pop-effects .ed-props-field input[type="range"] {
+      height: 16px; padding: 0; margin: 0; border: none; background: transparent;
+    }
+    .ed-pop-effects .ed-fx-slide .ed-size-ctl .ed-size-step { width: 22px; min-height: 24px; font-size: 13px; }
+    .ed-pop-effects .ed-fx-slide .ed-size-ctl input.ed-ctx-num { height: 24px; }
+    /* A colour: its name on the left, a small swatch on the right. */
+    .ed-pop-effects .ed-props-field:has(> .ed-cpop-sw) {
+      flex-direction: row; align-items: center; justify-content: space-between; margin-top: 8px;
+    }
+    .ed-pop-effects .ed-props-row .ed-props-field:has(> .ed-cpop-sw) { margin-top: 0; }
+    .ed-pop-effects .ed-props-row .ed-props-field:has(> .ed-cpop-sw) > .ed-cpop-sw { width: 64px; }
+    .ed-pop-effects .ed-cpop-sw { width: 84px; height: 24px; flex: none; box-shadow: inset 0 0 0 2px #fff; }
+    .ed-pop-effects .ed-props-field select { padding: 4px 8px; font-size: 12px; }
     .ed-fx-mergetags { margin-top: 6px; }
 
     /* Toast */
