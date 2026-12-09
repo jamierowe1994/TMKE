@@ -5586,6 +5586,13 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       color: rgba(28,29,34,0.62); cursor: pointer;
     }
     .ed-fields-preview[hidden] { display: none; }
+    /* The route they picked (Two routes, Danielle 9 Dec): first in the list. */
+    .ed-fields-route {
+      display: grid; gap: 4px; margin: 0 0 14px; padding: 14px 16px;
+      background: #eae5e1; border-radius: 12px;
+      font-family: var(--sans); font-size: 14px; font-weight: 400; line-height: 1.45; color: #7e6765;
+    }
+    .ed-fields-route strong { font-weight: 400; color: #371e28; }
     .ed-fields-preview input { accent-color: var(--english-violet); width: 15px; height: 15px; cursor: pointer; }
     .ed-fields { display: flex; flex-direction: column; gap: 14px; }
     .ed-field {
@@ -12759,7 +12766,20 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         el.hidden = !text;
       };
       const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      /* A design that goes two ways (Danielle, 9 Dec): once the member has
+         picked, How to edit, the caption and What you need are that route's.
+         Route 1's live in the post's own columns, route 2's in route_words. */
+      let rawPost = null;
+      const routed = (post) => {
+        const n = (window as any).__TMKE_ROUTE__ && (window as any).__TMKE_ROUTE__.n;
+        const r2 = post && post.route_words && post.route_words["2"];
+        if (n !== 2 || !r2) return post;
+        return { ...post, how_to_edit: r2.how_to_edit || null, captions: Array.isArray(r2.captions) ? r2.captions : [], need: r2.need || null, image_rule: r2.image_rule || null };
+      };
+      window.addEventListener("tmke:route", () => { if (rawPost) show(rawPost); });
       async function show(post) {
+        rawPost = post || null;
+        post = routed(post);
         // Whether this is a Content Calendar design, for the Edit pane's "good to go".
         (window as any).__TMKE_IS_CC_POST__ = !!post;
         // And it edits within the design (Danielle, 12 Nov): editor.js locks it.

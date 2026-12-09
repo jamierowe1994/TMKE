@@ -189,6 +189,7 @@ import "../../styles/account-sections.css";
         </div>
         <div class="ccp-scroll">
           <div class="ccp-part" id="ccp-reel-wrap" hidden><p class="ccp-ph">What to film</p><p class="ccp-tx" id="ccp-reel"></p></div>
+          <p class="ccp-tx ccp-routes" id="ccp-routes" hidden></p>
           <div class="ccp-part" id="ccp-howto-wrap" hidden><p class="ccp-ph">How to edit</p><p class="ccp-tx" id="ccp-howto"></p></div>
           <div class="ccp-part" id="ccp-need-wrap" hidden><p class="ccp-ph">What you need</p><p class="ccp-tx" id="ccp-need"></p></div>
           <div class="ccp-part" id="ccp-cap-wrap" hidden><p class="ccp-ph">Caption</p><p class="ccp-tx" id="ccp-cap"></p></div>
@@ -1559,7 +1560,8 @@ import "../../styles/account-sections.css";
     .ccp-chip[hidden] { display: none; }
     .ccp-chip--tied { background: #eae5e1; color: var(--english-violet); }
     .ccp-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
-    .ccp-part[hidden] { display: none; }
+    .ccp-part[hidden], .ccp-routes[hidden] { display: none; }
+    .ccp-routes { padding: 12px 14px; background: #eae5e1; border-radius: 12px; color: #371e28; }
     .ccp-part + .ccp-part { margin-top: 16px; }
     .ccp-ph { margin: 0 0 8px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--violet-deep); }
     .ccp-tx { margin: 0; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.55; color: rgba(28,29,34,0.78); white-space: pre-line; }
@@ -2269,9 +2271,20 @@ import "../../styles/account-sections.css";
       set('ccp-p', p.pillar).hidden = !p.pillar;
       set('ccp-type', p.post_type && p.post_type !== 'single' ? POST_TYPE_LABEL[p.post_type] : '').hidden = !(p.post_type && p.post_type !== 'single');
       set('ccp-t', p.date_tied ? (p.occasion ? 'On this day: ' + p.occasion : 'On this day') : '').hidden = !p.date_tied;
-      set('ccp-howto', p.how_to_edit); document.getElementById('ccp-howto-wrap').hidden = !p.how_to_edit;
-      set('ccp-need', p.need); document.getElementById('ccp-need-wrap').hidden = !(p.need && String(p.need).trim());
-      const cap = (p.captions || []).find((c) => c && c.trim());
+      /* A design that goes two ways (Danielle, 9 Dec): they choose when they
+         open it, so each part shows both routes' words under the route's name. */
+      const rw = p.route_words, rn = rw && Array.isArray(rw.names) && rw['2'] ? rw.names : null;
+      const r2 = rn ? rw['2'] : null;
+      const both = (a, b) => {
+        a = a && String(a).trim(); b = b && String(b).trim();
+        if (!rn || (!a && !b)) return a || '';
+        return [a ? `${rn[0]}\n${a}` : '', b ? `${rn[1]}\n${b}` : ''].filter(Boolean).join('\n\n');
+      };
+      set('ccp-routes', rn ? `This design goes two ways, \u201c${rn[0]}\u201d or \u201c${rn[1]}\u201d, and you\u2019ll choose one when you open it.` : '').hidden = !rn;
+      const how = both(p.how_to_edit, r2 && r2.how_to_edit), need = both(p.need, r2 && r2.need);
+      set('ccp-howto', how); document.getElementById('ccp-howto-wrap').hidden = !how;
+      set('ccp-need', need); document.getElementById('ccp-need-wrap').hidden = !need;
+      const cap = both((p.captions || []).find((c) => c && c.trim()), r2 && (r2.captions || []).find((c) => c && c.trim()));
       set('ccp-cap', cap); document.getElementById('ccp-cap-wrap').hidden = !cap;
       set('ccp-reel', p.post_type === 'reel' ? p.reel_prompt : ''); document.getElementById('ccp-reel-wrap').hidden = !(p.post_type === 'reel' && p.reel_prompt);
       const mine = ccPlanned().get(String(p.id));

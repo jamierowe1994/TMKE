@@ -12,6 +12,14 @@
  */
 
 const POST_COLS = "id, month_id, post_date, date_tied, occasion, title, post_type, pillar, captions, how_to_edit, reel_prompt, platforms, template_id, sort_order";
+/* Route 2's How to edit and caption, for a design that goes two ways
+   (Danielle, 9 Dec). Asked for with a fallback: until
+   content_calendar_routes.sql has run the column isn't there, and asking for
+   it would fail the whole read. */
+async function selectPosts(build) {
+  const r = await build(POST_COLS + ", route_words");
+  return r.error ? build(POST_COLS) : r;
+}
 
 // Which edition to show: the member's own, from /access/me. Staff can pick
 // another to test with; with no answer, The Property Experts.
@@ -198,9 +206,9 @@ export async function loadPublishedMonth(supabase, month, edition) {
     const want = edition || preferredEdition();
     const m = months.find((x) => x.edition === want)
       || months.slice().sort((a, b) => EDITION_ORDER.indexOf(a.edition) - EDITION_ORDER.indexOf(b.edition))[0];
-    const { data: posts, error: pErr } = await supabase.from("content_month_posts")
-      .select(POST_COLS).eq("month_id", m.id)
-      .order("post_date", { ascending: true }).order("sort_order", { ascending: true });
+    const { data: posts, error: pErr } = await selectPosts((cols) => supabase.from("content_month_posts")
+      .select(cols).eq("month_id", m.id)
+      .order("post_date", { ascending: true }).order("sort_order", { ascending: true }));
     if (pErr) return null;
     const tpls = await templatesById(supabase, (posts || []).map((p) => p.template_id));
     return {
@@ -253,9 +261,9 @@ export async function loadMonthTemplates(supabase, monthId) {
     if (w) return { posts: w.posts || [], templates: w.templates || [] };
     const access = await memberAccess(supabase);
     if (!access || !access.staff) return { posts: [], templates: [] };
-    const { data: posts, error } = await supabase.from("content_month_posts")
-      .select(POST_COLS).eq("month_id", monthId)
-      .order("post_date", { ascending: true }).order("sort_order", { ascending: true });
+    const { data: posts, error } = await selectPosts((cols) => supabase.from("content_month_posts")
+      .select(cols).eq("month_id", monthId)
+      .order("post_date", { ascending: true }).order("sort_order", { ascending: true }));
     if (error || !posts) return { posts: [], templates: [] };
     const ids = [...new Set(posts.map((p) => p.template_id).filter(Boolean))];
     if (!ids.length) return { posts, templates: [] };
@@ -284,7 +292,7 @@ export async function loadPost(supabase, id) {
     const w = await calendarGet(supabase, "post", { id });
     if (w) return w.post || null;
     if (!access.staff) return null;
-    const { data: p, error } = await supabase.from("content_month_posts").select(POST_COLS).eq("id", id).maybeSingle();
+    const { data: p, error } = await selectPosts((cols) => supabase.from("content_month_posts").select(cols).eq("id", id).maybeSingle());
     if (error || !p) return null;
     const { data: m } = await supabase.from("content_months").select("id, month, edition, status").eq("id", p.month_id).maybeSingle();
     if (!m || m.status !== "published") return null;

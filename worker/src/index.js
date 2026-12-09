@@ -2746,6 +2746,15 @@ async function sbGetAll(env, table, qs, cap = 50000) {
   return out;
 }
 
+/* Content Calendar posts for a member, with route 2's How to edit and caption
+   for a design that goes two ways (Danielle, 9 Dec). Until
+   content_calendar_routes.sql has run there is no route_words column, and
+   asking for it fails the read, so it asks again without. */
+async function ccPostRows(env, filter, order) {
+  const rows = await sbGet(env, "content_month_posts", `${filter}&select=${CC_POST_COLS},route_words${order}`);
+  return rows || sbGet(env, "content_month_posts", `${filter}&select=${CC_POST_COLS}${order}`);
+}
+
 /* What a picture really is, from its first bytes: format, size, and whether
    it can be transparent (a background-free cut-out has to be). JPEG never
    is; PNG is when its colour type carries alpha or it has a tRNS chunk;
@@ -10541,7 +10550,9 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           // date: blurred, "locked and loaded" (waiting carries the date).
           const waiting = a.calendar && ccWaiting(a, m) ? String(m.goes_live_on).slice(0, 10) : null;
           const preview = !a.calendar || !!waiting;
-          const posts = (await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&select=${preview ? CC_PREVIEW_COLS : CC_POST_COLS}&order=post_date.asc,sort_order.asc`)) || [];
+          const posts = (preview
+            ? await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&select=${CC_PREVIEW_COLS}&order=post_date.asc,sort_order.asc`)
+            : await ccPostRows(env, `month_id=eq.${m.id}`, "&order=post_date.asc,sort_order.asc")) || [];
           const tpls = await ccTemplatesById(env, posts.map((p) => p.template_id));
           return json({
             ok: true, access: a, preview, waiting, month: m,
@@ -10579,7 +10590,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
 
         // One post, with its month (?ccpost= in the Studio).
         if (path.endsWith("/calendar/post")) {
-          const p = ((await sbGet(env, "content_month_posts", `id=eq.${encodeURIComponent(sp.get("id") || "")}&select=${CC_POST_COLS}`)) || [])[0];
+          const p = ((await ccPostRows(env, `id=eq.${encodeURIComponent(sp.get("id") || "")}`, "")) || [])[0];
           const m = p && await ccOpenMonthRow(env, a, p.month_id);
           if (!m) return json({ ok: true, post: null }, 200, request, env);
           return json({ ok: true, post: { ...p, month: m } }, 200, request, env);
@@ -10589,7 +10600,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         if (path.endsWith("/calendar/templates")) {
           const m = await ccOpenMonthRow(env, a, sp.get("month_id") || "");
           if (!m) return json({ ok: true, posts: [], templates: [] }, 200, request, env);
-          const posts = (await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&select=${CC_POST_COLS}&order=post_date.asc,sort_order.asc`)) || [];
+          const posts = (await ccPostRows(env, `month_id=eq.${m.id}`, "&order=post_date.asc,sort_order.asc")) || [];
           const ids = [...new Set(posts.map((p) => p.template_id).filter(Boolean))];
           const byId = await ccTemplatesById(env, ids, true);
           return json({ ok: true, month: m, posts, templates: ids.map((id) => byId.get(id)).filter(Boolean) }, 200, request, env);
@@ -12832,7 +12843,15 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const month = (await sbGet(env, "content_months", `id=eq.${post.month_id}&select=intro,month,edition&limit=1`))?.[0];
         // The rest of the month, so the openings and CTAs vary (master prompt, section 6).
         const others = ((await sbGet(env, "content_month_posts", `month_id=eq.${post.month_id}&id=neq.${id}&select=post_date,title,pillar,captions&order=post_date.asc,sort_order.asc`)) || []);
-        const pages = Array.isArray(tpl.pages) && tpl.pages.length ? tpl.pages : [{ elements: tpl.elements || [] }];
+        const allPages = Array.isArray(tpl.pages) && tpl.pages.length ? tpl.pages : [{ elements: tpl.elements || [] }];
+        /* A design that goes two ways (Danielle, 9 Dec): the words are drafted
+           for one route, from the pages a member on that route gets - the
+           ones marked Both and the route's own, numbered as they'll see them. */
+        const route = [1, 2].includes(Number(b && b.route)) ? Number(b.route) : 0;
+        const routeNames = (allPages.find((pg) => pg && pg.canvas && Array.isArray(pg.canvas.routes) && pg.canvas.routes.length === 2) || { canvas: {} }).canvas.routes || null;
+        const pageRoute = (pg) => { const r = pg && pg.canvas && pg.canvas.route; return r === 1 || r === 2 ? r : 0; };
+        const pages = route && routeNames ? allPages.filter((pg) => !pageRoute(pg) || pageRoute(pg) === route) : allPages;
+        const imageRule = route === 2 ? (post.route_words && post.route_words["2"] && post.route_words["2"].image_rule) || null : post.image_rule;
         const onDesign = pages.map((pg, i) => { const words = (pg.elements || []).map((el) => el && (el.text || el.content)).filter((t) => typeof t === "string" && t.trim()).map((t) => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()); return words.length ? `Page ${i + 1}: ${words.join(" | ")}` : ""; }).filter(Boolean).join("\n").slice(0, 3000);
         const content = [];
         try {
@@ -12857,7 +12876,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           post.post_type === "carousel" ? `Slides: ${pages.length}` : "",
           post.pillar ? `Content pillar: ${post.pillar}` : "",
           post.date_tied && post.occasion ? `Tied to the day: ${post.occasion}` : "",
-          ({ none: "Pictures in the design: no need to replace (the team chose this)", optional: "Pictures in the design: optional to replace (the team chose this)", required: "Pictures in the design: must be replaced (the team chose this)" })[post.image_rule] || "",
+          route && routeNames ? `This design goes two ways, "${routeNames[0]}" or "${routeNames[1]}", and the agent picks one when they open it. Write these words for "${routeNames[route - 1]}" only: the pages below are the ones that route gets, numbered as the agent will see them.` : "",
+          ({ none: "Pictures in the design: no need to replace (the team chose this)", optional: "Pictures in the design: optional to replace (the team chose this)", required: "Pictures in the design: must be replaced (the team chose this)" })[imageRule] || "",
           month && month.intro ? `This month is about: ${month.intro}` : "",
           post.note ? `Note from the team (from planning, so the design may have moved on): ${post.note.split("\n\nClaude flagged:")[0].replace(/^Claude flagged:[\s\S]*/, "")}` : "",
           content.length ? `The picture attached is ${pages.length > 1 ? "the first page or slide only; the other slides are known only from their words below" : "the design"}.` : "There is no picture of this design, only its words.",

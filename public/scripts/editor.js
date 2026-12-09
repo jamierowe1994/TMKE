@@ -3538,6 +3538,7 @@ import "./canvas-letter-spacing.js";
     fullRender();
     fitZoom();
     // A template that goes two ways asks which (Two routes, 4 Dec).
+    announceRoute(isAdminMode() ? null : routePickedOf(state.pages));
     if (!isAdminMode() && pagesHaveRoutes(state.pages)) askRoute(tpl.id);
   }
 
@@ -3575,6 +3576,7 @@ import "./canvas-letter-spacing.js";
     pushHistory();
     fullRender();
     fitZoom();
+    announceRoute(isAdminMode() ? null : routePickedOf(state.pages));
   }
 
   // ---------- Blank canvas ----------
@@ -3717,14 +3719,35 @@ import "./canvas-letter-spacing.js";
   function pageRoute(p) { const r = p && p.canvas && p.canvas.route; return r === 1 || r === 2 ? r : 0; }
   function pagesHaveRoutes(pages) { return !!designRoutes(pages) && (pages || []).some(function (p) { return pageRoute(p) > 0; }); }
   let _routeFor = null;   // the last choice, so a brand-kit reopen of the same template doesn't ask again
+  /* The route a member chose, kept on their copy (canvas.routePicked, on
+     every page) so the Edit pane can say which it is and the post's How to
+     edit and caption follow it (Danielle, 9 Dec). editor.astro listens for
+     tmke:route. */
+  const ROUTE_COPY = {
+    picked: function (n) { return "This design is for: " + n; },
+    otherCc: function (o) { return "For \u201c" + o + "\u201d instead, go back to the Content Calendar and open the post again."; },
+    other: function (o) { return "For \u201c" + o + "\u201d instead, open this design again from where you found it."; },
+  };
+  function routePickedOf(pages) {
+    const pg = (pages || []).find(function (p) { return p && p.canvas && p.canvas.routePicked && p.canvas.routePicked.n; });
+    return pg ? pg.canvas.routePicked : null;
+  }
+  function announceRoute(picked) {
+    window.__TMKE_ROUTE__ = picked || null;
+    try { window.dispatchEvent(new CustomEvent("tmke:route", { detail: picked || null })); } catch (_) {}
+    try { renderFieldsPane(); } catch (_) {}
+  }
   function keepRoute(route) {
     const kept = state.pages.filter(function (p) { const r = pageRoute(p); return !r || r === route; });
     if (!kept.length) return;   // every page is the other route's: leave it all rather than open nothing
+    const names = designRoutes(state.pages) || [];
+    const picked = { n: route, name: names[route - 1] || ("Route " + route), other: names[2 - route] || "" };
     state.pages.splice(0, state.pages.length, ...kept);
     state.pages.forEach(function (p, i) {
       if (/^Page \d+$/.test(p.name || "")) p.name = "Page " + (i + 1);
-      if (p.canvas) { delete p.canvas.route; delete p.canvas.routes; }
+      if (p.canvas) { delete p.canvas.route; delete p.canvas.routes; p.canvas.routePicked = Object.assign({}, picked); }
     });
+    announceRoute(picked);
     state.currentPage = 0;
     state.selectedIds = [];
     // The design as it opened, for undo and for saving: the route's pages.
@@ -18150,6 +18173,22 @@ import "./canvas-letter-spacing.js";
 
     wrap.innerHTML = "";
     if (sub) sub.hidden = false;
+    /* Which route they're making, and how to make the other (Danielle,
+       9 Dec). First in the list, so it moves with it when Edit opens under
+       the post card. */
+    const rp = !admin && window.__TMKE_ROUTE__;
+    if (rp) {
+      const note = document.createElement("div");
+      note.className = "ed-fields-route";
+      const b = document.createElement("strong"); b.textContent = ROUTE_COPY.picked(rp.name);
+      note.appendChild(b);
+      if (rp.other) {
+        const t = document.createElement("span");
+        t.textContent = window.__TMKE_IS_CC_POST__ ? ROUTE_COPY.otherCc(rp.other) : ROUTE_COPY.other(rp.other);
+        note.appendChild(t);
+      }
+      wrap.appendChild(note);
+    }
     if (bg) wrap.appendChild(backgroundFieldRow(admin));
     if (!items.length && !bg) {
       /* A design with nothing to change is finished, not forgotten (Dani,
