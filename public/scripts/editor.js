@@ -5788,7 +5788,9 @@ import "./canvas-letter-spacing.js";
       // Corner rounding + outline. Rounding/border read best on rectangular
       // frame shapes; shaped frames (circle/arch/diamond) clip the border away.
       node.style.borderRadius = frameRadiusCss(el);
-      node.style.border = el.frameBorderWidth ? (el.frameBorderWidth + "px solid " + (el.frameBorder || "#1c1d22")) : "";
+      node.style.border = el.frameBorderWidth ? (el.frameBorderWidth + "px solid " + frameBorderCss(el)) : "";
+      // A photo made see-through shows its fade colour, or what is behind.
+      node.style.backgroundColor = el.src && el.imgFade && frameImgOpacity(el) < 1 ? el.imgFade : "";
     }
 
     // Shadow / glow — applied as a CSS filter so it follows alpha and clip-paths.
@@ -5905,6 +5907,13 @@ import "./canvas-letter-spacing.js";
       cornerRadius(el, "tl"), cornerRadius(el, "tr"), cornerRadius(el, "br"), cornerRadius(el, "bl"));
     else ctx.rect(0, 0, el.w, el.h);
   }
+  // The border's colour with its own transparency (frameBorderOpacity, 0-1).
+  function frameBorderCss(el) {
+    const hex = rgbHex(el.frameBorder || "#1c1d22");
+    const a = el.frameBorderOpacity != null ? Math.max(0, Math.min(1, Number(el.frameBorderOpacity))) : 1;
+    if (a >= 1 || !/^#[0-9a-f]{6}$/i.test(hex)) return el.frameBorder || "#1c1d22";
+    return "rgba(" + parseInt(hex.slice(1, 3), 16) + "," + parseInt(hex.slice(3, 5), 16) + "," + parseInt(hex.slice(5, 7), 16) + "," + a + ")";
+  }
   function frameRadiusCss(el) {
     if (hasPerCorner(el)) {
       return cornerRadius(el, "tl") + "px " + cornerRadius(el, "tr") + "px " +
@@ -5915,17 +5924,52 @@ import "./canvas-letter-spacing.js";
 
   // Compute the "cover" base scale — the smallest scale that lets the
   // photo fully cover the frame in both axes (mirrors CSS object-fit:cover).
+  /* The photo in a frame takes the same settings a background photo has
+     (Danielle, 9 Dec): Fill or Fit (imgFit "contain"), a turn (imgRot,
+     degrees), a blur (imgBlur, 0-100) and its own transparency (imgOpacity,
+     0-1) over an optional fade colour (imgFade). A turned photo is sized so
+     it still covers the frame, the way a turned background covers the page. */
+  function frameImgDeg(el) { return (((Number(el.imgRot) || 0) % 360) + 360) % 360; }
   function frameCoverFit(el) {
     if (!el.imgNaturalW || !el.imgNaturalH) return { baseW: el.w, baseH: el.h };
-    const ar = el.imgNaturalW / el.imgNaturalH;
-    const frameAr = el.w / el.h;
-    if (ar > frameAr) {
-      // Image is wider than frame → height fills, width overflows
-      const h = el.h;
-      return { baseW: h * ar, baseH: h };
-    }
-    const w = el.w;
-    return { baseW: w, baseH: w / ar };
+    const iw = el.imgNaturalW, ih = el.imgNaturalH;
+    const r = frameImgDeg(el) * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+    const k = el.imgFit === "contain"
+      ? Math.min(el.w / (iw * c + ih * s), el.h / (iw * s + ih * c))
+      : Math.max((el.w * c + el.h * s) / iw, (el.w * s + el.h * c) / ih);
+    return { baseW: iw * k, baseH: ih * k };
+  }
+  // Blur in canvas pixels: the background's scale, on the frame's size.
+  function frameBlurPx(el) {
+    const v = Math.max(0, Math.min(100, Number(el.imgBlur) || 0));
+    return v && el.src ? v / 100 * 0.03 * Math.min(el.w, el.h) : 0;
+  }
+  /* A blurred photo goes soft at its own edges, which would show as a pale rim
+     inside the frame; drawn a little larger it keeps the rim outside (the
+     background does the same, bgBlurBox). Fit shows the edges anyway. */
+  function frameBlurGrow(el, fit) {
+    const r = frameBlurPx(el);
+    if (!r || el.imgFit === "contain") return 1;
+    const s = el.imgScale || 1;
+    return Math.max((fit.baseW * s + 5 * r) / (fit.baseW * s), (fit.baseH * s + 5 * r) / (fit.baseH * s));
+  }
+  function frameImgOpacity(el) {
+    return el.imgOpacity != null ? Math.max(0, Math.min(1, Number(el.imgOpacity))) : 1;
+  }
+  /* Keeps a filled photo covering its frame: the offset is limited in the
+     photo's own (turned) directions, so a turned photo can't be dragged far
+     enough to show a corner. */
+  function clampFrameOffset(el) {
+    const fit = frameCoverFit(el), s = el.imgScale || 1;
+    const r = frameImgDeg(el) * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    const ac = Math.abs(c), as = Math.abs(sn);
+    const mx = Math.max(0, (fit.baseW * s - (el.w * ac + el.h * as)) / 2);
+    const my = Math.max(0, (fit.baseH * s - (el.w * as + el.h * ac)) / 2);
+    const tx = el.imgOffsetX || 0, ty = el.imgOffsetY || 0;
+    const u = Math.max(-mx, Math.min(mx, tx * c + ty * sn));
+    const v = Math.max(-my, Math.min(my, -tx * sn + ty * c));
+    el.imgOffsetX = u * c - v * sn;
+    el.imgOffsetY = u * sn + v * c;
   }
 
   // Position the inner <img> within a frame based on viewpoint state.
@@ -5938,10 +5982,15 @@ import "./canvas-letter-spacing.js";
     img.style.height = fit.baseH + "px";
     img.style.marginLeft = (-fit.baseW / 2) + "px";
     img.style.marginTop  = (-fit.baseH / 2) + "px";
-    const s = el.imgScale || 1;
+    const s = (el.imgScale || 1) * frameBlurGrow(el, fit);
     const tx = el.imgOffsetX || 0;
     const ty = el.imgOffsetY || 0;
-    img.style.transform = "translate(" + tx + "px, " + ty + "px) scale(" + s + ")";
+    const deg = frameImgDeg(el);
+    img.style.transform = "translate(" + tx + "px, " + ty + "px)" + (deg ? " rotate(" + deg + "deg)" : "") + " scale(" + s + ")";
+    const b = frameBlurPx(el);
+    img.style.filter = b ? "blur(" + b + "px)" : "";
+    const op = frameImgOpacity(el);
+    img.style.opacity = op < 1 ? String(op) : "";
   }
 
   // Viewpoint edit mode — entered by dblclick on a filled frame. Lets the
@@ -5970,10 +6019,7 @@ import "./canvas-letter-spacing.js";
     const fill = function () {
       if (!quiet) return;
       el.imgScale = Math.max(1, el.imgScale || 1);
-      const fit = frameCoverFit(el), s = el.imgScale;
-      const mx = Math.max(0, (fit.baseW * s - el.w) / 2), my = Math.max(0, (fit.baseH * s - el.h) / 2);
-      el.imgOffsetX = Math.max(-mx, Math.min(mx, el.imgOffsetX || 0));
-      el.imgOffsetY = Math.max(-my, Math.min(my, el.imgOffsetY || 0));
+      clampFrameOffset(el);
     };
     // A frame left with a gap from before snaps back to filling it.
     fill(); applyFrameImageTransform(img, el);
@@ -13122,14 +13168,39 @@ import "./canvas-letter-spacing.js";
           imgNaturalW: img.naturalWidth, imgNaturalH: img.naturalHeight,
         });
         const fit = frameCoverFit(elClone);
-        const s = el.imgScale || 1;
+        const s = (el.imgScale || 1) * frameBlurGrow(elClone, fit);
         const tx = el.imgOffsetX || 0;
         const ty = el.imgOffsetY || 0;
+        const deg = frameImgDeg(el);
+        const op = frameImgOpacity(el);
+        if (el.imgFade && op < 1) { ctx.fillStyle = el.imgFade; ctx.fillRect(0, 0, el.w, el.h); }
         // Centre origin transform: translate to frame centre, then user offset,
-        // then scale, then draw the cover-sized image at its centre.
-        ctx.translate(el.w / 2 + tx, el.h / 2 + ty);
-        ctx.scale(s, s);
-        ctx.drawImage(img, -fit.baseW / 2, -fit.baseH / 2, fit.baseW, fit.baseH);
+        // then turn, then scale, then draw the cover-sized image at its centre.
+        const place = function (c) {
+          c.translate(el.w / 2 + tx, el.h / 2 + ty);
+          if (deg) c.rotate(deg * Math.PI / 180);
+          c.scale(s, s);
+          c.drawImage(img, -fit.baseW / 2, -fit.baseH / 2, fit.baseW, fit.baseH);
+        };
+        const blur = frameBlurPx(el);
+        ctx.globalAlpha *= op;
+        if (blur) {
+          /* Blurred on its own sheet at the output's resolution (blurCanvas
+             works where Safari ignores ctx.filter), then laid in the frame. */
+          // A margin round the sheet, so its own edge isn't blurred into the frame.
+          const m = ctx.getTransform(), k = Math.max(0.01, Math.hypot(m.a, m.b));
+          const pad = Math.ceil(3 * blur);
+          const sh = document.createElement("canvas");
+          sh.width = Math.max(1, Math.ceil((el.w + 2 * pad) * k)); sh.height = Math.max(1, Math.ceil((el.h + 2 * pad) * k));
+          const sx = sh.getContext("2d");
+          sx.scale(k, k);
+          sx.translate(pad, pad);
+          place(sx);
+          const bl = blurCanvas(sh, blur * k);
+          ctx.drawImage(bl, pad * k, pad * k, el.w * k, el.h * k, 0, 0, el.w, el.h);
+        } else {
+          place(ctx);
+        }
       } catch (_) {}
     } else {
       /* Empty frame. The tint alone has no edge, so on a light card it melts
@@ -13172,7 +13243,7 @@ import "./canvas-letter-spacing.js";
       ctx.save();
       pathForFrame(ctx, el);
       ctx.lineWidth = el.frameBorderWidth * 2; // half is clipped away by the path
-      ctx.strokeStyle = el.frameBorder || "#1c1d22";
+      ctx.strokeStyle = frameBorderCss(el);
       ctx.clip();
       ctx.stroke();
       ctx.restore();
@@ -13874,7 +13945,52 @@ import "./canvas-letter-spacing.js";
       const shapeHtml = shapeOpts.map(function (s) {
         return '<option value="' + s + '"' + (el.frameShape === s ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
       }).join("");
+      /* The photo in the frame gets what a background photo gets (Danielle,
+         9 Dec): the same picture chooser, Fill or Fit, Reposition, Blur, Rotate
+         and its own transparency. The frame's own settings follow, with a
+         transparency for the border. */
+      const chev = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+      const fit = el.imgFit === "contain" ? "contain" : "cover";
+      const fade = el.imgFade || "";
+      const swOn = function (v) { return (fade.toLowerCase() === v.toLowerCase() ? " is-on" : ""); };
       html.push(
+        '<div class="ed-props-section ed-frame-photo"><h4>Photo</h4>' +
+          '<button type="button" class="ed-btn-ghost ed-bg-btn" id="ed-replace-img" aria-expanded="false" aria-controls="ed-sel-imgmenu" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center">' + (el.src ? "Change image " : "Add an image ") + chev + '</button>' +
+          '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>' +
+          (el.src
+            ? ('<div class="ed-bg-fit ed-frame-fit" role="group" aria-label="Photo fit">' +
+                '<button type="button" class="ed-bg-fit-btn' + (fit === "cover" ? " is-active" : "") + '" data-frfit="cover" aria-pressed="' + (fit === "cover") + '" title="Fill the frame, cropping the photo">Fill</button>' +
+                '<button type="button" class="ed-bg-fit-btn' + (fit === "contain" ? " is-active" : "") + '" data-frfit="contain" aria-pressed="' + (fit === "contain") + '" title="Fit the whole photo inside the frame">Fit</button>' +
+              '</div>' +
+              (canReposition(el) ? '<button type="button" class="ed-btn-ghost ed-bg-btn ed-sel-reposition" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center; margin-top:8px">Reposition</button>' : "") +
+              '<div data-mount="frame-zoom"></div>' +
+              '<div data-mount="frame-blur"></div>' +
+              '<div data-mount="frame-rot"></div>' +
+              '<div class="ed-frame-quarter">' +
+                '<button type="button" class="ed-bg-rot-q" data-frrot="-90" title="Quarter turn left" aria-label="Quarter turn left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>' +
+                '<button type="button" class="ed-bg-rot-q" data-frrot="90" title="Quarter turn right" aria-label="Quarter turn right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button>' +
+              '</div>' +
+              '<div data-mount="frame-imgop"></div>' +
+              (frameImgOpacity(el) < 1
+                ? ('<div class="ed-props-field ed-frame-fade"><label>Fade colour</label><div class="ed-bg-tint-row">' +
+                    '<button type="button" class="ed-sw ed-sw-none' + (fade ? "" : " is-on") + '" data-frfade="" title="None: show what is behind"></button>' +
+                    '<button type="button" class="ed-sw' + swOn("#000000") + '" data-frfade="#000000" style="background:#000000" title="Black"></button>' +
+                    '<button type="button" class="ed-sw' + swOn("#FFFFFF") + '" data-frfade="#FFFFFF" style="background:#FFFFFF; border:1px solid rgba(0,0,0,0.12)" title="White"></button>' +
+                    '<span data-mount="frame-fade"></span>' +
+                  '</div></div>')
+                : "") +
+              '<details class="ed-corner-details"><summary>Exact position</summary>' +
+                '<div class="ed-props-field-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+                  '<div class="ed-props-field"><label>X offset</label><input type="number" data-prop="imgOffsetX" value="' + Math.round(el.imgOffsetX || 0) + '"></div>' +
+                  '<div class="ed-props-field"><label>Y offset</label><input type="number" data-prop="imgOffsetY" value="' + Math.round(el.imgOffsetY || 0) + '"></div>' +
+                '</div>' +
+              '</details>' +
+              '<div class="ed-props-actions" style="display:flex;gap:8px">' +
+                '<button type="button" id="ed-frame-reset" style="flex:1">Reset</button>' +
+                '<button type="button" id="ed-frame-clear" style="flex:1">Remove photo</button>' +
+              '</div>')
+            : '<p class="ed-section-hint" style="margin:6px 0">Or drag one from the Images panel onto the frame.</p>') +
+        '</div>' +
         '<div class="ed-props-section"><h4>Frame</h4>' +
           '<div class="ed-props-field"><label>Shape</label>' +
             '<select data-prop="frameShape">' + shapeHtml + '</select>' +
@@ -13890,19 +14006,7 @@ import "./canvas-letter-spacing.js";
             '<div class="ed-props-field" style="flex-direction:row;align-items:center;gap:8px"><span data-mount="frame-border"></span><label style="margin:0">Border</label></div>' +
             '<div class="ed-props-field"><label>Border width</label><input type="number" min="0" max="40" data-prop="frameBorderWidth" value="' + (el.frameBorderWidth || 0) + '"></div>' +
           '</div>' +
-          (el.src
-            ? ('<div data-mount="frame-zoom"></div>' +
-              '<div class="ed-props-field-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
-                '<div class="ed-props-field"><label>X offset</label><input type="number" data-prop="imgOffsetX" value="' + Math.round(el.imgOffsetX || 0) + '"></div>' +
-                '<div class="ed-props-field"><label>Y offset</label><input type="number" data-prop="imgOffsetY" value="' + Math.round(el.imgOffsetY || 0) + '"></div>' +
-              '</div>' +
-              '<button type="button" class="ed-btn-ghost ed-bg-btn ed-sel-reposition" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center; margin-top:8px">Reposition</button>' +
-              '<div class="ed-props-actions" style="display:flex;gap:8px">' +
-                '<button type="button" id="ed-frame-reset" style="flex:1">Reset viewpoint</button>' +
-                '<button type="button" id="ed-frame-replace" style="flex:1">Replace photo</button>' +
-              '</div>' +
-              '<button type="button" id="ed-frame-clear" class="ed-btn-ghost" style="width:100%;margin-top:8px;background:rgba(28,29,34,0.06)">Empty frame</button>')
-            : '<p class="ed-section-hint" style="margin:6px 0">Drag a photo from the Images panel onto this frame to fill it.</p>') +
+          '<div data-mount="frame-border-op"></div>' +
         '</div>'
       );
     }
@@ -14185,6 +14289,69 @@ import "./canvas-letter-spacing.js";
         function (v) { el.imgScale = v; },
         function () { partialRenderElement(el); }));
     }
+    // The photo's own settings, as a background photo has them.
+    if (el.type === "frame" && el.src) {
+      const frMount = function (k) { return body.querySelector('[data-mount="' + k + '"]'); };
+      const live = function () { if (el.imgFit !== "contain") clampFrameOffset(el); partialRenderElement(el); };
+      const blurM = frMount("frame-blur");
+      if (blurM) blurM.appendChild(sliderNumberRow("Blur", "", 0, 100, 1,
+        function () { return Math.round(Number(el.imgBlur) || 0); },
+        function (v) { const n = Math.max(0, Math.min(100, v)); if (n) el.imgBlur = n; else delete el.imgBlur; },
+        live));
+      const rotM = frMount("frame-rot");
+      if (rotM) rotM.appendChild(sliderNumberRow("Rotate", "°", -180, 180, 1,
+        function () { const d = frameImgDeg(el); return d > 180 ? d - 360 : d; },
+        function (v) { const n = Math.max(-180, Math.min(180, v)); if (n) el.imgRot = n; else delete el.imgRot; },
+        live));
+      const opM = frMount("frame-imgop");
+      let wasSolid = frameImgOpacity(el) >= 1;
+      if (opM) opM.appendChild(sliderNumberRow("Image transparency", "%", 0, 100, 1,
+        function () { return Math.round(frameImgOpacity(el) * 100); },
+        function (v) { const n = Math.max(0, Math.min(100, v)); if (n >= 100) delete el.imgOpacity; else el.imgOpacity = n / 100; },
+        function () {
+          partialRenderElement(el);
+          // The fade colours appear once the photo is see-through, and go at 100.
+          const solid = frameImgOpacity(el) >= 1;
+          if (solid !== wasSolid) { wasSolid = solid; setTimeout(renderProps, 0); }
+        }));
+      const fadeM = frMount("frame-fade");
+      if (fadeM) fadeM.appendChild(colorSwatchButton(
+        function () { return el.imgFade || "#FFFFFF"; },
+        { title: "Custom fade colour", onSolid: function (hex) { el.imgFade = hex; } }));
+      body.querySelectorAll("[data-frfade]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          const v = b.getAttribute("data-frfade");
+          if (v) el.imgFade = v; else delete el.imgFade;
+          pushHistory(); partialRenderElement(el); renderProps();
+        });
+      });
+      body.querySelectorAll("[data-frfit]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          const v = b.getAttribute("data-frfit");
+          if ((el.imgFit === "contain" ? "contain" : "cover") === v) return;
+          if (v === "contain") el.imgFit = "contain"; else delete el.imgFit;
+          // Fit shows the whole photo, centred; Fill starts from the middle too.
+          el.imgScale = 1; el.imgOffsetX = 0; el.imgOffsetY = 0;
+          pushHistory(); fullRender(); renderProps();
+        });
+      });
+      body.querySelectorAll("[data-frrot]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          let d = frameImgDeg(el) + Number(b.getAttribute("data-frrot"));
+          d = ((d % 360) + 360) % 360; if (d > 180) d -= 360;
+          if (d) el.imgRot = d; else delete el.imgRot;
+          if (el.imgFit !== "contain") clampFrameOffset(el);
+          pushHistory(); partialRenderElement(el); renderProps();
+        });
+      });
+    }
+    const borderOpM = body.querySelector('[data-mount="frame-border-op"]');
+    if (borderOpM && el.type === "frame") {
+      borderOpM.appendChild(sliderNumberRow("Border transparency", "%", 0, 100, 1,
+        function () { return Math.round((el.frameBorderOpacity != null ? el.frameBorderOpacity : 1) * 100); },
+        function (v) { const n = Math.max(0, Math.min(100, v)); if (n >= 100) delete el.frameBorderOpacity; else el.frameBorderOpacity = n / 100; },
+        function () { partialRenderElement(el); }));
+    }
 
     // Content box (text only) — overwrite the wording straight from the panel.
     const selText = body.querySelector("#ed-sel-text");
@@ -14372,26 +14539,8 @@ import "./canvas-letter-spacing.js";
       frameResetBtn.addEventListener("click", () => {
         const tgt = getEl(state.selectedIds[0]);
         if (!tgt || tgt.type !== "frame") return;
-        tgt.imgScale = 1; tgt.imgOffsetX = 0; tgt.imgOffsetY = 0;
-        pushHistory(); fullRender();
-      });
-    }
-    const frameReplaceBtn = body.querySelector("#ed-frame-replace");
-    if (frameReplaceBtn) {
-      frameReplaceBtn.addEventListener("click", () => {
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = "image/*";
-        input.onchange = () => {
-          const file = input.files[0];
-          if (!file) return;
-          fileToWebImage(file).then((src) => {
-            if (!src) return;
-            const tgt = getEl(state.selectedIds[0]);
-            if (tgt && tgt.type === "frame") fillFrame(tgt, src);
-          });
-        };
-        input.click();
+        tgt.imgScale = 1; tgt.imgOffsetX = 0; tgt.imgOffsetY = 0; delete tgt.imgRot;
+        pushHistory(); fullRender(); renderProps();
       });
     }
     const frameClearBtn = body.querySelector("#ed-frame-clear");
@@ -14402,7 +14551,7 @@ import "./canvas-letter-spacing.js";
         tgt.src = null;
         tgt.imgScale = 1; tgt.imgOffsetX = 0; tgt.imgOffsetY = 0;
         tgt.imgNaturalW = 0; tgt.imgNaturalH = 0;
-        pushHistory(); fullRender();
+        pushHistory(); fullRender(); renderProps();
       });
     }
 
