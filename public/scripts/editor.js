@@ -13955,14 +13955,13 @@ import "./canvas-letter-spacing.js";
       const swOn = function (v) { return (fade.toLowerCase() === v.toLowerCase() ? " is-on" : ""); };
       html.push(
         '<div class="ed-props-section ed-frame-photo"><h4>Photo</h4>' +
-          '<button type="button" class="ed-btn-ghost ed-bg-btn" id="ed-replace-img" aria-expanded="false" aria-controls="ed-sel-imgmenu" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center">' + (el.src ? "Change image " : "Add an image ") + chev + '</button>' +
-          '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>' +
+          (el.src ? "" : '<button type="button" class="ed-btn-ghost ed-bg-btn" id="ed-replace-img" aria-expanded="false" aria-controls="ed-sel-imgmenu" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center">Add an image ' + chev + '</button>' +
+            '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>') +
           (el.src
             ? ('<div class="ed-bg-fit ed-frame-fit" role="group" aria-label="Photo fit">' +
                 '<button type="button" class="ed-bg-fit-btn' + (fit === "cover" ? " is-active" : "") + '" data-frfit="cover" aria-pressed="' + (fit === "cover") + '" title="Fill the frame, cropping the photo">Fill</button>' +
                 '<button type="button" class="ed-bg-fit-btn' + (fit === "contain" ? " is-active" : "") + '" data-frfit="contain" aria-pressed="' + (fit === "contain") + '" title="Fit the whole photo inside the frame">Fit</button>' +
               '</div>' +
-              (canReposition(el) ? '<button type="button" class="ed-btn-ghost ed-bg-btn ed-sel-reposition" style="background:rgba(28,29,34,0.06); width:100%; justify-content:center; margin-top:8px">Reposition</button>' : "") +
               '<div data-mount="frame-zoom"></div>' +
               '<div data-mount="frame-blur"></div>' +
               '<div data-mount="frame-rot"></div>' +
@@ -13985,10 +13984,16 @@ import "./canvas-letter-spacing.js";
                   '<div class="ed-props-field"><label>Y offset</label><input type="number" data-prop="imgOffsetY" value="' + Math.round(el.imgOffsetY || 0) + '"></div>' +
                 '</div>' +
               '</details>' +
-              '<div class="ed-props-actions" style="display:flex;gap:8px">' +
-                '<button type="button" id="ed-frame-reset" style="flex:1">Reset</button>' +
-                '<button type="button" id="ed-frame-clear" style="flex:1">Remove photo</button>' +
-              '</div>')
+              /* The four photo actions as a 2x2 (Danielle, 9 Dec). Replace photo
+                 opens the same picture chooser as the background, under the
+                 buttons. Reposition rests while the photo is set to Fit. */
+              '<div class="ed-props-actions ed-frame-acts">' +
+                '<button type="button" class="ed-sel-reposition"' + (canReposition(el) ? "" : ' disabled title="Switch to Fill to reposition"') + '>Reposition</button>' +
+                '<button type="button" id="ed-frame-reset">Reset viewpoint</button>' +
+                '<button type="button" id="ed-replace-img" aria-expanded="false" aria-controls="ed-sel-imgmenu">Replace photo</button>' +
+                '<button type="button" id="ed-frame-clear">Empty frame</button>' +
+              '</div>' +
+              '<div class="ed-bg-imgmenu" id="ed-sel-imgmenu" hidden></div>')
             : '<p class="ed-section-hint" style="margin:6px 0">Or drag one from the Images panel onto the frame.</p>') +
         '</div>' +
         '<div class="ed-props-section"><h4>Frame</h4>' +
