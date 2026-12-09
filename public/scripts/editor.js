@@ -16660,7 +16660,51 @@ import "./canvas-letter-spacing.js";
 
   // Wire up the inputs rendered by renderEffectsSection. Called from the end
   // of renderProps after body.innerHTML is set.
+  /* − number + beside every Effects slider, as in Canva (Danielle, 9 Dec:
+     the bars "don't move in increments of 1 or 2"). The box drives the
+     slider it sits by, so the slider's own handlers do the work: typing
+     repaints as you go, Enter or leaving the box settles it, and − or +
+     moves one step (ten with Shift). One slider to a row, so each has room
+     for its box. */
+  function fxAddSteppers(body) {
+    body.querySelectorAll('.ed-fx-controls input[type="range"]').forEach(function (range) {
+      if (range.parentNode.classList.contains("ed-fx-slide")) return;
+      const min = parseFloat(range.min), max = parseFloat(range.max);
+      const step = parseFloat(range.step) || 1;
+      const row = document.createElement("div");
+      row.className = "ed-fx-slide";
+      range.parentNode.insertBefore(row, range);
+      row.appendChild(range);
+      const num = document.createElement("input");
+      num.type = "number"; num.min = min; num.max = max; num.step = step; num.value = range.value;
+      const field = range.closest(".ed-props-field");
+      const lab = field && field.querySelector(":scope > label");
+      if (lab) num.setAttribute("aria-label", lab.textContent);
+      const send = function (type) { range.dispatchEvent(new Event(type, { bubbles: true })); };
+      const settle = function (v) {
+        v = Math.max(min, Math.min(max, Math.round(v / step) * step));
+        range.value = v; num.value = range.value;
+        send("input"); send("change");
+      };
+      range.addEventListener("input", function () { if (document.activeElement !== num) num.value = range.value; });
+      num.addEventListener("input", function () {
+        const v = parseFloat(num.value);
+        if (isFinite(v) && v >= min && v <= max) { range.value = v; send("input"); }   // "-" and "" wait
+      });
+      num.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Enter") num.blur(); });
+      num.addEventListener("change", function () {
+        const v = parseFloat(num.value);
+        settle(isFinite(v) ? v : parseFloat(range.value));
+      });
+      row.appendChild(stepperBox(num, step, function (d) {
+        const cur = parseFloat(num.value);
+        settle((isFinite(cur) ? cur : parseFloat(range.value)) + d);
+      }));
+    });
+  }
+
   function bindEffectsInputs(body) {
+    fxAddSteppers(body);
     function tgt() { return getEl(state.selectedIds[0]); }
     function ensureGroup(el, key) {
       if (key === "shadow") {
@@ -16798,11 +16842,16 @@ import "./canvas-letter-spacing.js";
           const chk = body.querySelector('[data-fx="outline-enabled"]');
           if (chk) chk.checked = group.width > 0;
         }
+        /* A slider repaints just the element while it moves. A full render
+           rebuilt this panel on every step, which dropped the slider from
+           under the pointer, so a drag jumped instead of sliding. The panel
+           catches up when the slider is let go. */
+        if (input.type === "range") { partialRenderElement(el); renderHandles(); return; }
         fullRender();
-        if (input.type !== "range") pushHistory();
+        pushHistory();
       });
       if (input.type === "range") {
-        input.addEventListener("change", function () { pushHistory(); });
+        input.addEventListener("change", function () { pushHistory(); fullRender(); });
       }
     });
 
