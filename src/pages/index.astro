@@ -355,10 +355,17 @@ if (isCal) {
       {editCells.map((c) => (
         c.brand ? (
           <div class="edit-cell edit-cell--brand">
-            <div class="edit-brand-box">
-              {isCal ? <span class="edit-brand-title edit-brand-title--cal">Content<br />Calendar</span> : <span class="edit-brand-title">The Edit</span>}
-              <span class="edit-brand-chapter">{isCal ? calMonthName : "Chapter 04"}</span>
+            {isCal ? (
+            <div class="edit-brand-box edit-brand-box--cal">
+              <span class="edit-brand-chapter">{calMonthName}</span>
+              <span class="edit-cta-link edit-cta-link--cal edit-brand-cal-name">Your branded<br />content calendar</span>
             </div>
+            ) : (
+            <div class="edit-brand-box">
+              <span class="edit-brand-title">The Edit</span>
+              <span class="edit-brand-chapter">Chapter 04</span>
+            </div>
+            )}
           </div>
         ) : c.cta ? (
           isCal ? (
@@ -438,15 +445,19 @@ if (isCal) {
     /* Its brand cell and link cell (Danielle, 5 Dec): "Content Calendar" over
        two lines a little smaller, and "Open your December templates" over two
        lines, right-aligned, with no arrow. */
-    .edit-brand-title--cal { font-size: clamp(20px, 1.9vw, 34px); line-height: 1.02; }
     .edit-cta-link--cal { display: block; text-align: right; line-height: 1.35; }
     /* Two rows of six, smaller tiles and less room above and below, so it
        sits just over a screen (Danielle, 10 Dec). Phones keep their cards. */
     .edit-gallery--cal { padding: 56px 0 64px; }
     .edit-gallery--cal .edit-grid { grid-template-columns: repeat(6, 1fr); gap: 64px 3.6vw; }
-    .edit-gallery--cal .edit-brand-title--cal { font-size: clamp(18px, 1.6vw, 28px); }
     .edit-gallery--cal .edit-cta-link--cal { font-size: clamp(11px, 0.85vw, 14px); }
-    .edit-gallery--cal .edit-brand-box { padding: 0 0 16px 16px; }
+    /* The title tile (Danielle, 10 Dec): the month top left after a short
+       line, "Your branded content calendar" at the bottom in the link
+       tile's type. */
+    .edit-gallery--cal .edit-brand-box--cal { justify-content: space-between; padding: 16px; }
+    .edit-gallery--cal .edit-brand-box--cal .edit-brand-chapter { gap: 10px; }
+    .edit-gallery--cal .edit-brand-box--cal .edit-brand-chapter::before { width: 24px; }
+    .edit-gallery--cal .edit-brand-cal-name { text-align: left; }
     .edit-gallery--cal .edit-cta-box--cal { padding: 0 16px 16px 0; }
     /* Brand cell — a tile-sized box (same as the image tiles) with the chapter
        above "The Edit" and no image inside. */
