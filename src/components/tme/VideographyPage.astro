@@ -424,12 +424,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 
   /* ===== The services stack ===== */
   .vp-services { position: relative; }
-  .vp-stack-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-  .vp-panel { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-top: 1px solid #e6e4e6; will-change: transform; }
-  .vp-panel + .vp-panel { transform: translateY(100%); }
-  .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; border-right: 1px solid #e6e4e6; padding: 0 5vw; }
-  .vp-panel.is-dark .vp-panel-left { background: radial-gradient(120% 80% at 18% 8%, rgba(244,242,241,0.10) 0%, rgba(244,242,241,0) 55%), radial-gradient(90% 70% at 90% 100%, rgba(20,8,14,0.35) 0%, rgba(20,8,14,0) 60%), url("/images/insights-board-blank.webp") center / cover, #371e28; border-right-color: #371e28; }
-  .vp-panel.is-dark .vp-caption { color: rgba(244,242,241,0.72); }
+  /* One ordinary scroll (Danielle, 10 Dec): the four services follow one another,
+     no holding or sliding over, all on white; the lines stay as a grid, the
+     centre line down each and a line between them, 90px between each one's
+     content (the questions / Our process / film gap). */
+  .vp-stack-stage { position: static; height: auto; overflow: visible; }
+  .vp-panel { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-top: 1px solid #e6e4e6; }
+  .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; border-right: 1px solid #e6e4e6; padding: 45px 5vw; }
   .vp-caption { margin: 0; font-family: var(--sans); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.22em; line-height: 1.5; text-align: center; color: #371e28; }
   .vp-panel-left img { display: block; width: 100%; max-width: 640px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 2px; }
   .vp-panel-right { display: flex; align-items: center; padding: 80px 6vw 24px 8.5vw; }
@@ -671,7 +672,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         workDist = Math.max(0, track.scrollWidth - innerWidth);
         work.style.height = vh + workDist + vh * 0.5 + "px"; // a short rest on the services' title
       }
-      if (stack) stack.style.height = vh + stackUnits() * vh + "px";
+      if (stack) stack.style.height = "";
     };
 
     const progress = (el) => {
@@ -702,7 +703,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         // The nav stays clear over the strip, as on Insights.
         document.body.classList.toggle("vp-in-work", work.getBoundingClientRect().bottom > innerHeight * 0.5);
       }
-      if (stack && panels.length) {
+      if (false && stack && panels.length) {
         const u = progress(stack) * stackUnits();
         panels.forEach((el, i) => {
           if (i === 0) return;
@@ -764,8 +765,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const goTo = (i) => {
       let y;
       if (!stack) return;
-      if (mq.matches) {
-        y = panels[i].getBoundingClientRect().top + scrollY;
+      if (true) {
+        // one ordinary scroll now: the panel's top line just under the nav
+        y = panels[i].getBoundingClientRect().top + scrollY - (mq.matches ? 0 : 40);
       } else {
         const units = i === 0 ? 0 : HOLD + (i - 1) * (MOVE + HOLD) + MOVE;
         const run = stack.offsetHeight - innerHeight;
