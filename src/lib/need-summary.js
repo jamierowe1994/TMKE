@@ -40,19 +40,19 @@ function clause(text, noVideo) {
 }
 
 /* A line's items. A Reel's "One short vertical video …, and a high-quality
-   photograph … for the cover" is two: the video, then the photo. Only the
-   first sentence counts; a second one is guidance ("Choose a clear…"). */
+   photograph … for the cover" is two: the video, then the photo; so is
+   "Three photographs … and an additional photograph … for the cover". Only
+   the first sentence counts; a second one is guidance ("Choose a clear…"). */
 export function needItems(line) {
-  const s = String(line || '').replace(/\s+/g, ' ').trim();
+  const s = String(line || '').replace(/^[\s•*-]+/, '').replace(/\s+/g, ' ').trim();
   if (!s) return [];
   const first = s.split(/(?<=\.)\s+(?=[A-Z])/)[0];
-  const vid = first.match(/^(.*?\bvideos?\b.*?),?\s+and\s+(an?\b.*|one\b.*|\w+\s+(?:high-quality\s+)?(?:lifestyle\s+)?photo.*)$/i);
-  const parts = vid ? [vid[1], vid[2]] : [first];
-  return parts.map((p, i) => {
-    const c = clause(p, vid && i === 1);
-    if (c && vid && i === 0) c.kind = 'video';
-    return c;
-  }).filter(Boolean);
+  // "…, and a high-quality photograph…" / "… and an additional photograph…": a second thing to get.
+  const two = first.match(/^(.*?),?\s+and\s+((?:an additional|another|an?|one|two|three|four|five|six|\d+)\b.*?\b(?:photos?|photographs?|videos?)\b.*)$/i);
+  const split = two && !/\bbetween\s+\S+$/i.test(two[1]);   // not "between five and six"
+  const parts = split ? [two[1], two[2]] : [first];
+  const allOptional = /^optional\b/i.test(first);
+  return parts.map((p, i) => clause(p, i === 1 && /\bphoto/i.test(p))).filter(Boolean).map((c) => (allOptional ? Object.assign(c, { optional: true }) : c));
 }
 
 /* The month's totals from each post's lines. A post with two routes counts
