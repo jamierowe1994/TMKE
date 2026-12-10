@@ -18,11 +18,11 @@ const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 9
 
 // The work strip: one card per kind of shoot, each pointing at its service.
 const work = [
-  { title: "Property Videography", text: "Presenter-led tours with drone, 360 and reels, from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), to: 1 },
-  { title: "Property Photography", text: "Portal-ready photographs, inside and out, drone included.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
-  { title: "Agent on Location", text: "Your elevator pitch, headshots and lifestyle photographs.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 960), to: 3 },
-  { title: "Content Studio", text: "A batch of short-form videos, filmed and edited in one session.", img: await pic(A + "Content%20Studio/3.png", 1400, 960), to: 2 },
-  { title: "B-roll", text: "Sixty-second scenes to keep your feed going between listings.", img: await pic(A + "Agent/AM-40.jpg", 1400, 960), to: 3 },
+  { title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
+  { title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), to: 2 },
+  { title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 960), to: 3 },
+  { title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/3.png", 1400, 960), to: 1 },
+  { title: "B-Roll", text: "A collection of natural, everyday footage you can return to time and time again when creating social media content.", img: await pic(A + "Agent/AM-40.jpg", 1400, 960), note: "Included in agent shoots" },
 ];
 
 // The services, in Danielle's order: photography, then the three kinds of video.
@@ -30,9 +30,14 @@ const services = [
   {
     id: "vp-photo", title: "Property Photography", caption: ["Every room at its best.", "Drone on every package."],
     img: await pic(A + "Property/LeahMusana-14.jpg", 1200, 800),
-    text: "Portal-ready photographs of the home, inside and out, with drone shots included. Pick the package that suits the size of the property.",
-    label: "Packages",
-    rows: [["25 Photo Package", "£215 +VAT"], ["40 Photo Package", "£275 +VAT"], ["60 Photo Package", "£340 +VAT"]],
+    paras: [
+      "Professional photography that captures your properties at their best, from the wider spaces to the smaller details that make a home unique.",
+      "Our photography packages include interior, exterior and drone photography, with professionally edited images ready to use across property portals, social media and print marketing.",
+    ],
+    included: ["Professional interior and exterior photography", "Drone photography, where permitted", "Professional editing", "Digital delivery in ready-to-use formats"],
+    label: "Packages & pricing", expand: true,
+    rows: [["25 Photo Package", "£215 + VAT"], ["40 Photo Package", "£275 + VAT"], ["60 Photo Package", "£340 + VAT"]],
+    extras: [["Faux twilight photography", "£25 + VAT / image"]],
   },
   {
     id: "vp-studio", title: "Content Studio", caption: ["A month of content", "in a single session."], dark: true,
@@ -84,14 +89,14 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     <div class="vp-lede-grid">
       <div class="vp-lede-copy">
         <div>
-          <h1 class="vp-title">Property Media</h1>
+          <h1 class="vp-title">Photography &amp; Videography</h1>
           <p class="vp-pron">
-            <span class="vp-phon">/&thinsp;&#712;pr&#594;p.&#601;.ti &#712;mi&#720;.di.&#601;&thinsp;/</span>
+            <span class="vp-phon">/ fəˈtɒɡ.rə.fi &amp; ˌvɪd.iˈɒɡ.rə.fi /</span>
             <span class="vp-pos">noun</span>
           </p>
         </div>
         <div>
-          <p class="vp-lede-text">Professional property video and photography for agents who understand that first impressions are made online. From tours to short-form content, delivered to a standard that wins instructions.</p>
+          <p class="vp-lede-text">Professional photography and videography for agents across The Experts Group. From property tours and photography to personal branding, short-form video and studio sessions, we create content that showcases both your properties and the person behind them.</p>
           <a href="#vp-work" class="vp-btn">Discover <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
@@ -111,31 +116,37 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         </div>
         <div class="vp-words-foot">
           <span class="vp-label">Made for The Experts Group.</span>
-          <a href="#vp-services" class="vp-line-link" data-go="0">View services <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
       <div class="vp-work-track">
         <div class="vp-col vp-work-intro">
-          <h2 class="vp-big">Selected work<br />&amp; shoots</h2>
-          <a href="#vp-services" class="vp-line-link" data-go="0">View the services <span aria-hidden="true">&rarr;</span></a>
+          <div class="vp-intro-inner">
+            <h2 class="vp-big">More than just<br />property content.</h2>
+            <a href="#vp-services" class="vp-plain-link" data-go="0">Explore our services <span aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
         {work.map((w) => (
           <div class="vp-col vp-col--card">
-            <a class="vp-card" href="#vp-services" data-go={w.to}>
+            <a class="vp-card" href="#vp-services" data-go={w.to ?? 3}>
               <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" /></span>
               <span class="vp-card-foot">
                 <span>
                   <span class="vp-card-title">{w.title}</span>
                   <span class="vp-card-text">{w.text}</span>
                 </span>
-                <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>
+                {w.note
+                  ? <span class="vp-card-note">{w.note}</span>
+                  : <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>}
               </span>
             </a>
           </div>
         ))}
         <div class="vp-col vp-work-outro">
-          <div class="vp-outro-text">Every shoot is made for agents across The Experts Group, from the property to the people selling it.</div>
-          <a href="#vp-services" class="vp-line-link" data-go="0">View the services <span aria-hidden="true">&rarr;</span></a>
+          <div class="vp-intro-inner">
+            <span class="vp-label vp-label--light">Behind the lens</span>
+            <div class="vp-outro-text">People get to know your properties through your marketing. They get to know you in exactly the same way.</div>
+            <span class="vp-label vp-label--light">The Marketing Experts</span>
+          </div>
         </div>
         <div class="vp-work-gap" aria-hidden="true"></div>
       </div>
@@ -154,11 +165,42 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           <div class="vp-panel-right">
             <div class="vp-panel-copy">
               <h2 class="vp-panel-title">{s.title}</h2>
-              <p class="vp-panel-text">{s.text}</p>
-              <p class="vp-label vp-label--grey">{s.label}</p>
-              <ul class="vp-rows">
-                {s.rows.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
-              </ul>
+              {s.paras
+                ? s.paras.map((t) => <p class="vp-panel-text vp-panel-text--tight">{t}</p>)
+                : <p class="vp-panel-text">{s.text}</p>}
+              {s.included && (
+                <>
+                  <p class="vp-label vp-label--grey vp-incl-label">What&rsquo;s included</p>
+                  <ul class="vp-incl">{s.included.map((t) => <li>{t}</li>)}</ul>
+                </>
+              )}
+              {s.expand ? (
+                <div class="vp-pk">
+                  <button type="button" class="vp-pk-toggle" aria-expanded="false">
+                    <span class="vp-label">{s.label}</span><span class="vp-pk-plus" aria-hidden="true"></span>
+                  </button>
+                  <div class="vp-pk-body"><div>
+                    <ul class="vp-rows">
+                      {s.rows.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
+                    </ul>
+                    {s.extras && (
+                      <>
+                        <p class="vp-label vp-label--grey vp-extras-label">Optional extras</p>
+                        <ul class="vp-rows">
+                          {s.extras.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
+                        </ul>
+                      </>
+                    )}
+                  </div></div>
+                </div>
+              ) : (
+                <>
+                  <p class="vp-label vp-label--grey">{s.label}</p>
+                  <ul class="vp-rows">
+                    {s.rows.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
+                  </ul>
+                </>
+              )}
             </div>
           </div>
         </article>
@@ -224,7 +266,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   /* ===== Top: the same lede as About and the Studio ===== */
   .vp-lede { padding: clamp(84px, 10vh, 106px) var(--page-gutter) 150px; }
   .vp-lede-grid { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 5vw, 80px); align-items: stretch; }
-  .vp-lede-copy { max-width: 560px; display: flex; flex-direction: column; justify-content: space-between; }
+  .vp-lede-copy { max-width: 860px; display: flex; flex-direction: column; justify-content: space-between; }
   .vp-title { font-family: var(--serif); font-weight: 300; font-size: clamp(40px, 4.6vw, 66px); line-height: 0.98; letter-spacing: -0.03em; margin: 0; color: #371e28; }
   .vp-pron { display: flex; align-items: baseline; gap: 12px; margin: 12px 0 0; }
   .vp-phon { font-family: var(--serif); font-size: clamp(14px, 1.1vw, 17px); letter-spacing: 0.06em; color: rgba(28,29,34,0.6); }
@@ -249,7 +291,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #fff; }
   .vp-work-track { position: relative; z-index: 1; display: flex; height: 100%; width: max-content; will-change: transform; }
   .vp-col { flex: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); color: #fff; border-right: 1px solid rgba(255,255,255,0.14); }
-  .vp-work-intro { width: 50vw; gap: 40px; padding-top: 80px; text-align: center; }
+  .vp-work-intro { width: 50vw; padding-top: 80px; }
   .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #fff; }
   .vp-col--card { width: 50vw; padding: 80px 4vw 0; }
   .vp-col--card .vp-card { will-change: transform; }
@@ -260,8 +302,14 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-card-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
   .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
   .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,0.72); }
-  .vp-work-outro { width: 50vw; gap: 36px; padding-top: 80px; border-right: 0; }
-  .vp-outro-text { max-width: 20ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; text-align: center; }
+  .vp-work-outro { width: 50vw; padding-top: 80px; border-right: 0; }
+  .vp-outro-text { max-width: 22ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; }
+  /* Words in the strip's end panels: left-aligned, the block centred in its half. */
+  .vp-intro-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; text-align: left; }
+  .vp-plain-link { display: inline-flex; gap: 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #fff; text-decoration: none; transition: gap .25s ease; }
+  .vp-plain-link:hover { gap: 20px; }
+  .vp-label--light { color: rgba(255,255,255,0.7); }
+  .vp-card-note { flex: none; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.7); padding-bottom: 8px; }
   .vp-work-gap { flex: none; width: 100vw; }
   /* The services' title: still, under the strip, uncovered as it leaves. */
   .vp-words { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(110px, 14vh, 130px) var(--page-gutter) 56px; box-sizing: border-box; }
@@ -280,8 +328,28 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-panel.is-dark .vp-caption { color: #fff; }
   .vp-caption { margin: 0; font-size: 15px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.15; text-align: center; }
   .vp-panel-left img { display: block; width: 100%; max-width: 640px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; }
-  .vp-panel-right { display: flex; align-items: center; padding: 0 6vw 0 8.5vw; }
-  .vp-panel-copy { width: 100%; max-width: 470px; }
+  .vp-panel-right { display: flex; align-items: center; padding: 80px 6vw 24px 8.5vw; }
+  .vp-panel-copy { width: 100%; max-width: 480px; }
+  .vp-panel-text--tight { margin-bottom: 12px; }
+  .vp-panel-text--tight + .vp-incl-label { margin-top: clamp(20px, 3vh, 30px); }
+  .vp-incl { list-style: none; margin: 10px 0 0; padding: 0; }
+  .vp-incl li { position: relative; padding: 3px 0 3px 18px; font-size: 17px; line-height: 1.35; color: #4a4850; }
+  .vp-incl li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 5px; height: 5px; border-radius: 50%; background: #371e28; }
+  .vp-pk { margin-top: clamp(20px, 3.5vh, 34px); border-top: 1px solid #1c1d22; border-bottom: 1px solid #1c1d22; }
+  .vp-pk-toggle { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 15px 0; cursor: pointer; }
+  .vp-pk-toggle:focus-visible { outline: 2px solid #371e28; outline-offset: 3px; }
+  .vp-pk-plus { position: relative; width: 14px; height: 14px; }
+  .vp-pk-plus::before, .vp-pk-plus::after { content: ""; position: absolute; background: #1c1d22; transition: transform .35s ease; }
+  .vp-pk-plus::before { left: 0; top: 6.5px; width: 14px; height: 1px; }
+  .vp-pk-plus::after { left: 6.5px; top: 0; width: 1px; height: 14px; }
+  .vp-pk.is-open .vp-pk-plus::after { transform: scaleY(0); }
+  .vp-pk-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
+  .vp-pk.is-open .vp-pk-body { grid-template-rows: 1fr; }
+  .vp-pk-body > div { overflow: hidden; }
+  .vp-pk .vp-rows { margin: 0; }
+  .vp-pk .vp-rows li { border-bottom-color: #e6e4e6; padding: 11px 0; }
+  .vp-pk .vp-rows li:last-child { border-bottom: 0; }
+  .vp-extras-label { margin-top: 14px; }
   .vp-panel-title { margin: 0 0 16px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
   .vp-panel-text { margin: 0 0 clamp(32px, 6vh, 56px); font-size: 17px; line-height: 1.35; color: #4a4850; }
   .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -481,6 +549,15 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         const lenis = (window as any).__lenis;
         if (lenis) lenis.scrollTo(y, { duration: 1.2 }); else scrollTo({ top: y, behavior: "smooth" });
       }));
+
+    // Packages & pricing open and close.
+    document.querySelectorAll(".vp-pk").forEach((pk) => {
+      const btn = pk.querySelector(".vp-pk-toggle");
+      btn.addEventListener("click", () => {
+        const open = pk.classList.toggle("is-open");
+        btn.setAttribute("aria-expanded", String(open));
+      });
+    });
 
     // Questions open and close.
     document.querySelectorAll(".vp-faq-item").forEach((item) => {
