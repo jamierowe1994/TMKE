@@ -382,7 +382,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-card-foot .vp-line-link { border-bottom: 0; padding-bottom: 0; min-width: 0; gap: 14px; transition: gap .25s ease; }
   .vp-card:hover .vp-card-foot .vp-line-link { gap: 20px; }
   .vp-card-title { display: block; font-size: clamp(22px, 2.1vw, 30px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.08; }
-  .vp-card-text { display: block; max-width: 44ch; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
+  /* Card words and the What's included / package rows in Insights' standfirst style (Danielle, 10 Dec). */
+  .vp-card-text { display: block; max-width: 44ch; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
   .vp-work-outro { width: 50vw; justify-content: center; padding: var(--vp-top) 4vw var(--vp-bot); border-right: 0; }
   .vp-outro-link { margin-top: 8px; }
   .vp-outro-text { max-width: 22ch; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; line-height: 1.2; letter-spacing: -0.01em; }
@@ -431,13 +432,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-acc .vp-rows { margin: 0; }
   .vp-acc .vp-rows li { padding: 6px 0; }
   .vp-rows li.has-note { align-items: flex-start; }
-  .vp-row-note { display: block; margin-top: 2px; font-size: 14px; line-height: 1.5; color: #8a8790; }
+  .vp-row-note { display: block; margin-top: 2px; font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; color: rgba(28,29,34,0.5); }
   .vp-panel-title { margin: 0 0 16px; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; letter-spacing: -0.015em; line-height: 1.05; color: #1c1d22; }
   .vp-panel-text { margin: 0 0 clamp(32px, 6vh, 56px); font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
   .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
-  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #1c1d22; font-size: 17px; line-height: 1.6; font-weight: 500; letter-spacing: -0.01em; color: rgba(28,29,34,0.72); }
+  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #1c1d22; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
   .vp-rows li:last-child { border-bottom: 0; }
-  .vp-price { flex: none; font-size: 17px; font-weight: 500; color: rgba(28,29,34,0.55); }
+  .vp-price { flex: none; font-size: clamp(12.5px, 1vw, 14px); font-weight: 400; color: rgba(28,29,34,0.55); }
 
   /* ===== Questions ===== */
   /* One gap between sections on laptops and up: 150px, as on the home page (Danielle, 10 Dec). */
@@ -478,8 +479,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   /* ===== Get started ===== */
   .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 150px; }
   .vp-ways-sec { background: #fff; }
-  /* The film: inside the page margins, growing to full size as it comes up. */
-  .vp-reel { margin: 0 var(--page-gutter) 150px; height: min(calc((100vw - 2 * var(--page-gutter)) * 0.5625), calc(100vh - 120px)); overflow: hidden; border-radius: 2px; background: #1c1d22; transform-origin: 50% 100%; will-change: transform; }
+  /* The film: full width inside the page margins, scrolling in as it is. */
+  .vp-reel { margin: 0 var(--page-gutter) 150px; height: min(calc((100vw - 2 * var(--page-gutter)) * 0.5625), calc(100vh - 120px)); overflow: hidden; border-radius: 2px; background: #1c1d22; }
   .vp-reel-vid { display: block; width: 100%; height: 100%; object-fit: cover; }
   .vp-ways { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); gap: clamp(32px, 5vw, 96px); align-items: start; padding: 0 var(--page-gutter); }
   .vp-ways-head { display: flex; flex-direction: column; align-self: stretch; }
@@ -755,8 +756,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       });
       card.addEventListener("mouseleave", () => { v.pause(); });
     });
-    // The showreel loads when it is near, plays while on screen, and grows from
-    // 92% to full width as it rises into view.
+    // The showreel loads when it is near and plays while on screen; it scrolls
+    // in at its full width (Danielle, 10 Dec).
     const reel = document.querySelector<HTMLElement>(".vp-reel");
     const reelVid = reel?.querySelector<HTMLVideoElement>("video");
     if (reel && reelVid) {
@@ -764,15 +765,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (e.isIntersecting) { if (!reelVid.src) reelVid.src = reelVid.dataset.src || ""; reelVid.play().catch(() => {}); }
         else reelVid.pause();
       }), { rootMargin: "300px 0px" }).observe(reel);
-      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || innerWidth <= 980;
-      const grow = () => {
-        if (still) { reel.style.transform = ""; return; }
-        const r = reel.getBoundingClientRect();
-        const t = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.85)));
-        const e = 1 - Math.pow(1 - t, 3);
-        reel.style.transform = `scale(${0.92 + 0.08 * e})`;
-      };
-      addEventListener("scroll", grow, { passive: true }); addEventListener("resize", grow); grow();
     }
     document.querySelectorAll("[data-ways]").forEach((list) => {
       const rows = [...list.querySelectorAll(".vp-way")];
