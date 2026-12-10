@@ -227,7 +227,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       <div class="vp-label">Questions</div>
       <div>
         <h2 class="vp-big vp-big--xl">Good to know</h2>
-        <p class="vp-proc-sub">The questions we're asked most<br />before a shoot is booked.</p>
+        <p class="vp-proc-sub">The questions we're asked most before a shoot is booked.</p>
       </div>
     </div>
     <div class="vp-faq-list">
@@ -250,7 +250,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       <div class="vp-label vp-proc-label vp-slide">Our process</div>
       <div class="vp-proc-main">
         <h2 class="vp-big vp-big--xl vp-slide">How it works</h2>
-        <p class="vp-proc-sub vp-slide">Three steps from booking<br />to having it on your feed.</p>
+        <p class="vp-proc-sub vp-slide">Three steps from booking to having it on your feed.</p>
         <div class="vp-steps">
           {steps.map((s, i) => (
             <div class="vp-step" data-step={i}>
@@ -440,7 +440,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-panel-title { margin: 0 0 16px; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; letter-spacing: -0.015em; line-height: 1.05; color: #1c1d22; }
   .vp-panel-text { margin: 0 0 clamp(32px, 6vh, 56px); font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
   .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
-  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #1c1d22; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
+  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #c9c6cb; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
   .vp-rows li:last-child { border-bottom: 0; }
   .vp-price { flex: none; font-size: clamp(12.5px, 1vw, 14px); font-weight: 400; color: rgba(28,29,34,0.55); }
 
@@ -695,9 +695,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       if (proc) {
         const p = progress(proc);
         // Our process and the heading slide in from the right first...
-        // starting once the section is halfway up the screen, done as it reaches the top
+        // starting once the section is 70% up the screen and taking twice as long
+        // as before: done once it has pinned and moved on 70% of a screen (Danielle, 10 Dec).
         const top = proc.getBoundingClientRect().top;
-        const enter = clamp((innerHeight * 0.7 - top) / (innerHeight * 0.7));
+        const enter = clamp((innerHeight * 0.7 - top) / (innerHeight * 1.4));
         slides.forEach((el, i) => {
           const t = clamp((enter - i * 0.1) / 0.8);
           const e = 1 - Math.pow(1 - t, 3);
@@ -705,9 +706,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           el.style.opacity = String(Math.min(1, e * 1.4));
         });
         // ...then the three steps fade up, the line drawing under them.
-        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.06 + i * 0.22));
-        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.06) / 0.66)})`;
-        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.06 : 0.06 + (i - 1) * 0.22 + 0.18)));
+        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.38 + i * 0.17));
+        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.38) / 0.5)})`;
+        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.38 : 0.38 + (i - 1) * 0.17 + 0.15)));
       }
     };
 
@@ -769,6 +770,18 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (e.isIntersecting) { if (!reelVid.src) reelVid.src = reelVid.dataset.src || ""; reelVid.play().catch(() => {}); }
         else reelVid.pause();
       }), { rootMargin: "300px 0px" }).observe(reel);
+      // It rises gently into place and fades up as it comes on screen, at its
+      // full width the whole time (Danielle, 10 Dec).
+      const sec = reel.parentElement as HTMLElement;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || innerWidth <= 980;
+      const rise = () => {
+        if (still) { reel.style.transform = ""; reel.style.opacity = ""; return; }
+        const t = clamp((innerHeight - sec.getBoundingClientRect().top) / (innerHeight * 0.9));
+        const e = t * t * (3 - 2 * t);
+        reel.style.transform = `translate3d(0,${(1 - e) * 140}px,0)`;
+        reel.style.opacity = String(0.15 + 0.85 * e);
+      };
+      addEventListener("scroll", rise, { passive: true }); addEventListener("resize", rise); rise();
     }
     document.querySelectorAll("[data-ways]").forEach((list) => {
       const rows = [...list.querySelectorAll(".vp-way")];
