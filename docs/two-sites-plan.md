@@ -62,6 +62,19 @@ The pages are:
 - contact
 - legal pages
 
+**How we're working (10 Dec):** get every page's structure built first, then come back for the smaller details below.
+
+**Details to come back to**
+
+About page (10 Dec):
+- [ ] A new headshot for Danielle.
+- [ ] Jack's bio (the card has a draft at the moment).
+- [ ] A new headshot for Jack (there are better ones than the one in now).
+- [ ] New pictures for the Graphic Design & Content Creation and Social Media Management cards in What We Do.
+- [ ] The Mortgage Experts and The Auction Company logos for the brands strip (Danielle is finding them; upload them to the brand kits in admin or send them over).
+- [ ] Decide whether the brands strip stays in one ink colour or goes back to each brand's colours.
+- [ ] Words for the page's opening (it still shows the TMKE dictionary entry).
+
 ### 3. Reshape TMKE
 
 - The home page leads with The Edit and the Content Calendar.
