@@ -30,17 +30,17 @@ const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 9
 
 // The work strip: one card per kind of shoot, each pointing at its service.
 const work = [
-  { eyebrow: "Service 01", title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), hoverImg: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
-  { eyebrow: "Service 02", title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/LeahMusana-9%20(1).jpg", 1400, 960), hoverVideo: A + "Property/MainVideo%20(1).mp4", to: 1 },
-  { eyebrow: "Service 03", title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/AM-40.jpg", 1400, 960), hoverVideo: A + "Agent/IntroVideoWide.mp4", to: 2 },
-  { eyebrow: "Service 04", title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/1.png", 1400, 960), hoverImg: await pic(A + "Content%20Studio/5.png", 1400, 960), to: 3 },
+  { eyebrow: "Service 01", title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 1600), to: 0 },
+  { eyebrow: "Service 02", title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 1600), to: 1 },
+  { eyebrow: "Service 03", title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 1600), to: 2 },
+  { eyebrow: "Service 04", title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/3.png", 1400, 1600), to: 3 },
 ];
 
 // The services, in Danielle's order: photography, then the three kinds of video.
 const services = [
   {
     id: "vp-photo", title: "Property Photography", caption: ["Every room at its best.", "Drone on every package."],
-    img: await pic(A + "Property/LeahMusana-14.jpg", 1200, 800),
+    img: await pic(A + "Property/FC2-9%20(1).jpg", 1200, 800), hoverImg: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1200, 800),
     paras: [
       "Professional photography that captures your properties at their best, from the wider spaces to the smaller details that make a home unique.",
       "Our photography packages include interior, exterior and drone photography, with professionally edited images ready to use across property portals, social media and print marketing.",
@@ -50,7 +50,7 @@ const services = [
   },
   {
     id: "vp-property", title: "Property Videography", caption: ["Tours that sell the home,", "and the agent behind it."], dark: true,
-    img: await pic(A + "Property/LeahMusana-9%20(1).jpg", 1200, 800),
+    img: await pic(A + "Property/LeahMusana-9%20(1).jpg", 1200, 800), hoverVideo: A + "Property/MainVideo%20(1).mp4",
     paras: [
       "Bring your listings to life with professional video content that gives potential buyers a genuine feel for a property before they step through the door.",
       "Combining presenter-led tours, cinematic footage, drone videography and short-form social media content, our property packages give you everything you need to market a home across multiple platforms.",
@@ -63,7 +63,7 @@ const services = [
   },
   {
     id: "vp-agent", title: "The Agent | On Location", caption: ["Introduce yourself", "before you've even met."],
-    img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1200, 800),
+    img: await pic(A + "Agent/AM-40.jpg", 1200, 800), hoverVideo: A + "Agent/IntroVideoWide.mp4",
     paras: [
       "Professional photography and videography built around you, your business and your local area.",
       "Combining professional photography, introductory videos and B-roll footage, our on-location shoots help you build a recognisable personal presence, with a versatile library of content to use across your marketing.",
@@ -73,7 +73,7 @@ const services = [
   },
   {
     id: "vp-studio", title: "The Content Studio", caption: ["A month of content", "in a single session."], dark: true,
-    img: await pic(A + "Content%20Studio/1.png", 1200, 800),
+    img: await pic(A + "Content%20Studio/1.png", 1200, 800), hoverImg: await pic(A + "Content%20Studio/5.png", 1200, 800),
     paras: [
       "Our purpose-built filming studio in Rugby, designed specifically for agents across The Experts Group.",
       "From market updates and educational videos to personal introductions, we provide the professional equipment, creative direction and editing needed to create weeks of social media content in a single session.",
@@ -138,7 +138,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           <div class="vp-feature">
             <span class="vp-eyebrow">{work[0].eyebrow}</span>
             <a class="vp-card" href="#vp-services" data-go={work[0].to}>
-              <span class="vp-card-img"><img src={work[0].img} alt="" loading="eager" />{work[0].hoverImg && <img class="vp-card-alt" src={work[0].hoverImg} alt="" loading="lazy" />}{work[0].hoverVideo && <video class="vp-card-alt" data-src={work[0].hoverVideo} muted loop playsinline preload="none" aria-hidden="true"></video>}</span>
+              <span class="vp-card-img"><img src={work[0].img} alt="" loading="eager" /></span>
               <span class="vp-card-title">{work[0].title}</span>
               <span class="vp-card-foot">
                 <span class="vp-card-text">{work[0].text}</span>
@@ -151,7 +151,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           <div class="vp-col vp-col--card">
             <span class="vp-eyebrow">{w.eyebrow}</span>
             <a class="vp-card" href="#vp-services" data-go={w.to}>
-              <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" />{w.hoverImg && <img class="vp-card-alt" src={w.hoverImg} alt="" loading="lazy" />}{w.hoverVideo && <video class="vp-card-alt" data-src={w.hoverVideo} muted loop playsinline preload="none" aria-hidden="true"></video>}</span>
+              <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" /></span>
               <span class="vp-card-title">{w.title}</span>
               <span class="vp-card-foot">
                 <span class="vp-card-text">{w.text}</span>
@@ -180,7 +180,11 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         <article class:list={["vp-panel", { "is-dark": s.dark }]} id={s.id}>
           <div class="vp-panel-left">
             <div class="vp-caption">{s.caption[0]}<br />{s.caption[1]}</div>
-            <img src={s.img} alt="" loading="lazy" />
+            <span class="vp-pic">
+              <img src={s.img} alt="" loading="lazy" />
+              {s.hoverImg && <img class="vp-alt" src={s.hoverImg} alt="" loading="lazy" />}
+              {s.hoverVideo && <video class="vp-alt" data-src={s.hoverVideo} muted loop playsinline preload="none" aria-hidden="true"></video>}
+            </span>
           </div>
           <div class="vp-panel-right">
             <div class="vp-panel-copy">
@@ -373,10 +377,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-card-img { flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 2px; background: #eae5e1; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
-  /* On hover the photo gives way to a second photo, or to the film where there is one. */
-  .vp-card-img { position: relative; }
-  .vp-card-alt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity .45s ease; }
-  .vp-card:hover .vp-card-alt, .vp-card:focus-visible .vp-card-alt { opacity: 1; }
+  /* On hover a service photo gives way to a second photo, or to the film where there is one. */
+  .vp-pic { position: relative; display: block; width: 100%; max-width: 640px; }
+  .vp-pic .vp-alt { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; object-fit: cover; display: block; border-radius: 2px; opacity: 0; transition: opacity .45s ease; pointer-events: none; }
+  .vp-pic:hover .vp-alt { opacity: 1; }
   .vp-card-foot { display: flex; justify-content: space-between; align-items: last baseline; gap: 24px; }
   /* Card links: no line, the arrow says it's a link; level with the last line of the words. */
   .vp-card-foot .vp-line-link { border-bottom: 0; padding-bottom: 0; min-width: 0; gap: 14px; transition: gap .25s ease; }
@@ -747,8 +751,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     };
     document.querySelectorAll<HTMLElement>("[data-go]").forEach((a) =>
       a.addEventListener("click", (e) => { e.preventDefault(); goTo(Number(a.dataset.go)); }));
-    document.querySelectorAll<HTMLVideoElement>("video.vp-card-alt").forEach((v) => {
-      const card = v.closest(".vp-card");
+    document.querySelectorAll<HTMLVideoElement>("video.vp-alt").forEach((v) => {
+      const card = v.closest(".vp-pic");
       if (!card) return;
       card.addEventListener("mouseenter", () => {
         if (!v.src) v.src = v.dataset.src || "";
