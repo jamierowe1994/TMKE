@@ -150,6 +150,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           <div class="cc-ban-acts">
             <button type="button" class="cc-vbtn" id="cc-delete-month">Delete month</button>
             <button type="button" class="cc-vbtn" id="cc-stage-back">Move back a step</button>
+            {/* The go-live date (Danielle, 10 Dec: "kind of important"), at Final checks. */}
+            <label class="cc-vbtn cc-vdate" id="cc-golive-wrap" hidden>Goes live<input type="date" id="cc-golive" aria-label="Goes live on" /></label>
             <button type="button" class="cc-vbtn primary" id="cc-stage-next"></button>
           </div>
         </div>
@@ -508,6 +510,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     #ccb .cc-vbtn { height: 30px; padding: 0 14px; border-radius: 4px; cursor: pointer; background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
     #ccb .cc-vbtn:hover { border-color: #fff; }
     #ccb .cc-vbtn.primary { background: #fff; color: var(--wine); border-color: #fff; }
+    #ccb .cc-vdate { display: inline-flex; align-items: center; gap: 8px; cursor: default; }
+    #ccb .cc-vdate[hidden] { display: none; }
+    #ccb .cc-vdate input { height: 22px; padding: 0 2px; border: 0; background: transparent; color: #fff; color-scheme: dark; font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: .08em; cursor: pointer; }
     #ccb .cc-vbtn.small { height: 24px; padding: 0 10px; background: rgba(43,34,38,.35); }
     .cc-prog { border: 1px solid var(--edge); border-radius: 4px; padding: 14px 18px; margin-bottom: 16px; }
     .cc-tl { position: relative; height: 56px; }
@@ -535,6 +540,19 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-need-ed textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 400; line-height: 1.45; resize: none; overflow: hidden; }
     .cc-need-ed textarea:focus { outline: none; border-color: var(--wine); }
     .cc-need-saved { color: var(--taupe, #7e6765); }
+    .cc-need-view { display: flex; gap: 8px; }
+    /* As agents see it: their pop-out, from the members' calendar (schedule.astro .ccn). */
+    .cc-agent { padding: 22px 24px; border: 1px solid var(--linen); border-radius: 4px; background: #fff; font-size: 14px; }
+    .cc-agent-k { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--taupe, #7e6765); }
+    .cc-agent-h { margin: 6px 0 0; font-family: var(--serif, 'Fraunces', serif); font-size: 26px; font-weight: 300; color: var(--wine); }
+    .cc-agent-intro { margin: 12px 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--linen); line-height: 1.55; color: var(--tx); }
+    .cc-agent-wk + .cc-agent-wk { margin-top: 18px; }
+    .cc-agent-ph { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--taupe, #7e6765); }
+    .cc-agent-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--linen); line-height: 1.5; }
+    .cc-agent-d { font-weight: 600; color: var(--taupe, #7e6765); }
+    .cc-agent-t b { display: block; font-weight: 600; color: var(--wine); }
+    .cc-agent-t span { white-space: pre-line; }
+    .cc-agent-ok { display: inline-flex; align-items: center; height: 36px; margin-top: 18px; padding: 0 18px; border-radius: 4px; background: var(--wine); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
     .cc-golive-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linen); font-size: 14px; }
     .cc-golive-row small { display: block; color: var(--taupe, #7e6765); font-size: 14px; }
     .cc-golive-row input { box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; }
@@ -1040,6 +1058,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       $('cc-count').textContent = `${POSTS.length} post${POSTS.length === 1 ? '' : 's'} · ${withDesign} with a design · ${live ? (m.published_at ? `Went live ${shortDate(m.published_at)}` : 'Live') : 'Not live yet'}`;
       $('cc-stage-back').hidden = st === 1 && !INSIGHTS;
       $('cc-stage-next').hidden = INSIGHTS || (st === 4 && !live);
+      $('cc-golive-wrap').hidden = st !== 4 || INSIGHTS;
+      $('cc-golive').value = goLiveOf(m);
       if (!INSIGHTS) $('cc-stage-next').textContent = st < 4 ? `Next: ${STAGES[st][1]} →` : 'Next: Insights →';
       $('cc-about').hidden = st !== 1 || INSIGHTS;
       $('cc-funnel').hidden = st !== 4 || INSIGHTS;
@@ -1148,7 +1168,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         const dfyN = dfyPicks().length;
         // One line, the list in a pop-out (Danielle, 30 Nov: the eight ticks were too busy).
         const list = finalList(), okN = list.filter(([ok]) => ok).length;
-        // What you need in the date's place (Danielle, 10 Dec); the date is in the checklist.
+        // What you need in the date's place (Danielle, 10 Dec); the date is beside Move back a step.
         html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('needs', 'What you need') + btn('dfy', dfyN ? 'Change Done For You' : 'Pick Done For You') + excel + boards + (live
           ? btn('publish', 'Back to draft')
           : `<button type="button" class="mbtn primary" data-call="publish"${ready ? '' : ' disabled title="Finish the checks first"'}>Publish</button>`));
@@ -2592,8 +2612,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!host.parentNode) $('ccb').appendChild(host);
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="Final checks">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Final checks</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
-          <label class="cc-golive-row"><span>Goes live on<small>Members see the month blurred, "locked and loaded", until this day. It starts as the 1st.</small></span><input type="date" id="cc-golive" value="${esc(goLiveOf(CUR))}" /></label></div>
+        <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>
         <div class="pop-f"><button type="button" class="mbtn" data-need-open>What you need</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
       fitScrim();
     }
@@ -2610,7 +2629,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     /* Editable (Danielle, 10 Dec): the list as members get it, with each
        What you need in a box to change, so the month's can be tidied and
        made consistent in one place. Saved when you leave a box. */
-    function openNeeds() {
+    let NEEDS_VIEW = 'edit';   // 'edit', or 'agent': the list as an agent gets it on their calendar
+    function openNeeds(view) {
+      if (view) NEEDS_VIEW = view;
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
       if (!host.parentNode) $('ccb').appendChild(host);
       const sc = host.querySelector('.cc-needs-b') ? host.querySelector('.cc-needs-b').scrollTop : 0;
@@ -2630,11 +2651,18 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
       const row = (pt) => `<label class="cc-need-ed">${pt.label ? `<span>${esc(pt.label)}</span>` : ''}<textarea rows="2" data-need-post="${esc(pt.p.id)}" data-need-route="${pt.route}" placeholder="Nothing yet: members are told nothing for this post">${esc(pt.text)}</textarea></label>`;
-      const body = list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}${parts(p).map(row).join('')}</span></div>`).join('')}</div>`).join('')
+      // As agents see it: their pop-out's words and layout, nothing to change.
+      const agentText = (p) => { const ps = parts(p).filter((pt) => String(pt.text).trim()); return ps.map((pt) => (pt.label ? `${pt.label}: ` : '') + String(pt.text).trim()).join('\n'); };
+      const agentList = list.filter((p) => agentText(p));
+      const agentWeeks = new Map([...weeks.entries()].map(([wk, posts]) => [wk, posts.filter((p) => agentText(p))]).filter(([, posts]) => posts.length));
+      const agent = `<div class="cc-agent"><p class="cc-agent-k">${esc(monthName(CUR.month))}'s posts</p><h3 class="cc-agent-h">What You Need for ${esc(monthName(CUR.month))}.</h3><p class="cc-agent-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make.</p>${agentList.length
+        ? [...agentWeeks.entries()].map(([wk, posts]) => `<div class="cc-agent-wk"><p class="cc-agent-ph">Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${posts.map((p) => `<div class="cc-agent-row"><span class="cc-agent-d">${esc(day(p.post_date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><span class="cc-agent-t"><b>${esc(p.title || 'Post')}</b><span>${esc(agentText(p))}</span></span></div>`).join('')}</div>`).join('')
+        : '<p class="cc-agent-intro">Agents won\'t see What you need this month: nothing is filled in.</p>'}<span class="cc-agent-ok">Got It</span></div>`;
+      const body = NEEDS_VIEW === 'agent' ? agent : list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}${parts(p).map(row).join('')}</span></div>`).join('')}</div>`).join('')
         : '<div class="empty">Nothing this month needs anything from members.</div>';
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What you need">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">What you need</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b cc-needs-b"><p class="cc-need-intro">What members get on their calendar, week by week: posts whose pictures must be replaced, and reels. Change any of it here; it saves when you click away. <span id="cc-need-saved" class="cc-need-saved"></span></p>${body}</div>
+        <div class="pop-b cc-needs-b"><div class="chips cc-need-view" role="group" aria-label="View"><button type="button" data-need-view="edit" aria-pressed="${NEEDS_VIEW === 'edit'}">Edit</button><button type="button" data-need-view="agent" aria-pressed="${NEEDS_VIEW === 'agent'}">As agents see it</button></div>${NEEDS_VIEW === 'agent' ? '' : `<p class="cc-need-intro">What members get on their calendar, week by week: posts whose pictures must be replaced, and reels. Change any of it here; it saves when you click away. <span id="cc-need-saved" class="cc-need-saved"></span></p>`}${body}</div>
         <div class="pop-f"><button type="button" class="mbtn" data-need-back>See the checklist</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
       fitScrim();
       host.querySelector('.cc-needs-b').scrollTop = sc;
@@ -2675,6 +2703,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
     $('ccb').addEventListener('click', async (e) => {
       if (e.target.closest('[data-need-open]')) { openNeeds(); return; }
+      const nv = e.target.closest('[data-need-view]');
+      if (nv) { const a = document.activeElement; if (a && a.matches && a.matches('textarea[data-need-post]')) await saveNeed(a); openNeeds(nv.dataset.needView); return; }
       if (e.target.closest('[data-need-back]')) { openChecklist(); return; }
       const t = e.target.closest('[data-dfy], [data-dfy-save], [data-dfy-close]');
       if (!t || !document.getElementById('cc-dfy-pop')) return;
