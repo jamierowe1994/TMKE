@@ -466,6 +466,27 @@ The plan is conceptual, not literal (Danielle, 17 Nov): designs change between p
 - content_type: "Editable" or "Download".
 - typos: each spelling mistake or typo on the design, as described in point 2. Usually empty. Don't list tags in curly brackets or deliberate placeholders.
 - flags: one short sentence per thing the team must fix or check (see point 2), never shown to agents. Usually empty.
+- need: the "What you need" line (point 11). Empty unless photos must be replaced or it's a Reel needing the agent's own footage.
+
+11. What you need (Danielle, 10 Dec). Members see every post's "What you need" together, week by week, so they can gather photos and video before they make the month's posts. It says only what to get ready, never how to edit.
+- Fill it when the agent must supply something: photos that must be replaced, or a Reel's own footage. Leave it empty for Download posts, optional photo swaps and Reels with no filming.
+- Work it out from the design, slide by slide: count the pictures the agent has to replace (the picture prompts tell you which pages have one and what each should show) and what they must show. A cover or title slide that can stay doesn't count.
+- One sentence, two at most. Start with the number, woven in naturally: "One high-quality photograph of...", "Five high-quality lifestyle photographs reflecting...", "Six photos of businesses in your local area, including recommendations for...", "Between five and six high-quality property photographs from previous listings". Never "Six photos: one for..." or "You'll need...".
+- Reels: "One short vertical video for the Reel, showcasing [what to film, in a few words], and a high-quality photograph of [what the cover shows]." When the cover photo can stay as it is, say "and an optional high-quality photograph of...".
+- Keep it short. No lists of example features or places, no filming tips, no permission notes; the How to edit and What to film boxes carry those.
+- The team's approved lines, for the format (reuse them when a post is the same idea):
+One high-quality photograph of a distinctive feature from a property you're currently marketing.
+Six photos of businesses in your local area including recommendations for the Christmas food shop, an independent gift shop, a café or bakery for a festive treat, a business for flowers or table decorations and somewhere for dining out at Christmas.
+Between five and six high-quality property photographs from previous listings
+One short vertical video for the Reel, showcasing your favourite way to spend an afternoon locally, and a high-quality photograph reflecting the location or activity featured.
+One high-quality photograph from a current listing that showcases a room or space people can imagine themselves living in.
+One short vertical video for the Reel, showcasing your morning routine before appointments, and an optional high-quality lifestyle photograph of yourself preparing for the working day.
+Five high-quality lifestyle photographs reflecting your December favourites.
+One short vertical video for the Reel, taking viewers on a relaxed tour of a property and highlighting a few of your favourite features, and a high-quality photograph of yourself at the property or one of its standout features.
+One high-quality photograph of the local business you're recommending, either your own or one you have permission to use.
+Six photos from your December camera roll. Pick moments that made you happy and mix work with life outside it.
+One professional lifestyle photo of yourself. Choose a clear, relaxed photo where people can easily recognise you, whether you're at work or out and about in your local area.
+One photo for each of your six local recommendations. Choose photos that show the places you're recommending.
 
 10. Write captions in Sam's style (Danielle, 19 Nov). Sam rewrote every December caption by hand, because the drafts read like AI. Her versions are the target. Where this point and the master prompt pull in different directions, this point wins.
 - Open with one plain, chatty line, the way an agent would actually start a post. A greeting, an exclamation or an everyday observation: "Hello, December!", "Come on, take a look inside!", "Imagine coming home to this...", "My diary might say my first appointment is at 10am, but that doesn't mean my working day starts at 10!". Never open with a crafted line of wisdom about homes or selling.

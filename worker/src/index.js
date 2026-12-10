@@ -12853,6 +12853,13 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const pages = route && routeNames ? allPages.filter((pg) => !pageRoute(pg) || pageRoute(pg) === route) : allPages;
         const imageRule = route === 2 ? (post.route_words && post.route_words["2"] && post.route_words["2"].image_rule) || null : post.image_rule;
         const onDesign = pages.map((pg, i) => { const words = (pg.elements || []).map((el) => el && (el.text || el.content)).filter((t) => typeof t === "string" && t.trim()).map((t) => t.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()); return words.length ? `Page ${i + 1}: ${words.join(" | ")}` : ""; }).filter(Boolean).join("\n").slice(0, 3000);
+        // The pictures an agent can change, page by page, with the upload prompt (for What you need).
+        const picPrompts = pages.map((pg, i) => {
+          const out = [], cv = (pg && pg.canvas) || {};
+          if (cv.backgroundImage && !cv.bgFieldHidden) out.push(`background${cv.bgFieldLabel ? ` ("${String(cv.bgFieldLabel).trim()}")` : ""}`);
+          (pg.elements || []).forEach((el) => { if (el && !el.hidden && !el.fieldHidden && ((el.type === "image" && !el.svgKey) || el.type === "frame") && el.brandRole !== "logo" && el.brandRole !== "qr") out.push(`photo${el.fieldLabel ? ` ("${String(el.fieldLabel).trim()}")` : ""}`); });
+          return out.length ? `Page ${i + 1}: ${out.join("; ")}` : "";
+        }).filter(Boolean).join("\n").slice(0, 3000);
         const content = [];
         try {
           if (tpl.thumb_url && /^https:/.test(tpl.thumb_url)) {
@@ -12882,6 +12889,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           post.note ? `Note from the team (from planning, so the design may have moved on): ${post.note.split("\n\nClaude flagged:")[0].replace(/^Claude flagged:[\s\S]*/, "")}` : "",
           content.length ? `The picture attached is ${pages.length > 1 ? "the first page or slide only; the other slides are known only from their words below" : "the design"}.` : "There is no picture of this design, only its words.",
           onDesign ? `The words on the design, page by page (some may be sample text for the agent to replace):\n${onDesign}` : "",
+          picPrompts ? `Pictures the agent can replace, page by page, with the upload prompt they see:\n${picPrompts}` : "Pictures the agent can replace: none found on the design.",
         ].filter(Boolean).join("\n");
         const already = others.map((o) => { const c = ((o.captions || []).find((x) => x && x.trim()) || "").trim(); return c ? `${o.post_date || ""} ${o.title || ""} (${o.pillar || "no pillar"}): ${c.split("\n").filter((l) => l.trim()).slice(0, 2).join(" / ").slice(0, 220)} ... [ends] ${c.split("\n").filter((l) => l.trim()).slice(-1)[0].slice(0, 160)}` : ""; }).filter(Boolean).slice(0, 40).join("\n");
         const prompt = `Draft the deliverables for this post.\n\n${facts}\n\n` + (already ? `Captions already written for other posts this month (opening lines, then the closing line). Vary your opening, structure and CTA from these:\n${already}\n\n` : "") + "Return the boxes described in the builder notes.";
@@ -12889,8 +12897,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const schema = { type: "object", properties: {
           content_type: { type: "string", enum: ["Editable", "Download"] },
           caption: { type: "string" }, how_to_edit: { type: "string" }, caption_personalisation: { type: "string" },
-          what_to_film: { type: "string" }, filming_tips: { type: "string" }, typos: { type: "array", items: { type: "string" } }, flags: { type: "string" },
-        }, required: ["content_type", "caption", "how_to_edit", "caption_personalisation", "what_to_film", "filming_tips", "typos", "flags"], additionalProperties: false };
+          what_to_film: { type: "string" }, filming_tips: { type: "string" }, need: { type: "string" }, typos: { type: "array", items: { type: "string" } }, flags: { type: "string" },
+        }, required: ["content_type", "caption", "how_to_edit", "caption_personalisation", "what_to_film", "filming_tips", "need", "typos", "flags"], additionalProperties: false };
         const system = [{ type: "text", text: MASTER_BRIEF + "\n\n" + BUILDER_NOTES, cache_control: { type: "ephemeral" } }];
         let res, out;
         try {
@@ -12912,11 +12920,11 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const film = reel && t(r.what_to_film) ? t(r.what_to_film) + (t(r.filming_tips) ? `\n\nFilming tips\n${t(r.filming_tips)}` : "") : "";
         // Two house rules checked, never quietly rewritten: they go to the team as flags.
         const flags = [t(r.flags)];
-        const all = [r.caption, how, film].join("\n");
+        const all = [r.caption, how, film, r.need].join("\n");
         if (/\u2014/.test(all)) flags.push("The draft contains an em dash. Please change it.");
         if (/\b(in these slides|in this (post|video|reel|carousel)|swipe (to|through|left|right)|scroll (down|through)|(see|shown|pictured|mentioned) above|the image above|on the slides)\b/i.test(String(r.caption || ""))) flags.push("The caption points at the post itself (slides, swipe, above). Please reword it.");
         if (/(^|\s)#[A-Za-z]/.test(all)) flags.push("The draft contains a hashtag. Please remove it.");
-        return json({ content_type: r.content_type, what_to_film: film, how_to_edit: how, caption: t(r.caption), typos: (Array.isArray(r.typos) ? r.typos : []).map(t).filter(Boolean), flags: flags.filter(Boolean).join("\n") }, 200, request, env);
+        return json({ content_type: r.content_type, what_to_film: film, how_to_edit: how, caption: t(r.caption), need: t(r.need), typos: (Array.isArray(r.typos) ? r.typos : []).map(t).filter(Boolean), flags: flags.filter(Boolean).join("\n") }, 200, request, env);
       }
 
       if (path.endsWith("/ai/caption") && request.method === "POST") {

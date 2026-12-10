@@ -1416,7 +1416,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
     async function draftAll() {
       if (DRAFTING) return;
-      const empty = (p) => !p.how_to_edit || !hasCap(p) || (p.post_type === 'reel' && !p.reel_prompt);
+      // What you need is drafted too (Danielle, 10 Dec), where pictures must be replaced or it's a reel.
+      const wantNeed = (p) => 'need' in p && !(p.need || '').trim() && (p.image_rule === 'required' || p.post_type === 'reel');
+      const empty = (p) => !p.how_to_edit || !hasCap(p) || (p.post_type === 'reel' && !p.reel_prompt) || wantNeed(p);
       const todo = POSTS.filter((p) => p.template_id && empty(p)), skipped = countOf((p) => !p.template_id);
       if (!todo.length) { alert(skipped ? `Nothing to draft. ${skipped} post${skipped === 1 ? " has" : "s have"} no design yet, and Claude needs the design to read.` : 'Every post already has its words.'); return; }
       if (!confirm(`Claude will draft the empty words on ${todo.length} post${todo.length === 1 ? '' : 's'}. Anything already written stays as it is.${skipped ? ` ${skipped} with no design yet will be skipped.` : ''}`)) return;
@@ -1431,6 +1433,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
             if (p.post_type === 'reel' && !p.reel_prompt && d.what_to_film) patch.reel_prompt = d.what_to_film;
             if (!p.how_to_edit && d.how_to_edit) patch.how_to_edit = d.how_to_edit;
             if (!hasCap(p) && d.caption) patch.captions = [d.caption];
+            if (wantNeed(p) && d.need) patch.need = d.need;
             // Claude's flags (master prompt: flag, don't silently change) go in the team-only note.
             if (Object.keys(patch).length && (d.flags || (d.typos || []).length)) patch.note = flagNote(p.note, d);
             if (Object.keys(patch).length) {
@@ -2424,6 +2427,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           // Only the empty boxes are filled.
           if ($('cc-d-type').value === 'reel' && !$('cc-d-reel').value.trim() && d.what_to_film) $('cc-d-reel').value = d.what_to_film;
           if (!$('cc-d-how').value.trim() && d.how_to_edit) $('cc-d-how').value = d.how_to_edit;
+          if (!$('cc-d-need').disabled && !$('cc-d-need').value.trim() && d.need) $('cc-d-need').value = d.need;
           const cap = document.querySelector('.cc-cap');
           if (![...document.querySelectorAll('.cc-cap')].some((t) => t.value.trim()) && d.caption) cap.value = d.caption;
           $('cc-d-note').value = flagNote($('cc-d-note').value, d);
