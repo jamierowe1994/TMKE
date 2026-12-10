@@ -19,9 +19,26 @@ const WIDE = (await getImage({ src: "https://assets.tmke.co.uk/TMKE%20SMM/SMM%20
 const IMGS = [MKTG, R2("white-2"), R2("table")];
 const first = (t) => t.split(/(?<=\.) /)[0];
 
+// Pop-out words: overview, four key features, pricing. Drafted from
+// smm-config.js (SOCIAL_SERVICES) for Danielle to check, 10 Dec.
+const DETAIL = {
+  "shot-and-scheduled": {
+    features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
+    rows: [["Social Starter", "From £455 + VAT a month", "24 videos a quarter · 2 posts a week"], ["Social Authority", "From £655 + VAT a month", "36 videos a quarter · 3 posts a week"], ["Social Leadership", "From £845 + VAT a month", "60 videos a quarter · 5 posts a week"]],
+  },
+  "planned-and-posted": {
+    features: ["A strategy built for your agency, your audience and your local market", "Branded statics and carousels, designed not templated", "Scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
+    rows: [["Tailored to your agency", "On a call", "Book a call and we\u2019ll talk you through what fits."]],
+  },
+  "managed-and-moving": {
+    features: ["Everything in Planned and Posted", "Regular filming sessions with our in-house videographer", "Every video edited, captioned and posted for you", "Community management and engagement"],
+    rows: [["Tailored to your agency", "On a call", "Book a call and we\u2019ll talk you through what fits."]],
+  },
+};
 const services = SERVICE_TIERS.map((t, i) => ({
   eyebrow: `Service ${String(i + 1).padStart(2, "0")}`,
   name: t.name, subtitle: t.subtitle, text: first(t.blurb), blurb: t.blurb, img: IMGS[i % IMGS.length],
+  features: DETAIL[t.key]?.features || [], rows: DETAIL[t.key]?.rows || [],
 }));
 
 // Draft steps from Danielle's client process (5 Nov): call, proposal, onboarding.
@@ -84,7 +101,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
               {services.map((s, i) => (
                 <div class="sm-slot">
                   <span class="vp-eyebrow">{s.eyebrow}</span>
-                  <a class="vp-card" href="#vp-work" data-pop={i}>
+                  <a class="vp-card" role="button" tabindex="0" data-pop={i}>
                     <span class="vp-card-img"><img src={s.img} alt="" loading={i === 0 ? "eager" : "lazy"} /></span>
                     <span class="vp-card-title">{s.name}</span>
                     <span class="vp-card-foot">
@@ -119,7 +136,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
         </div>
         <div class="vp-steps-line" aria-hidden="true">
           <span class="vp-steps-fill"></span>
-          <i style="left:0"></i><i style="left:33.333%"></i><i style="left:66.666%"></i><i style="left:100%"></i>
+          <i style="left:0"></i><i style="left:calc((100% - 96px) / 3 + 48px)"></i><i style="left:calc((100% - 96px) * 2 / 3 + 96px)"></i><i style="left:100%"></i>
         </div>
       </div>
     </div>
@@ -171,26 +188,50 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     </div>
   </section>
 
-  <!-- Explore on a service: its pop-out. -->
-  <div class="sm-pop" id="sm-pop" hidden>
-    <div class="sm-pop-scrim" data-pop-close></div>
-    <div class="sm-pop-panel" role="dialog" aria-modal="true" aria-label="Service">
-      <button type="button" class="sm-pop-close" data-pop-close aria-label="Close">&times;</button>
-      {services.map((s, i) => (
-        <article class="sm-pop-item" data-pop-item={i} hidden>
+  <!-- Explore on a service: its pop-out takes over the right-hand side, over the
+       page, no grey screen (Danielle, 10 Dec). -->
+  <div class="sm-pop" id="sm-pop" role="dialog" aria-modal="true" aria-label="Service" hidden>
+    {services.map((s, i) => (
+      <article class="sm-pop-item" data-pop-item={i} hidden>
+        <div class="sm-pop-top">
+          <span class="vp-eyebrow">{s.eyebrow} · {s.subtitle}</span>
+          <button type="button" class="sm-pop-close" data-pop-close>Close <span aria-hidden="true">&times;</span></button>
+        </div>
+        <div class="sm-pop-scroll" data-lenis-prevent>
           <figure class="sm-pop-pic"><img src={s.img} alt="" loading="lazy" /></figure>
-          <div class="sm-pop-body">
-            <span class="vp-eyebrow">{s.eyebrow} · {s.subtitle}</span>
-            <h2 class="sm-pop-title">{s.name}</h2>
-            <p class="sm-pop-text">{s.blurb}</p>
-            <div class="sm-pop-ctas">
-              <button type="button" class="vp-ways-btn" data-smm-form="discovery">Book a call <span aria-hidden="true">&rarr;</span></button>
-              <button type="button" class="vp-way-cta" data-smm-form="brochure">Download a brochure <span aria-hidden="true">&rsaquo;</span></button>
+          <h2 class="sm-pop-title">{s.name}</h2>
+          <p class="sm-pop-text">{s.blurb}</p>
+          <div class="vp-acc">
+            <div class="vp-acc-item is-open">
+              <button type="button" class="vp-acc-head" aria-expanded="true">
+                <span class="vp-label vp-label--grey">Key features</span><span class="vp-chev" aria-hidden="true"></span>
+              </button>
+              <div class="vp-acc-body"><div>
+                <ul class="vp-rows">{s.features.map((t) => <li><span>{t}</span></li>)}</ul>
+              </div></div>
+            </div>
+            <div class="vp-acc-item">
+              <button type="button" class="vp-acc-head" aria-expanded="false">
+                <span class="vp-label vp-label--grey">Pricing</span><span class="vp-chev" aria-hidden="true"></span>
+              </button>
+              <div class="vp-acc-body"><div>
+                <ul class="vp-rows">
+                  {s.rows.map(([n, p, d]) => (
+                    <li class:list={{ "has-note": d }}>
+                      <span>{n}{d && <span class="vp-row-note">{d}</span>}</span><span class="vp-price">{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div></div>
             </div>
           </div>
-        </article>
-      ))}
-    </div>
+          <div class="sm-pop-ctas">
+            <button type="button" class="vp-ways-btn" data-smm-form="discovery">Book a call <span aria-hidden="true">&rarr;</span></button>
+            <button type="button" class="vp-way-cta" data-smm-form="brochure">Download a brochure <span aria-hidden="true">&rsaquo;</span></button>
+          </div>
+        </div>
+      </article>
+    ))}
   </div>
 
   <SMMForms />
@@ -251,14 +292,14 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   /* Same split as Videography: the heading column the same width, the services
      column from there to the right-hand page margin (landscape). */
   .sm-home { --sm-boardw: calc((82vw - var(--page-gutter) - 61px) * 1.12 / 2.12); position: relative; z-index: 2; width: 100vw; display: grid; grid-template-columns: var(--sm-boardw) minmax(0, 1fr); padding: 0 var(--page-gutter); border-right: 0; height: 100vh; }
-  .sm-home::after { content: ""; position: absolute; top: 100%; left: calc(var(--page-gutter) + var(--sm-boardw) + 20px); width: 1px; height: var(--sm-tail); background: var(--vp-hair); }
+  .sm-home::after { content: ""; position: absolute; top: 100%; left: var(--sm-railx, calc(var(--page-gutter) + var(--sm-boardw) + 20px)); width: 1px; height: var(--sm-tail); background: var(--vp-hair); }
   .sm-home .vp-board { padding: var(--vp-top) 0 var(--vp-bot); }
   .sm-rail { position: relative; height: 100%; overflow: hidden; }
   .sm-rail::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 1px; background: var(--vp-hair); z-index: 1; }
   .sm-track { will-change: transform; }
   .sm-slot { height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: var(--vp-top) 0 var(--vp-bot) 41px; }
   .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #1c1d22; }
-  .vp-card { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: clamp(12px, 1.6vh, 20px); border-top: 1px solid var(--vp-hair); padding-top: clamp(14px, 1.8vh, 22px); color: #1c1d22; text-decoration: none; }
+  .vp-card { cursor: pointer;  flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: clamp(12px, 1.6vh, 20px); border-top: 1px solid var(--vp-hair); padding-top: clamp(14px, 1.8vh, 22px); color: #1c1d22; text-decoration: none; }
   .vp-card-img { flex: 1; min-height: 0; position: relative; display: block; overflow: hidden; border-radius: 2px; background: #eae5e1; }
   /* The photo fills its frame and never sets the frame's size, so a portrait file can't push the column off screen. */
   .vp-card-img > img { position: absolute; inset: 0; }
@@ -280,7 +321,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-words-foot .vp-line-link { grid-column: 3; justify-self: end; }
 
   /* ===== How it works ===== */
-  .vp-proc { position: relative; height: 300vh; }
+  .vp-proc { position: relative; height: 250vh; }
   .vp-slide { will-change: transform, opacity; }
   .vp-proc-stage { position: sticky; top: 0; height: auto; overflow: hidden; display: grid; grid-template-columns: 17% 1fr; padding: 90px var(--page-gutter) 90px; box-sizing: border-box; }
   .vp-proc-label { padding-top: 1.4em; }
@@ -343,21 +384,41 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-ways-sec { padding: 0 0 150px; }
   .vp-reel { background: #eae5e1; }
 
-  /* ===== The pop-out ===== */
-  .sm-pop { position: fixed; inset: 0; z-index: 1200; }
-  .sm-pop-scrim { position: absolute; inset: 0; background: rgba(28,29,34,0.42); opacity: 0; transition: opacity .4s ease; }
-  .sm-pop-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(560px, 92vw); background: #fff; overflow-y: auto; transform: translateX(100%); transition: transform .55s cubic-bezier(.2,.8,.2,1); }
-  .sm-pop.is-open .sm-pop-scrim { opacity: 1; }
-  .sm-pop.is-open .sm-pop-panel { transform: none; }
-  .sm-pop-close { position: absolute; top: 18px; right: 20px; z-index: 2; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; color: #1c1d22; font-size: 24px; line-height: 1; cursor: pointer; }
-  .sm-pop-pic { margin: 0; aspect-ratio: 3 / 2; background: #eae5e1; }
+  /* ===== The pop-out: the right-hand side, from the centre line to the edge ===== */
+  .sm-pop { position: fixed; top: 0; bottom: 0; right: 0; left: var(--sm-pop-left, 40vw); z-index: 900; background: #f2eeeb; box-shadow: -1px 0 0 var(--vp-hair, rgba(28,29,34,0.16)); transform: translateX(100%); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+  .sm-pop.is-open { transform: none; }
+  .sm-pop-item { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(80px, 10.5vh, 108px) var(--page-gutter) 0 41px; }
+  .sm-pop-item[hidden] { display: none; }
+  .sm-pop-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid rgba(28,29,34,0.16); }
+  .sm-pop-close { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #1c1d22; }
+  .sm-pop-close span { font-size: 16px; letter-spacing: 0; }
+  .sm-pop-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.8vh, 22px) 0 clamp(36px, 5.5vh, 80px); }
+  .sm-pop-pic { margin: 0; height: clamp(200px, 34vh, 340px); border-radius: 2px; overflow: hidden; background: #eae5e1; }
   .sm-pop-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .sm-pop-body { padding: 36px 40px 48px; }
-  .sm-pop-title { margin: 18px 0 16px; font-family: var(--serif); font-weight: 300; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.05; letter-spacing: -0.015em; color: #1c1d22; }
-  .sm-pop-text { margin: 0; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
+  .sm-pop-title { margin: 28px 0 16px; font-family: var(--serif); font-weight: 300; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.05; letter-spacing: -0.015em; color: #1c1d22; }
+  .sm-pop-text { margin: 0; max-width: 62ch; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
   .sm-pop-ctas { display: flex; align-items: center; gap: 28px; margin-top: 32px; }
   .sm-pop-ctas .vp-ways-btn { margin-top: 0; }
   .sm-pop-ctas .vp-way-cta { margin-bottom: 0; }
+  /* What's included and Packages & pricing: each opens and closes on its own. */
+  .vp-acc { margin-top: clamp(28px, 5vh, 48px); }
+  .vp-acc-item + .vp-acc-item { margin-top: 8px; }
+  .vp-acc-head { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 8px 0; cursor: pointer; }
+  .vp-acc-head:focus-visible { outline: 2px solid #371e28; outline-offset: 3px; }
+  .vp-acc-head:hover .vp-label, .vp-acc-head[aria-expanded="true"] .vp-label { color: #371e28; }
+  .vp-chev { width: 8px; height: 8px; margin-right: 4px; border-right: 1px solid #1c1d22; border-bottom: 1px solid #1c1d22; transform: translateY(-3px) rotate(45deg); transition: transform .35s ease; }
+  .vp-acc-item.is-open .vp-chev { transform: translateY(2px) rotate(-135deg); }
+  .vp-acc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.8,.2,1); }
+  .vp-acc-item.is-open .vp-acc-body { grid-template-rows: 1fr; }
+  .vp-acc-body > div { overflow: hidden; }
+  .vp-acc .vp-rows { margin: 0; }
+  .vp-acc .vp-rows li { padding: 6px 0; }
+  .vp-rows li.has-note { align-items: flex-start; }
+  .vp-row-note { display: block; margin-top: 2px; font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; color: rgba(28,29,34,0.5); }
+  .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #c9c6cb; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
+  .vp-rows li:last-child { border-bottom: 0; }
+  .vp-price { flex: none; font-size: clamp(12.5px, 1vw, 14px); font-weight: 400; color: rgba(28,29,34,0.55); }
 
   /* ===== Phones, tablets and reduced motion: a plain page, nothing pinned ===== */
   @media (max-width: 980px), (prefers-reduced-motion: reduce) {
@@ -385,7 +446,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     .vp-proc-stage { grid-template-columns: 1fr; gap: 24px; padding-top: 96px; }
     .vp-steps { grid-template-columns: 1fr; }
     .vp-steps-line { display: none; }
-    .sm-pop-body { padding: 28px 24px 40px; }
+    .sm-pop { left: 0 !important; }
+    .sm-pop-item { padding: 90px var(--page-gutter) 0; }
     .sm-pop-ctas { flex-direction: column; align-items: flex-start; gap: 18px; }
   }
 </style>
@@ -406,8 +468,11 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 
     // Screens of scrolling: one per move to the next service, one for the
     // slide up, half a screen of rest on the services' title.
+    // Screens of scrolling (Danielle, 10 Dec: slower and controlled): 1.4 per
+    // move to the next service, 1.6 for the slide up, half a screen of rest.
+    const MOVE = 1.4, LIFT = 1.6, REST = 0.5;
     const MOVES = () => Math.max(0, slots.length - 1);
-    const UNITS = () => MOVES() + 1 + 0.5;
+    const UNITS = () => MOVES() * MOVE + LIFT + REST;
 
     // The heading's last line level with Service 01's photo foot; Explore our
     // services level with the card's Explore, as on Videography.
@@ -432,43 +497,70 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     };
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
+    // Where things should be for the scroll position (tgt), and where they are
+    // (cur): each frame they move a share of the way, so a fast flick of the
+    // wheel glides rather than flies, with no pause that feels stuck.
+    const tgt = { track: 0, lift: 0, enter: 0 }, cur = { track: 0, lift: 0, enter: 0 };
+    let loop = 0;
+    const paint = () => {
+      if (track) track.style.transform = `translate3d(0,${-cur.track * innerHeight}px,0)`;
+      if (fg) fg.style.transform = cur.lift > 0.0005 ? `translate3d(0,${-cur.lift * 100}%,0)` : "";
+      slides.forEach((el, i) => {
+        const t = clamp((cur.enter - i * 0.1) / 0.8);
+        const e = 1 - Math.pow(1 - t, 3);
+        el.style.transform = `translate3d(${(1 - e) * 55}vw,0,0)`;
+        el.style.opacity = String(Math.min(1, e * 1.4));
+      });
+    };
+    const glide = () => {
+      let moving = false;
+      for (const k of Object.keys(tgt)) {
+        const d = tgt[k] - cur[k];
+        if (Math.abs(d) < 0.0005) cur[k] = tgt[k]; else { cur[k] += d * 0.085; moving = true; }
+      }
+      paint();
+      loop = moving ? requestAnimationFrame(glide) : 0;
+    };
     const tick = () => {
       if (mq.matches) return;
       if (work && track && fg) {
         const u = progress(work) * UNITS();
-        const moved = Math.min(MOVES(), u);
+        const moved = Math.min(MOVES(), u / MOVE);
         const whole = Math.floor(moved), part = moved - whole;
-        track.style.transform = `translate3d(0,${-(whole + ease(part)) * innerHeight}px,0)`;
-        const lift = clamp(u - MOVES());
-        fg.style.transform = lift > 0 ? `translate3d(0,${-ease(lift) * 100}%,0)` : "";
+        tgt.track = whole + ease(part);
+        tgt.lift = ease(clamp((u - MOVES() * MOVE) / LIFT));
         document.body.classList.toggle("vp-in-work", work.getBoundingClientRect().bottom > innerHeight * 0.5);
       }
       if (proc) {
         const p = progress(proc);
-        const top = proc.getBoundingClientRect().top;
-        const enter = clamp((innerHeight * 0.7 - top) / (innerHeight * 1.4));
-        slides.forEach((el, i) => {
-          const t = clamp((enter - i * 0.1) / 0.8);
-          const e = 1 - Math.pow(1 - t, 3);
-          el.style.transform = `translate3d(${(1 - e) * 55}vw,0,0)`;
-          el.style.opacity = String(Math.min(1, e * 1.4));
-        });
-        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.38 + i * 0.17));
-        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.38) / 0.5)})`;
-        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.38 : 0.38 + (i - 1) * 0.17 + 0.15)));
+        // Settled exactly as the section reaches the top, as on Videography.
+        tgt.enter = clamp((innerHeight - proc.getBoundingClientRect().top) / innerHeight);
+        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.15 + i * 0.15));
+        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.15) / 0.45)})`;
+        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.15 : 0.15 + (i - 1) * 0.15 + 0.13)));
       }
+      if (!loop) loop = requestAnimationFrame(glide);
     };
 
     let raf = 0;
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; tick(); }); };
+    // The centre line carries on below the screen exactly under the rail's line.
+    const railLine = () => {
+      const home = document.querySelector<HTMLElement>(".sm-home"), rail = document.querySelector<HTMLElement>(".sm-rail");
+      if (home && rail) home.style.setProperty("--sm-railx", `${rail.offsetLeft + 20}px`);
+      const pop = document.getElementById("sm-pop");
+      if (pop && rail) pop.style.setProperty("--sm-pop-left", `${rail.getBoundingClientRect().left + 21}px`);
+    };
     const reset = () => {
       size();
       alignBoard();
+      railLine();
       if (mq.matches) {
         if (track) track.style.transform = "";
         if (fg) fg.style.transform = "";
         slides.forEach((el) => { el.style.transform = ""; el.style.opacity = ""; });
         document.body.classList.remove("vp-in-work");
+        return;
       }
       tick();
     };
@@ -483,7 +575,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
       e.preventDefault();
       if (!work) return;
       const y = mq.matches ? (slots[1]?.getBoundingClientRect().top ?? 0) + scrollY - 80
-        : work.getBoundingClientRect().top + scrollY + (1 / UNITS()) * (work.offsetHeight - innerHeight) + 2;
+        : work.getBoundingClientRect().top + scrollY + (MOVE / UNITS()) * (work.offsetHeight - innerHeight) + 2;
       const lenis = (window as any).__lenis;
       if (lenis) lenis.scrollTo(y, { duration: 1.2 }); else scrollTo({ top: y, behavior: "smooth" });
     });
@@ -492,25 +584,37 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     const pop = document.getElementById("sm-pop");
     const items = pop ? [...pop.querySelectorAll<HTMLElement>("[data-pop-item]")] : [];
     const lenisOf = () => (window as any).__lenis;
+    let openY = null;
+    addEventListener("scroll", () => { if (openY !== null && Math.abs(scrollY - openY) > 40) closePop(); }, { passive: true });
     const closePop = () => {
       if (!pop || pop.hidden) return;
       pop.classList.remove("is-open");
-      document.documentElement.style.overflow = "";
-      lenisOf()?.start?.();
-      setTimeout(() => { pop.hidden = true; }, 500);
+      openY = null;
+      setTimeout(() => { if (openY === null) pop.hidden = true; }, 600);
     };
     const openPop = (i) => {
       if (!pop) return;
       items.forEach((it) => (it.hidden = Number(it.dataset.popItem) !== i));
+      railLine();
       pop.hidden = false;
-      document.documentElement.style.overflow = "hidden";
-      lenisOf()?.stop?.();
+      // Scrolling is left on (stopping it unpins the screen behind); scrolling
+      // the page itself puts the pop-out away. Its own words scroll inside it.
+      openY = scrollY;
       requestAnimationFrame(() => requestAnimationFrame(() => pop.classList.add("is-open")));
-      pop.querySelector<HTMLElement>(".sm-pop-panel")?.scrollTo(0, 0);
+      pop.querySelectorAll<HTMLElement>(".sm-pop-scroll").forEach((el) => el.scrollTo(0, 0));
     };
     document.querySelectorAll<HTMLElement>("[data-pop]").forEach((a) =>
       a.addEventListener("click", (e) => { e.preventDefault(); openPop(Number(a.dataset.pop)); }));
+    document.querySelectorAll<HTMLElement>("[data-pop]").forEach((a) =>
+      a.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPop(Number(a.dataset.pop)); } }));
     pop?.querySelectorAll("[data-pop-close]").forEach((b) => b.addEventListener("click", closePop));
+    // Key features and Pricing open and close on their own.
+    pop?.querySelectorAll<HTMLElement>(".vp-acc-head").forEach((h) => h.addEventListener("click", () => {
+      const item = h.closest(".vp-acc-item");
+      const on = !item?.classList.contains("is-open");
+      item?.classList.toggle("is-open", on);
+      h.setAttribute("aria-expanded", String(on));
+    }));
     // A form from the pop-out opens over the page, so the pop-out steps aside.
     pop?.querySelectorAll("[data-smm-form]").forEach((b) => b.addEventListener("click", closePop));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
