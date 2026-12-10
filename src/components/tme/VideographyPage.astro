@@ -239,7 +239,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         <span class="vp-eyebrow">Get started</span>
         <h2 class="vp-ways-h">Start With the Right Support.</h2>
         <div class="vp-ways-note">Tell us what you need filming and we&rsquo;ll tell you what makes sense, including if the honest answer is a conversation first.</div>
-        <button type="button" class="vp-ways-btn" data-vbook="choose">Book a shoot <span aria-hidden="true">&rarr;</span></button>
+        <div class="vp-ways-btns">
+          <button type="button" class="vp-ways-btn" data-vbook="choose">Book a shoot <span aria-hidden="true">&rarr;</span></button>
+          <button type="button" class="vp-ways-btn vp-ways-btn--line" data-ways-swap aria-pressed="false"><span data-swap-label>FAQs</span> <span aria-hidden="true">&rarr;</span></button>
+        </div>
       </div>
       <div class="vp-ways-list" data-ways>
         {ways.map((w, i) => (
@@ -256,31 +259,24 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           </div>
         ))}
       </div>
+      <!-- FAQs: swap in for the ways in, in the same rows (Danielle, 10 Dec). -->
+      <div class="vp-ways-list vp-ways-faq" data-ways hidden>
+        {faqs.map((f, i) => (
+          <div class:list={["vp-way", { "is-open": i === 0 }]}>
+            <button type="button" class="vp-way-head" aria-expanded={i === 0 ? "true" : "false"}>
+              <span class="vp-way-title">{f.q}</span>
+              <span class="vp-way-lead"></span>
+              <span class="vp-way-sign" aria-hidden="true"></span>
+            </button>
+            <div class="vp-way-body"><div class="vp-way-inner">
+              <div class="vp-way-copy">{f.a}</div>
+            </div></div>
+          </div>
+        ))}
+      </div>
     </div>
   </section>
 
-  <!-- Questions, the numbered rows. -->
-  <section class="vp-faq">
-    <div class="vp-faq-head">
-      <div class="vp-label">Questions</div>
-      <div>
-        <h2 class="vp-big vp-big--xl">Good to know</h2>
-        <p class="vp-proc-sub vp-faq-sub">The questions we're asked most before a shoot is booked.</p>
-      </div>
-    </div>
-    <div class="vp-faq-list">
-      {faqs.map((f, i) => (
-        <div class:list={["vp-faq-item", { "is-open": i === 0 }]}>
-          <button type="button" class="vp-faq-row" aria-expanded={i === 0 ? "true" : "false"}>
-            <span class="vp-faq-num">{i + 1}.</span>
-            <span class="vp-faq-q">{f.q}</span>
-            <span class="vp-faq-arrow" aria-hidden="true">&darr;</span>
-          </button>
-          <div class="vp-faq-a"><div><p>{f.a}</p></div></div>
-        </div>
-      ))}
-    </div>
-  </section>
   <VideographyBooking />
   <VideographyBrochureForm />
 </BaseLayout>
@@ -495,7 +491,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-steps-line i.is-in { opacity: 1; }
 
   /* ===== Get started ===== */
-  .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 90px; }
+  .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 150px; }
   .vp-ways-sec { background: #fff; padding-top: 90px; } /* How it works is off the page (Danielle, 10 Dec): the services to the film 90px */
   /* The film: full width inside the page margins, scrolling in as it is. */
   .vp-reel { margin: 0 var(--page-gutter) 90px; height: min(calc((100vw - 2 * var(--page-gutter)) * 0.5625), calc(100vh - 120px)); overflow: hidden; border-radius: 2px; background: #1c1d22; }
@@ -507,6 +503,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-ways-note { max-width: 42ch; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
   .vp-ways-btn { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; background: #371e28; color: #f4f2f1; border: 0; border-radius: 3px; padding: 13px 26px; cursor: pointer; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; transition: gap .25s ease, background .25s ease; }
   .vp-ways-btn:hover { gap: 16px; background: #1c1d22; }
+  .vp-ways-btns { margin-top: auto; display: flex; flex-wrap: wrap; gap: 12px; }
+  .vp-ways-btns .vp-ways-btn { margin-top: 0; }
+  .vp-ways-btn--line { background: transparent; color: #371e28; box-shadow: inset 0 0 0 1px #371e28; }
+  .vp-ways-btn--line:hover { background: #371e28; color: #f4f2f1; }
+  .vp-ways-list { transition: opacity .35s ease; }
+  .vp-ways-list.is-fading { opacity: 0; }
+  .vp-way-copy:last-child { margin-bottom: 24px; }
   .vp-way { border-bottom: 1px solid rgba(28,29,34,0.14); }
   .vp-way:first-child { border-top: 1px solid rgba(28,29,34,0.14); }
   .vp-way-head { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: baseline; gap: 18px; padding: 22px 0; cursor: pointer; }
@@ -526,7 +529,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-way-cta:hover { gap: 15px; }
   @media (max-width: 900px) {
     .vp-ways { grid-template-columns: 1fr; gap: 26px; }
-    .vp-ways-btn { margin-top: 22px; }
+    .vp-ways-btns { margin-top: 22px; }
     .vp-way-head { grid-template-columns: minmax(0, 1fr) 18px; }
     .vp-way-lead { display: none; }
   }
@@ -812,6 +815,25 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       };
       addEventListener("scroll", rise, { passive: true }); addEventListener("resize", rise); rise();
     }
+    // FAQs swaps the questions in for the ways in; the button then takes you back.
+    const swapBtn = document.querySelector<HTMLElement>("[data-ways-swap]");
+    const waysList = document.querySelector<HTMLElement>(".vp-ways-list:not(.vp-ways-faq)");
+    const faqList = document.querySelector<HTMLElement>(".vp-ways-faq");
+    swapBtn?.addEventListener("click", () => {
+      if (!waysList || !faqList) return;
+      const toFaq = faqList.hidden;
+      const from = toFaq ? waysList : faqList, to = toFaq ? faqList : waysList;
+      from.classList.add("is-fading");
+      setTimeout(() => {
+        from.hidden = true; from.classList.remove("is-fading");
+        to.classList.add("is-fading"); to.hidden = false;
+        requestAnimationFrame(() => requestAnimationFrame(() => to.classList.remove("is-fading")));
+        const label = swapBtn.querySelector("[data-swap-label]");
+        if (label) label.textContent = toFaq ? "Ways to start" : "FAQs";
+        swapBtn.setAttribute("aria-pressed", String(toFaq));
+      }, 300);
+    });
+
     document.querySelectorAll("[data-ways]").forEach((list) => {
       const rows = [...list.querySelectorAll(".vp-way")];
       const open = (row) => rows.forEach((r) => {
