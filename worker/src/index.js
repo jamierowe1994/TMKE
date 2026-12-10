@@ -7167,7 +7167,7 @@ async function memberAccess(env, user, asLevel) {
    with the calendar gets their own edition's published months inside their
    library; a member without it gets this month and next as a blurred
    preview (pictures and titles only). Staff can open any edition. */
-const CC_POST_COLS = "id,month_id,post_date,date_tied,occasion,title,post_type,pillar,captions,how_to_edit,reel_prompt,platforms,template_id,sort_order";
+const CC_POST_COLS = "id,month_id,post_date,date_tied,occasion,title,post_type,pillar,captions,how_to_edit,need,image_rule,reel_prompt,platforms,template_id,sort_order";
 const CC_PREVIEW_COLS = "id,month_id,post_date,title,post_type,pillar,template_id,sort_order";
 const CC_EDITION_ORDER = ["property", "prestige", "independent", "lettings"];
 function ccMonthKey(v) {
