@@ -402,7 +402,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-faq-a p { margin: 0 0 30px 17%; max-width: 620px; font-size: 17px; line-height: 1.45; color: #4a4850; }
 
   /* ===== How it works ===== */
-  .vp-proc { position: relative; height: 360vh; }
+  .vp-proc { position: relative; height: 300vh; }
   .vp-slide { will-change: transform, opacity; }
   .vp-proc-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; grid-template-columns: 17% 1fr; padding: clamp(110px, 15vh, 150px) var(--page-gutter) 0; box-sizing: border-box; }
   .vp-proc-label { padding-top: 1.4em; }
@@ -583,16 +583,19 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       if (proc) {
         const p = progress(proc);
         // Our process and the heading slide in from the right first...
+        // starting once the section is halfway up the screen, done as it reaches the top
+        const top = proc.getBoundingClientRect().top;
+        const enter = clamp((innerHeight * 0.5 - top) / (innerHeight * 0.5));
         slides.forEach((el, i) => {
-          const t = clamp((p - i * 0.03) / 0.22);
+          const t = clamp((enter - i * 0.12) / 0.76);
           const e = 1 - Math.pow(1 - t, 3);
           el.style.transform = `translate3d(${(1 - e) * 55}vw,0,0)`;
           el.style.opacity = String(Math.min(1, e * 1.4));
         });
         // ...then the three steps fade up, the line drawing under them.
-        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.3 + i * 0.18));
-        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.3) / 0.55)})`;
-        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.3 : 0.3 + (i - 1) * 0.18 + 0.15)));
+        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.06 + i * 0.22));
+        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.06) / 0.66)})`;
+        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.06 : 0.06 + (i - 1) * 0.22 + 0.18)));
       }
     };
 
