@@ -9,15 +9,12 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
-import { PRODUCTS } from "../../data/videography.js";
 
 const A = "https://assets.tmke.co.uk/Jack%20-%20headshots/";
 const pic = async (src, width, height) =>
   (await getImage({ src, width, height, quality: 78, format: "webp" })).src;
 
 const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 933);
-const ROUTE_VIDEO = PRODUCTS[0].hero;
-const ROUTE_PHOTO = "https://assets.tmke.co.uk/white-1.webp";
 
 // The work strip: one card per kind of shoot, each pointing at its service.
 const work = [
@@ -99,20 +96,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         </div>
       </div>
       <figure class="vp-lede-media"><img src={LEDE_IMG} alt="A camera filming an agent in the studio" loading="eager" /></figure>
-    </div>
-    <div class="vp-routes" style={`--r-video:url('${ROUTE_VIDEO}');--r-photo:url('${ROUTE_PHOTO}')`}>
-      <a class="vp-route" data-route="video" href="#vp-studio" data-go="1">
-        <span class="vp-route-lead">Film</span>
-        <span class="vp-route-title">Videography</span>
-        <span class="vp-route-body">Tours, short-form content and presenter-led film, shot in the studio, at the property, or with you in front of the camera.</span>
-        <span class="vp-route-cta">See what we shoot <span aria-hidden="true">&rsaquo;</span></span>
-      </a>
-      <a class="vp-route" data-route="photo" href="#vp-photo" data-go="0">
-        <span class="vp-route-lead">Stills</span>
-        <span class="vp-route-title">Photography</span>
-        <span class="vp-route-body">Portal-ready property photography including drone, delivered in the sizes the portals and your socials actually use.</span>
-        <span class="vp-route-cta">Discover our packages <span aria-hidden="true">&rsaquo;</span></span>
-      </a>
     </div>
   </section>
 
@@ -209,10 +192,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   <!-- How it works: the three steps come in one at a time. -->
   <section class="vp-proc" data-pin="proc">
     <div class="vp-proc-stage">
-      <p class="vp-label vp-proc-label">Our process</p>
+      <p class="vp-label vp-proc-label vp-slide">Our process</p>
       <div class="vp-proc-main">
-        <h2 class="vp-big vp-big--xl">How it works</h2>
-        <p class="vp-proc-sub">Three steps from booking<br />to having it on your feed.</p>
+        <h2 class="vp-big vp-big--xl vp-slide">How it works</h2>
+        <p class="vp-proc-sub vp-slide">Three steps from booking<br />to having it on your feed.</p>
         <div class="vp-steps">
           {steps.map((s, i) => (
             <div class="vp-step" data-step={i}>
@@ -239,7 +222,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-lede, .vp-work, .vp-services, .vp-faq, .vp-proc { background: #fff; color: #1c1d22; font-family: var(--sans); }
 
   /* ===== Top: the same lede as About and the Studio ===== */
-  .vp-lede { padding: clamp(84px, 10vh, 106px) var(--page-gutter) 0; }
+  .vp-lede { padding: clamp(84px, 10vh, 106px) var(--page-gutter) 150px; }
   .vp-lede-grid { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 5vw, 80px); align-items: stretch; }
   .vp-lede-copy { max-width: 560px; display: flex; flex-direction: column; justify-content: space-between; }
   .vp-title { font-family: var(--serif); font-weight: 300; font-size: clamp(40px, 4.6vw, 66px); line-height: 0.98; letter-spacing: -0.03em; margin: 0; color: #371e28; }
@@ -252,19 +235,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-lede-media { margin: 0; justify-self: end; }
   .vp-lede-media img { display: block; height: clamp(300px, 36vh, 372px); width: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 2px; }
 
-  .vp-routes { display: flex; gap: 10px; height: clamp(300px, 46vh, 460px); margin-top: 40px; }
-  .vp-route { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 26px; border-radius: 2px; background: #2a2126 center / cover; color: #fff; text-decoration: none; }
-  .vp-route[data-route="video"] { background-image: var(--r-video); }
-  .vp-route[data-route="photo"] { background-image: var(--r-photo); }
-  .vp-route::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(28,20,24,0.88), rgba(28,20,24,0.35) 58%, rgba(28,20,24,0.12)); opacity: .5; transition: opacity .45s ease; }
-  .vp-route:hover::before { opacity: 1; }
-  .vp-route > * { position: relative; z-index: 1; }
-  .vp-route-lead { margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(255,255,255,0.75); }
-  .vp-route-title { font-family: var(--serif); font-weight: 400; font-size: clamp(19px, 1.65vw, 25px); line-height: 1.1; letter-spacing: -0.03em; }
-  .vp-route-body { max-width: 46ch; max-height: 0; opacity: 0; overflow: hidden; font-size: 14px; line-height: 1.7; color: rgba(255,255,255,0.88); transition: max-height .5s ease, opacity .35s ease, margin .5s ease; }
-  .vp-route:hover .vp-route-body { max-height: 120px; opacity: 1; margin-top: 14px; }
-  .vp-route-cta { margin-top: 12px; display: inline-flex; gap: 9px; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; transition: gap .25s ease; }
-  .vp-route:hover .vp-route-cta { gap: 14px; }
 
   /* ===== Shared type: Darker Grotesque throughout ===== */
   .vp-big { margin: 0; font-family: var(--sans); font-weight: 500; font-size: clamp(40px, 4.2vw, 64px); line-height: 0.92; letter-spacing: -0.035em; color: #1c1d22; }
@@ -279,17 +249,18 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #fff; }
   .vp-work-track { position: relative; z-index: 1; display: flex; height: 100%; width: max-content; will-change: transform; }
   .vp-col { flex: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); color: #fff; border-right: 1px solid rgba(255,255,255,0.14); }
-  .vp-work-intro { width: 50vw; gap: 40px; text-align: center; }
+  .vp-work-intro { width: 50vw; gap: 40px; padding-top: 80px; text-align: center; }
   .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #fff; }
-  .vp-col--card { width: 54vw; padding: 0 5vw; }
+  .vp-col--card { width: 50vw; padding: 80px 4vw 0; }
+  .vp-col--card .vp-card { will-change: transform; }
   .vp-card { width: 100%; display: flex; flex-direction: column; gap: 20px; color: #fff; text-decoration: none; }
-  .vp-card-img { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 4px; background: #2a1720; }
+  .vp-card-img { display: block; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 4px; background: #2a1720; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
   .vp-card-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
   .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
   .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,0.72); }
-  .vp-work-outro { width: 50vw; gap: 36px; border-right: 0; }
+  .vp-work-outro { width: 50vw; gap: 36px; padding-top: 80px; border-right: 0; }
   .vp-outro-text { max-width: 20ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; text-align: center; }
   .vp-work-gap { flex: none; width: 100vw; }
   /* The services' title: still, under the strip, uncovered as it leaves. */
@@ -304,17 +275,17 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-stack-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
   .vp-panel { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-top: 1px solid #e6e4e6; will-change: transform; }
   .vp-panel + .vp-panel { transform: translateY(100%); }
-  .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; border-right: 1px solid #e6e4e6; padding: 0 5vw; }
+  .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; border-right: 1px solid #e6e4e6; padding: 0 5vw; }
   .vp-panel.is-dark .vp-panel-left { background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); border-right-color: #371e28; }
   .vp-panel.is-dark .vp-caption { color: #fff; }
   .vp-caption { margin: 0; font-size: 15px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.15; text-align: center; }
   .vp-panel-left img { display: block; width: 100%; max-width: 640px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; }
   .vp-panel-right { display: flex; align-items: center; padding: 0 6vw 0 8.5vw; }
   .vp-panel-copy { width: 100%; max-width: 470px; }
-  .vp-panel-title { margin: 0 0 24px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
-  .vp-panel-text { margin: 0 0 clamp(40px, 8vh, 80px); font-size: 17px; line-height: 1.35; color: #4a4850; }
-  .vp-rows { list-style: none; margin: 20px 0 0; padding: 0; }
-  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 15px 0; border-bottom: 1px solid #1c1d22; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+  .vp-panel-title { margin: 0 0 16px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
+  .vp-panel-text { margin: 0 0 clamp(32px, 6vh, 56px); font-size: 17px; line-height: 1.35; color: #4a4850; }
+  .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #1c1d22; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
   .vp-rows li:last-child { border-bottom: 0; }
   .vp-price { flex: none; font-size: 15px; font-weight: 500; color: #8a8790; }
 
@@ -335,8 +306,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-faq-a p { margin: 0 0 30px 17%; max-width: 620px; font-size: 17px; line-height: 1.45; color: #4a4850; }
 
   /* ===== How it works ===== */
-  .vp-proc { position: relative; height: 300vh; }
-  .vp-proc-stage { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: 17% 1fr; padding: clamp(110px, 15vh, 150px) var(--page-gutter) 0; box-sizing: border-box; }
+  .vp-proc { position: relative; height: 360vh; }
+  .vp-slide { will-change: transform, opacity; }
+  .vp-proc-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; grid-template-columns: 17% 1fr; padding: clamp(110px, 15vh, 150px) var(--page-gutter) 0; box-sizing: border-box; }
   .vp-proc-label { padding-top: 1.4em; }
   .vp-proc-sub { margin: 22px 0 clamp(48px, 8vh, 84px); font-size: 17px; line-height: 1.3; color: #8a8790; }
   .vp-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
@@ -371,10 +343,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-lede-grid { grid-template-columns: 1fr; gap: 26px; }
     .vp-lede-media { justify-self: stretch; }
     .vp-lede-media img { width: 100%; height: auto; aspect-ratio: 16 / 10; }
-    .vp-routes { flex-direction: column; height: auto; }
-    .vp-route { min-height: 220px; }
-    .vp-route::before { opacity: 1; }
-    .vp-route-body { max-height: none; opacity: 1; margin-top: 12px; }
     .vp-panel { grid-template-columns: 1fr; }
     .vp-panel-left { padding: 64px var(--page-gutter); border-right: 0; }
     .vp-panel-right { padding: 56px var(--page-gutter) 80px; }
@@ -394,11 +362,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const clamp = (v) => Math.max(0, Math.min(1, v));
     const work = document.querySelector('[data-pin="work"]');
     const track = work && work.querySelector(".vp-work-track");
+    const cards = track ? [...track.querySelectorAll(".vp-col--card .vp-card")] : [];
     const stack = document.querySelector('[data-pin="stack"]');
     const panels = stack ? [...stack.querySelectorAll(".vp-panel")] : [];
     const proc = document.querySelector('[data-pin="proc"]');
     const steps = proc ? [...proc.querySelectorAll(".vp-step")] : [];
     const fill = proc && proc.querySelector(".vp-steps-fill");
+    const slides = proc ? [...proc.querySelectorAll(".vp-slide")] : [];
     const marks = proc ? [...proc.querySelectorAll(".vp-steps-line i")] : [];
 
     // The services: each panel is held on screen (HOLD) before the next one
@@ -434,6 +404,15 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         const total = workDist + innerHeight * 0.5;
         const moved = Math.min(workDist, p * total);
         track.style.transform = `translate3d(${-moved}px,0,0)`;
+        // Each card comes in low from the right and rises level as it reaches
+        // the middle of the screen, as Trionn's do.
+        const vw = innerWidth, drop = innerHeight * 0.5;
+        cards.forEach((c) => {
+          const left = c.parentElement.getBoundingClientRect().left;
+          const t = clamp((left - vw * 0.5) / (vw * 0.5));
+          const e = t * t * (3 - 2 * t);
+          c.style.transform = `translate3d(0,${e * drop}px,0)`;
+        });
       }
       if (stack && panels.length) {
         const u = progress(stack) * stackUnits();
@@ -447,9 +426,17 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       }
       if (proc) {
         const p = progress(proc);
-        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.08 + i * 0.27));
-        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.08) / 0.78)})`;
-        marks.forEach((m, i) => m.classList.toggle("is-in", p > 0.08 + Math.max(0, i - 1) * 0.27 + (i ? 0.2 : 0)));
+        // Our process and the heading slide in from the right first...
+        slides.forEach((el, i) => {
+          const t = clamp((p - i * 0.03) / 0.22);
+          const e = 1 - Math.pow(1 - t, 3);
+          el.style.transform = `translate3d(${(1 - e) * 55}vw,0,0)`;
+          el.style.opacity = String(Math.min(1, e * 1.4));
+        });
+        // ...then the three steps fade up, the line drawing under them.
+        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.3 + i * 0.18));
+        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.3) / 0.55)})`;
+        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.3 : 0.3 + (i - 1) * 0.18 + 0.15)));
       }
     };
 
@@ -459,7 +446,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       size();
       if (mq.matches) {
         if (track) track.style.transform = "";
+        cards.forEach((c) => (c.style.transform = ""));
         panels.forEach((el) => (el.style.transform = ""));
+        slides.forEach((el) => { el.style.transform = ""; el.style.opacity = ""; });
       }
       tick();
     };
