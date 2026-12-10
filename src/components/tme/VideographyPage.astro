@@ -90,7 +90,6 @@ const services = [
 const faqs = [
   { q: "Do you charge for travel?", a: "The first 40 miles each way are free. Beyond that we charge 55p a mile, there and back, worked out from the shoot address when you book. Content Studio sessions have no travel charge." },
   { q: "Can you shoot at twilight?", a: "Yes. A twilight shoot is £100 +VAT from October to March and £200 +VAT from April to September. Faux twilight, added in editing, is £25 +VAT per image." },
-  { q: "Can I book more than one agent package?", a: "Yes. The Launch Package and B-roll can be booked together on the same shoot." },
   { q: "How do I get my photos and videos?", a: "Everything is delivered to your client portal once the invoice is paid." },
   { q: "Not sure which package is right?", a: "Book a free discovery call and we'll talk it through with you." },
 ];
@@ -823,6 +822,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       if (!waysList || !faqList) return;
       const toFaq = faqList.hidden;
       const from = toFaq ? waysList : faqList, to = toFaq ? faqList : waysList;
+      // The section keeps its size: the questions take the options' height.
+      if (toFaq) faqList.style.minHeight = `${waysList.offsetHeight}px`;
       from.classList.add("is-fading");
       setTimeout(() => {
         from.hidden = true; from.classList.remove("is-fading");
