@@ -380,7 +380,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-phon i { font-style: normal; font-family: "Helvetica Neue", Arial, system-ui, sans-serif; font-weight: 300; font-size: 0.86em; }
   .vp-pos { font-family: var(--sans); font-style: normal; font-size: clamp(13px, 1vw, 15px); color: rgba(28,29,34,0.5); }
   /* About's words under the pronunciation: 17px on 1.6 lines, About's gap above. */
-  .vp-lede-text { margin: 92px 0 0; font-family: var(--sans); font-size: 17px; font-weight: 400; line-height: 1.6; letter-spacing: -0.01em; color: rgba(28,29,34,0.78); }
+  .vp-lede-text { margin: 92px 0 0; font-family: var(--sans); font-size: 17px; font-weight: 400; line-height: 1.6; letter-spacing: -0.01em; color: rgba(28,29,34,0.78); max-width: 86%; }
   .vp-board-link { margin-top: clamp(12px, 1.6vh, 20px); border-bottom: 0; padding-bottom: 0; min-width: 0; gap: 14px; transition: gap .25s ease; }
   .vp-board-link:hover { gap: 20px; }
   .vp-feature { position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -647,8 +647,20 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       });
     };
 
+    // The heading block's last line sits level with Service 01's photo foot;
+    // Explore our services stays level with the card's Explore (Danielle, 10 Dec).
+    const alignBoard = () => {
+      const link = document.querySelector<HTMLElement>(".vp-board-link");
+      const img = document.querySelector<HTMLElement>(".vp-feature .vp-card-img");
+      const ex = document.querySelector<HTMLElement>(".vp-feature .vp-line-link");
+      if (!link || !img || !ex) return;
+      if (mq.matches) { link.style.marginTop = ""; return; }
+      link.style.marginTop = `${Math.max(12, ex.getBoundingClientRect().top - img.getBoundingClientRect().bottom)}px`;
+    };
+
     const size = () => {
       alignPanels();
+      alignBoard();
       if (mq.matches) {
         if (work) work.style.height = "";
         if (stack) stack.style.height = "";
