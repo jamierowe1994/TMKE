@@ -190,7 +190,10 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   /* ===== The top: the heading still on the left, the services rising on the right ===== */
   .vp-work { position: relative; }
   .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #fff; }
-  .sm-fg { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: #f2eeeb; will-change: transform; }
+  /* The linen screen runs on below the fold by the same space as the top to the
+     first line (Danielle, 10 Dec), so as it slides up there is room under the
+     services before the next screen; the centre line carries on into it. */
+  .sm-fg { --sm-tail: calc(var(--vp-top) + 30px - var(--vp-bot)); position: absolute; top: 0; left: 0; right: 0; height: calc(100% + var(--sm-tail)); z-index: 2; overflow: hidden; background: #f2eeeb; will-change: transform; }
   .vp-glow { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #f2eeeb; pointer-events: none; }
   .vp-glow span { position: absolute; border-radius: 50%; will-change: transform; }
   .vp-glow-in { position: absolute; inset: 0; filter: blur(30px); -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%); mask-image: linear-gradient(180deg, transparent 0%, #000 45%); }
@@ -222,7 +225,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-board-link:hover { gap: 20px; }
   /* Same split as Videography: the heading column the same width, the services
      column from there to the right-hand page margin (landscape). */
-  .sm-home { position: relative; z-index: 2; width: 100vw; display: grid; grid-template-columns: calc((82vw - var(--page-gutter) - 61px) * 1.12 / 2.12) minmax(0, 1fr); padding: 0 var(--page-gutter); border-right: 0; height: 100%; }
+  .sm-home { --sm-boardw: calc((82vw - var(--page-gutter) - 61px) * 1.12 / 2.12); position: relative; z-index: 2; width: 100vw; display: grid; grid-template-columns: var(--sm-boardw) minmax(0, 1fr); padding: 0 var(--page-gutter); border-right: 0; height: 100vh; }
+  .sm-home::after { content: ""; position: absolute; top: 100%; left: calc(var(--page-gutter) + var(--sm-boardw) + 20px); width: 1px; height: var(--sm-tail); background: var(--vp-hair); }
   .sm-home .vp-board { padding: var(--vp-top) 0 var(--vp-bot); }
   .sm-rail { position: relative; height: 100%; overflow: hidden; }
   .sm-rail::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 1px; background: var(--vp-hair); z-index: 1; }
@@ -328,7 +332,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     .vp-work, .vp-proc { height: auto !important; }
     .vp-work-stage, .vp-proc-stage { position: static; height: auto; overflow: visible; }
     .vp-work-stage { display: flex; flex-direction: column-reverse; }
-    .sm-fg { position: static; transform: none !important; background: #fff; }
+    .sm-fg { position: static; height: auto; transform: none !important; background: #fff; }
+    .sm-home::after { display: none; }
     .vp-glow { display: none; }
     .sm-home { width: auto; height: auto; display: flex; flex-direction: column; gap: 32px; padding: 100px var(--page-gutter) 0; }
     .sm-home .vp-board { padding: 0; }
