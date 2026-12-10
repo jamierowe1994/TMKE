@@ -74,6 +74,17 @@ const services = [
   { label: "Graphic Design & Content Creation", href: "/edit", img: SERVICE_IMG[2] },
   { label: "Website Development", href: "/contact", img: SERVICE_IMG[3] },
 ];
+// The Marketing Experts' What We Do (Danielle, 10 Dec): the four services
+// it offers, in her order. Videography has the camera close-up.
+if (isTME) {
+  const camImg = (await getImage({ src: "https://assets.tmke.co.uk/camera%20view.jpg", width: 700, height: 933, quality: 72, format: "webp" })).src;
+  services.splice(0, services.length,
+    { label: "Graphic Design & Content Creation", href: "/studio", img: SERVICE_IMG[2] },
+    { label: "Property Photography", href: "/videography", img: SERVICE_IMG[1] },
+    { label: "Videography", href: "/videography", img: camImg },
+    { label: "Social Media Management", href: "/services", img: SERVICE_IMG[0] },
+  );
+}
 ---
 
 <BaseLayout
@@ -98,7 +109,7 @@ const services = [
               <strong>underwhelming</strong> social media that doesn&rsquo;t reflect the
               standard of their business.
             </p>
-            <a href="#about-intro" class="about-lede-btn">Discover <span aria-hidden="true">&rarr;</span></a>
+            <a href={isTME ? "#about-marketing" : "#about-intro"} class="about-lede-btn">Discover <span aria-hidden="true">&rarr;</span></a>
           </div>
         </div>
         <figure class="about-lede-media">
@@ -128,7 +139,7 @@ const services = [
     <span class="about-team-hint" aria-hidden="true">Swipe to meet the team &rarr;</span>
   </section>
 
-  <section class="about-intro" id="about-intro">
+  {!isTME && <section class="about-intro" id="about-intro">
     <div class="about-intro-wrap">
       <div class="about-intro-grid">
         <aside class="about-intro-aside">
@@ -146,16 +157,22 @@ const services = [
         </aside>
       </div>
     </div>
-  </section>
+  </section>}
 
   <!-- Marketing — left copy, right image (the image becomes a video / effect later) -->
-  <section class:list={["about-marketing", { "about-marketing--left": isTME }]}>
+  <section class:list={["about-marketing", { "about-marketing--left": isTME }]} id="about-marketing">
     <div class="about-marketing-wrap">
       <div class="about-marketing-text">
+        {isTME ? (
+        <h2 class="about-marketing-h">
+          Marketing should reflect the standard of your business.<br />Not just fill your feed.
+        </h2>
+        ) : (
         <h2 class="about-marketing-h">
           Marketing should reflect the standard of your business.&ensp;Not just
           fill your feed.
         </h2>
+        )}
         <p>
           Too much of what&rsquo;s out there is reactive, inconsistent, and
           created simply to keep things ticking over. The best marketing isn&rsquo;t
