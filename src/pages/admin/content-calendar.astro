@@ -548,11 +548,22 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-agent-intro { margin: 12px 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--linen); line-height: 1.55; color: var(--tx); }
     .cc-agent-wk + .cc-agent-wk { margin-top: 18px; }
     .cc-agent-ph { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--taupe, #7e6765); }
-    .cc-agent-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--linen); line-height: 1.5; }
+    .cc-agent-row { display: grid; grid-template-columns: 20px 110px minmax(0, 1fr); gap: 14px; padding: 10px 0; border-top: 1px solid var(--linen); line-height: 1.5; }
     .cc-agent-d { font-weight: 600; color: var(--taupe, #7e6765); }
     .cc-agent-t b { display: block; font-weight: 600; color: var(--wine); }
     .cc-agent-t span { white-space: pre-line; }
-    .cc-agent-ok { display: inline-flex; align-items: center; height: 36px; margin-top: 18px; padding: 0 18px; border-radius: 4px; background: var(--wine); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    .cc-agent-box { display: block; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid var(--wine); border-radius: 4px; }
+    .cc-agent-sum { margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid var(--linen); }
+    .cc-agent-sumh { display: flex; justify-content: space-between; gap: 12px; }
+    .cc-agent-sumh .cc-agent-ph { margin: 0; }
+    .cc-agent-prog { font-weight: 600; color: var(--wine); }
+    .cc-agent-tots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .cc-agent-tot { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid var(--linen); border-radius: 4px; }
+    .cc-agent-tot b { font-weight: 700; color: var(--wine); }
+    .cc-agent-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+    .cc-agent-up { display: inline-flex; align-items: center; height: 36px; padding: 0 18px; border: 1px solid var(--stone); border-radius: 4px; color: var(--wine); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    .cc-agent-upmsg { flex: 1 1 240px; color: var(--taupe, #7e6765); line-height: 1.45; }
+    .cc-agent-ok { display: inline-flex; align-items: center; height: 36px; padding: 0 18px; border-radius: 4px; background: var(--wine); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
     .cc-golive-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linen); font-size: 14px; }
     .cc-golive-row small { display: block; color: var(--taupe, #7e6765); font-size: 14px; }
     .cc-golive-row input { box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; }
@@ -887,6 +898,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     import { supabase } from '../../lib/supabase.js';
     import { escapeHtml as esc } from '../../lib/design-preview.js';
     import { upcomingDays } from '../../data/content-calendar.js';
+    import { needTotals, needLabel } from '../../lib/need-summary.js';
     import {
       EDITIONS, editionLabel, EDITION_BRAND, dfyRange, POST_TYPES, PLATFORMS, MAX_CAPTIONS, PILLARS, weekdaysOf, postDaysOf, postingDatesOf, WEEK, MONTHS_MISSING,
     } from '../../lib/content-months.js';
@@ -2661,9 +2673,15 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const agentList = list.filter((p) => agentText(p));
       const agentWeeks = new Map([...weeks.entries()].map(([wk, posts]) => [wk, posts.filter((p) => agentText(p))]).filter(([, posts]) => posts.length));
       const mOnly = new Date(String(CUR.month).slice(0, 7) + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' });   // members see "January", not "January 2027"
-      const agent = `<div class="cc-agent"><p class="cc-agent-k">${esc(mOnly)}'s posts</p><h3 class="cc-agent-h">What You Need for ${esc(mOnly)}.</h3><p class="cc-agent-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make.</p>${agentList.length
-        ? [...agentWeeks.entries()].map(([wk, posts]) => `<div class="cc-agent-wk"><p class="cc-agent-ph">Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${posts.map((p) => `<div class="cc-agent-row"><span class="cc-agent-d">${esc(day(p.post_date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><span class="cc-agent-t"><b>${esc(p.title || 'Post')}</b><span>${esc(agentText(p))}</span></span></div>`).join('')}</div>`).join('')
-        : '<p class="cc-agent-intro">Agents won\'t see What you need this month: nothing is filled in.</p>'}<span class="cc-agent-ok">Got It</span></div>`;
+      // The totals, tick boxes and upload as members get them (schedule.astro, Danielle, 10 Dec); nothing here does anything.
+      const tots = needTotals(agentList.map((p) => parts(p).map((pt) => String(pt.text || '').trim()).filter(Boolean))).flatMap((t) => [
+        t.n ? `<span class="cc-agent-tot"><b>${t.n}</b>${esc(needLabel(t.kind, t.n))}</span>` : '',
+        t.optional ? `<span class="cc-agent-tot"><b>${t.optional}</b>optional ${esc(needLabel(t.kind, t.optional))}</span>` : '',
+      ]).join('');
+      const sum = agentList.length ? `<div class="cc-agent-sum"><div class="cc-agent-sumh"><p class="cc-agent-ph">This month in total</p><span class="cc-agent-prog">0 of ${agentList.length} ready</span></div><div class="cc-agent-tots">${tots}</div></div>` : '';
+      const agent = `<div class="cc-agent"><p class="cc-agent-k">${esc(mOnly)}'s posts</p><h3 class="cc-agent-h">What You Need for ${esc(mOnly)}.</h3><p class="cc-agent-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make. Tick each one off as you go, and upload your photos here so they're waiting in your Studio.</p>${sum}${agentList.length
+        ? [...agentWeeks.entries()].map(([wk, posts]) => `<div class="cc-agent-wk"><p class="cc-agent-ph">Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>${posts.map((p) => `<div class="cc-agent-row"><i class="cc-agent-box" aria-hidden="true"></i><span class="cc-agent-d">${esc(day(p.post_date, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><span class="cc-agent-t"><b>${esc(p.title || 'Post')}</b><span>${esc(agentText(p))}</span></span></div>`).join('')}</div>`).join('')
+        : '<p class="cc-agent-intro">Agents won\'t see What you need this month: nothing is filled in.</p>'}<div class="cc-agent-foot"><span class="cc-agent-ok">Got It</span><span class="cc-agent-up">Upload Your Photos</span><span class="cc-agent-upmsg">They'll be waiting in your Studio Uploads, in a folder called ${esc(mOnly)} posts. Photos only, as Reels are posted from your phone.</span></div></div>`;
       const body = NEEDS_VIEW === 'agent' ? agent : list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}${parts(p).map(row).join('')}</span></div>`).join('')}</div>`).join('')
         : '<div class="empty">Nothing this month needs anything from members.</div>';
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What you need">

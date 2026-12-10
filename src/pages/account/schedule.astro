@@ -208,9 +208,15 @@ import "../../styles/account-sections.css";
       <button type="button" class="ccp-x" id="ccn-x" aria-label="Close">&times;</button>
       <p class="ccp-k" id="ccn-k"></p>
       <h3 class="ccp-h" id="ccn-h">What you need</h3>
-      <p class="ccn-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make.</p>
+      <p class="ccn-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make. Tick each one off as you go, and upload your photos here so they're waiting in your Studio.</p>
+      {/* At a glance, ticks and a bulk upload (Danielle, 10 Dec). */}
+      <div class="ccn-sum" id="ccn-sum"></div>
       <div class="ccn-list" id="ccn-list"></div>
-      <button type="button" class="ws-btn ws-btn--primary ccn-ok" id="ccn-ok">Got It</button>
+      <div class="ccn-foot">
+        <button type="button" class="ws-btn ws-btn--primary ccn-ok" id="ccn-ok">Got It</button>
+        <label class="ws-btn ws-btn--ghost ccn-up" id="ccn-up">Upload Your Photos<input type="file" id="ccn-file" accept="image/*" multiple hidden /></label>
+        <p class="ccn-up-msg" id="ccn-up-msg" aria-live="polite"></p>
+      </div>
     </div>
   </div>
 
@@ -1572,17 +1578,40 @@ import "../../styles/account-sections.css";
     .cc-need-btn { flex: none; height: 19px; padding: 0 8px; border: 1px solid rgba(var(--violet-rgb), 0.3); border-radius: 3px; background: #fff; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--violet-deep); cursor: pointer; }
     .cc-need-btn:hover { border-color: var(--violet-deep); }
     .cc-need-btn[hidden] { display: none; }
-    .ccn-card { position: relative; display: flex; flex-direction: column; width: min(620px, 100%); max-height: min(696px, calc(100vh - 64px)); box-sizing: border-box; padding: 26px 28px 24px; background: #fff; border-radius: 4px; }
+    .ccn-card { position: relative; display: flex; flex-direction: column; width: min(860px, 100%); height: min(780px, calc(100vh - 64px)); box-sizing: border-box; padding: 26px 28px 24px; background: #fff; border-radius: 4px; }
     .ccn-card.ws { min-height: 0; }
     .ccn-intro { margin: 12px 0 18px; padding-bottom: 16px; border-bottom: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.55; color: rgba(28,29,34,0.78); }
     .ccn-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
     .ccn-week + .ccn-week { margin-top: 18px; }
-    .ccn-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid rgba(28,29,34,0.08); background: none; text-align: left; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.5; color: rgba(28,29,34,0.78); cursor: pointer; }
-    .ccn-row:hover .ccn-t b { text-decoration: underline; }
+    .ccn-row { display: grid; grid-template-columns: 24px 110px minmax(0, 1fr); gap: 14px; align-items: start; width: 100%; padding: 12px 0; border-top: 1px solid rgba(28,29,34,0.08); text-align: left; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.5; color: rgba(28,29,34,0.78); }
+    .ccn-row.is-done .ccn-t, .ccn-row.is-done .ccn-d { opacity: .5; }
+    .ccn-row.is-done .ccn-open { text-decoration: line-through; }
+    .ccn-tick { position: relative; display: block; width: 20px; height: 20px; margin-top: 1px; cursor: pointer; }
+    .ccn-tick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .ccn-tick span { display: block; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid var(--violet-deep); border-radius: 4px; background: #fff; }
+    .ccn-tick input:checked + span { background: var(--violet-deep); }
+    .ccn-tick input:checked + span::after { content: ''; display: block; width: 5px; height: 10px; margin: 2px 0 0 6px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .ccn-tick input:focus-visible + span { outline: 2px solid var(--violet-deep); outline-offset: 2px; }
+    .ccn-open { display: block; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--violet-deep); text-align: left; cursor: pointer; }
+    .ccn-open:hover { text-decoration: underline; }
+    .ccn-sum { flex: none; margin: 0 0 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(28,29,34,0.12); }
+    .ccn-sum:empty { display: none; }
+    .ccn-sum-h { display: flex; justify-content: space-between; gap: 12px; }
+    .ccn-sum-h .ccp-ph { margin: 0; }
+    .ccn-prog { font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 600; color: var(--violet-deep); }
+    .ccn-tots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .ccn-tot { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid rgba(28,29,34,0.12); border-radius: 4px; font-family: var(--sans); font-size: var(--ws-t-meta); color: rgba(28,29,34,0.78); }
+    .ccn-tot b { font-weight: 700; color: var(--violet-deep); }
+    .ccn-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
+    .ccn-up { cursor: pointer; }
+    .ccn-up.is-busy { opacity: .6; pointer-events: none; }
+    .ccn-up[hidden] { display: none; }
+    .ccn-up-msg { flex: 1 1 260px; margin: 0; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.45; color: rgba(28,29,34,0.65); }
     .ccn-d { font-weight: 600; color: rgba(28,29,34,0.55); }
     .ccn-t b { display: block; font-weight: 600; color: var(--violet-deep); }
+    @media (max-width: 640px) { .ccn-row { grid-template-columns: 24px minmax(0, 1fr); } .ccn-row .ccn-d { grid-column: 2; } .ccn-row .ccn-t { grid-column: 2; } }
     .ccn-t span { white-space: pre-line; }
-    .ccn-ok { align-self: flex-start; flex: none; margin-top: 18px; }
+    .ccn-ok { flex: none; }
     @media (max-width: 700px) {
       .ccp { padding: 12px; align-items: flex-end; }
       .ccp-card { display: flex; flex-direction: column; height: auto; max-height: calc(100vh - 24px); overflow-y: auto; }
@@ -1722,6 +1751,7 @@ import "../../styles/account-sections.css";
     installTimePicker();
     import { loadPrompts, upcomingFrom, keyForDay, canvasForPrompt } from '../../data/content-calendar.js';
     import { logUsage, logUsageOnce } from '../../lib/usage-log.js';
+    import { needTotals, needLabel } from '../../lib/need-summary.js';
     import { loadPublishedMonth, loadPost as loadCcPost, memberAccess, monthKey as ccMonthKey, monthPostsName, fmtPostDate, POST_TYPE_LABEL, EDITION_LABEL, setPreferredEdition } from '../../lib/calendar-month.js';
     import { zernioOf, isScheduled, schedulePost, checkPost, cancelPost, resendIfScheduled, cancelIfScheduled } from '../../lib/schedule-sync.js';
 
@@ -2221,15 +2251,163 @@ import "../../styles/account-sections.css";
       const first = new Date(String(m.month.month).slice(0, 7) + '-01T12:00:00');
       first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
+      const done = ccDoneGet(m.month.id);
       document.getElementById('ccn-list').innerHTML = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wk, posts]) => {
         const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        return `<div class="ccn-week"><p class="ccp-ph">Week ${weekNo(wk)}, from ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(ccNeedText(p))}</span></span></button>`).join('')}</div>`;
+        return `<div class="ccn-week"><p class="ccp-ph">Week ${weekNo(wk)}, from ${escapeHtml(head)}</p>${posts.map((p) => { const t = p.title || (p.template && p.template.name) || 'Post', on = done.has(p.id); return `<div class="ccn-row${on ? ' is-done' : ''}" data-ccn-row="${escapeHtml(p.id)}"><label class="ccn-tick"><input type="checkbox" data-ccn-tick="${escapeHtml(p.id)}"${on ? ' checked' : ''} aria-label="${escapeHtml(`I've got this for ${t}`)}" /><span aria-hidden="true"></span></label><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><button type="button" class="ccn-open" data-ccn-post="${escapeHtml(p.id)}">${escapeHtml(t)}</button><span>${escapeHtml(ccNeedText(p))}</span></span></div>`; }).join('')}</div>`;
       }).join('');
+      paintCcSum(m);
+      const canUp = !demoOn() && !isTrainingDemo() && !window.__TMKE_TRAINING_WINDOW__;
+      document.getElementById('ccn-up').hidden = !canUp;
+      document.getElementById('ccn-up-msg').textContent = canUp ? `They'll be waiting in your Studio Uploads, in a folder called ${ccUpFolder(m)}. Photos only, as Reels are posted from your phone.` : '';
+      ccDoneSync(m);
       logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
       $ccn.hidden = false;
       document.body.style.overflow = 'hidden';
       document.getElementById('ccn-ok').focus({ preventScroll: true });
     }
+    /* At a glance (Danielle, 10 Dec): the month's totals by kind, counted
+       from the What you need lines (src/lib/need-summary.js). */
+    const ccNeedLines = (p) => { const rw = p.route_words, rn = rw && Array.isArray(rw.names) && rw['2'] ? rw.names : null; const t = ccNeedText(p); return rn ? t.split('\n').map((l) => l.replace(/^[^:]{1,60}:\s*/, '')) : [t]; };
+    function paintCcSum(m) {
+      const list = ccNeeds(m), done = ccDoneGet(m.month.id);
+      const n = list.filter((p) => done.has(p.id)).length;
+      const lab = needLabel;
+      const tots = needTotals(list.map(ccNeedLines)).flatMap((t) => [
+        t.n ? `<span class="ccn-tot"><b>${t.n}</b>${escapeHtml(lab(t.kind, t.n))}</span>` : '',
+        t.optional ? `<span class="ccn-tot"><b>${t.optional}</b>optional ${escapeHtml(lab(t.kind, t.optional))}</span>` : '',
+      ]).join('');
+      document.getElementById('ccn-sum').innerHTML = list.length ? `<div class="ccn-sum-h"><p class="ccp-ph">This month in total</p><span class="ccn-prog">${n === list.length ? `All ${list.length} ready` : `${n} of ${list.length} ready`}</span></div><div class="ccn-tots">${tots}</div>` : '';
+    }
+    /* Ticks, remembered per member and month: in this browser at once, and in
+       their account (user_metadata, as the tour does) so another device has
+       them too. Only the last few months are kept. */
+    const ccDoneLocalKey = () => 'tmke.cc.needdone.' + (() => { try { const a = JSON.parse(localStorage.getItem('tmke-member-auth') || 'null'); return (a && a.user && a.user.id) || ''; } catch (_) { return ''; } })();
+    function ccDoneAll() { try { return JSON.parse(localStorage.getItem(ccDoneLocalKey()) || '{}') || {}; } catch (_) { return {}; } }
+    const ccDoneGet = (monthId) => new Set(ccDoneAll()[monthId] || []);
+    let ccDoneT = null;
+    function ccDoneSet(monthId, ids) {
+      const all = ccDoneAll();
+      all[monthId] = [...ids];
+      const keep = Object.keys(all).slice(-4), trimmed = {};
+      keep.forEach((k) => { trimmed[k] = all[k]; });
+      try { localStorage.setItem(ccDoneLocalKey(), JSON.stringify(trimmed)); } catch (_) {}
+      clearTimeout(ccDoneT);
+      ccDoneT = setTimeout(() => { if (!demoOn() && !isTrainingDemo()) supabase.auth.updateUser({ data: { cc_need_done: trimmed } }).catch(() => {}); }, 700);
+    }
+    // The account's copy wins when it differs (ticked on another device).
+    async function ccDoneSync(m) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const saved = session && session.user && session.user.user_metadata && session.user.user_metadata.cc_need_done;
+        if (!saved || typeof saved !== 'object') return;
+        const mine = ccDoneAll();
+        const merged = Object.assign({}, mine, saved);
+        try { localStorage.setItem(ccDoneLocalKey(), JSON.stringify(merged)); } catch (_) {}
+        if (JSON.stringify((mine[m.month.id] || []).slice().sort()) === JSON.stringify((saved[m.month.id] || []).slice().sort())) return;
+        const set = ccDoneGet(m.month.id);
+        document.querySelectorAll('#ccn-list [data-ccn-tick]').forEach((cb) => { const on = set.has(cb.getAttribute('data-ccn-tick')); cb.checked = on; cb.closest('.ccn-row').classList.toggle('is-done', on); });
+        paintCcSum(m);
+      } catch (_) {}
+    }
+    $ccn?.addEventListener('change', (e) => {
+      const cb = e.target.closest && e.target.closest('[data-ccn-tick]');
+      const m = ccNeedMonth;
+      if (!cb || !m) return;
+      const set = ccDoneGet(m.month.id), id = cb.getAttribute('data-ccn-tick');
+      if (cb.checked) set.add(id); else set.delete(id);
+      cb.closest('.ccn-row').classList.toggle('is-done', cb.checked);
+      ccDoneSet(m.month.id, set);
+      paintCcSum(m);
+    });
+
+    /* Upload Your Photos (Danielle, 10 Dec): every photo at once, into the
+       member's Studio Uploads (calendar-assets/<uid>/uploads/, as the Studio
+       saves them, editor.astro __TMKE_UPLOAD_SAVE__), filed in a folder named
+       for the month in the library's notes (.library.json), so they're there
+       the next time a design is opened. The notes are re-read just before
+       they're written, and never written if they couldn't be read. */
+    const ccUpFolder = (m) => new Date(String(m.month.month).slice(0, 7) + '-01T12:00:00').toLocaleDateString('en-GB', { month: 'long' }) + ' posts';
+    function ccWebImage(file, maxEdge = 2000) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const src = reader.result, img = new Image();
+          img.onload = () => {
+            const longest = Math.max(img.naturalWidth, img.naturalHeight), scale = longest > maxEdge ? maxEdge / longest : 1;
+            if (scale >= 1) { resolve(src); return; }
+            try {
+              const c = document.createElement('canvas');
+              c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+              const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, 0, 0, c.width, c.height);
+              resolve(/image\/png/i.test(file.type || '') ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
+            } catch (_) { resolve(src); }
+          };
+          img.onerror = () => resolve(null);
+          img.src = src;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
+    function ccUploadKey(uid, dataUrl, mime) {   // the Studio's own naming, so the same photo isn't saved twice
+      let h = 5381;
+      for (let i = 0; i < dataUrl.length; i++) h = ((h * 33) ^ dataUrl.charCodeAt(i)) >>> 0;
+      const ext = ((mime.split('/')[1] || 'png').toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '')) || 'png';
+      return uid + '/uploads/' + h.toString(36) + '-' + dataUrl.length.toString(36) + '.' + ext;
+    }
+    async function ccFileNotes(uid, added, folderName) {
+      const key = uid + '/uploads/.library.json';
+      const { data: pub } = supabase.storage.from('calendar-assets').getPublicUrl(key);
+      let base = null;
+      const r = await fetch(pub.publicUrl + '?fresh=' + Date.now().toString(36) + Math.random().toString(36).slice(2), { cache: 'no-store' });
+      if (r.ok) base = await r.json();
+      else if (r.status === 404 || (r.status === 400 && /not.?found/i.test(await r.text().catch(() => '')))) base = null;
+      else return false;
+      if (!base || !Array.isArray(base.folders) || !base.items) base = { v: 1, folders: [], items: {} };
+      let f = base.folders.find((x) => x && String(x.name || '').trim().toLowerCase() === folderName.toLowerCase());
+      if (!f) { f = { id: 'fld-' + Math.random().toString(36).slice(2, 9), name: folderName }; base.folders.unshift(f); }
+      added.forEach((a) => { base.items[a.key] = Object.assign({}, base.items[a.key], { name: a.name, folder: f.id, url: a.url }); });
+      base.rev = (base.rev || 0) + 1;
+      const { error } = await supabase.storage.from('calendar-assets').upload(key, new Blob([JSON.stringify(base)], { type: 'application/json' }), { upsert: true, contentType: 'application/json', cacheControl: '0' });
+      return !error;
+    }
+    document.getElementById('ccn-file')?.addEventListener('change', async (e) => {
+      const input = e.target, m = ccNeedMonth;
+      const files = [...(input.files || [])].filter((f) => /^image\//.test(f.type || ''));
+      input.value = '';
+      if (!files.length || !m) return;
+      const msg = document.getElementById('ccn-up-msg'), btn = document.getElementById('ccn-up'), folder = ccUpFolder(m);
+      const { data: { session } } = await supabase.auth.getSession();
+      const uid = session && session.user && session.user.id;
+      if (!uid) { msg.textContent = "You've been signed out, so your photos weren't uploaded. Sign in and try again."; return; }
+      btn.classList.add('is-busy');
+      const added = []; let failed = 0;
+      for (let i = 0; i < files.length; i++) {
+        msg.textContent = `Uploading ${i + 1} of ${files.length}`;
+        try {
+          const data = await ccWebImage(files[i]);
+          const mm = data && /^data:([^;]+);base64,(.+)$/.exec(data);
+          if (!mm) { failed++; continue; }
+          const key = ccUploadKey(uid, data, mm[1]);
+          const bin = atob(mm[2]), bytes = new Uint8Array(bin.length);
+          for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+          const { error } = await supabase.storage.from('calendar-assets').upload(key, new Blob([bytes], { type: mm[1] }), { cacheControl: '31536000', upsert: true, contentType: mm[1] });
+          if (error && !/exists|duplicate/i.test(error.message || '')) { failed++; continue; }
+          const { data: pub } = supabase.storage.from('calendar-assets').getPublicUrl(key);
+          added.push({ key, url: pub.publicUrl, name: String(files[i].name || '').replace(/\.[a-z0-9]+$/i, '') });
+        } catch (_) { failed++; }
+      }
+      let filed = false;
+      if (added.length) { try { filed = await ccFileNotes(uid, added, folder); } catch (_) { filed = false; } }
+      btn.classList.remove('is-busy');
+      const where = filed ? `${folder} in your Studio Uploads` : 'your Studio Uploads';
+      if (!added.length) msg.textContent = "We couldn't upload your photos. Please try again.";
+      else if (failed) msg.textContent = failed === 1 ? `1 photo didn't upload. The rest are in ${where}, so try that one again.` : `${failed} photos didn't upload. The rest are in ${where}, so try those again.`;
+      else msg.textContent = added.length === 1 ? `1 photo uploaded to ${where}.` : `${added.length} photos uploaded to ${where}.`;
+      if (added.length) logUsage('month_needs_uploaded', { month_id: m.month.id, count: added.length, failed });
+    });
     function closeCcNeed() { if (!$ccn || $ccn.hidden) return; $ccn.hidden = true; document.body.style.overflow = ''; }
     document.getElementById('ccn-x')?.addEventListener('click', closeCcNeed);
     document.getElementById('ccn-ok')?.addEventListener('click', closeCcNeed);
