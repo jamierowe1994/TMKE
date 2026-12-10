@@ -7939,9 +7939,23 @@ import "./canvas-letter-spacing.js";
     if (s.type === "star") return Math.max(6, Math.round(s.w * 0.3));
     return Math.max(6, Math.round(s.type === "ellipse" ? s.w * 0.15 : Math.min(base * 0.3, s.w * 0.08)));
   }
+  /* "Add text" never stays in a shape (Danielle, 10 Dec: it was "magically
+     appearing" on a page drawn inside a bordered rectangle). It is only the
+     prompt while you type: left as it is, it goes, and one already saved in
+     a design is cleared when the design is drawn. The words being typed
+     right now are spared (_shapeTextTyping). */
+  const SHAPE_TEXT_PROMPT = "Add text";
+  const _shapeTextTyping = new Set();
+  // Left as the prompt, or emptied: nothing anyone wrote.
+  const isShapePrompt = (t) => { const w = String(t.text || "").trim(); return !!t.inShape && (w === "" || w === SHAPE_TEXT_PROMPT); };
   // Words go just above their shape in the stack. Data only: runs before drawing.
   function orderShapeTexts() {
     state.elements.filter((e) => e.type === "text" && e.inShape).forEach((t) => {
+      if (isShapePrompt(t) && !_shapeTextTyping.has(t.id)) {
+        state.elements.splice(state.elements.indexOf(t), 1);
+        state.selectedIds = state.selectedIds.filter((id) => id !== t.id);
+        return;
+      }
       const sh = shapeOfText(t);
       if (!sh) { delete t.inShape; return; }
       const ti = state.elements.indexOf(t);
@@ -8048,6 +8062,12 @@ import "./canvas-letter-spacing.js";
     if (memberLock(shape) === "dead") { toast("That part is fixed in this template."); return; }
     let t = shapeTextFor(shape);
     if (!t) {
+      /* A shape with words already over it is being used as a shape (a
+         border, a panel behind copy): a double-click there is a near miss on
+         those words, not a wish for more. */
+      const over = (o) => o.type === "text" && o.inShape !== shape.id && !o.hidden &&
+        o.x < shape.x + shape.w && o.x + o.w > shape.x && o.y < shape.y + shape.h && o.y + o.h > shape.y;
+      if (state.elements.some(over)) return;
       if (ccLocked()) { ccRefuse("New text boxes"); return; }
       const kf = !isAdminMode() && kitFontFor("body");
       const font = kf || "Darker Grotesque";
@@ -8055,14 +8075,14 @@ import "./canvas-letter-spacing.js";
       const size = Math.max(10, Math.min(72, Math.round(Math.min(shape.h * 0.35, shape.w * 0.1))));
       t = {
         id: uid("text"), type: "text", inShape: shape.id, fontRole: "body",
-        text: "Add text", font: font, size: size, weight: 400, italic: false,
+        text: SHAPE_TEXT_PROMPT, font: font, size: size, weight: 400, italic: false,
         color: isDarkFill(shape.fill) ? "#FFFFFF" : "#1c1d22",
         align: "center", letterSpacing: 0, lineHeight: 1.2,
         x: shape.x, y: shape.y, w: shape.w, h: Math.round(size * 1.2),
         rotation: shape.rotation || 0, opacity: 1,
       };
       state.elements.splice(state.elements.indexOf(shape) + 1, 0, t);
-      pushHistory();
+      _shapeTextTyping.add(t.id);
     }
     state.selectedIds = [t.id];
     fullRender();
@@ -8144,6 +8164,12 @@ import "./canvas-letter-spacing.js";
       inner.removeEventListener("paste", plainPaste);
       inner.removeEventListener("blur", commit);
       renderHandles(); // bring the floating toolbar back now editing is done
+      // New words in a shape: kept once typed, gone if left as the prompt.
+      if (_shapeTextTyping.delete(el.id)) {
+        const cur = getEl(el.id);
+        if (cur && !isShapePrompt(cur)) pushHistory();
+        else setTimeout(fullRender, 0);
+      }
     }
     inner.addEventListener("blur", commit);
   }
@@ -11453,9 +11479,14 @@ import "./canvas-letter-spacing.js";
       // A social page: its pixels as screen pixels, the page it always was.
       // A print page: millimetres (see pdfPage). One document holds one unit,
       // so a page in the other unit is converted into it.
+      /* putOnlyUsedFonts: jsPDF otherwise lists Helvetica, unembedded, in
+         every PDF, though nothing here is text (the words are in the
+         picture). Vistaprint's checker refused the Christmas card for it,
+         "Embed Helvetica font in the PDF" (Vivienne, 10 Dec). */
       const make = (pg) => new jsPDF({
         orientation: pg.w >= pg.h ? "landscape" : "portrait",
         unit: pg.unit, format: [pg.w, pg.h], hotfixes: ["px_scaling"],
+        putOnlyUsedFonts: true,
       });
       const place = (pdf, pg, first) => {
         const unit = pdf.__tmkeUnit;
