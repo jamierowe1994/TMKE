@@ -135,3 +135,29 @@ export function editRows(t) {
   });
   return { total, missing, pages: pages.length };
 }
+
+/**
+ * The pictures a member can change on a design (Danielle, 10 Dec 2026): the
+ * Edit list's background and picture rows, by the rules above. For Final
+ * checks: a post whose pictures must be replaced needs one to change, with a
+ * prompt saying what to upload.
+ * @returns null when the contents weren't loaded, else { total, prompted }
+ */
+export function pictureRows(t) {
+  if (!t) return null;
+  const pages = Array.isArray(t.pages) && t.pages.length ? t.pages
+    : (t.canvas && Array.isArray(t.elements) ? [{ canvas: t.canvas, elements: t.elements }] : null);
+  if (!pages) return null;
+  let total = 0, prompted = 0;
+  pages.forEach((pg) => {
+    const cv = (pg && pg.canvas) || {}, els = (pg && pg.elements) || [], print = isPrint(cv);
+    const bgPic = !!cv.backgroundImage && (print ? !!cv.bgField && !cv.bgFieldHidden : !cv.bgFieldHidden);
+    if (bgPic) { total++; if (String(cv.bgFieldLabel || "").trim()) prompted++; }
+    const rows = print ? els.filter((el) => el && !el.hidden && !el.fieldHidden && lockState(el) === "light") : els.filter(isFieldWorthy);
+    rows.filter((el) => el.type !== "text" && el.brandRole !== "logo" && el.brandRole !== "qr").forEach((el) => {
+      total++;
+      if (String(el.fieldLabel || "").trim()) prompted++;
+    });
+  });
+  return { total, prompted };
+}

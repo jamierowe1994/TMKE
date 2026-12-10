@@ -522,6 +522,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     #ccb .cc-tl-step.cur { color: var(--wine); }
     .cc-tl-step.cur .cc-tl-dot { box-shadow: 0 0 0 3px var(--linen); }
     .cc-checklist { list-style: none; margin: 0; padding: 0; display: grid; }
+    .cc-checklist li { padding: 8px 0; }
+    /* What members need (10 Dec): the month's list, week by week. */
+    .cc-need-intro { margin: 0; font-size: 14px; color: var(--tx); }
+    .cc-need-wk h4 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--wine); }
+    .cc-need-row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linen); font-size: 14px; }
+    .cc-need-d { color: var(--taupe, #7e6765); }
+    .cc-need-row b { font-weight: 600; }
+    .cc-need-t { display: block; margin-top: 2px; white-space: pre-line; }
     .cc-checklist li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--linen); }
     .cc-checklist li::before { content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--wine); box-sizing: border-box; }
     .cc-checklist li.ok { color: var(--tx); }
@@ -861,7 +869,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     const $ = (id) => document.getElementById(id);
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
     import { initMonthInsights } from '../../lib/month-insights.js';
-    import { editRows } from '../../lib/edit-prompts.js';
+    import { editRows, pictureRows } from '../../lib/edit-prompts.js';
     import { writeXlsx, readXlsx } from '../../lib/xlsx-lite.js';
     import { editionFonts } from '../../lib/edition-fonts.js';
     import { fitScrim } from '../../lib/revenue.js';
@@ -948,12 +956,15 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        Studio's rules (src/lib/edit-prompts.js): a prompt she typed, or one
        the row starts with. Shown at Captioning and guidance. */
     let EDIT_ROWS = new Map();   // template id -> { total, missing, pages }
+    let PIC_ROWS = new Map();    // template id -> { total, prompted }: the pictures a member can change
     async function loadEditRows() {
       EDIT_ROWS = new Map();
       const ids = [...new Set(POSTS.flatMap(designsOf))];
       if (!ids.length) return;
       const { data } = await supabase.from('templates').select('id, canvas, elements, pages').in('id', ids);
       (data || []).forEach((t) => { const r = editRows(t); if (r) EDIT_ROWS.set(t.id, r); });
+      PIC_ROWS = new Map();
+      (data || []).forEach((t) => { const r = pictureRows(t); if (r) PIC_ROWS.set(t.id, r); });
       ROUTES = new Map();
       (data || []).forEach((t) => { const n = routeNamesOf(t); if (n) ROUTES.set(t.id, n); });
       if (OPEN) syncRoute();
@@ -1032,6 +1043,32 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       renderRows();
     }
 
+    /* What you need (Danielle, 10 Dec): a post whose pictures must be replaced,
+       and every reel, needs something from the agent. Each design needs a
+       picture they can change, with a prompt, and the post needs its What you
+       need, so the month's list for members is whole. Route 2 counts too. */
+    const wordsOf = (p) => [p, ...(p.route_words && p.route_words['2'] && ROUTES.has(p.template_id) ? [p.route_words['2']] : [])];
+    const picsOf = (p) => designsOf(p).map((id) => PIC_ROWS.get(id));
+    const hasPics = (p) => picsOf(p).some((r) => r && r.total > 0);
+    const mustPics = (p) => wordsOf(p).some((w) => w.image_rule === 'required');
+    const filled = (t) => !!String(t || '').trim();
+    const needsSaid = (p) => wordsOf(p).every((w) => !(w.image_rule === 'required' || p.post_type === 'reel') || filled(w.need));
+    const picPrompted = (p) => picsOf(p).every((r) => r && r.prompted > 0);
+    const needChecks = () => {
+      const must = POSTS.filter((p) => designed(p) && mustPics(p)), reels = POSTS.filter((p) => p.post_type === 'reel');
+      const withPics = POSTS.filter((p) => designed(p) && hasPics(p));
+      // [label, done, of, the posts still to do], so the checklist can name them.
+      const row = (l, list, ok) => { const left = list.filter((p) => !ok(p)); return [l, list.length - left.length, list.length, left]; };
+      return [
+        row('Every post with pictures says whether they must be replaced', withPics, (p) => wordsOf(p).every((w) => w.image_rule)),
+        row('Every post whose pictures must be replaced has one to change, with a prompt', must, picPrompted),
+        row('Every post whose pictures must be replaced says what you need', must, needsSaid),
+        row('Every reel says what you need', reels, needsSaid),
+      ];
+    };
+    // Members' What you need list: pictures that must be replaced, and reels. Not optional ones.
+    const needCounts = (p) => filled(p.need) && (p.post_type === 'reel' || p.image_rule === 'required');
+
     function checks() {
       const n = POSTS.length, days = new Map(occasionsFor(CUR.month).map((o) => [o.name, isoOf(o.when)]));
       const dated = POSTS.filter((p) => p.post_date);
@@ -1043,6 +1080,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         ['Posts tied to a day are still on that day', countOf((p) => !p.date_tied || !days.has(p.occasion) || days.get(p.occasion) === p.post_date), n],
         ['Every post has a date', dated.length, n],
         ['Only one post on each day', new Set(dated.map((p) => p.post_date)).size, dated.length],
+        ...needChecks(),
       ];
     }
     let DRAFTING = null;   // { done, total } while Claude is working through the month
@@ -2535,7 +2573,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     // Every final check, for the summary line and the checklist pop-out: [done, words].
     function finalList() {
       const dfyN = dfyPicks().length, { min } = dfyRange(CUR.edition), dfyOk = dfyN >= min;
-      return [...checks().map(([l, a, b]) => [a === b, a === b ? l : `${l} (${b - a} to do)`]),
+      const which = (left) => (left && left.length ? `: ${left.map((p) => `${p.post_date ? new Date(p.post_date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' : ''}${p.title || 'Untitled'}`).join(', ')}` : '');
+      return [...checks().map(([l, a, b, left]) => [a === b, a === b ? l : `${l} (${b - a} to do${which(left)})`]),
         [dfyOk, dfyOk ? `${dfyN} picked for Done For You` : `Posts picked for Done For You (${dfyN} of at least ${min})`]];
     }
     function openChecklist() {
@@ -2544,7 +2583,32 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="Final checks">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Final checks</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
         <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>
-        <div class="pop-f"><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
+        <div class="pop-f"><button type="button" class="mbtn" data-need-open>What members need</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
+      fitScrim();
+    }
+    /* What members need (Danielle, 10 Dec): the month's What you need list,
+       week by week, as members get it on their calendar: pictures that must
+       be replaced, and reels; not optional ones. Route 2's under its name. */
+    function needTextOf(p) {
+      const counts = (w) => w && filled(w.need) && (p.post_type === 'reel' || w.image_rule === 'required');
+      const r2 = p.route_words && p.route_words['2'] && ROUTES.has(p.template_id) ? p.route_words['2'] : null, rn = ROUTES.get(p.template_id);
+      const a = counts(p) ? String(p.need).trim() : '', b = r2 && counts(r2) ? String(r2.need).trim() : '';
+      if (!b) return a;
+      return [a ? `${rn[0]}: ${a}` : '', `${rn[1]}: ${b}`].filter(Boolean).join('\n');
+    }
+    function openNeeds() {
+      const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
+      if (!host.parentNode) $('ccb').appendChild(host);
+      const list = POSTS.filter((p) => p.post_date && needTextOf(p)).sort((a, b) => a.post_date.localeCompare(b.post_date));
+      const weeks = new Map();
+      list.forEach((p) => { const d = new Date(p.post_date + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(d); if (!weeks.has(k)) weeks.set(k, []); weeks.get(k).push(p); });
+      const day = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', o);
+      const body = list.length ? [...weeks.entries()].map(([wk, posts], i) => `<div class="cc-need-wk"><h4>Week ${i + 1}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}<span class="cc-need-t">${esc(needTextOf(p))}</span></span></div>`).join('')}</div>`).join('')
+        : '<div class="empty">Nothing this month needs anything from members.</div>';
+      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What members need">
+        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">What members need</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
+        <div class="pop-b"><p class="cc-need-intro">As members see it on their calendar: posts whose pictures must be replaced, and reels. Optional pictures aren't listed.</p>${body}</div>
+        <div class="pop-f"><button type="button" class="mbtn" data-need-back>Back to the checklist</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
       fitScrim();
     }
     const dfyPicks = () => (Array.isArray(CUR && CUR.dfy_picks) ? CUR.dfy_picks : []).filter((id) => POSTS.some((p) => p.id === id));
@@ -2568,6 +2632,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       host.querySelector('.pop-b').scrollTop = sc;
     }
     $('ccb').addEventListener('click', async (e) => {
+      if (e.target.closest('[data-need-open]')) { openNeeds(); return; }
+      if (e.target.closest('[data-need-back]')) { openChecklist(); return; }
       const t = e.target.closest('[data-dfy], [data-dfy-save], [data-dfy-close]');
       if (!t || !document.getElementById('cc-dfy-pop')) return;
       if (t.hasAttribute('data-dfy-close')) { if (t === e.target || t.tagName === 'BUTTON') { DFY_DRAFT = null; document.getElementById('cc-dfy-pop').remove(); } return; }

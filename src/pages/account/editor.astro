@@ -608,11 +608,14 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
              caption, where a Prompt sits. Open from the start, like the
              prompt. Staff only for now: the database won't give anyone else
              the post. -->
-        <div class="ed-prompt ed-ccpost is-open" id="ed-ccpost" hidden>
-          <button type="button" class="ed-ccpost-toggle" id="ed-ccpost-toggle" aria-expanded="true" aria-controls="ed-ccpost-body">
+        <!-- Closed to start with (Danielle, 10 Dec): the guidance was pushing
+             Edit your design out of sight. The note says it opens. -->
+        <div class="ed-prompt ed-ccpost" id="ed-ccpost" hidden>
+          <button type="button" class="ed-ccpost-toggle" id="ed-ccpost-toggle" aria-expanded="false" aria-controls="ed-ccpost-body">
             <span class="ed-prompt-tx">
               <b id="ed-ccpost-k">This month's post</b>
               <i id="ed-ccpost-name"></i>
+              <span class="ed-ccpost-hint">Expand for guidance on how to edit your post</span>
             </span>
             <span class="ed-prompt-caret" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -632,7 +635,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
              list is the Edit pane's own node (#ed-fields), moved in and out. -->
         <div class="ed-ccpost-editbox" id="ed-ccpost-edit" hidden>
           <button type="button" class="ed-ccpost-edit" id="ed-ccpost-edit-go" aria-expanded="false" aria-controls="ed-ccpost-fields">
-            <span class="ed-ccpost-edit-tx"><b>Edit</b><i>Change the words and pictures</i></span>
+            <span class="ed-ccpost-edit-tx"><b>Edit your design</b><i>Change the words and pictures</i></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
           <div class="ed-ccpost-fields" id="ed-ccpost-fields" hidden></div>
@@ -1830,10 +1833,14 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     .ed-ccpost-toggle { appearance: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .ed-ccpost.is-open .ed-prompt-body { grid-template-rows: 1fr; }
     .ed-ccpost.is-open .ed-prompt-caret { transform: rotate(180deg); }
+    .ed-ccpost-hint { display: block; margin-top: 6px; font-size: var(--ws-t-meta); font-weight: 400; color: rgba(255,255,255,0.72); }
+    .ed-ccpost.is-open .ed-ccpost-hint { display: none; }
     .ed-ccpost-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.22); font-size: var(--ws-t-meta); font-weight: 600; color: rgba(255,255,255,0.76); }
     .ed-ccpost-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; background: rgba(255,255,255,0.14); color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
     .ed-ccpost .ed-prompt-part i { white-space: pre-line; }
-    .ed-ccpost-editbox { margin: 0 0 10px; border: 1px solid #e2d9d4; border-radius: 4px; background: #fff; transition: border-color 0.18s; }
+    /* Edit your design stands out (Danielle, 10 Dec: it was getting lost). */
+    .ed-ccpost-editbox { margin: 0 0 10px; border: 1.5px solid #371e28; border-radius: 4px; background: #fff; transition: border-color 0.18s, box-shadow 0.18s; }
+    .ed-ccpost-editbox:hover { box-shadow: 0 0 0 3px #eae5e1; }
     .ed-ccpost-editbox:hover, .ed-ccpost-editbox.is-open { border-color: #371e28; }
     .ed-ccpost-edit { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px; border: 0; border-radius: 4px; background: transparent; color: #371e28; font-family: var(--sans); text-align: left; cursor: pointer; }
     .ed-ccpost-editbox.is-open .ed-ccpost-edit svg { transform: rotate(180deg); }
@@ -1848,7 +1855,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     .ed-ccpost-capbox .ed-ccpost-copy { border-color: #c9bcb7; color: #371e28; }
     .ed-ccpost-capbox .ed-ccpost-copy:hover { background: #fff; border-color: #371e28; }
     .ed-ccpost-edit-tx { display: flex; flex-direction: column; gap: 2px; }
-    .ed-ccpost-edit-tx b { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+    .ed-ccpost-edit-tx b { font-size: 16px; font-weight: 700; letter-spacing: 0; }
     .ed-ccpost-edit-tx i { font-style: normal; font-size: var(--ws-t-meta); color: #7e6765; }
     .ed-ccpost-edit svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     /* A Content Calendar design's Start (Danielle, 12 Nov): the post card and
@@ -12150,7 +12157,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
            It replaces Background, Text and Images on this menu: those are
            three ways to reach the same words and pictures, and this is one
            way that already knows which ones they are. */
-        fields:     { tool: "fields",     label: "Edit",          note: "Change the words &amp; pictures" },
+        fields:     { tool: "fields",     label: "Edit your design", note: "Change the words &amp; pictures" },
       };
 
       const params = new URLSearchParams(location.search);
@@ -12954,6 +12961,20 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
        used to ask again WITHOUT pages on any error, so a slow moment opened a
        postcard as its front alone (found 28 Oct). Null if it won't come. */
     let templateMissing = false;   // the last null was "no such template", not a failure
+    /* Packs switched to the slim Studio in the Catalogue (Danielle, 10 Dec;
+       packs.slim_studio). Asked once; editor.js reads the list when a
+       template opens, and slims one already open if it arrives late. Until
+       pack_slim_studio.sql runs the column isn't there and the list is
+       empty, so only editor.js's own list is slimmed. */
+    const slimPacksP = (async () => {
+      if (new URLSearchParams(location.search).get("mode") === "admin") return;
+      try {
+        const { data, error } = await supabase.from("packs").select("id").eq("slim_studio", true);
+        if (error || !data) return;
+        (window as any).__TMKE_SLIM_PACKS__ = data.map((r) => String(r.id));
+        (window as any).__TMKE_SLIM_PACKS_READY__?.();
+      } catch (_) {}
+    })();
     async function fetchTemplateRow(id) {
       // pack_id: some packs open in the slim Studio (editor.js, SIMPLE_STUDIO_PACKS).
       const cols = "id, name, category, thumb_url, canvas, elements, pages, size_variants, pack_id";
@@ -12999,6 +13020,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           return;
         }
         for (let i = 0; i < 100 && typeof (window as any).__TMKE_OPEN_PACK_TEMPLATES__ !== "function"; i++) await new Promise((r) => setTimeout(r, 50));
+        await Promise.race([slimPacksP, new Promise((r) => setTimeout(r, 2500))]);   // so a slim pack's design opens slim
         (window as any).__TMKE_OPEN_PACK_TEMPLATES__?.([row], { load: true });
         (window as any).__TMKE_START_CONTEXT__?.("template");
         setTimeout(lift, 400);

@@ -2161,7 +2161,19 @@ import "../../styles/account-sections.css";
        need", by week. Opens by itself once per month per member, and only for
        this month or one ahead: looking back at an old month doesn't pop up. */
     let ccNeedMonth = null;
-    const ccNeeds = (m) => (m && !m.preview ? m.posts.filter((p) => p.post_date && p.need && String(p.need).trim()) : []);
+    /* Only what has to be got ready (Danielle, 10 Dec): pictures that must be
+       replaced, and reels. A post whose pictures are optional keeps its What
+       you need in its own pop-out, but isn't in the month's list. Route 2's
+       counts too, under the route's name. A post sent without its pictures
+       setting (image_rule) counts, as before. */
+    function ccNeedText(p) {
+      const counts = (w) => w && String(w.need || '').trim() && (p.post_type === 'reel' || !('image_rule' in w) || w.image_rule === 'required');
+      const rw = p.route_words, rn = rw && Array.isArray(rw.names) && rw['2'] ? rw.names : null;
+      const a = counts(p) ? String(p.need).trim() : '', b = rn && counts(rw['2']) ? String(rw['2'].need).trim() : '';
+      if (!rn || !b) return a;
+      return [a ? `${rn[0]}: ${a}` : '', `${rn[1]}: ${b}`].filter(Boolean).join('\n');
+    }
+    const ccNeeds = (m) => (m && !m.preview ? m.posts.filter((p) => p.post_date && ccNeedText(p)) : []);
     function ccNeedSeenKey(m) {
       let me = '';
       try { const a = JSON.parse(localStorage.getItem('tmke-member-auth') || 'null'); me = (a && a.user && a.user.id) || ''; } catch (_) {}
@@ -2191,9 +2203,10 @@ import "../../styles/account-sections.css";
         d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
         return ymd(d);
       });
-      document.getElementById('ccn-list').innerHTML = [...weeks.entries()].map(([wk, posts]) => {
+      // Week by week (Danielle, 10 Dec): Week 1, Week 2… from the month's first post.
+      document.getElementById('ccn-list').innerHTML = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wk, posts], i) => {
         const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        return `<div class="ccn-week"><p class="ccp-ph">Week of ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(String(p.need).trim())}</span></span></button>`).join('')}</div>`;
+        return `<div class="ccn-week"><p class="ccp-ph">Week ${i + 1}, from ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(ccNeedText(p))}</span></span></button>`).join('')}</div>`;
       }).join('');
       logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
       $ccn.hidden = false;

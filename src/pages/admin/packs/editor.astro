@@ -203,6 +203,23 @@ import "../../../styles/admin.css";
           <div class="tpl-pick-grid" id="tpl-pick-grid" hidden></div>
           <input type="hidden" name="selected_template_ids" value="[]" />
         </section>
+
+        <!-- How members edit these designs (Danielle, 10 Dec): the slim Studio a
+             Content Calendar post opens in, for packs where agents should change
+             the words and pictures, not the design. supabase/pack_slim_studio.sql. -->
+        <section class="editor-card" id="pk-slim">
+          <h2 class="editor-section-title">How members edit these designs</h2>
+          <div class="editor-row">
+            <label class="editor-field">
+              <span>Studio</span>
+              <select name="slim_studio" id="pk-slim-studio">
+                <option value="">Full Studio</option>
+                <option value="1">Slim Studio, as a Content Calendar post</option>
+              </select>
+              <small id="pk-slim-help">Slim Studio: members work from the Edit list. Elements, Text, Resize and Templates are hidden, fonts can't be changed and no text boxes can be added. Their own blank designs, and copies made with Duplicate, stay in the full Studio. You always get the full Studio.</small>
+            </label>
+          </div>
+        </section>
       </div>
 
       <aside class="editor-side">
@@ -1034,6 +1051,23 @@ import "../../../styles/admin.css";
     const pickerSelected = new Set();
 
     let editingId = null;
+    let slimColumn = false;    // packs has slim_studio (pack_slim_studio.sql)
+    // Is the column there? Asked once, so a new pack knows too.
+    supabase.from("packs").select("slim_studio").limit(1).then(({ error }) => {
+      if (!error) slimColumn = true;
+      slimAsked = true;
+      syncSlimHelp();
+    });
+    let slimAsked = false;
+    function syncSlimHelp() {
+      const sel = form.elements.slim_studio;
+      const help = document.getElementById("pk-slim-help");
+      if (!sel || !help) return;
+      if (slimAsked && !slimColumn) {
+        sel.disabled = true;
+        help.textContent = "Needs supabase/pack_slim_studio.sql to be run first. It's on the SQL to run list.";
+      }
+    }
     let storyColumns = false;  // packs has story_heading / story_body (pack_story.sql)
     let slugTouched = false;
     /** @type {string[]} */
@@ -1388,6 +1422,9 @@ import "../../../styles/admin.css";
       form.elements.story_heading.value = data.story_heading || "";
       form.elements.story_body.value = data.story_body || "";
       storyColumns = "story_heading" in data;
+      slimColumn = "slim_studio" in data;
+      form.elements.slim_studio.value = data.slim_studio ? "1" : "";
+      syncSlimHelp();
       form.elements.contents.value = (data.contents || []).join("\n");
       previewInput.value = data.preview_reveal_count ?? 3;
       previewMirror.textContent = String(previewInput.value);
@@ -1543,6 +1580,8 @@ import "../../../styles/admin.css";
           const sh = String(fd.get("story_heading") || "").trim(), sb = String(fd.get("story_body") || "").trim();
           if (storyColumns || sh || sb) { payload.story_heading = sh || null; payload.story_body = sb || null; }
         }
+        // Slim Studio, once supabase/pack_slim_studio.sql has added the column.
+        if (slimColumn || fd.get("slim_studio")) payload.slim_studio = fd.get("slim_studio") === "1";
 
         // The window, as London midnights. Only sent when it means something,
         // so other packs still save before supabase/pack_free_window.sql runs.

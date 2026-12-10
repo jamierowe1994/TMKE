@@ -615,9 +615,20 @@ import "./canvas-letter-spacing.js";
     try { setTextTab("page"); } catch (_) {}
   }
   // On for a template from a SIMPLE_STUDIO_PACKS pack, or a design saved from one.
+  // Packs switched to slim in the Catalogue (packs.slim_studio), from editor.astro.
+  function isSlimPack(id) {
+    if (!id) return false;
+    const on = window.__TMKE_SLIM_PACKS__;
+    return SIMPLE_STUDIO_PACKS.indexOf(String(id)) !== -1 || (Array.isArray(on) && on.indexOf(String(id)) !== -1);
+  }
+  var _tplPackId = null;   // the pack the open template came from, if it's one of ours
+  // The Catalogue's list can arrive after a template opened: slim it then.
+  window.__TMKE_SLIM_PACKS_READY__ = function () {
+    if (!_packSimple && _tplPackId && isSlimPack(_tplPackId)) { setPackSimple(true); try { fullRender(); } catch (_) {} }
+  };
   function packSimpleOf(d) {
     if (!d) return false;
-    if (d.pack_id && SIMPLE_STUDIO_PACKS.indexOf(String(d.pack_id)) !== -1) return true;
+    if (isSlimPack(d.pack_id)) return true;
     return [d.canvas].concat((d.pages || []).map(function (p) { return p && p.canvas; })).some(function (c) { return c && c.simpleStudio; });
   }
   function setPackSimple(on) {
@@ -3412,6 +3423,7 @@ import "./canvas-letter-spacing.js";
     // A calendar template keeps the calendar's rules wherever it's opened
     // from (its canvas carries calendar: true once saved from the calendar).
     const simple = !draftRaw && packSimpleOf(tpl);   // before setCcLock restamps the pages
+    _tplPackId = draftRaw ? null : (tpl.pack_id || null);
     setCcLock(draftRaw ? null : ccLockOf(tpl));
     setPackSimple(simple);
     syncResetButton();
@@ -3595,6 +3607,7 @@ import "./canvas-letter-spacing.js";
     else { if (d.canvas) state.canvas = d.canvas; state.elements = d.elements || []; }
     // Read before setCcLock, which restamps the pages and would wipe the mark.
     const simple = packSimpleOf(d);
+    _tplPackId = null;
     setCcLock(ccLockOf(d));
     setPackSimple(simple);
     _shareItem = shareItemOf(d); _heldDirty = false; _heldSig = null; tellShareItem();
@@ -3644,7 +3657,7 @@ import "./canvas-letter-spacing.js";
     state.templateId = null;
     _templateOrigin = null;
     setCcLock(null);
-    setPackSimple(false);
+    setPackSimple(false); _tplPackId = null;
     _shareItem = null; _heldDirty = false; _heldSig = null; tellShareItem();
     syncResetButton();
     state.elements = [];
