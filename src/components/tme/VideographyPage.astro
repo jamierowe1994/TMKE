@@ -271,7 +271,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-lede { padding: calc(clamp(84px, 10vh, 106px) + 45px) var(--page-gutter) 40px; }
   .vp-lede-grid { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 5vw, 80px); align-items: stretch; }
   .vp-lede-copy { max-width: 860px; display: flex; flex-direction: column; justify-content: space-between; }
-  .vp-title { font-family: var(--serif); font-weight: 300; font-size: clamp(36px, 3.4vw, 48px); line-height: 0.98; letter-spacing: -0.03em; margin: 0; color: #371e28; }
+  .vp-title { font-family: var(--sans); font-weight: 500; font-size: clamp(36px, 3.4vw, 48px); line-height: 0.98; letter-spacing: -0.025em; margin: 0; color: #371e28; }
   .vp-pron { display: flex; align-items: baseline; gap: 12px; margin: 12px 0 0; }
   .vp-phon { font-family: var(--sans); font-size: clamp(14px, 1.1vw, 17px); letter-spacing: 0.06em; color: rgba(28,29,34,0.6); }
   /* Darker Grotesque has no phonetic letters: they borrow a system font, set light to match */
@@ -331,7 +331,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
   .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: #4a4850; }
   .vp-work-outro { width: 50vw; justify-content: flex-start; padding-top: calc(var(--vp-strip-top) + 60px); border-right: 0; }
-  .vp-outro-text { max-width: 22ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; }
+  .vp-outro-text { max-width: 22ch; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; line-height: 1.2; letter-spacing: -0.01em; }
   /* Words in the strip's end panels: left-aligned, the block centred in its half. */
   .vp-intro-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; text-align: left; }
   .vp-plain-link { display: inline-flex; gap: 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #1c1d22; text-decoration: none; transition: gap .25s ease; }
@@ -489,12 +489,24 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           pn.classList.remove("is-aligned");
           if (copy) { copy.style.marginTop = ""; copy.style.minHeight = ""; }
           if (img) { img.style.height = ""; img.style.aspectRatio = ""; }
+          if (title) title.style.marginBottom = "";
           return;
         }
         pn.classList.add("is-aligned");
         // When the words need more room than the photo, the photo grows taller
         // (cropped, same width) so its foot still meets the last row.
         copy.style.minHeight = ""; img.style.height = ""; img.style.aspectRatio = "";
+        // The first paragraph starts level with the top of the photo; the title
+        // stays level with the caption above it.
+        if (title) {
+          const firstP = copy.querySelector(".vp-panel-text");
+          const leadOf = (el) => { const cs = getComputedStyle(el); return (parseFloat(cs.lineHeight) - parseFloat(cs.fontSize)) / 2; };
+          const capCs = getComputedStyle(cap);
+          const capGlyph = cap.getBoundingClientRect().top + (parseFloat(capCs.lineHeight) - parseFloat(capCs.fontSize)) / 2;
+          const titleBoxTop = capGlyph - leadOf(title);
+          const want = img.getBoundingClientRect().top - (firstP ? leadOf(firstP) : 0) - titleBoxTop - title.offsetHeight;
+          title.style.marginBottom = `${Math.max(12, want)}px`;
+        }
         const inners = [...copy.querySelectorAll(".vp-acc-body > div")];
         const openInner = copy.querySelector(".vp-acc-item.is-open .vp-acc-body > div");
         const tallest = inners.length ? Math.max(...inners.map((d) => d.scrollHeight)) : 0;
