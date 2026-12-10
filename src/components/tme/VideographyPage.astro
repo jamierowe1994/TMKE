@@ -228,29 +228,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     </div>
   </section>
 
-  <!-- Questions, the numbered rows. -->
-  <section class="vp-faq">
-    <div class="vp-faq-head">
-      <div class="vp-label">Questions</div>
-      <div>
-        <h2 class="vp-big vp-big--xl">Good to know</h2>
-        <p class="vp-proc-sub">The questions we're asked most before a shoot is booked.</p>
-      </div>
-    </div>
-    <div class="vp-faq-list">
-      {faqs.map((f, i) => (
-        <div class:list={["vp-faq-item", { "is-open": i === 0 }]}>
-          <button type="button" class="vp-faq-row" aria-expanded={i === 0 ? "true" : "false"}>
-            <span class="vp-faq-num">{i + 1}.</span>
-            <span class="vp-faq-q">{f.q}</span>
-            <span class="vp-faq-arrow" aria-hidden="true">&darr;</span>
-          </button>
-          <div class="vp-faq-a"><div><p>{f.a}</p></div></div>
-        </div>
-      ))}
-    </div>
-  </section>
-
   <!-- How it works: the three steps come in one at a time. -->
   <section class="vp-proc" data-pin="proc">
     <div class="vp-proc-stage">
@@ -301,6 +278,29 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           </div>
         ))}
       </div>
+    </div>
+  </section>
+
+  <!-- Questions, the numbered rows. -->
+  <section class="vp-faq">
+    <div class="vp-faq-head">
+      <div class="vp-label">Questions</div>
+      <div>
+        <h2 class="vp-big vp-big--xl">Good to know</h2>
+        <p class="vp-proc-sub">The questions we're asked most before a shoot is booked.</p>
+      </div>
+    </div>
+    <div class="vp-faq-list">
+      {faqs.map((f, i) => (
+        <div class:list={["vp-faq-item", { "is-open": i === 0 }]}>
+          <button type="button" class="vp-faq-row" aria-expanded={i === 0 ? "true" : "false"}>
+            <span class="vp-faq-num">{i + 1}.</span>
+            <span class="vp-faq-q">{f.q}</span>
+            <span class="vp-faq-arrow" aria-hidden="true">&darr;</span>
+          </button>
+          <div class="vp-faq-a"><div><p>{f.a}</p></div></div>
+        </div>
+      ))}
     </div>
   </section>
   <VideographyBooking />
@@ -429,7 +429,16 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
      centre line down each and a line between them, 90px between each one's
      content (the questions / Our process / film gap). */
   .vp-stack-stage { position: static; height: auto; overflow: visible; }
-  .vp-panel { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-top: 1px solid #e6e4e6; }
+  .vp-panel { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: #fff; }
+  /* The lines across stop 20px short of the line down the middle, as in the top
+     section, and run to the page margins; one closes the list under The Content Studio. */
+  .vp-panel-left, .vp-panel-right { position: relative; }
+  .vp-panel-left::before, .vp-panel-right::before { content: ""; position: absolute; top: 0; height: 1px; background: #e6e4e6; }
+  .vp-panel-left::before { left: var(--page-gutter); right: 20px; }
+  .vp-panel-right::before { left: 20px; right: var(--page-gutter); }
+  .vp-panel:last-child .vp-panel-left::after, .vp-panel:last-child .vp-panel-right::after { content: ""; position: absolute; bottom: 0; height: 1px; background: #e6e4e6; }
+  .vp-panel:last-child .vp-panel-left::after { left: var(--page-gutter); right: 20px; }
+  .vp-panel:last-child .vp-panel-right::after { left: 20px; right: var(--page-gutter); }
   .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; border-right: 1px solid #e6e4e6; padding: 45px 5vw; }
   .vp-caption { margin: 0; font-family: var(--sans); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.22em; line-height: 1.5; text-align: center; color: #371e28; }
   .vp-panel-left img { display: block; width: 100%; max-width: 640px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 2px; }
@@ -464,7 +473,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 
   /* ===== Questions ===== */
   /* One gap between sections on laptops and up: 150px, as on the home page (Danielle, 10 Dec). */
-  .vp-faq { padding: 120px var(--page-gutter) 0; }
+  .vp-faq { padding: 0 var(--page-gutter) 150px; }
   .vp-faq-head { display: grid; grid-template-columns: 17% 1fr; }
   .vp-faq-head > .vp-label { padding-top: 1.2em; }
   .vp-faq-list { border-top: 1px solid #e6e4e6; }
@@ -499,7 +508,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-steps-line i.is-in { opacity: 1; }
 
   /* ===== Get started ===== */
-  .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 150px; }
+  .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 90px; }
   .vp-ways-sec { background: #fff; }
   /* The film: full width inside the page margins, scrolling in as it is. */
   .vp-reel { margin: 0 var(--page-gutter) 90px; height: min(calc((100vw - 2 * var(--page-gutter)) * 0.5625), calc(100vh - 120px)); overflow: hidden; border-radius: 2px; background: #1c1d22; }
@@ -562,6 +571,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-lede-media img { width: 100%; height: auto; aspect-ratio: 16 / 10; }
     .vp-panel { grid-template-columns: 1fr; }
     .vp-panel-left { padding: 64px var(--page-gutter); border-right: 0; }
+    .vp-panel-left::before, .vp-panel-right::before, .vp-panel:last-child .vp-panel-left::after, .vp-panel:last-child .vp-panel-right::after { left: var(--page-gutter); right: var(--page-gutter); }
+    .vp-panel:last-child .vp-panel-left::after { display: none; }
     .vp-panel-right { padding: 56px var(--page-gutter) 80px; }
     .vp-faq { padding: 96px var(--page-gutter); }
     .vp-faq-head { grid-template-columns: 1fr; gap: 20px; }
