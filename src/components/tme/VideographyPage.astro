@@ -18,10 +18,10 @@ const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 9
 
 // The work strip: one card per kind of shoot, each pointing at its service.
 const work = [
-  { title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
-  { title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), to: 1 },
-  { title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 960), to: 2 },
-  { title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/3.png", 1400, 960), to: 3 },
+  { eyebrow: "Service 01", title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
+  { eyebrow: "Service 02", title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), to: 1 },
+  { eyebrow: "Service 03", title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 960), to: 2 },
+  { eyebrow: "Service 04", title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/3.png", 1400, 960), to: 3 },
 ];
 
 // The services, in Danielle's order: photography, then the three kinds of video.
@@ -98,25 +98,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   canonical={canonical}
 >
   <!-- The top, as every page opens: the term, the words, a picture right. -->
-  <section class="vp-lede">
-    <div class="vp-glow vp-glow--lede" aria-hidden="true"><div class="vp-glow-in"><span></span><span></span><span></span></div></div>
-    <div class="vp-lede-grid">
-      <div class="vp-lede-copy">
-        <div>
-          <h1 class="vp-title">Photography &amp; Videography</h1>
-          <p class="vp-pron">
-            <span class="vp-phon" aria-label="pronounced fuh-tog-ruh-fee and vid-ee-og-ruh-fee">/ f<i>ə</i><i>ˈ</i>t<i>ɒ</i><i>ɡ</i>.r<i>ə</i>.fi &amp; <i>ˌ</i>v<i>ɪ</i>d.i<i>ˈ</i><i>ɒ</i><i>ɡ</i>.r<i>ə</i>.fi /</span>
-            <span class="vp-pos">noun</span>
-          </p>
-        </div>
-        <div>
-          <p class="vp-lede-text">Professional photography and videography for agents across The Experts Group. From property tours and photography to personal branding, short-form video and studio sessions, we create content that showcases both your properties and the person behind them.</p>
-          <a href="#vp-work" class="vp-btn">Discover <span aria-hidden="true">&rarr;</span></a>
-        </div>
-      </div>
-      <figure class="vp-lede-media"><img src={LEDE_IMG} alt="A camera filming an agent in the studio" loading="eager" /></figure>
-    </div>
-  </section>
 
   <!-- The work: scrolling down moves it across on wine. At the end the last
        panel slides away to the left and uncovers the services' title, which
@@ -134,25 +115,35 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       </div>
       <div class="vp-glow" aria-hidden="true"><div class="vp-glow-in"><span></span><span></span><span></span></div></div>
       <div class="vp-work-track">
-        <span class="vp-work-rule" aria-hidden="true"><i></i></span>
-        <div class="vp-col vp-work-intro">
-          <div class="vp-intro-inner">
-            <h2 class="vp-big">More than just<br />property content.</h2>
-            <a href="#vp-services" class="vp-plain-link" data-go="0">Explore our services <span aria-hidden="true">&rarr;</span></a>
+        <!-- The first screen, set like Insights: a wine board on the left, the
+             first service on the right, the next one peeking in. -->
+        <div class="vp-home">
+          <div class="vp-board">
+            <h1 class="vp-eyebrow vp-eyebrow--light">Photography &amp; Videography</h1>
+            <div class="vp-board-big">More than just<br />property content.</div>
+            <a href="#vp-services" class="vp-board-link" data-go="0">Explore our services <span aria-hidden="true">&rsaquo;</span></a>
+          </div>
+          <div class="vp-feature">
+            <span class="vp-eyebrow">{work[0].eyebrow}</span>
+            <a class="vp-card" href="#vp-services" data-go={work[0].to}>
+              <span class="vp-card-img"><img src={work[0].img} alt="" loading="eager" /></span>
+              <span class="vp-card-title">{work[0].title}</span>
+              <span class="vp-card-foot">
+                <span class="vp-card-text">{work[0].text}</span>
+                <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>
+              </span>
+            </a>
           </div>
         </div>
-        {work.map((w) => (
+        {work.slice(1).map((w) => (
           <div class="vp-col vp-col--card">
-            <a class="vp-card" href="#vp-services" data-go={w.to ?? 2}>
+            <span class="vp-eyebrow">{w.eyebrow}</span>
+            <a class="vp-card" href="#vp-services" data-go={w.to}>
               <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" /></span>
+              <span class="vp-card-title">{w.title}</span>
               <span class="vp-card-foot">
-                <span>
-                  <span class="vp-card-title">{w.title}</span>
-                  <span class="vp-card-text">{w.text}</span>
-                </span>
-                {w.note
-                  ? <span class="vp-card-note">{w.note}</span>
-                  : <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>}
+                <span class="vp-card-text">{w.text}</span>
+                <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>
               </span>
             </a>
           </div>
@@ -264,8 +255,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 <style>
   /* Palette only: ink #1c1d22, wine #371e28, taupe #7e6765. White ground. */
   /* White on this page, the bar at the top too (Danielle, 10 Dec). */
-  :global(body:has(.vp-lede)), :global(body:has(.vp-lede) .nav) { background: #fff !important; }
-  :global(body:has(.vp-lede) .site-grain) { display: none !important; }
+  :global(body:has(.vp-work)), :global(body:has(.vp-work) .nav) { background: #fff !important; }
+  :global(body:has(.vp-work) .site-grain) { display: none !important; }
   .vp-lede, .vp-work, .vp-services, .vp-faq, .vp-proc { background: #fff; color: #1c1d22; font-family: var(--sans); }
 
   /* ===== Top: the same lede as About and the Studio ===== */
@@ -310,27 +301,36 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-glow--lede { z-index: 0; }
   .vp-glow--lede .vp-glow-in { -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%); mask-image: linear-gradient(180deg, #000 0%, transparent 100%); }
   .vp-lede-grid { position: relative; z-index: 1; }
-  :global(body:has(.vp-lede) .nav:not(.scrolled)) { background: transparent !important; }
+  :global(body:has(.vp-work) .nav:not(.scrolled)), :global(body.vp-in-work .nav) { background: transparent !important; }
   .vp-glow span:nth-child(1) { width: 80vw; height: 150vh; left: -15vw; top: -40vh; background: radial-gradient(closest-side, rgba(255,255,255,0.7), rgba(255,255,255,0.5) 30%, rgba(255,255,255,0.25) 58%, rgba(255,255,255,0.07) 82%, rgba(255,255,255,0)); animation: vp-orbit 24s linear infinite; }
   .vp-glow span:nth-child(2) { width: 75vw; height: 140vh; left: 35vw; top: -20vh; background: radial-gradient(closest-side, rgba(234,229,225,0.9), rgba(234,229,225,0.62) 30%, rgba(234,229,225,0.3) 58%, rgba(234,229,225,0.08) 82%, rgba(234,229,225,0)); animation: vp-orbit-b 30s linear infinite; }
   .vp-glow span:nth-child(3) { width: 55vw; height: 110vh; left: 15vw; top: 20vh; background: radial-gradient(closest-side, rgba(201,188,183,0.28), rgba(201,188,183,0.18) 35%, rgba(201,188,183,0.07) 70%, rgba(201,188,183,0)); animation: vp-orbit 36s linear infinite reverse; }
   @keyframes vp-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
   @keyframes vp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
-  .vp-work-intro { width: 50vw; justify-content: flex-start; padding-top: calc(var(--vp-strip-top) + 60px); }
-  .vp-work { --vp-strip-top: clamp(96px, 13vh, 120px); }
+  /* Insights' frame: top clears the nav, bottom margin, a hairline either side of each column. */
+  .vp-work { --vp-top: clamp(80px, 10.5vh, 108px); --vp-bot: clamp(36px, 5.5vh, 80px); --vp-hair: rgba(28,29,34,0.16); --vp-colw: 36vw; }
+  .vp-eyebrow { display: block; margin: 0; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #371e28; }
+  .vp-eyebrow--light { color: rgba(244,242,241,0.62); }
+  .vp-home { flex: none; width: calc(100vw - 18vw); height: 100%; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 41px; padding: var(--vp-top) 20px var(--vp-bot) var(--page-gutter); border-right: 1px solid var(--vp-hair); }
+  .vp-board { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 21px; border-radius: 2px; background: linear-gradient(180deg, #371e28 0%, #2e1922 100%); color: #f4f2f1; min-width: 0; }
+  .vp-board-big { align-self: center; text-align: center; font-family: var(--sans); font-weight: 500; font-size: clamp(40px, 4.2vw, 64px); line-height: 0.95; letter-spacing: -0.035em; color: #f4f2f1; }
+  .vp-board-link { align-self: center; display: inline-flex; align-items: center; gap: 9px; padding: 10px 2px; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(244,242,241,0.78); text-decoration: none; transition: color .25s ease, gap .25s ease; }
+  .vp-board-link:hover { color: #f4f2f1; gap: 15px; }
+  .vp-feature { position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .vp-feature::before { content: ""; position: absolute; left: -21px; top: calc(-1 * var(--vp-top)); width: 1px; height: 100vh; background: var(--vp-hair); }
   .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #1c1d22; }
-  .vp-col--card { width: 50vw; justify-content: flex-start; padding: var(--vp-strip-top) 4vw 0; }
+  .vp-col--card { width: var(--vp-colw); align-items: stretch; justify-content: flex-start; gap: 14px; padding: var(--vp-top) 20px var(--vp-bot); border-right: 1px solid var(--vp-hair); }
   .vp-col--card .vp-card { will-change: transform; }
-  .vp-card { width: 100%; display: flex; flex-direction: column; gap: 20px; color: #1c1d22; text-decoration: none; }
-  .vp-card-img { display: block; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 2px; background: #eae5e1; }
+  .vp-card { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: clamp(12px, 1.6vh, 20px); border-top: 1px solid var(--vp-hair); padding-top: clamp(14px, 1.8vh, 22px); color: #1c1d22; text-decoration: none; }
+  .vp-card-img { flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 2px; background: #eae5e1; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
   .vp-card-foot { display: flex; justify-content: space-between; align-items: last baseline; gap: 24px; }
   /* Card links: no line, the arrow says it's a link; level with the last line of the words. */
   .vp-card-foot .vp-line-link { border-bottom: 0; padding-bottom: 0; min-width: 0; gap: 14px; transition: gap .25s ease; }
   .vp-card:hover .vp-card-foot .vp-line-link { gap: 20px; }
-  .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
-  .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: #4a4850; }
+  .vp-card-title { display: block; font-size: clamp(22px, 2.1vw, 30px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.08; }
+  .vp-card-text { display: block; max-width: 44ch; font-size: 15px; line-height: 1.45; color: #4a4850; }
   .vp-work-outro { width: 50vw; justify-content: flex-start; padding-top: calc(var(--vp-strip-top) + 60px); border-right: 0; }
   .vp-outro-text { max-width: 22ch; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; line-height: 1.2; letter-spacing: -0.01em; }
   /* Words in the strip's end panels: left-aligned, the block centred in its half. */
@@ -340,13 +340,6 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-label--light { color: #7e6765; }
   .vp-card-note { flex: none; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #7e6765; }
   .vp-work-gap { flex: none; width: 100vw; }
-  /* A hairline across the top of the section, margin to margin, with a small
-     cross where the first column's line meets it. Travels off with the strip. */
-  .vp-work-rule { position: absolute; z-index: 1; top: 0; left: var(--page-gutter); width: calc(100vw - 2 * var(--page-gutter)); height: 1px; background: rgba(28,29,34,0.14); pointer-events: none; }
-  .vp-work-rule i { position: absolute; top: -6px; left: calc(50vw - var(--page-gutter) - 6px); width: 13px; height: 13px; }
-  .vp-work-rule i::before, .vp-work-rule i::after { content: ""; position: absolute; background: #1c1d22; }
-  .vp-work-rule i::before { left: 0; top: 6px; width: 13px; height: 1px; }
-  .vp-work-rule i::after { left: 6px; top: 0; width: 1px; height: 13px; }
   /* The services' title: still, under the strip, uncovered as it leaves. */
   .vp-words { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(110px, 14vh, 130px) var(--page-gutter) 56px; box-sizing: border-box; }
   .vp-words-big { align-self: center; display: flex; flex-direction: column; align-items: center; font-size: clamp(52px, 6.6vw, 100px); font-weight: 600; line-height: 0.84; letter-spacing: -0.04em; text-transform: uppercase; color: #1c1d22; }
@@ -436,7 +429,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-work-track { width: auto; height: auto; flex-direction: column; transform: none !important; }
     .vp-col { width: auto !important; height: auto; padding: 56px var(--page-gutter); border-right: 0; }
     .vp-work-gap { display: none; }
-    .vp-work-rule { display: none; }
+    .vp-home { width: auto; display: flex; flex-direction: column; gap: 32px; padding: 100px var(--page-gutter) 48px; border-right: 0; }
+    .vp-board { min-height: 62vh; }
+    .vp-feature::before { display: none; }
+    .vp-card-img { flex: none; aspect-ratio: 16 / 11; }
     .vp-glow { display: none; }
     .vp-col { background: #f2eeeb; border-bottom: 1px solid rgba(28,29,34,0.1); }
     .vp-card-foot { flex-direction: column; align-items: flex-start; }
@@ -473,7 +469,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const gap = work && work.querySelector(".vp-work-gap");
     const lede = document.querySelector(".vp-lede");
     const track = work && work.querySelector(".vp-work-track");
-    const cards = track ? [...track.querySelectorAll(".vp-col--card .vp-card")] : [];
+    const cards = track ? [...track.querySelectorAll(".vp-col--card")].map((col) => [...col.children]) : [];
     const stack = document.querySelector('[data-pin="stack"]');
     const panels = stack ? [...stack.querySelectorAll(".vp-panel")] : [];
     const proc = document.querySelector('[data-pin="proc"]');
@@ -580,12 +576,14 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         // Each card comes in low from the right and rises level as it reaches
         // the middle of the screen, as Trionn's do.
         const vw = innerWidth, drop = innerHeight * 0.5;
-        cards.forEach((c) => {
-          const left = c.parentElement.getBoundingClientRect().left;
+        cards.forEach((kids) => {
+          const left = kids[0].parentElement.getBoundingClientRect().left;
           const t = clamp((left - vw * 0.5) / (vw * 0.5));
           const e = t * t * (3 - 2 * t);
-          c.style.transform = `translate3d(0,${e * drop}px,0)`;
+          kids.forEach((k) => (k.style.transform = `translate3d(0,${e * drop}px,0)`));
         });
+        // The nav stays clear over the strip, as on Insights.
+        document.body.classList.toggle("vp-in-work", work.getBoundingClientRect().bottom > innerHeight * 0.5);
       }
       if (stack && panels.length) {
         const u = progress(stack) * stackUnits();
@@ -628,7 +626,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (track) track.style.transform = "";
         if (workStage) workStage.style.clipPath = "";
         if (glow) glow.style.clipPath = "";
-        cards.forEach((c) => (c.style.transform = ""));
+        cards.forEach((kids) => kids.forEach((k) => (k.style.transform = "")));
         panels.forEach((el) => {
           el.style.transform = "";
           const right = el.querySelector(".vp-panel-right");
