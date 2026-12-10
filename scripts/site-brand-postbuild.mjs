@@ -40,6 +40,14 @@ if (await stat(VG_TME).catch(() => null)) {
   await rm(join(DIST, "videography-tme"), { recursive: true, force: true });
 }
 
+/* Likewise its own /services, the Social Media page (Danielle, 10 Dec 2026),
+   built at /services-tme by src/pages/[smTme].astro. */
+const SM_TME = join(DIST, "services-tme", "index.html");
+if (await stat(SM_TME).catch(() => null)) {
+  await rename(SM_TME, join(DIST, "services", "index.html"));
+  await rm(join(DIST, "services-tme"), { recursive: true, force: true });
+}
+
 let kept = 0, moved = 0;
 for await (const file of htmlFiles(DIST)) {
   const rel = "/" + relative(DIST, file).split(sep).join("/");
