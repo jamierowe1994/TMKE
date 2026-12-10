@@ -9,11 +9,23 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
+import VideographyBooking from "../VideographyBooking.astro";
+import VideographyBrochureForm from "../VideographyBrochureForm.astro";
+import { VIDEOGRAPHY_BROCHURE } from "../../data/videography.js";
 
 const A = "https://assets.tmke.co.uk/Jack%20-%20headshots/";
 const pic = async (src, width, height) =>
   (await getImage({ src, width, height, quality: 78, format: "webp" })).src;
 
+// The showreel from TMKE's videography page, between How it works and Get started.
+const REEL = "https://assets.tmke.co.uk/Jack%20Photos%20-%20Homepage/Property%20Edit%20Video%201%20.mov";
+// The ways in, after How it works: the same list as TMKE's videography page.
+const ways = [
+  { t: "Download a Brochure", lead: "The full breakdown, in writing.", body: VIDEOGRAPHY_BROCHURE.cardBody, cta: "Download a brochure", attr: { "data-vid-brochure": true } },
+  { t: "Book a Consultation", lead: "Twenty minutes, no pitch.", body: "Not sure which service is right for you, or want to talk it through before committing? Jump on a quick call with Jack directly, no pressure and no sales pitch.", cta: "Book a time that suits you", attr: { "data-vbook": "discovery" } },
+  { t: "Book a Shoot", lead: "A day with the team.", body: "Ready to go? Browse our full range of videography and photography services, choose what works for you, and secure your session in minutes.", cta: "Book a shoot", attr: { "data-vbook": "choose" } },
+  { t: "Explore our Services", lead: "Four ways to work with us.", body: "Property photography, property videography, on-location shoots and The Content Studio, with what is included and what each costs.", cta: "See the services", attr: { "data-go": "0" } },
+];
 const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 933);
 
 // The work strip: one card per kind of shoot, each pointing at its service.
@@ -251,6 +263,37 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       </div>
     </div>
   </section>
+
+  <!-- Get started: a photograph, then the ways in (Danielle, 10 Dec), as on
+       TMKE's videography page. -->
+  <section class="vp-ways-sec">
+    <figure class="vp-reel"><video class="vp-reel-vid" data-src={REEL} muted loop playsinline preload="none" aria-label="The Marketing Experts showreel"></video></figure>
+    <div class="vp-ways">
+      <div class="vp-ways-head">
+        <span class="vp-eyebrow">Get started</span>
+        <h2 class="vp-ways-h">Start With the Right Support.</h2>
+        <div class="vp-ways-note">Tell us what you need filming and we&rsquo;ll tell you what makes sense, including if the honest answer is a conversation first.</div>
+        <button type="button" class="vp-ways-btn" data-vbook="choose">Book a shoot <span aria-hidden="true">&rarr;</span></button>
+      </div>
+      <div class="vp-ways-list" data-ways>
+        {ways.map((w, i) => (
+          <div class:list={["vp-way", { "is-open": i === 0 }]}>
+            <button type="button" class="vp-way-head" aria-expanded={i === 0 ? "true" : "false"}>
+              <span class="vp-way-title">{w.t}</span>
+              <span class="vp-way-lead">{w.lead}</span>
+              <span class="vp-way-sign" aria-hidden="true"></span>
+            </button>
+            <div class="vp-way-body"><div class="vp-way-inner">
+              <div class="vp-way-copy">{w.body}</div>
+              <button type="button" class="vp-way-cta" {...w.attr}>{w.cta} <span aria-hidden="true">&rsaquo;</span></button>
+            </div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+  <VideographyBooking />
+  <VideographyBrochureForm />
 </BaseLayout>
 
 <style>
@@ -429,6 +472,40 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-steps-line i::before { left: 8.5px; top: 0; width: 1px; height: 18px; }
   .vp-steps-line i::after { top: 8.5px; left: 0; height: 1px; width: 18px; }
   .vp-steps-line i.is-in { opacity: 1; }
+
+  /* ===== Get started ===== */
+  .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 clamp(60px, 9vh, 100px); }
+  .vp-ways-sec { background: #fff; }
+  /* The film: inside the page margins, growing to full size as it comes up. */
+  .vp-reel { margin: 0 var(--page-gutter) clamp(72px, 11vh, 120px); aspect-ratio: 16 / 9; max-height: calc(100vh - 140px); overflow: hidden; border-radius: 2px; background: #1c1d22; transform-origin: 50% 100%; will-change: transform; }
+  .vp-reel-vid { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .vp-ways { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr); gap: clamp(32px, 5vw, 96px); align-items: start; padding: 0 var(--page-gutter); }
+  .vp-ways-head { display: flex; flex-direction: column; align-self: stretch; }
+  .vp-ways-h { margin: 22px 0 16px; font-family: var(--serif); font-weight: 300; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.1; letter-spacing: -0.01em; color: #1c1d22; }
+  .vp-ways-note { max-width: 42ch; font-size: 15px; line-height: 1.6; color: #4a4850; }
+  .vp-ways-btn { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; background: #371e28; color: #f4f2f1; border: 0; border-radius: 3px; padding: 13px 26px; cursor: pointer; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; transition: gap .25s ease, background .25s ease; }
+  .vp-ways-btn:hover { gap: 16px; background: #1c1d22; }
+  .vp-way { border-bottom: 1px solid rgba(28,29,34,0.14); }
+  .vp-way:first-child { border-top: 1px solid rgba(28,29,34,0.14); }
+  .vp-way-head { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; align-items: baseline; gap: 18px; padding: 22px 0; cursor: pointer; }
+  .vp-way-title { font-size: 17px; font-weight: 600; color: #1c1d22; }
+  .vp-way-lead { justify-self: end; font-size: 14px; color: rgba(28,29,34,0.55); }
+  .vp-way-sign { position: relative; width: 11px; height: 11px; justify-self: end; align-self: center; }
+  .vp-way-sign::before, .vp-way-sign::after { content: ""; position: absolute; left: 0; top: 5px; width: 11px; height: 1px; background: rgba(28,29,34,0.5); transition: transform .3s ease; }
+  .vp-way-sign::after { transform: rotate(90deg); }
+  .vp-way.is-open .vp-way-sign::after { transform: rotate(0deg); }
+  .vp-way-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s cubic-bezier(.2,.8,.2,1); }
+  .vp-way.is-open .vp-way-body { grid-template-rows: 1fr; }
+  .vp-way-inner { overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; }
+  .vp-way-copy { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #4a4850; }
+  .vp-way-cta { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 24px; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #371e28; transition: gap .25s ease; }
+  .vp-way-cta:hover { gap: 15px; }
+  @media (max-width: 900px) {
+    .vp-ways { grid-template-columns: 1fr; gap: 26px; }
+    .vp-ways-btn { margin-top: 22px; }
+    .vp-way-head { grid-template-columns: minmax(0, 1fr) 18px; }
+    .vp-way-lead { display: none; }
+  }
 
   /* ===== Phones, tablets and reduced motion: a plain page, nothing pinned ===== */
   @media (max-width: 980px), (prefers-reduced-motion: reduce) {
@@ -675,6 +752,34 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         v.play().catch(() => {});
       });
       card.addEventListener("mouseleave", () => { v.pause(); });
+    });
+    // The showreel loads when it is near, plays while on screen, and grows from
+    // 86% to full width as it rises into view.
+    const reel = document.querySelector<HTMLElement>(".vp-reel");
+    const reelVid = reel?.querySelector<HTMLVideoElement>("video");
+    if (reel && reelVid) {
+      new IntersectionObserver((es) => es.forEach((e) => {
+        if (e.isIntersecting) { if (!reelVid.src) reelVid.src = reelVid.dataset.src || ""; reelVid.play().catch(() => {}); }
+        else reelVid.pause();
+      }), { rootMargin: "300px 0px" }).observe(reel);
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || innerWidth <= 980;
+      const grow = () => {
+        if (still) { reel.style.transform = ""; return; }
+        const r = reel.getBoundingClientRect();
+        const t = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight * 0.85)));
+        const e = 1 - Math.pow(1 - t, 3);
+        reel.style.transform = `scale(${0.86 + 0.14 * e})`;
+      };
+      addEventListener("scroll", grow, { passive: true }); addEventListener("resize", grow); grow();
+    }
+    document.querySelectorAll("[data-ways]").forEach((list) => {
+      const rows = [...list.querySelectorAll(".vp-way")];
+      const open = (row) => rows.forEach((r) => {
+        const on = r === row;
+        r.classList.toggle("is-open", on);
+        r.querySelector(".vp-way-head")?.setAttribute("aria-expanded", on ? "true" : "false");
+      });
+      rows.forEach((r) => r.querySelector(".vp-way-head")?.addEventListener("click", () => open(r.classList.contains("is-open") ? rows[0] : r)));
     });
     document.querySelectorAll<HTMLAnchorElement>('a[href="#vp-work"]').forEach((a) =>
       a.addEventListener("click", (e) => {
