@@ -168,30 +168,34 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
               {s.paras
                 ? s.paras.map((t) => <p class="vp-panel-text vp-panel-text--tight">{t}</p>)
                 : <p class="vp-panel-text">{s.text}</p>}
-              {s.included && (
-                <>
-                  <p class="vp-label vp-label--grey vp-incl-label">What&rsquo;s included</p>
-                  <ul class="vp-incl">{s.included.map((t) => <li>{t}</li>)}</ul>
-                </>
-              )}
               {s.expand ? (
-                <div class="vp-pk">
-                  <button type="button" class="vp-pk-toggle" aria-expanded="false">
-                    <span class="vp-label">{s.label}</span><span class="vp-pk-plus" aria-hidden="true"></span>
-                  </button>
-                  <div class="vp-pk-body"><div>
-                    <ul class="vp-rows">
-                      {s.rows.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
-                    </ul>
-                    {s.extras && (
-                      <>
-                        <p class="vp-label vp-label--grey vp-extras-label">Optional extras</p>
-                        <ul class="vp-rows">
-                          {s.extras.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
-                        </ul>
-                      </>
-                    )}
-                  </div></div>
+                <div class="vp-acc">
+                  <div class="vp-acc-item is-open">
+                    <button type="button" class="vp-acc-head" aria-expanded="true">
+                      <span class="vp-label vp-label--grey">What&rsquo;s included</span><span class="vp-chev" aria-hidden="true"></span>
+                    </button>
+                    <div class="vp-acc-body"><div>
+                      <ul class="vp-rows">{s.included.map((t) => <li><span>{t}</span></li>)}</ul>
+                    </div></div>
+                  </div>
+                  <div class="vp-acc-item">
+                    <button type="button" class="vp-acc-head" aria-expanded="false">
+                      <span class="vp-label vp-label--grey">{s.label}</span><span class="vp-chev" aria-hidden="true"></span>
+                    </button>
+                    <div class="vp-acc-body"><div>
+                      <ul class="vp-rows">
+                        {s.rows.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
+                      </ul>
+                      {s.extras && (
+                        <>
+                          <p class="vp-label vp-label--grey vp-extras-label">Optional extras</p>
+                          <ul class="vp-rows">
+                            {s.extras.map(([n, p]) => <li><span>{n}</span><span class="vp-price">{p}</span></li>)}
+                          </ul>
+                        </>
+                      )}
+                    </div></div>
+                  </div>
                 </div>
               ) : (
                 <>
@@ -331,25 +335,20 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-panel-right { display: flex; align-items: center; padding: 80px 6vw 24px 8.5vw; }
   .vp-panel-copy { width: 100%; max-width: 480px; }
   .vp-panel-text--tight { margin-bottom: 12px; }
-  .vp-panel-text--tight + .vp-incl-label { margin-top: clamp(20px, 3vh, 30px); }
-  .vp-incl { list-style: none; margin: 10px 0 0; padding: 0; }
-  .vp-incl li { position: relative; padding: 3px 0 3px 18px; font-size: 17px; line-height: 1.35; color: #4a4850; }
-  .vp-incl li::before { content: ""; position: absolute; left: 2px; top: 0.72em; width: 5px; height: 5px; border-radius: 50%; background: #371e28; }
-  .vp-pk { margin-top: clamp(20px, 3.5vh, 34px); border-top: 1px solid #1c1d22; border-bottom: 1px solid #1c1d22; }
-  .vp-pk-toggle { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 15px 0; cursor: pointer; }
-  .vp-pk-toggle:focus-visible { outline: 2px solid #371e28; outline-offset: 3px; }
-  .vp-pk-plus { position: relative; width: 14px; height: 14px; }
-  .vp-pk-plus::before, .vp-pk-plus::after { content: ""; position: absolute; background: #1c1d22; transition: transform .35s ease; }
-  .vp-pk-plus::before { left: 0; top: 6.5px; width: 14px; height: 1px; }
-  .vp-pk-plus::after { left: 6.5px; top: 0; width: 1px; height: 14px; }
-  .vp-pk.is-open .vp-pk-plus::after { transform: scaleY(0); }
-  .vp-pk-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
-  .vp-pk.is-open .vp-pk-body { grid-template-rows: 1fr; }
-  .vp-pk-body > div { overflow: hidden; }
-  .vp-pk .vp-rows { margin: 0; }
-  .vp-pk .vp-rows li { border-bottom-color: #e6e4e6; padding: 11px 0; }
-  .vp-pk .vp-rows li:last-child { border-bottom: 0; }
-  .vp-extras-label { margin-top: 14px; }
+  /* What's included and Packages & pricing: one open at a time. */
+  .vp-acc { margin-top: clamp(28px, 5vh, 48px); }
+  .vp-acc-item + .vp-acc-item { margin-top: 8px; }
+  .vp-acc-head { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 0; cursor: pointer; }
+  .vp-acc-head:focus-visible { outline: 2px solid #371e28; outline-offset: 3px; }
+  .vp-acc-head:hover .vp-label { color: #1c1d22; }
+  .vp-chev { width: 8px; height: 8px; margin-right: 4px; border-right: 1px solid #1c1d22; border-bottom: 1px solid #1c1d22; transform: translateY(-3px) rotate(45deg); transition: transform .35s ease; }
+  .vp-acc-item.is-open .vp-chev { transform: translateY(2px) rotate(-135deg); }
+  .vp-acc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.8,.2,1); }
+  .vp-acc-item.is-open .vp-acc-body { grid-template-rows: 1fr; }
+  .vp-acc-body > div { overflow: hidden; }
+  .vp-acc .vp-rows { margin: 0; }
+  .vp-acc .vp-rows li { padding: 12px 0; }
+  .vp-extras-label { margin-top: 16px; }
   .vp-panel-title { margin: 0 0 16px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
   .vp-panel-text { margin: 0 0 clamp(32px, 6vh, 56px); font-size: 17px; line-height: 1.35; color: #4a4850; }
   .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
@@ -550,12 +549,19 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (lenis) lenis.scrollTo(y, { duration: 1.2 }); else scrollTo({ top: y, behavior: "smooth" });
       }));
 
-    // Packages & pricing open and close.
-    document.querySelectorAll(".vp-pk").forEach((pk) => {
-      const btn = pk.querySelector(".vp-pk-toggle");
-      btn.addEventListener("click", () => {
-        const open = pk.classList.toggle("is-open");
-        btn.setAttribute("aria-expanded", String(open));
+    // What's included and Packages & pricing: opening one closes the other.
+    document.querySelectorAll(".vp-acc").forEach((acc) => {
+      const items = [...acc.querySelectorAll(".vp-acc-item")];
+      items.forEach((item) => {
+        item.querySelector(".vp-acc-head").addEventListener("click", () => {
+          const opening = !item.classList.contains("is-open");
+          items.forEach((other) => {
+            const on = other === item ? opening : false;
+            other.classList.toggle("is-open", on);
+            other.querySelector(".vp-acc-head").setAttribute("aria-expanded", String(on));
+          });
+          if (!opening) { items[items.indexOf(item) === 0 ? 1 : 0].classList.add("is-open"); }
+        });
       });
     });
 
