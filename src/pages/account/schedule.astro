@@ -110,7 +110,6 @@ import "../../styles/account-sections.css";
       <div class="cc-ours" id="cc-ours" hidden>
         <div class="cc-ours-head">
           <p class="cc-ours-line"><strong id="cc-ours-name"></strong> <span id="cc-ours-sub">One for each weekday. Click a post to see it full size.</span></p>
-          <button type="button" class="cc-need-btn" id="cc-need-btn" hidden>What you need</button>
           <label class="cc-ours-ed" id="cc-ours-ed" hidden>Edition
             <select id="cc-ours-ed-sel"></select>
           </label>
@@ -1630,6 +1629,7 @@ import "../../styles/account-sections.css";
       cal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>',
       tick: '<svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>',
       plan: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg>',
+      need: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
     };
     (async function readCalBrief() {
       try {
@@ -1660,6 +1660,7 @@ import "../../styles/account-sections.css";
         $(`cb-${n}-ic`).innerHTML = BRIEF_IC[ic]; $(`cb-${n}-h`).textContent = h; $(`cb-${n}-s`).textContent = sub;
         const a = $(`cb-${n}`); a.setAttribute('href', href || '#');
         if (view) a.dataset.briefView = view; else delete a.dataset.briefView;
+        delete a.dataset.briefNeed;
       };
       const rows = briefRows || [];
       const posts = rows.filter((it) => isPostItem(it)), acts = rows.filter((it) => !isPostItem(it));
@@ -1669,7 +1670,16 @@ import "../../styles/account-sections.css";
       if (calView === 'posts') {
         const key = monthKey(viewMonth);
         set(1, 'plan', ' ', `for ${planMonthName(key)}`, planUrl(key));
-        set(2, 'cal', postsTx, 'coming up', '#', null);
+        /* What you need, in the middle box (Danielle, 10 Dec), for a member
+           with this month's Content Calendar; it was a button over the month.
+           Otherwise the posts they have coming up, as before. */
+        const ccKey = ccMonthKey(viewMonth), ccKnown = ccMonths.has(ccKey);
+        if (ccNeedKey === ccKey) {
+          const n = ccNeeds(ccNeedMonth).length;
+          set(2, 'need', n ? 'What you need' : 'Nothing needed', `for ${planMonthName(key)}`, '#', null);
+          if (n) $('cb-2').dataset.briefNeed = '1';
+        } else if (!ccKnown) set(2, 'need', ' ', ' ', '#', null);
+        else set(2, 'cal', postsTx, 'coming up', '#', null);
         if (!briefPlan.has(key)) briefPlan.set(key, plannedMonths([key]).then((x) => x.has(key)));
         briefPlan.get(key).then((has) => {
           if (calView !== 'posts' || monthKey(viewMonth) !== key) return;
@@ -1701,6 +1711,7 @@ import "../../styles/account-sections.css";
     document.addEventListener('click', (e) => {
       const a = e.target.closest && e.target.closest('#cb-1, #cb-2');
       if (!a) return;
+      if (a.dataset.briefNeed) { e.preventDefault(); openCcNeed(); return; }
       if (a.dataset.briefView) { e.preventDefault(); setCalView(a.dataset.briefView); }
       else if (a.getAttribute('href') === '#') e.preventDefault();
     });
@@ -2092,7 +2103,7 @@ import "../../styles/account-sections.css";
       const m = calView === 'posts' ? ccFor(viewMonth) : null;
       const has = !!(m && m.posts);
       $ccTab.hidden = !has;
-      if (!has) { $ours.hidden = true; $cal.classList.remove('is-ours'); return; }
+      if (!has) { $ours.hidden = true; $cal.classList.remove('is-ours'); ccNeedKey = null; ccNeedMonth = null; paintBrief(); return; }
       const name = monthPostsName(m.month.month);
       document.getElementById('cc-ours-name').textContent = name + '.';
       ccLayer = ccLayerChosen || (m.preview ? 'mine' : 'ours');
@@ -2138,6 +2149,7 @@ import "../../styles/account-sections.css";
       $cal.classList.toggle('is-ours', showOurs);
       $ccTab.textContent = showOurs ? 'Your calendar' : name;
       $ccTab.setAttribute('aria-label', showOurs ? 'Show your calendar' : 'Show ' + name);
+      ccNeedFor(m, showOurs);   // the What you need box, whichever calendar is showing
       if (!showOurs) return;
       const byDate = bucketBy(m.posts.filter((p) => p.post_date), (p) => p.post_date);
       const planned = m.preview ? new Map() : ccPlanned();
@@ -2155,12 +2167,11 @@ import "../../styles/account-sections.css";
         const pic = post ? `<button type="button" class="cc-post${post.post_type === 'reel' ? ' cc-post--reel' : ''}" data-cc-post="${escapeHtml(post.id)}" aria-label="${escapeHtml(post.title || 'Post')}"${m.preview ? ' tabindex="-1" aria-hidden="true"' : ''}>${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ''}${post.date_tied ? '<span class="cc-badge">On this day</span>' : ''}${planned.has(String(post.id)) ? '<span class="cc-mine">On your calendar</span>' : ''}<span class="cc-post-card">${post.pillar ? `<span class="cc-post-k">${escapeHtml(post.pillar)}</span>` : ''}<span class="cc-post-h">${escapeHtml(post.title || (post.template && post.template.name) || 'Post')}</span><span class="cc-post-go">See it full size</span></span></button>` : '<span class="cc-slot" aria-hidden="true"></span>';
         return `<div class="${cls}"><span class="cc-num">${d.getDate()}</span>${pic}</div>`;
       }).join('');
-      ccNeedFor(m);
     }
     /* What you need (Danielle, 1 Dec). The month's posts with a "What you
        need", by week. Opens by itself once per month per member, and only for
        this month or one ahead: looking back at an old month doesn't pop up. */
-    let ccNeedMonth = null;
+    let ccNeedMonth = null, ccNeedKey = null;   // the month the What you need box is for
     /* Only what has to be got ready (Danielle, 10 Dec): pictures that must be
        replaced, and reels. A post whose pictures are optional keeps its What
        you need in its own pop-out, but isn't in the month's list. Route 2's
@@ -2179,12 +2190,14 @@ import "../../styles/account-sections.css";
       try { const a = JSON.parse(localStorage.getItem('tmke-member-auth') || 'null'); me = (a && a.user && a.user.id) || ''; } catch (_) {}
       return 'tmke.cc.need.' + me + '.' + m.month.id;
     }
-    function ccNeedFor(m) {
+    function ccNeedFor(m, auto) {
       const list = ccNeeds(m);
-      const btn = document.getElementById('cc-need-btn');
-      btn.hidden = !list.length;
-      ccNeedMonth = list.length ? m : null;
-      if (!list.length || window.__TMKE_TRAINING_WINDOW__) return;
+      const key = m && !m.preview ? ccMonthKey(viewMonth) : null;
+      const was = ccNeedKey + '|' + (ccNeedMonth ? ccNeedMonth.month.id : '');
+      ccNeedMonth = key ? m : null;
+      ccNeedKey = key;
+      if (was !== ccNeedKey + '|' + (ccNeedMonth ? ccNeedMonth.month.id : '')) paintBrief();
+      if (!auto || !list.length || window.__TMKE_TRAINING_WINDOW__) return;
       if (String(m.month.month).slice(0, 7) < ymd(new Date()).slice(0, 7)) return;
       let seen = true;
       try { seen = localStorage.getItem(ccNeedSeenKey(m)) === '1'; } catch (_) {}
@@ -2214,7 +2227,6 @@ import "../../styles/account-sections.css";
       document.getElementById('ccn-ok').focus({ preventScroll: true });
     }
     function closeCcNeed() { if (!$ccn || $ccn.hidden) return; $ccn.hidden = true; document.body.style.overflow = ''; }
-    document.getElementById('cc-need-btn')?.addEventListener('click', openCcNeed);
     document.getElementById('ccn-x')?.addEventListener('click', closeCcNeed);
     document.getElementById('ccn-ok')?.addEventListener('click', closeCcNeed);
     $ccn?.addEventListener('click', (e) => {

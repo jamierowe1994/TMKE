@@ -399,7 +399,42 @@ import "../../styles/account-sections.css";
       items = ((itemRes && itemRes.data) || []).filter(isPost);
       rows = plan && Array.isArray(plan.rows) ? plan.rows.map((r) => ({ ...blankRow(), ...r })) : [];
       while (rows.length < PLAN_ROWS) rows.push(blankRow());
-      if (!readOnly && LINKED) { await reconcile(); await bringIn(); }
+      if (!readOnly && LINKED) { await loadCalendarMonth(); if (!plan) fromCalendar(); await reconcile(); await bringIn(); }
+    }
+
+    /* Starts from the Content Calendar (Danielle, 10 Dec): a member with the
+       month's Content Calendar opens a new plan with its posts from today on
+       already in it, each with its date, title, format, pillar and design,
+       to work around: fill the gaps, delete, move. Only when the plan is
+       first made; after that it's theirs. Each row is a post on their own
+       calendar tied to ours (cc_post_id), so the post opens with its
+       guidance in the Studio and shows as "On your calendar". */
+    let ccPosts = new Map();   // the Content Calendar's posts this month, by id
+    async function loadCalendarMonth() {
+      ccPosts = new Map();
+      try {
+        const { loadPublishedMonth } = await import('../../lib/calendar-month.js');
+        const m = await loadPublishedMonth(supabase, month, null);
+        if (!m || m.preview || m.waiting || !Array.isArray(m.posts)) return;
+        m.posts.forEach((p) => { if (p && p.id && p.post_date && p.template_id) ccPosts.set(String(p.id), { ...p, month: m.month }); });
+      } catch (_) { ccPosts = new Map(); }
+    }
+    const CC_FORMAT = { single: 'Single image', carousel: 'Carousel', reel: 'Reel / video', story: 'Story' };
+    const ccTemplate = (p) => ({ id: p.template_id, name: (p.template && p.template.name) || p.title || 'Template', thumb: (p.template && p.template.thumb_url) || '', cc_post: String(p.id), cc_month: (p.month && p.month.month) || null });
+    function fromCalendar() {
+      const today = ymd(new Date());
+      const onCal = new Set(items.map((it) => String((it.details && it.details.cc_post_id) || '')).filter(Boolean));
+      const add = [...ccPosts.values()].filter((p) => p.post_date >= today && !onCal.has(String(p.id)))
+        .sort((a, b) => a.post_date.localeCompare(b.post_date));
+      if (!add.length) return;
+      const own = rows.filter(hasContent);
+      rows = own.concat(add.map((p) => ({ ...blankRow(), date: p.post_date, title: p.title || '', format: CC_FORMAT[p.post_type] || '',
+        pillar: p.pillar || '', template: ccTemplate(p) })));
+      rows.forEach((r) => { if (r.template && r.template.cc_post) dirty.add(r.id); });
+      const dated = rows.filter((r) => r.date).sort((a, b) => a.date.localeCompare(b.date));
+      rows = dated.concat(rows.filter((r) => !r.date));
+      while (rows.length < PLAN_ROWS) rows.push(blankRow());
+      queueSave();
     }
 
     /* Posts already on the Content Calendar this month, planned some other
@@ -417,6 +452,9 @@ import "../../styles/account-sections.css";
         const d = it.details || {};
         const r = { ...blankRow(), date: it.scheduled_date, title: it.title || '', format: d.format || '', pillar: d.pillar || '',
           description: d.description || it.title || '', inspo: d.inspo || '', prompt: d.prompt || null, item_id: it.id };
+        // One of our Content Calendar posts they'd already planned: its design comes with it.
+        const cp = d.cc_post_id && ccPosts.get(String(d.cc_post_id));
+        if (cp) { r.template = ccTemplate(cp); if (!r.format) r.format = CC_FORMAT[cp.post_type] || ''; if (!r.pillar) r.pillar = cp.pillar || ''; if (r.description === r.title) r.description = ''; }
         const at = rows.findIndex((x) => !hasContent(x));
         if (at >= 0) rows.splice(at, 1);
         rows.push(r);
@@ -763,7 +801,9 @@ import "../../styles/account-sections.css";
     async function syncRow(r) {
       const it = itemOf(r);
       const wants = !!(r.date && r.title);
-      const planned = { plan: { id: plan.id, row: r.id }, format: r.format || null, pillar: r.pillar || null, description: r.description || null, inspo: r.inspo || null, prompt: r.prompt || null };
+      const planned = { plan: { id: plan.id, row: r.id }, format: r.format || null, pillar: r.pillar || null, description: r.description || null, inspo: r.inspo || null, prompt: r.prompt || null,
+        // A Content Calendar post's row is that post on their calendar.
+        ...(r.template && r.template.cc_post ? { cc_post_id: r.template.cc_post, cc_month: r.template.cc_month || null } : {}) };
       if (wants && !it) {
         const { data, error } = await store.db.from(store.table).insert({
           user_id: store.uid, activity: 'social_post', title: r.title, scheduled_date: r.date, scheduled_time: '09:00',
@@ -825,6 +865,8 @@ import "../../styles/account-sections.css";
       const it = await ensureItem(r); if (!it) return;
       if (what === 'menu-again') return showMenuAgain(r);
       if (what === 'create') { location.href = `/account/editor?blank=${blankFor(r)}&for=${encodeURIComponent(r.date)}&post=${encodeURIComponent(it.id)}${back(r)}`; return; }
+      // A Content Calendar post opens as one, with its guidance and the slim Studio.
+      if (what === 'open-template' && r.template && r.template.cc_post) { location.href = `/account/editor?ccpost=${encodeURIComponent(r.template.cc_post)}&for=${encodeURIComponent(r.date)}&post=${encodeURIComponent(it.id)}${back(r)}`; return; }
       if (what === 'open-template' && r.template) { location.href = `/account/editor?template=${encodeURIComponent(r.template.id)}&for=${encodeURIComponent(r.date)}&post=${encodeURIComponent(it.id)}${back(r)}`; return; }
       if (what === 'design') return pickDesign(r, it);
       if (what === 'upload') return openUpload(r, it);
