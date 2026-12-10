@@ -24,7 +24,7 @@ const first = (t) => t.split(/(?<=\.) /)[0];
 const DETAIL = {
   "shot-and-scheduled": {
     features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
-    rows: [["Social Starter", "From £455 + VAT a month", "24 videos a quarter · 2 posts a week"], ["Social Authority", "From £655 + VAT a month", "36 videos a quarter · 3 posts a week"], ["Social Leadership", "From £845 + VAT a month", "60 videos a quarter · 5 posts a week"]],
+    rows: [["Social Starter", "From £670 + VAT a month", "24 videos a quarter · 2 posts a week"], ["Social Authority", "From £950 + VAT a month", "36 videos a quarter · 3 posts a week"], ["Social Leadership", "From £1,340 + VAT a month", "60 videos a quarter · 5 posts a week"]],
   },
   "planned-and-posted": {
     features: ["A strategy built for your agency, your audience and your local market", "Branded statics and carousels, designed not templated", "Scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
@@ -198,9 +198,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
           <button type="button" class="sm-pop-close" data-pop-close>Close <span aria-hidden="true">&times;</span></button>
         </div>
         <div class="sm-pop-scroll" data-lenis-prevent>
-          <figure class="sm-pop-pic"><img src={s.img} alt="" loading="lazy" /></figure>
-          <h2 class="sm-pop-title">{s.name}</h2>
-          <p class="sm-pop-text">{s.blurb}</p>
+          <h2 class="vp-panel-title">{s.name}</h2>
+          <p class="vp-panel-text vp-panel-text--tight">{s.blurb}</p>
           <div class="vp-acc">
             <div class="vp-acc-item is-open">
               <button type="button" class="vp-acc-head" aria-expanded="true">
@@ -389,14 +388,18 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .sm-pop.is-open { transform: none; }
   .sm-pop-item { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(80px, 10.5vh, 108px) var(--page-gutter) 0 41px; }
   .sm-pop-item[hidden] { display: none; }
+  /* How it works and Start With the Right Support in the page title's type (Danielle, 10 Dec). */
+  .vp-proc .vp-big, .vp-ways-sec .vp-ways-h { font-family: var(--sans); font-weight: 500; font-size: clamp(36px, 3.4vw, 48px); line-height: 0.94; letter-spacing: -0.025em; color: #1c1d22; }
+  /* The words change colour under the pointer. */
+  .vp-words-big span { transition: color .3s ease; }
+  .vp-words-big span:hover { color: #7e6765; }
   .sm-pop-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid rgba(28,29,34,0.16); }
   .sm-pop-close { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #1c1d22; }
   .sm-pop-close span { font-size: 16px; letter-spacing: 0; }
   .sm-pop-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: clamp(14px, 1.8vh, 22px) 0 clamp(36px, 5.5vh, 80px); }
-  .sm-pop-pic { margin: 0; height: clamp(200px, 34vh, 340px); border-radius: 2px; overflow: hidden; background: #eae5e1; }
-  .sm-pop-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .sm-pop-title { margin: 28px 0 16px; font-family: var(--serif); font-weight: 300; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.05; letter-spacing: -0.015em; color: #1c1d22; }
-  .sm-pop-text { margin: 0; max-width: 62ch; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
+  /* Words as Videography's Section 2 packages. */
+  .sm-pop .vp-panel-title { margin: clamp(28px, 5vh, 48px) 0 16px; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; letter-spacing: -0.015em; line-height: 1.05; color: #1c1d22; }
+  .sm-pop .vp-panel-text { margin: 0 0 10px; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
   .sm-pop-ctas { display: flex; align-items: center; gap: 28px; margin-top: 32px; }
   .sm-pop-ctas .vp-ways-btn { margin-top: 0; }
   .sm-pop-ctas .vp-way-cta { margin-bottom: 0; }
@@ -470,7 +473,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     // slide up, half a screen of rest on the services' title.
     // Screens of scrolling (Danielle, 10 Dec: slower and controlled): 1.4 per
     // move to the next service, 1.6 for the slide up, half a screen of rest.
-    const MOVE = 1.4, LIFT = 1.6, REST = 0.5;
+    const MOVE = 1.4, LIFT = 1.6, REST = 0.5, HOLD = 0.12;
     const MOVES = () => Math.max(0, slots.length - 1);
     const UNITS = () => MOVES() * MOVE + LIFT + REST;
 
@@ -527,7 +530,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
         const u = progress(work) * UNITS();
         const moved = Math.min(MOVES(), u / MOVE);
         const whole = Math.floor(moved), part = moved - whole;
-        tgt.track = whole + ease(part);
+        // A short hold either side of each service before it moves on.
+        tgt.track = Math.min(MOVES(), whole + ease(clamp((part - HOLD) / (1 - 2 * HOLD))));
         tgt.lift = ease(clamp((u - MOVES() * MOVE) / LIFT));
         document.body.classList.toggle("vp-in-work", work.getBoundingClientRect().bottom > innerHeight * 0.5);
       }
@@ -569,6 +573,35 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     mq.addEventListener("change", reset);
     addEventListener("load", reset);
     reset();
+
+    // Services click into place: stop scrolling part way and it carries on
+    // to the next one (a third of the way is enough), or settles back.
+    const stops = () => [...Array(MOVES() + 1).keys()].map((k) => k * MOVE).concat(MOVES() * MOVE + LIFT);
+    const yOf = (u) => (work ? work.getBoundingClientRect().top + scrollY + (u / UNITS()) * (work.offsetHeight - innerHeight) : 0);
+    let lastY = scrollY, dir = 0, idle = 0, snapping = false;
+    addEventListener("scroll", () => {
+      if (Math.abs(scrollY - lastY) > 0.5) dir = Math.sign(scrollY - lastY);
+      lastY = scrollY;
+      clearTimeout(idle);
+      if (snapping || mq.matches || !work) return;
+      idle = setTimeout(() => {
+        const pop = document.getElementById("sm-pop");
+        if (pop && !pop.hidden) return;
+        const u = progress(work) * UNITS();
+        const st = stops();
+        if (u <= 0.001 || u >= st[st.length - 1] - 0.001) return;
+        let i = st.findIndex((v) => v > u) - 1;
+        const a = st[i], b = st[i + 1], f = (u - a) / (b - a);
+        const to = dir > 0 ? (f > 0.33 ? b : a) : dir < 0 ? (f < 0.67 ? a : b) : (f < 0.5 ? a : b);
+        if (Math.abs(to - u) < 0.01) return;
+        const lenis = (window as any).__lenis;
+        snapping = true;
+        const done = () => { snapping = false; };
+        if (lenis) lenis.scrollTo(yOf(to), { duration: 0.9, lock: true, onComplete: done });
+        else { scrollTo({ top: yOf(to), behavior: "smooth" }); setTimeout(done, 900); }
+        setTimeout(done, 1400);
+      }, 160);
+    }, { passive: true });
 
     // Explore our services: on to Service 02.
     document.querySelector("[data-next]")?.addEventListener("click", (e) => {
