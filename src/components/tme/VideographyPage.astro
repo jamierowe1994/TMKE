@@ -116,39 +116,45 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     </div>
   </section>
 
-  <!-- The work: scrolling down moves it across, ending on the services' title. -->
+  <!-- The work: scrolling down moves it across on wine. At the end the last
+       panel slides away to the left and uncovers the services' title, which
+       sits still underneath (as Trionn does). -->
   <section class="vp-work" id="vp-work" data-pin="work">
     <div class="vp-work-stage">
+      <div class="vp-words">
+        <span class="vp-label">Our services</span>
+        <div class="vp-words-big" role="text" aria-label="Photography, videography, content studio, on location">
+          <span>Photography</span><span>Videography</span><span>Content Studio</span><span>On Location</span>
+        </div>
+        <div class="vp-words-foot">
+          <span class="vp-label">Made for The Experts Group.</span>
+          <a href="#vp-services" class="vp-line-link" data-go="0">View services <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
       <div class="vp-work-track">
-        <div class="vp-work-intro">
+        <div class="vp-col vp-work-intro">
           <h2 class="vp-big">Selected work<br />&amp; shoots</h2>
           <a href="#vp-services" class="vp-line-link" data-go="0">View the services <span aria-hidden="true">&rarr;</span></a>
         </div>
-        {work.map((w, i) => (
-          <a class={`vp-card vp-card--${i % 3}`} href="#vp-services" data-go={w.to}>
-            <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" /></span>
-            <span class="vp-card-foot">
-              <span>
-                <span class="vp-card-title">{w.title}</span>
-                <span class="vp-card-text">{w.text}</span>
+        {work.map((w) => (
+          <div class="vp-col vp-col--card">
+            <a class="vp-card" href="#vp-services" data-go={w.to}>
+              <span class="vp-card-img"><img src={w.img} alt="" loading="lazy" /></span>
+              <span class="vp-card-foot">
+                <span>
+                  <span class="vp-card-title">{w.title}</span>
+                  <span class="vp-card-text">{w.text}</span>
+                </span>
+                <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>
               </span>
-              <span class="vp-line-link">Explore <span aria-hidden="true">&rarr;</span></span>
-            </span>
-          </a>
+            </a>
+          </div>
         ))}
-        <div class="vp-work-outro">
+        <div class="vp-col vp-work-outro">
           <div class="vp-outro-text">Every shoot is made for agents across The Experts Group, from the property to the people selling it.</div>
+          <a href="#vp-services" class="vp-line-link" data-go="0">View the services <span aria-hidden="true">&rarr;</span></a>
         </div>
-        <div class="vp-words">
-          <span class="vp-label">Our services</span>
-          <div class="vp-words-big" role="text" aria-label="Photography, videography, content studio, on location">
-            <span>Photography</span><span>Videography</span><span>Content Studio</span><span>On Location</span>
-          </div>
-          <div class="vp-words-foot">
-            <span class="vp-label">Made for The Experts Group.</span>
-            <a href="#vp-services" class="vp-line-link" data-go="0">View services <span aria-hidden="true">&rarr;</span></a>
-          </div>
-        </div>
+        <div class="vp-work-gap" aria-hidden="true"></div>
       </div>
     </div>
   </section>
@@ -180,10 +186,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   <!-- Questions, the numbered rows. -->
   <section class="vp-faq">
     <div class="vp-faq-head">
-      <div class="vp-big vp-big--upper vp-faq-l1">Good to</div>
-      <div class="vp-faq-l2row">
-        <p class="vp-label">Before you book,<br />the questions we're asked most.</p>
-        <div class="vp-big vp-big--upper">know</div>
+      <p class="vp-label">Questions</p>
+      <div>
+        <h2 class="vp-big vp-big--xl">Good to know</h2>
+        <p class="vp-proc-sub">The questions we're asked most<br />before a shoot is booked.</p>
       </div>
     </div>
     <div class="vp-faq-list">
@@ -229,6 +235,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   /* Palette only: ink #1c1d22, wine #371e28, taupe #7e6765. White ground. */
   /* White on this page, the bar at the top too (Danielle, 10 Dec). */
   :global(body:has(.vp-lede)), :global(body:has(.vp-lede) .nav) { background: #fff !important; }
+  :global(body:has(.vp-lede) .site-grain) { display: none !important; }
   .vp-lede, .vp-work, .vp-services, .vp-faq, .vp-proc { background: #fff; color: #1c1d22; font-family: var(--sans); }
 
   /* ===== Top: the same lede as About and the Studio ===== */
@@ -260,33 +267,34 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-route:hover .vp-route-cta { gap: 14px; }
 
   /* ===== Shared type: Darker Grotesque throughout ===== */
-  .vp-big { margin: 0; font-family: var(--sans); font-weight: 500; font-size: clamp(48px, 5.4vw, 84px); line-height: 0.92; letter-spacing: -0.035em; color: #1c1d22; }
+  .vp-big { margin: 0; font-family: var(--sans); font-weight: 500; font-size: clamp(40px, 4.2vw, 64px); line-height: 0.92; letter-spacing: -0.035em; color: #1c1d22; }
   .vp-big--upper { text-transform: uppercase; font-size: clamp(72px, 10.5vw, 160px); line-height: 0.8; letter-spacing: -0.045em; }
-  .vp-big--xl { font-size: clamp(64px, 7.6vw, 116px); }
-  .vp-label { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.25; color: #1c1d22; }
+  .vp-big--xl { font-size: clamp(52px, 5.6vw, 84px); }
+  .vp-label { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.25; color: #1c1d22; }
   .vp-label--grey { color: #8a8790; }
-  .vp-line-link { display: inline-flex; justify-content: space-between; align-items: center; gap: 40px; min-width: 190px; padding-bottom: 8px; border-bottom: 1px solid currentColor; font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #1c1d22; text-decoration: none; }
+  .vp-line-link { display: inline-flex; justify-content: space-between; align-items: center; gap: 40px; min-width: 180px; padding-bottom: 8px; border-bottom: 1px solid currentColor; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #1c1d22; text-decoration: none; }
 
-  /* ===== The work strip ===== */
+  /* ===== The work strip: wine, cards in a row, a reveal at the end ===== */
   .vp-work { position: relative; }
-  .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-  .vp-work-track { display: flex; align-items: center; height: 100%; width: max-content; will-change: transform; }
-  .vp-work-intro { flex: none; width: 50vw; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; text-align: center; border-right: 1px solid #e6e4e6; box-sizing: border-box; }
-  .vp-card { flex: none; width: 44vw; margin-left: 8vw; display: flex; flex-direction: column; gap: 22px; color: #1c1d22; text-decoration: none; }
-  .vp-card:first-of-type { margin-left: 3vw; }
-  .vp-card--1 { width: 30vw; transform: translateY(18vh); }
-  .vp-card--2 { width: 36vw; transform: translateY(-14vh); }
-  .vp-card-img { display: block; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 4px; background: #eae5e1; }
+  .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #fff; }
+  .vp-work-track { position: relative; z-index: 1; display: flex; height: 100%; width: max-content; will-change: transform; }
+  .vp-col { flex: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); color: #fff; border-right: 1px solid rgba(255,255,255,0.14); }
+  .vp-work-intro { width: 50vw; gap: 40px; text-align: center; }
+  .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #fff; }
+  .vp-col--card { width: 54vw; padding: 0 5vw; }
+  .vp-card { width: 100%; display: flex; flex-direction: column; gap: 20px; color: #fff; text-decoration: none; }
+  .vp-card-img { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 4px; background: #2a1720; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
   .vp-card-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
-  .vp-card-title { display: block; font-size: clamp(26px, 2.3vw, 34px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
-  .vp-card-text { display: block; margin-top: 8px; max-width: 34ch; font-size: 17px; line-height: 1.4; color: #55535b; }
-  .vp-card--1 .vp-card-foot { flex-direction: column; align-items: flex-start; }
-  .vp-work-outro { flex: none; width: 50vw; margin-left: 8vw; height: 100%; display: flex; align-items: center; justify-content: center; border-left: 1px solid #e6e4e6; box-sizing: border-box; }
-  .vp-outro-text { margin: 0; max-width: 18ch; font-size: clamp(30px, 2.8vw, 42px); font-weight: 500; line-height: 1.12; letter-spacing: -0.02em; text-align: center; }
-  .vp-words { flex: none; width: 100vw; height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(96px, 13vh, 120px) var(--page-gutter) 64px; box-sizing: border-box; }
-  .vp-words-big { margin: 0; align-self: center; display: flex; flex-direction: column; align-items: center; font-size: clamp(64px, 8.6vw, 132px); font-weight: 600; line-height: 0.8; letter-spacing: -0.045em; text-transform: uppercase; }
+  .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
+  .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,0.72); }
+  .vp-work-outro { width: 50vw; gap: 36px; border-right: 0; }
+  .vp-outro-text { max-width: 20ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; text-align: center; }
+  .vp-work-gap { flex: none; width: 100vw; }
+  /* The services' title: still, under the strip, uncovered as it leaves. */
+  .vp-words { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(110px, 14vh, 130px) var(--page-gutter) 56px; box-sizing: border-box; }
+  .vp-words-big { align-self: center; display: flex; flex-direction: column; align-items: center; font-size: clamp(52px, 6.6vw, 100px); font-weight: 600; line-height: 0.84; letter-spacing: -0.04em; text-transform: uppercase; color: #1c1d22; }
   .vp-words-foot { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .vp-words-foot .vp-label { grid-column: 2; }
   .vp-words-foot .vp-line-link { grid-column: 3; justify-self: end; }
@@ -297,46 +305,45 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-panel { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-top: 1px solid #e6e4e6; will-change: transform; }
   .vp-panel + .vp-panel { transform: translateY(100%); }
   .vp-panel-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 48px; border-right: 1px solid #e6e4e6; padding: 0 5vw; }
-  .vp-panel.is-dark .vp-panel-left { background: #1c1d22; border-right-color: #1c1d22; }
+  .vp-panel.is-dark .vp-panel-left { background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); border-right-color: #371e28; }
   .vp-panel.is-dark .vp-caption { color: #fff; }
-  .vp-caption { margin: 0; font-size: 17px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.15; text-align: center; }
+  .vp-caption { margin: 0; font-size: 15px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1.15; text-align: center; }
   .vp-panel-left img { display: block; width: 100%; max-width: 640px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; }
   .vp-panel-right { display: flex; align-items: center; padding: 0 6vw 0 8.5vw; }
   .vp-panel-copy { width: 100%; max-width: 470px; }
-  .vp-panel-title { margin: 0 0 24px; font-family: var(--sans); font-size: clamp(34px, 2.9vw, 44px); font-weight: 500; letter-spacing: -0.025em; line-height: 1; color: #1c1d22; }
-  .vp-panel-text { margin: 0 0 clamp(48px, 10vh, 100px); font-size: 19px; line-height: 1.35; color: #4a4850; }
+  .vp-panel-title { margin: 0 0 24px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
+  .vp-panel-text { margin: 0 0 clamp(40px, 8vh, 80px); font-size: 17px; line-height: 1.35; color: #4a4850; }
   .vp-rows { list-style: none; margin: 20px 0 0; padding: 0; }
-  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 17px 0; border-bottom: 1px solid #1c1d22; font-size: 21px; font-weight: 500; letter-spacing: -0.01em; }
+  .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 15px 0; border-bottom: 1px solid #1c1d22; font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
   .vp-rows li:last-child { border-bottom: 0; }
-  .vp-price { flex: none; font-size: 16px; font-weight: 500; color: #8a8790; }
+  .vp-price { flex: none; font-size: 15px; font-weight: 500; color: #8a8790; }
 
   /* ===== Questions ===== */
-  .vp-faq { padding: 150px var(--page-gutter); }
-  .vp-faq-head { padding-left: 17%; margin-bottom: 120px; }
-  .vp-faq-l2row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 48px; margin-top: 0.06em; padding-right: 8%; }
-  .vp-faq-l2row .vp-label { padding-bottom: 0.6em; }
+  .vp-faq { padding: 150px var(--page-gutter) 110px; }
+  .vp-faq-head { display: grid; grid-template-columns: 17% 1fr; margin-bottom: 64px; }
+  .vp-faq-head > .vp-label { padding-top: 1.2em; }
   .vp-faq-list { border-top: 1px solid #e6e4e6; }
   .vp-faq-item { border-bottom: 1px solid #e6e4e6; }
-  .vp-faq-row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 33% 1fr 24px; align-items: center; padding: 38px 0; cursor: pointer; }
+  .vp-faq-row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 17% 1fr 24px; align-items: center; padding: 26px 0; cursor: pointer; }
   .vp-faq-row:focus-visible { outline: 2px solid #371e28; outline-offset: 4px; }
-  .vp-faq-num, .vp-faq-q { font-family: var(--sans); font-size: clamp(26px, 2.3vw, 34px); font-weight: 500; letter-spacing: -0.02em; color: #1c1d22; }
+  .vp-faq-num, .vp-faq-q { font-family: var(--sans); font-size: clamp(22px, 1.8vw, 26px); font-weight: 500; letter-spacing: -0.015em; color: #1c1d22; }
   .vp-faq-arrow { font-size: 16px; transition: transform .35s ease; }
   .vp-faq-item.is-open .vp-faq-arrow { transform: rotate(180deg); }
   .vp-faq-a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
   .vp-faq-item.is-open .vp-faq-a { grid-template-rows: 1fr; }
   .vp-faq-a > div { overflow: hidden; }
-  .vp-faq-a p { margin: 0 0 40px 33%; max-width: 620px; font-size: 19px; line-height: 1.45; color: #4a4850; }
+  .vp-faq-a p { margin: 0 0 30px 17%; max-width: 620px; font-size: 17px; line-height: 1.45; color: #4a4850; }
 
   /* ===== How it works ===== */
   .vp-proc { position: relative; height: 300vh; }
   .vp-proc-stage { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: 17% 1fr; padding: clamp(110px, 15vh, 150px) var(--page-gutter) 0; box-sizing: border-box; }
   .vp-proc-label { padding-top: 1.4em; }
-  .vp-proc-sub { margin: 26px 0 clamp(56px, 9vh, 96px); font-size: 19px; line-height: 1.3; color: #8a8790; }
+  .vp-proc-sub { margin: 22px 0 clamp(48px, 8vh, 84px); font-size: 17px; line-height: 1.3; color: #8a8790; }
   .vp-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
   .vp-step { opacity: 0; transform: translateY(36px); transition: opacity .8s ease, transform .9s cubic-bezier(.2,.8,.2,1); }
   .vp-step.is-in { opacity: 1; transform: none; }
-  .vp-step-title { margin: 40px 0 26px; font-family: var(--sans); font-size: clamp(30px, 2.5vw, 38px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
-  .vp-step-text { margin: 0; max-width: 34ch; font-size: 19px; line-height: 1.3; color: #8a8790; }
+  .vp-step-title { margin: 32px 0 20px; font-family: var(--sans); font-size: clamp(26px, 2.1vw, 32px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
+  .vp-step-text { margin: 0; max-width: 34ch; font-size: 17px; line-height: 1.3; color: #8a8790; }
   .vp-steps-line { position: relative; height: 1px; margin-top: clamp(48px, 9vh, 90px); }
   .vp-steps-fill { position: absolute; inset: 0; background: #c9c6cb; transform-origin: left; transform: scaleX(0); }
   .vp-steps-line i { position: absolute; top: -9px; width: 18px; height: 18px; margin-left: -9px; opacity: 0; transition: opacity .4s ease; }
@@ -349,11 +356,12 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   @media (max-width: 980px), (prefers-reduced-motion: reduce) {
     .vp-work, .vp-services, .vp-proc { height: auto !important; }
     .vp-work-stage, .vp-stack-stage, .vp-proc-stage { position: static; height: auto; overflow: visible; }
-    .vp-work-track { width: auto; height: auto; flex-direction: column; align-items: stretch; gap: 56px; padding: 96px var(--page-gutter); transform: none !important; }
-    .vp-work-intro, .vp-work-outro { width: auto; height: auto; border: 0; margin: 0; }
-    .vp-card, .vp-card--1, .vp-card--2, .vp-card:first-of-type { width: auto; margin: 0; transform: none; }
+    .vp-work-stage { display: flex; flex-direction: column-reverse; }
+    .vp-work-track { width: auto; height: auto; flex-direction: column; transform: none !important; }
+    .vp-col { width: auto !important; height: auto; padding: 56px var(--page-gutter); border-right: 0; }
+    .vp-work-gap { display: none; }
     .vp-card-foot { flex-direction: column; align-items: flex-start; }
-    .vp-words { width: auto; height: auto; padding: 40px 0; gap: 40px; }
+    .vp-words { position: static; padding: 72px var(--page-gutter); gap: 40px; }
     .vp-panel { position: relative; inset: auto; transform: none !important; }
     .vp-step, .vp-steps-line i { opacity: 1; transform: none; }
     .vp-steps-fill { transform: none; }
@@ -371,8 +379,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-panel-left { padding: 64px var(--page-gutter); border-right: 0; }
     .vp-panel-right { padding: 56px var(--page-gutter) 80px; }
     .vp-faq { padding: 96px var(--page-gutter); }
-    .vp-faq-head { padding-left: 0; margin-bottom: 64px; }
-    .vp-faq-l2row { flex-direction: column-reverse; align-items: flex-start; gap: 24px; padding-right: 0; }
+    .vp-faq-head { grid-template-columns: 1fr; gap: 20px; }
     .vp-faq-row { grid-template-columns: 48px 1fr 24px; padding: 28px 0; }
     .vp-faq-a p { margin-left: 48px; }
     .vp-proc-stage { grid-template-columns: 1fr; gap: 24px; padding-top: 96px; }
