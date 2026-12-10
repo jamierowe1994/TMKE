@@ -251,7 +251,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
           </div>
           {/* On Captioning and guidance the note starts closed (Danielle, 8 Dec), so
               the boxes to fill in come first. Closed, it says if Claude flagged anything. */}
-          <button type="button" class="cc-note-t" id="cc-note-t" data-in="3" aria-expanded="false" aria-controls="cc-d-note-wrap"><span>Note (team only)</span><span class="cc-note-s" id="cc-note-s"></span><i aria-hidden="true"></i></button>
+          <button type="button" class="cc-note-t" id="cc-note-t" data-in="34" aria-expanded="false" aria-controls="cc-d-note-wrap"><span>Note (team only)</span><span class="cc-note-s" id="cc-note-s"></span><i aria-hidden="true"></i></button>
           <label class="cc-f" id="cc-d-note-wrap" data-in="1234"><span>Note <em>(team only)</em></span><textarea id="cc-d-note" rows="3" aria-label="Note (team only)" placeholder="Anything the team needs to know about this post"></textarea></label>
         </div>
         {/* Pictures in the design (Danielle, 18 Nov): set at planning, and Draft with Claude
@@ -751,8 +751,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-note-s { margin-left: auto; color: var(--wine); }
     .cc-note-t i { flex: none; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--wine); border-width: 0 1px 1px 0; transform: rotate(45deg); }
     .cc-note-t[aria-expanded="true"] i { margin-top: 4px; transform: rotate(225deg); }
-    .cc-drawer[data-stage="3"] #cc-d-note-wrap { margin-top: -8px; }
-    .cc-drawer[data-stage="3"] #cc-d-note-wrap > span { display: none; }
+    .cc-drawer:is([data-stage="3"], [data-stage="4"]) #cc-d-note-wrap { margin-top: -8px; }
+    .cc-drawer:is([data-stage="3"], [data-stage="4"]) #cc-d-note-wrap > span { display: none; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1; align-self: stretch; min-height: 0; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) .cc-d-r1 > .cc-f { margin: 0; }
     #ccb .cc-drawer[data-stage="2"]:not(.has-scot) label:has(#cc-d-note) { display: grid; flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
@@ -1533,7 +1533,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     }
     let noteOpen = false;
     function syncNote() {
-      const n = $('cc-d-note').value, fold = String(stageOf()) === '3';
+      // Folded on Captioning and guidance and on Final checks (Danielle, 10 Dec).
+      const n = $('cc-d-note').value, fold = stageOf() >= 3;
       $('cc-note-t').setAttribute('aria-expanded', String(noteOpen));
       $('cc-note-s').textContent = [TYPO_HEAD, FLAG_HEAD].some((h) => n.includes(h)) ? 'Claude flagged something' : n.trim() ? '' : 'Empty';
       $('cc-d-note-wrap').hidden = fold && !noteOpen;
