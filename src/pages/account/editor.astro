@@ -11774,7 +11774,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       /* A duplicate of a Content Calendar design is freeform (Danielle,
          12 Nov): the lock rides on each page's canvas as ccLock, so it's
          left off the copy. */
-      const unlock = (c) => { if (!c || typeof c !== "object" || !("ccLock" in c || "ccPost" in c || "calendar" in c || "shareItem" in c)) return c; const { ccLock, ccPost, calendar, shareItem, ...rest } = c; return rest; };
+      const unlock = (c) => { if (!c || typeof c !== "object" || !("ccLock" in c || "ccPost" in c || "calendar" in c || "shareItem" in c || "simpleStudio" in c)) return c; const { ccLock, ccPost, calendar, shareItem, simpleStudio, ...rest } = c; return rest; };
       const copies = picked.map((d) => ({
         user_id: store.uid,
         name: `${d.name || "Untitled design"} (copy)`,
@@ -11960,6 +11960,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           if (tErr) ({ data: tpls } = await q("id, name, category, thumb_url, canvas, elements"));
           if (tpls && tpls.length && typeof window.__TMKE_OPEN_PACK_TEMPLATES__ === "function") {
             notePackBrand(selectedPack, tpls);
+            // Which pack they're from (asked by pack, so not in the columns): some open in the slim Studio.
+            tpls.forEach((t) => { if (t && !t.pack_id) t.pack_id = selectedPack.id; });
             designs = window.__TMKE_OPEN_PACK_TEMPLATES__(tpls, { load: false }) || [];
             packRows = tpls;
           }
@@ -12953,7 +12955,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
        postcard as its front alone (found 28 Oct). Null if it won't come. */
     let templateMissing = false;   // the last null was "no such template", not a failure
     async function fetchTemplateRow(id) {
-      const cols = "id, name, category, thumb_url, canvas, elements, pages, size_variants";
+      // pack_id: some packs open in the slim Studio (editor.js, SIMPLE_STUDIO_PACKS).
+      const cols = "id, name, category, thumb_url, canvas, elements, pages, size_variants, pack_id";
       templateMissing = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (attempt) await new Promise((r) => setTimeout(r, 1200));

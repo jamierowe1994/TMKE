@@ -538,6 +538,18 @@ import "./canvas-letter-spacing.js";
      saved copy reopens locked; duplicating the design in Your designs drops
      it, and the duplicate is freeform. Admin mode is never locked. */
   var _ccLock = null;
+  /* The same slim Studio for chosen packs (Danielle, 10 Dec: "rogue agents
+     who get a little bit too change-happy"). A template from one of these
+     packs opens as a Content Calendar post does: Elements, Text, Resize and
+     Templates off the rail, no font changes, no new text boxes, the Edit
+     list to work from. It isn't a post, so nothing calendar-only follows it.
+     Kept on the pages (canvas.simpleStudio) so a member's saved copy reopens
+     the same way; Duplicate in Your designs drops it, as it drops ccLock.
+     Add a pack by its id. */
+  const SIMPLE_STUDIO_PACKS = [
+    "de274349-b55f-4421-9e5c-d7edeeba3da6",   // TLE December Social Media Challenge
+  ];
+  var _packSimple = false;
   /* A design shared from the Studio (Danielle, 12 Nov) carries the calendar
      row it went out as (canvas.shareItem), so reopening it says what's
      happened to that post. While the post is waiting to go out, autosave is
@@ -578,12 +590,13 @@ import "./canvas-letter-spacing.js";
   window.addEventListener("beforeunload", function (e) {
     if (_holdAutosave && _heldDirty) { e.preventDefault(); e.returnValue = ""; }
   });
-  function ccLocked() { return !!_ccLock && !isAdminMode(); }
+  function ccLocked() { return (!!_ccLock || _packSimple) && !isAdminMode(); }
   const CC_HIDDEN_TOOLS = ["elements", "text", "resize", "templates"];
   function stampCcLock() {
     (state.pages || []).forEach(function (pg) {
       if (!pg || !pg.canvas) return;
       if (_ccLock) pg.canvas.ccLock = _ccLock; else delete pg.canvas.ccLock;
+      if (_packSimple) pg.canvas.simpleStudio = true; else delete pg.canvas.simpleStudio;
     });
   }
   function syncCcLock() {
@@ -600,6 +613,17 @@ import "./canvas-letter-spacing.js";
       }
     } catch (_) {}
     try { setTextTab("page"); } catch (_) {}
+  }
+  // On for a template from a SIMPLE_STUDIO_PACKS pack, or a design saved from one.
+  function packSimpleOf(d) {
+    if (!d) return false;
+    if (d.pack_id && SIMPLE_STUDIO_PACKS.indexOf(String(d.pack_id)) !== -1) return true;
+    return [d.canvas].concat((d.pages || []).map(function (p) { return p && p.canvas; })).some(function (c) { return c && c.simpleStudio; });
+  }
+  function setPackSimple(on) {
+    _packSimple = !!on;
+    stampCcLock();
+    syncCcLock();
   }
   function setCcLock(id) {
     _ccLock = id ? String(id) : null;
@@ -3387,7 +3411,9 @@ import "./canvas-letter-spacing.js";
     _shareItem = null; _heldDirty = false; _heldSig = null; tellShareItem();
     // A calendar template keeps the calendar's rules wherever it's opened
     // from (its canvas carries calendar: true once saved from the calendar).
+    const simple = !draftRaw && packSimpleOf(tpl);   // before setCcLock restamps the pages
     setCcLock(draftRaw ? null : ccLockOf(tpl));
+    setPackSimple(simple);
     syncResetButton();
     /* A design belongs to the brand its pack was drawn for. Said on every
        route into a template — the chooser, a ?template= link, the Templates
@@ -3567,7 +3593,10 @@ import "./canvas-letter-spacing.js";
     if (po && po[0] === d.id && typeof window.__TMKE_TEMPLATE_ORIGIN__ === "function") window.__TMKE_TEMPLATE_ORIGIN__(po[0], po[1]);
     if (d.pages && d.pages.length) { state.pages = d.pages; state.currentPage = 0; }
     else { if (d.canvas) state.canvas = d.canvas; state.elements = d.elements || []; }
+    // Read before setCcLock, which restamps the pages and would wipe the mark.
+    const simple = packSimpleOf(d);
     setCcLock(ccLockOf(d));
+    setPackSimple(simple);
     _shareItem = shareItemOf(d); _heldDirty = false; _heldSig = null; tellShareItem();
     // Its post card, on Start (editor.astro), if the post can still be opened.
     if (_ccLock && _ccLock !== "calendar") {
@@ -3615,6 +3644,7 @@ import "./canvas-letter-spacing.js";
     state.templateId = null;
     _templateOrigin = null;
     setCcLock(null);
+    setPackSimple(false);
     _shareItem = null; _heldDirty = false; _heldSig = null; tellShareItem();
     syncResetButton();
     state.elements = [];
@@ -24383,6 +24413,8 @@ import "./canvas-letter-spacing.js";
       // what made a member's resize fall back to the automatic one even for a
       // template whose sizes had been drawn by hand.
       size_variants: r.size_variants || null,
+      // Which pack it came from: some packs open in the slim Studio (SIMPLE_STUDIO_PACKS).
+      pack_id: r.pack_id || null,
     })).filter((t) => t.id);
     if (!shaped.length) return window.__TMKE_OPEN_PACK__([], opts); // fallback to library
     shaped.forEach((t) => {
@@ -24391,6 +24423,7 @@ import "./canvas-letter-spacing.js";
       else {
         if (t.size_variants && !have.size_variants) have.size_variants = t.size_variants;
         if (t.pages && !have.pages) have.pages = t.pages;
+        if (t.pack_id && !have.pack_id) have.pack_id = t.pack_id;
       }
     });
     PACK_TEMPLATES = shaped;
