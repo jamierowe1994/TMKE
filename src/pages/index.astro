@@ -57,18 +57,20 @@ if (isCal) {
   // Only posts with a short label (one line under the picture; the Worker
   // has Claude sum each title up once). The post type isn't shown.
   const posts = ((data && data.posts) || []).filter((p) => p.label);
-  if (!data || !data.month || posts.length < 13) {
-    throw new Error(`The Content Calendar section needs a live Property month with 13 or more labelled posts (got ${data && data.month ? posts.length : "no month"}).`);
+  if (!data || !data.month || posts.length < 10) {
+    throw new Error(`The Content Calendar section needs a live Property month with 10 or more labelled posts (got ${data && data.month ? posts.length : "no month"}).`);
   }
   const ym = String(data.month.month).slice(0, 7);
   calMonthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
   // Signed in or not, /login sends them on to their calendar at that month.
   calHref = memberHref("/login?next=" + encodeURIComponent(`/account/schedule?view=posts&focus=${ym}`));
-  // Thirteen posts spread across the month, in date order.
-  const pick = Array.from({ length: 13 }, (_, i) => posts[Math.round(i * (posts.length - 1) / 12)]);
+  // Two rows of six (Danielle, 10 Dec): ten posts spread across the month,
+  // in date order, the title third on the top row and the link fifth on the
+  // second (the outer columns bleed off the page).
+  const pick = Array.from({ length: 10 }, (_, i) => posts[Math.round(i * (posts.length - 1) / 9)]);
   const cells = pick.map((p) => ({ src: p.image, name: p.label, title: p.title }));
   cells.splice(2, 0, { brand: true });
-  cells.splice(13, 0, { cta: true });
+  cells.splice(10, 0, { cta: true });
   editCells.splice(0, editCells.length, ...cells);
 }
 ---
@@ -314,7 +316,7 @@ if (isCal) {
        bleed off so ~4 read across; the centre top cell is the "The Edit" brand
        cell. Tiles zoom in together on enter; the grid fades out before Ch 06.
        Placeholder Unsplash interiors for now. -->
-  <section id="edit" class="edit-gallery" data-reveal-root>
+  <section id="edit" class:list={["edit-gallery", { "edit-gallery--cal": isCal }]} data-reveal-root>
     <!-- Phones: four cards to swipe - The Edit, Member Hub, Studio,
          Videography - each a picture with its line beneath. The gallery
          grid below is for larger screens. -->
@@ -438,6 +440,14 @@ if (isCal) {
        lines, right-aligned, with no arrow. */
     .edit-brand-title--cal { font-size: clamp(20px, 1.9vw, 34px); line-height: 1.02; }
     .edit-cta-link--cal { display: block; text-align: right; line-height: 1.35; }
+    /* Two rows of six, smaller tiles and less room above and below, so it
+       sits just over a screen (Danielle, 10 Dec). Phones keep their cards. */
+    .edit-gallery--cal { padding: 56px 0 64px; }
+    .edit-gallery--cal .edit-grid { grid-template-columns: repeat(6, 1fr); gap: 64px 3.6vw; }
+    .edit-gallery--cal .edit-brand-title--cal { font-size: clamp(18px, 1.6vw, 28px); }
+    .edit-gallery--cal .edit-cta-link--cal { font-size: clamp(11px, 0.85vw, 14px); }
+    .edit-gallery--cal .edit-brand-box { padding: 0 0 16px 16px; }
+    .edit-gallery--cal .edit-cta-box--cal { padding: 0 16px 16px 0; }
     /* Brand cell — a tile-sized box (same as the image tiles) with the chapter
        above "The Edit" and no image inside. */
     .edit-cell--brand { display: block; }
@@ -520,6 +530,7 @@ if (isCal) {
     @media (max-width: 860px) {
       .edit-grid { grid-template-columns: repeat(3, 1fr); width: 132vw; margin-left: -16vw; gap: 36px 4vw; }
       .edit-gallery { padding: 64px 0; }
+      .edit-gallery--cal .edit-grid { grid-template-columns: repeat(4, 1fr); width: 120vw; margin-left: -10vw; gap: 36px 4vw; }
     }
     /* ===== MOBILE-ONLY (phones ≤600px): keep the desktop 5-column arrangement
        (so "The Edit" brand cell stays the TRUE middle column) and centre that
