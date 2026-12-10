@@ -32,7 +32,7 @@ const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 9
 const work = [
   { eyebrow: "Service 01", title: "Property Photography", text: "Professional photography that captures the character, detail and appeal of every home.", img: await pic(A + "Property/CV311WHCompressed21%20(1).jpg", 1400, 960), to: 0 },
   { eyebrow: "Service 02", title: "Property Videography", text: "Presenter-led tours, cinematic footage, drone video and social-first content, all from one shoot.", img: await pic(A + "Property/FC2-9%20(1).jpg", 1400, 960), to: 1 },
-  { eyebrow: "Service 03", title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: await pic(A + "Agent/DonnaPlumb-19.jpg", 1400, 960), to: 2 },
+  { eyebrow: "Service 03", title: "The Agent | On Location", text: "Personal branding photography and video that introduces you, your business and the area you know best.", img: "/images/tme-videography/agent-on-location-1.webp", to: 2 },
   { eyebrow: "Service 04", title: "The Content Studio", text: "Record weeks of professional short-form video content in a single session at our Rugby studio.", img: await pic(A + "Content%20Studio/3.png", 1400, 960), to: 3 },
 ];
 
@@ -40,7 +40,7 @@ const work = [
 const services = [
   {
     id: "vp-photo", title: "Property Photography", caption: ["Every room at its best.", "Drone on every package."],
-    img: await pic(A + "Property/FC2-9%20(1).jpg", 1200, 800), hoverImg: await pic(A + "Property/LeahMusana-9%20(1).jpg", 1200, 800),
+    img: "/images/tme-videography/property-photo-exterior.webp", hoverImg: "/images/tme-videography/property-photo-garden-room.webp",
     paras: [
       "Professional photography that captures your properties at their best, from the wider spaces to the smaller details that make a home unique.",
       "Our photography packages include interior, exterior and drone photography, with professionally edited images ready to use across property portals, social media and print marketing.",
@@ -374,7 +374,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-col--card { width: var(--vp-colw); align-items: stretch; justify-content: flex-start; gap: 14px; padding: var(--vp-top) 20px var(--vp-bot); border-right: 1px solid var(--vp-hair); }
   .vp-col--card .vp-card { will-change: transform; }
   .vp-card { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; gap: clamp(12px, 1.6vh, 20px); border-top: 1px solid var(--vp-hair); padding-top: clamp(14px, 1.8vh, 22px); color: #1c1d22; text-decoration: none; }
-  .vp-card-img { flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 2px; background: #eae5e1; }
+  .vp-card-img { flex: 1; min-height: 0; position: relative; display: block; overflow: hidden; border-radius: 2px; background: #eae5e1; }
+  /* The photo fills its frame and never sets the frame's size, so a portrait file can't push the column off screen. */
+  .vp-card-img > img { position: absolute; inset: 0; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
   /* On hover a service photo gives way to a second photo, or to the film where there is one. */
