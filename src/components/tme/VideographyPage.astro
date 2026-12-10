@@ -94,8 +94,6 @@ const faqs = [
   { q: "Not sure which package is right?", a: "Book a free discovery call and we'll talk it through with you." },
 ];
 
-// How it works is off the page (Danielle, 10 Dec); its words are kept here,
-// unused, for use elsewhere (also in docs/videography-how-it-works-copy.md).
 const steps = [
   { t: "Book", d: "Choose your package and a date. Your price is worked out for you, travel included." },
   { t: "Shoot", d: "Jack films at the property, on location with you, or in the Content Studio." },
@@ -226,6 +224,30 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           </div>
         </article>
       ))}
+    </div>
+  </section>
+
+  <!-- How it works: the three steps come in one at a time (back on the page, Danielle, 10 Dec). -->
+  <section class="vp-proc" data-pin="proc">
+    <div class="vp-proc-stage">
+      <div class="vp-label vp-proc-label vp-slide">Our process</div>
+      <div class="vp-proc-main">
+        <h2 class="vp-big vp-big--xl vp-slide">How it works</h2>
+        <p class="vp-proc-sub vp-slide">Three steps from booking to having it on your feed.</p>
+        <div class="vp-steps">
+          {steps.map((s, i) => (
+            <div class="vp-step" data-step={i}>
+              <div class="vp-label">Step {String(i + 1).padStart(2, "0")}</div>
+              <h3 class="vp-step-title">{s.t}</h3>
+              <p class="vp-step-text">{s.d}</p>
+            </div>
+          ))}
+        </div>
+        <div class="vp-steps-line" aria-hidden="true">
+          <span class="vp-steps-fill"></span>
+          <i style="left:0"></i><i style="left:calc((100% - 96px) / 3 + 48px)"></i><i style="left:calc((100% - 96px) * 2 / 3 + 96px)"></i><i style="left:100%"></i>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -394,6 +416,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   /* The words change colour under the pointer (Danielle, 10 Dec). */
   .vp-words-big span { transition: color .3s ease; }
   .vp-words-big span:hover { color: #7e6765; }
+  /* The strip's empty spacer sits over the words: let the pointer through. */
+  .vp-work-track { pointer-events: none; }
+  .vp-work-track > *:not(.vp-work-gap) { pointer-events: auto; }
   .vp-words-foot { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
   .vp-words-foot .vp-label { grid-column: 2; }
   .vp-words-foot .vp-line-link { grid-column: 3; justify-self: end; }
@@ -494,7 +519,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 
   /* ===== Get started ===== */
   .vp-ways-sec { background: #f2eeeb; color: #1c1d22; font-family: var(--sans); padding: 0 0 150px; }
-  .vp-ways-sec { background: #fff; padding-top: 90px; } /* How it works is off the page (Danielle, 10 Dec): the services to the film 90px */
+  .vp-ways-sec { background: #fff; }
   /* The film: full width inside the page margins, scrolling in as it is. */
   .vp-reel { margin: 0 var(--page-gutter) 90px; height: min(calc((100vw - 2 * var(--page-gutter)) * 0.5625), calc(100vh - 120px)); overflow: hidden; border-radius: 2px; background: #1c1d22; }
   .vp-reel-vid { display: block; width: 100%; height: 100%; object-fit: cover; }
