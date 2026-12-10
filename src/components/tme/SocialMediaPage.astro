@@ -384,8 +384,13 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-reel { background: #eae5e1; }
 
   /* ===== The pop-out: the right-hand side, from the centre line to the edge ===== */
-  .sm-pop { position: fixed; top: 0; bottom: 0; right: 0; left: var(--sm-pop-left, 40vw); z-index: 900; background: #f2eeeb; box-shadow: -1px 0 0 var(--vp-hair, rgba(28,29,34,0.16)); transform: translateX(100%); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
-  .sm-pop.is-open { transform: none; }
+  .sm-pop { position: fixed; top: 0; bottom: 0; right: 0; left: var(--sm-pop-left, 40vw); z-index: 900; overflow: hidden; background: #f2eeeb; clip-path: inset(0 0 0 100%); transition: clip-path .65s cubic-bezier(.2,.8,.2,1); }
+  .sm-pop.is-open { clip-path: inset(0); }
+  /* The page's own moving light, copied in and lined up with it, so the
+     pop-out reads as the same surface (Danielle, 10 Dec). */
+  .sm-pop-glow { position: absolute; z-index: 0; pointer-events: none; }
+  .sm-pop-item { position: relative; z-index: 1; opacity: 0; transform: translateX(32px); transition: opacity .45s ease, transform .65s cubic-bezier(.2,.8,.2,1); }
+  .sm-pop.is-open .sm-pop-item { opacity: 1; transform: none; transition-delay: .08s; }
   .sm-pop-item { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: clamp(80px, 10.5vh, 108px) var(--page-gutter) 0 41px; }
   .sm-pop-item[hidden] { display: none; }
   /* How it works and Start With the Right Support in the page title's type (Danielle, 10 Dec). */
@@ -617,6 +622,25 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     const pop = document.getElementById("sm-pop");
     const items = pop ? [...pop.querySelectorAll<HTMLElement>("[data-pop-item]")] : [];
     const lenisOf = () => (window as any).__lenis;
+    // Copy the page's glow into the pop-out at the same place on screen, and
+    // run its drifting lights at the same point in their loops.
+    const matchGlow = () => {
+      const src = document.querySelector<HTMLElement>(".sm-fg .vp-glow");
+      if (!pop || !src) return;
+      let copy = pop.querySelector<HTMLElement>(".sm-pop-glow");
+      if (!copy) {
+        copy = src.cloneNode(true) as HTMLElement;
+        copy.classList.add("sm-pop-glow");
+        pop.prepend(copy);
+      }
+      const a = src.getBoundingClientRect(), b = pop.getBoundingClientRect();
+      Object.assign(copy.style, { left: `${a.left - b.left}px`, top: `${a.top - b.top}px`, width: `${a.width}px`, height: `${a.height}px`, right: "auto", bottom: "auto" });
+      const from = [...src.children], to = [...copy.children];
+      from.forEach((el, i) => {
+        const A = el.getAnimations()[0], B = to[i]?.getAnimations()[0];
+        if (A && B) B.currentTime = A.currentTime;
+      });
+    };
     let openY = null;
     addEventListener("scroll", () => { if (openY !== null && Math.abs(scrollY - openY) > 40) closePop(); }, { passive: true });
     const closePop = () => {
@@ -630,6 +654,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
       items.forEach((it) => (it.hidden = Number(it.dataset.popItem) !== i));
       railLine();
       pop.hidden = false;
+      matchGlow();
       // Scrolling is left on (stopping it unpins the screen behind); scrolling
       // the page itself puts the pop-out away. Its own words scroll inside it.
       openY = scrollY;
