@@ -6,7 +6,7 @@
    are replaced by a forward to the same address on tmke.co.uk, query and #
    included, so a sign-in link or an old bookmark still lands in the right
    place. On the TMKE build this does nothing. */
-import { readdir, writeFile, stat } from "node:fs/promises";
+import { readdir, writeFile, stat, rename, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE, MEMBER_ORIGIN, sitePageKept } from "../src/data/site-brand.mjs";
@@ -30,6 +30,15 @@ const stub = (path) => {
   const to = MEMBER_ORIGIN + path;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><title>Moving you to TMKE</title><link rel="canonical" href="${to}"><meta http-equiv="refresh" content="0;url=${to}"><script>location.replace(${JSON.stringify(MEMBER_ORIGIN)}+location.pathname+location.search+location.hash)</script></head><body><p><a href="${to}">Continue to tmke.co.uk</a></p></body></html>\n`;
 };
+
+/* The Marketing Experts' own /videography (Danielle, 10 Dec 2026) is built at
+   /videography-tme by src/pages/[vgTme].astro, so TMKE's page file stays
+   untouched; here it takes the /videography address. */
+const VG_TME = join(DIST, "videography-tme", "index.html");
+if (await stat(VG_TME).catch(() => null)) {
+  await rename(VG_TME, join(DIST, "videography", "index.html"));
+  await rm(join(DIST, "videography-tme"), { recursive: true, force: true });
+}
 
 let kept = 0, moved = 0;
 for await (const file of htmlFiles(DIST)) {
