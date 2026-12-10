@@ -2603,7 +2603,11 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const weeks = new Map();
       list.forEach((p) => { const d = new Date(p.post_date + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(d); if (!weeks.has(k)) weeks.set(k, []); weeks.get(k).push(p); });
       const day = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', o);
-      const body = list.length ? [...weeks.entries()].map(([wk, posts], i) => `<div class="cc-need-wk"><h4>Week ${i + 1}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}<span class="cc-need-t">${esc(needTextOf(p))}</span></span></div>`).join('')}</div>`).join('')
+      // Weeks of the month, as members see them.
+      const first = new Date(String(CUR.month).slice(0, 7) + '-01T12:00:00');
+      first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
+      const body = list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}<span class="cc-need-t">${esc(needTextOf(p))}</span></span></div>`).join('')}</div>`).join('')
         : '<div class="empty">Nothing this month needs anything from members.</div>';
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What members need">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">What members need</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>

@@ -2217,9 +2217,13 @@ import "../../styles/account-sections.css";
         return ymd(d);
       });
       // Week by week (Danielle, 10 Dec): Week 1, Week 2… from the month's first post.
-      document.getElementById('ccn-list').innerHTML = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wk, posts], i) => {
+      // Weeks of the month, so a list starting late in it doesn't call that week Week 1.
+      const first = new Date(String(m.month.month).slice(0, 7) + '-01T12:00:00');
+      first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+      const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
+      document.getElementById('ccn-list').innerHTML = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wk, posts]) => {
         const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        return `<div class="ccn-week"><p class="ccp-ph">Week ${i + 1}, from ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(ccNeedText(p))}</span></span></button>`).join('')}</div>`;
+        return `<div class="ccn-week"><p class="ccp-ph">Week ${weekNo(wk)}, from ${escapeHtml(head)}</p>${posts.map((p) => `<button type="button" class="ccn-row" data-ccn-post="${escapeHtml(p.id)}"><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><b>${escapeHtml(p.title || (p.template && p.template.name) || 'Post')}</b><span>${escapeHtml(ccNeedText(p))}</span></span></button>`).join('')}</div>`;
       }).join('');
       logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
       $ccn.hidden = false;
