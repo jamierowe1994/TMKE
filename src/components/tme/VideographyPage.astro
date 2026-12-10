@@ -482,7 +482,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-faq-row:focus-visible { outline: 2px solid #371e28; outline-offset: 4px; }
   /* As Get started's rows (Danielle, 10 Dec): the sub-line 22px above the first line,
      closed questions at the closed rows' size, the open one at the open row's. */
-  .vp-proc-sub.vp-faq-sub { margin-bottom: 22px; }
+  .vp-proc-sub.vp-faq-sub { margin-bottom: calc(clamp(48px, 8vh, 84px) + 8px); }
   .vp-faq-row { padding: 22px 0; }
   .vp-faq-num, .vp-faq-q { font-family: var(--sans); font-size: 17px; font-weight: 600; line-height: 1.2; letter-spacing: normal; color: #1c1d22; transition: font-size .35s cubic-bezier(.2,.8,.2,1); }
   .vp-faq-item.is-open .vp-faq-num, .vp-faq-item.is-open .vp-faq-q { font-size: clamp(26px, 2.1vw, 32px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
@@ -494,11 +494,15 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-faq-a p { margin: 0 0 30px 17%; max-width: 620px; font-size: 17px; line-height: 1.6; color: rgba(28,29,34,0.72); }
 
   /* ===== How it works ===== */
-  .vp-proc { position: relative; height: 300vh; }
+  .vp-proc { position: relative; height: 250vh; }
   .vp-slide { will-change: transform, opacity; }
   .vp-proc-stage { position: sticky; top: 0; height: auto; overflow: hidden; display: grid; grid-template-columns: 17% 1fr; padding: 90px var(--page-gutter) 90px; box-sizing: border-box; }
   .vp-proc-label { padding-top: 1.4em; }
-  .vp-proc-sub { margin: 22px 0 clamp(48px, 8vh, 84px); font-size: 17px; line-height: 1.6; color: #8a8790; }
+  /* The big headings' letters start level with Questions / Our process beside them,
+     and Get started sits on the top line of its list (Danielle, 10 Dec). */
+  .vp-faq-head .vp-big, .vp-proc-main > .vp-big { margin-top: -0.194em; }
+  .vp-ways-head > .vp-eyebrow { margin-top: -6.5px; }
+  .vp-proc-sub { margin: 13px 0 clamp(48px, 8vh, 84px); font-size: 17px; line-height: 1.6; color: #8a8790; }
   .vp-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
   .vp-step { opacity: 0; transform: translateY(36px); transition: opacity .8s ease, transform .9s cubic-bezier(.2,.8,.2,1); }
   .vp-step.is-in { opacity: 1; transform: none; }
@@ -740,7 +744,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         // starting once the section is 70% up the screen and taking twice as long
         // as before: done once it has pinned and moved on 70% of a screen (Danielle, 10 Dec).
         const top = proc.getBoundingClientRect().top;
-        const enter = clamp((innerHeight * 0.7 - top) / (innerHeight * 1.4));
+        // Starts as the section comes on screen and is settled exactly as it
+        // reaches the top (Danielle, 10 Dec).
+        const enter = clamp((innerHeight - top) / innerHeight);
         slides.forEach((el, i) => {
           const t = clamp((enter - i * 0.1) / 0.8);
           const e = 1 - Math.pow(1 - t, 3);
@@ -748,9 +754,11 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           el.style.opacity = String(Math.min(1, e * 1.4));
         });
         // ...then the three steps fade up, the line drawing under them.
-        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.38 + i * 0.17));
-        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.38) / 0.5)})`;
-        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.38 : 0.38 + (i - 1) * 0.17 + 0.15)));
+        // A short pause once it has settled, Steps 1, 2, 3, then a short rest
+        // before the film.
+        steps.forEach((s, i) => s.classList.toggle("is-in", p > 0.15 + i * 0.15));
+        if (fill) fill.style.transform = `scaleX(${clamp((p - 0.15) / 0.45)})`;
+        marks.forEach((m, i) => m.classList.toggle("is-in", p > (i === 0 ? 0.15 : 0.15 + (i - 1) * 0.15 + 0.13)));
       }
     };
 
