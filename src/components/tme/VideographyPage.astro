@@ -118,6 +118,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           <span class="vp-label">Made for The Experts Group.</span>
         </div>
       </div>
+      <div class="vp-glow" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="vp-work-track">
         <div class="vp-col vp-work-intro">
           <div class="vp-intro-inner">
@@ -290,30 +291,40 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-label--grey { color: #8a8790; }
   .vp-line-link { display: inline-flex; justify-content: space-between; align-items: center; gap: 40px; min-width: 180px; padding-bottom: 8px; border-bottom: 1px solid currentColor; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #1c1d22; text-decoration: none; }
 
-  /* ===== The work strip: wine, cards in a row, a reveal at the end ===== */
+  /* ===== The work strip: soft swirling light, cards in a row, a reveal at the end ===== */
   .vp-work { position: relative; }
   .vp-work-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #fff; }
-  .vp-work-track { position: relative; z-index: 1; display: flex; height: 100%; width: max-content; will-change: transform; }
-  .vp-col { flex: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(180deg, #371e28 0%, #2a1720 100%); color: #fff; border-right: 1px solid rgba(255,255,255,0.14); }
+  .vp-work-track { position: relative; z-index: 2; display: flex; height: 100%; width: max-content; will-change: transform; }
+  .vp-col { flex: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #1c1d22; border-right: 1px solid rgba(28,29,34,0.1); }
+  /* Linen, white and a breath of stone: three soft patches with no edges, slowly
+     circling each other behind the whole strip. Cut off where the strip ends
+     (set in the script) so the services' title shows on white behind it. */
+  .vp-glow { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #f2eeeb; pointer-events: none; }
+  .vp-glow span { position: absolute; border-radius: 50%; will-change: transform; }
+  .vp-glow span:nth-child(1) { width: 80vw; height: 150vh; left: -15vw; top: -40vh; background: radial-gradient(closest-side, rgba(255,255,255,0.95), rgba(255,255,255,0)); animation: vp-orbit 24s linear infinite; }
+  .vp-glow span:nth-child(2) { width: 75vw; height: 140vh; left: 35vw; top: -20vh; background: radial-gradient(closest-side, #eae5e1, rgba(234,229,225,0)); animation: vp-orbit-b 30s linear infinite; }
+  .vp-glow span:nth-child(3) { width: 55vw; height: 110vh; left: 15vw; top: 20vh; background: radial-gradient(closest-side, rgba(201,188,183,0.45), rgba(201,188,183,0)); animation: vp-orbit 36s linear infinite reverse; }
+  @keyframes vp-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
+  @keyframes vp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
   .vp-work-intro { width: 50vw; padding-top: 80px; }
-  .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #fff; }
+  .vp-work-intro .vp-big, .vp-col .vp-line-link { color: #1c1d22; }
   .vp-col--card { width: 50vw; padding: 80px 4vw 0; }
   .vp-col--card .vp-card { will-change: transform; }
-  .vp-card { width: 100%; display: flex; flex-direction: column; gap: 20px; color: #fff; text-decoration: none; }
-  .vp-card-img { display: block; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 2px; background: #2a1720; }
+  .vp-card { width: 100%; display: flex; flex-direction: column; gap: 20px; color: #1c1d22; text-decoration: none; }
+  .vp-card-img { display: block; aspect-ratio: 16 / 11; overflow: hidden; border-radius: 2px; background: #eae5e1; }
   .vp-card-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .9s cubic-bezier(.2,.7,.2,1); }
   .vp-card:hover .vp-card-img img { transform: scale(1.04); }
   .vp-card-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
   .vp-card-title { display: block; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.1; }
-  .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,0.72); }
+  .vp-card-text { display: block; margin-top: 6px; max-width: 36ch; font-size: 15px; line-height: 1.4; color: #4a4850; }
   .vp-work-outro { width: 50vw; padding-top: 80px; border-right: 0; }
   .vp-outro-text { max-width: 22ch; font-size: clamp(24px, 2.1vw, 32px); font-weight: 500; line-height: 1.15; letter-spacing: -0.015em; }
   /* Words in the strip's end panels: left-aligned, the block centred in its half. */
   .vp-intro-inner { display: flex; flex-direction: column; align-items: flex-start; gap: 32px; text-align: left; }
-  .vp-plain-link { display: inline-flex; gap: 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #fff; text-decoration: none; transition: gap .25s ease; }
+  .vp-plain-link { display: inline-flex; gap: 14px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #1c1d22; text-decoration: none; transition: gap .25s ease; }
   .vp-plain-link:hover { gap: 20px; }
-  .vp-label--light { color: rgba(255,255,255,0.7); }
-  .vp-card-note { flex: none; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(255,255,255,0.7); padding-bottom: 8px; }
+  .vp-label--light { color: #7e6765; }
+  .vp-card-note { flex: none; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #7e6765; padding-bottom: 8px; }
   .vp-work-gap { flex: none; width: 100vw; }
   /* The services' title: still, under the strip, uncovered as it leaves. */
   .vp-words { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(110px, 14vh, 130px) var(--page-gutter) 56px; box-sizing: border-box; }
@@ -403,6 +414,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-work-track { width: auto; height: auto; flex-direction: column; transform: none !important; }
     .vp-col { width: auto !important; height: auto; padding: 56px var(--page-gutter); border-right: 0; }
     .vp-work-gap { display: none; }
+    .vp-glow { display: none; }
+    .vp-col { background: #f2eeeb; border-bottom: 1px solid rgba(28,29,34,0.1); }
     .vp-card-foot { flex-direction: column; align-items: flex-start; }
     .vp-words { position: static; padding: 72px var(--page-gutter); gap: 40px; }
     .vp-panel { position: relative; inset: auto; transform: none !important; }
@@ -433,6 +446,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const clamp = (v) => Math.max(0, Math.min(1, v));
     const work = document.querySelector('[data-pin="work"]');
     const workStage = work && work.querySelector(".vp-work-stage");
+    const glow = work && work.querySelector(".vp-glow");
+    const gap = work && work.querySelector(".vp-work-gap");
     const lede = document.querySelector(".vp-lede");
     const track = work && work.querySelector(".vp-work-track");
     const cards = track ? [...track.querySelectorAll(".vp-col--card .vp-card")] : [];
@@ -510,6 +525,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           const g = Math.max(0, gutter - moved);
           workStage.style.clipPath = g > 0.5 ? `inset(0 0 0 ${g}px)` : "";
         }
+        if (glow && gap) {
+          const end = gap.getBoundingClientRect().left;
+          glow.style.clipPath = `inset(0 ${Math.max(0, innerWidth - end)}px 0 0)`;
+        }
         // Each card comes in low from the right and rises level as it reaches
         // the middle of the screen, as Trionn's do.
         const vw = innerWidth, drop = innerHeight * 0.5;
@@ -557,6 +576,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       if (mq.matches) {
         if (track) track.style.transform = "";
         if (workStage) workStage.style.clipPath = "";
+        if (glow) glow.style.clipPath = "";
         cards.forEach((c) => (c.style.transform = ""));
         panels.forEach((el) => {
           el.style.transform = "";
