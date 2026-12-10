@@ -428,6 +428,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const mq = matchMedia("(max-width: 980px), (prefers-reduced-motion: reduce)");
     const clamp = (v) => Math.max(0, Math.min(1, v));
     const work = document.querySelector('[data-pin="work"]');
+    const workStage = work && work.querySelector(".vp-work-stage");
+    const lede = document.querySelector(".vp-lede");
     const track = work && work.querySelector(".vp-work-track");
     const cards = track ? [...track.querySelectorAll(".vp-col--card .vp-card")] : [];
     const stack = document.querySelector('[data-pin="stack"]');
@@ -471,6 +473,15 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         const total = workDist + innerHeight * 0.5;
         const moved = Math.min(workDist, p * total);
         track.style.transform = `translate3d(${-moved}px,0,0)`;
+        // The wine block starts inside the page margins, in line with Discover,
+        // and widens to the full screen as it rises to the top.
+        if (workStage) {
+          const gutter = lede ? parseFloat(getComputedStyle(lede).paddingLeft) || 0 : 0;
+          const top = work.getBoundingClientRect().top;
+          const f = clamp(top / (innerHeight * 0.55));
+          const g = gutter * (f * f * (3 - 2 * f));
+          workStage.style.clipPath = g > 0.5 ? `inset(0 ${g}px)` : "";
+        }
         // Each card comes in low from the right and rises level as it reaches
         // the middle of the screen, as Trionn's do.
         const vw = innerWidth, drop = innerHeight * 0.5;
@@ -513,6 +524,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       size();
       if (mq.matches) {
         if (track) track.style.transform = "";
+        if (workStage) workStage.style.clipPath = "";
         cards.forEach((c) => (c.style.transform = ""));
         panels.forEach((el) => (el.style.transform = ""));
         slides.forEach((el) => { el.style.transform = ""; el.style.opacity = ""; });
