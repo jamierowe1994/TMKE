@@ -530,6 +530,14 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     .cc-need-d { color: var(--taupe, #7e6765); }
     .cc-need-row b { font-weight: 600; }
     .cc-need-t { display: block; margin-top: 2px; white-space: pre-line; }
+    .cc-need-ed { display: block; margin-top: 6px; }
+    .cc-need-ed > span { display: block; margin-bottom: 2px; color: var(--taupe, #7e6765); }
+    .cc-need-ed textarea { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 400; line-height: 1.45; resize: none; overflow: hidden; }
+    .cc-need-ed textarea:focus { outline: none; border-color: var(--wine); }
+    .cc-need-saved { color: var(--taupe, #7e6765); }
+    .cc-golive-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linen); font-size: 14px; }
+    .cc-golive-row small { display: block; color: var(--taupe, #7e6765); font-size: 14px; }
+    .cc-golive-row input { box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; }
     .cc-checklist li { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--linen); }
     .cc-checklist li::before { content: ""; width: 16px; height: 16px; flex: none; border-radius: 50%; border: 1.5px solid var(--wine); box-sizing: border-box; }
     .cc-checklist li.ok { color: var(--tx); }
@@ -1136,12 +1144,12 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
         const all = checks(), ready = n > 0 && all.every(([, a, b]) => a === b), live = CUR.status === 'published';
         // The go-live date (Danielle, 18 Nov): publish ahead, and members see the month
         // blurred, "locked and loaded", until this day. Starts as the 1st of the month.
-        const golive = `<label class="cc-golive" title="Goes live on"><input type="date" id="cc-golive" aria-label="Goes live on" value="${esc(goLiveOf(CUR))}" /></label>`;
         // Done For You's posts (Danielle, 30 Nov): not needed to publish, so outside checks().
         const dfyN = dfyPicks().length;
         // One line, the list in a pop-out (Danielle, 30 Nov: the eight ticks were too busy).
         const list = finalList(), okN = list.filter(([ok]) => ok).length;
-        html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('dfy', dfyN ? 'Change Done For You' : 'Pick Done For You') + golive + excel + boards + (live
+        // What you need in the date's place (Danielle, 10 Dec); the date is in the checklist.
+        html = box('Final checks', [item(okN === list.length, okN === list.length ? `All ${list.length} checks done` : `${okN} of ${list.length} checks done`)], btn('checklist', 'See the checklist') + btn('needs', 'What you need') + btn('dfy', dfyN ? 'Change Done For You' : 'Pick Done For You') + excel + boards + (live
           ? btn('publish', 'Back to draft')
           : `<button type="button" class="mbtn primary" data-call="publish"${ready ? '' : ' disabled title="Finish the checks first"'}>Publish</button>`));
       }
@@ -2139,7 +2147,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const going = CUR.status !== 'published';
       if (going && !(POSTS.length && checks().every(([, a, b]) => a === b))) return;
       const status = going ? 'published' : 'draft', published_at = going ? new Date().toISOString() : null;
-      const golive = $('cc-golive') && $('cc-golive').value;
+      const golive = ($('cc-golive') && $('cc-golive').value) || goLiveOf(CUR);
       if (going && golive && 'goes_live_on' in CUR && !CUR.goes_live_on) await setGoLive(golive);
       const { error } = await supabase.from('content_months').update({ status, published_at }).eq('id', CUR.id);
       if (error) { alert(`Couldn't change the month: ${error.message}`); return; }
@@ -2544,7 +2552,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
     $('cc-new-go').addEventListener('click', createMonth);
     $('cc-newtpl-go').addEventListener('click', createTemplate);
     $('cc-newtpl-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') createTemplate(); });
-    $('cc-call').addEventListener('change', (e) => { if (e.target.id === 'cc-golive') setGoLive(e.target.value); });
+    $('ccb').addEventListener('change', (e) => { if (e.target.id === 'cc-golive') setGoLive(e.target.value); });
+    $('ccb').addEventListener('focusout', (e) => { if (e.target.matches && e.target.matches('textarea[data-need-post]')) saveNeed(e.target); });
     $('cc-call').addEventListener('click', (e) => {
       const b = e.target.closest('[data-call]');
       if (!b) return;
@@ -2560,6 +2569,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (k === 'publish') togglePublish();
       if (k === 'dfy') openDfyPicks();
       if (k === 'checklist') openChecklist();
+      if (k === 'needs') openNeeds();
     });
 
     /* ===== The posts for Done For You (Danielle, 30 Nov; up to 15 from 8 Dec) =====
@@ -2582,8 +2592,9 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!host.parentNode) $('ccb').appendChild(host);
       host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="Final checks">
         <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">Final checks</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul></div>
-        <div class="pop-f"><button type="button" class="mbtn" data-need-open>What members need</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
+        <div class="pop-b"><ul class="cc-checklist">${finalList().map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
+          <label class="cc-golive-row"><span>Goes live on<small>Members see the month blurred, "locked and loaded", until this day. It starts as the 1st.</small></span><input type="date" id="cc-golive" value="${esc(goLiveOf(CUR))}" /></label></div>
+        <div class="pop-f"><button type="button" class="mbtn" data-need-open>What you need</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
       fitScrim();
     }
     /* What members need (Danielle, 10 Dec): the month's What you need list,
@@ -2596,10 +2607,21 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (!b) return a;
       return [a ? `${rn[0]}: ${a}` : '', `${rn[1]}: ${b}`].filter(Boolean).join('\n');
     }
+    /* Editable (Danielle, 10 Dec): the list as members get it, with each
+       What you need in a box to change, so the month's can be tidied and
+       made consistent in one place. Saved when you leave a box. */
     function openNeeds() {
       const host = document.getElementById('cc-dfy-pop') || Object.assign(document.createElement('div'), { id: 'cc-dfy-pop' });
       if (!host.parentNode) $('ccb').appendChild(host);
-      const list = POSTS.filter((p) => p.post_date && needTextOf(p)).sort((a, b) => a.post_date.localeCompare(b.post_date));
+      const sc = host.querySelector('.cc-needs-b') ? host.querySelector('.cc-needs-b').scrollTop : 0;
+      const counts = (p, w) => w && (p.post_type === 'reel' || w.image_rule === 'required');
+      // Each part members are asked for: route 1's words, and route 2's when the design goes two ways.
+      const parts = (p) => {
+        const r2 = p.route_words && p.route_words['2'] && ROUTES.has(p.template_id) ? p.route_words['2'] : null, rn = ROUTES.get(p.template_id);
+        return [counts(p, p) ? { p, route: 1, label: r2 ? rn[0] : '', text: p.need || '' } : null,
+          r2 && counts(p, r2) ? { p, route: 2, label: rn[1], text: r2.need || '' } : null].filter(Boolean);
+      };
+      const list = POSTS.filter((p) => p.post_date && parts(p).length).sort((a, b) => a.post_date.localeCompare(b.post_date));
       const weeks = new Map();
       list.forEach((p) => { const d = new Date(p.post_date + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const k = isoOf(d); if (!weeks.has(k)) weeks.set(k, []); weeks.get(k).push(p); });
       const day = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', o);
@@ -2607,13 +2629,29 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const first = new Date(String(CUR.month).slice(0, 7) + '-01T12:00:00');
       first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
-      const body = list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}<span class="cc-need-t">${esc(needTextOf(p))}</span></span></div>`).join('')}</div>`).join('')
+      const row = (pt) => `<label class="cc-need-ed">${pt.label ? `<span>${esc(pt.label)}</span>` : ''}<textarea rows="2" data-need-post="${esc(pt.p.id)}" data-need-route="${pt.route}" placeholder="Nothing yet: members are told nothing for this post">${esc(pt.text)}</textarea></label>`;
+      const body = list.length ? [...weeks.entries()].map(([wk, posts]) => `<div class="cc-need-wk"><h4>Week ${weekNo(wk)}, from ${esc(day(wk, { weekday: 'long', day: 'numeric', month: 'long' }))}</h4>${posts.map((p) => `<div class="cc-need-row"><span class="cc-need-d">${esc(day(p.post_date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span><span><b>${esc(p.title || 'Post')}</b>${p.post_type === 'reel' ? ' <span class="chip plain">Reel</span>' : ''}${parts(p).map(row).join('')}</span></div>`).join('')}</div>`).join('')
         : '<div class="empty">Nothing this month needs anything from members.</div>';
-      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What members need">
-        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">What members need</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
-        <div class="pop-b"><p class="cc-need-intro">As members see it on their calendar: posts whose pictures must be replaced, and reels. Optional pictures aren't listed.</p>${body}</div>
-        <div class="pop-f"><button type="button" class="mbtn" data-need-back>Back to the checklist</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
+      host.innerHTML = `<div class="scrim" data-dfy-close><div class="pop" role="dialog" aria-modal="true" aria-label="What you need">
+        <div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(monthName(CUR.month))} · ${esc(editionLabel(CUR.edition))}</p><div class="pop-title">What you need</div></div><button type="button" class="x" data-dfy-close aria-label="Close">×</button></div>
+        <div class="pop-b cc-needs-b"><p class="cc-need-intro">What members get on their calendar, week by week: posts whose pictures must be replaced, and reels. Change any of it here; it saves when you click away. <span id="cc-need-saved" class="cc-need-saved"></span></p>${body}</div>
+        <div class="pop-f"><button type="button" class="mbtn" data-need-back>See the checklist</button><button type="button" class="mbtn primary" data-dfy-close>Close</button></div></div></div>`;
       fitScrim();
+      host.querySelector('.cc-needs-b').scrollTop = sc;
+      host.querySelectorAll('textarea[data-need-post]').forEach((t) => { const fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; fit(); t.addEventListener('input', fit); });
+    }
+    async function saveNeed(t) {
+      const p = POSTS.find((x) => x.id === t.dataset.needPost); if (!p) return;
+      const v = t.value.trim() || null, route = t.dataset.needRoute;
+      const was = route === '2' ? ((p.route_words || {})['2'] || {}).need || null : p.need || null;
+      if ((was || null) === v) return;
+      const patch = route === '2' ? { route_words: { ...p.route_words, 2: { ...p.route_words['2'], need: v } } } : { need: v };
+      const out = document.getElementById('cc-need-saved');
+      const { data, error } = await supabase.from('content_month_posts').update(patch).eq('id', p.id).select('id');
+      if (error || !data || !data.length) { if (out) out.textContent = `Couldn't save: ${(error && error.message) || 'no row came back'}`; return; }
+      Object.assign(p, patch);
+      if (out) { out.textContent = 'Saved'; setTimeout(() => { if (out.textContent === 'Saved') out.textContent = ''; }, 1600); }
+      renderProgress();
     }
     const dfyPicks = () => (Array.isArray(CUR && CUR.dfy_picks) ? CUR.dfy_picks : []).filter((id) => POSTS.some((p) => p.id === id));
     let DFY_DRAFT = null;
