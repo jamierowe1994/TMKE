@@ -7939,11 +7939,12 @@ import "./canvas-letter-spacing.js";
     if (s.type === "star") return Math.max(6, Math.round(s.w * 0.3));
     return Math.max(6, Math.round(s.type === "ellipse" ? s.w * 0.15 : Math.min(base * 0.3, s.w * 0.08)));
   }
-  /* "Add text" never stays in a shape (Danielle, 10 Dec: it was "magically
-     appearing" on a page drawn inside a bordered rectangle). It is only the
-     prompt while you type: left as it is, it goes, and one already saved in
-     a design is cleared when the design is drawn. The words being typed
-     right now are spared (_shapeTextTyping). */
+  /* A shape is a shape first (Danielle, 10 Dec: "Add text" was "magically
+     appearing" on a page drawn inside a bordered rectangle). A double-click
+     puts a cursor in it with no placeholder; what you type stays, and if
+     nothing is typed nothing is left. An "Add text" saved before this, or
+     words emptied out, are cleared when the design is drawn. The words being
+     typed right now are spared (_shapeTextTyping). */
   const SHAPE_TEXT_PROMPT = "Add text";
   const _shapeTextTyping = new Set();
   // Left as the prompt, or emptied: nothing anyone wrote.
@@ -8062,12 +8063,6 @@ import "./canvas-letter-spacing.js";
     if (memberLock(shape) === "dead") { toast("That part is fixed in this template."); return; }
     let t = shapeTextFor(shape);
     if (!t) {
-      /* A shape with words already over it is being used as a shape (a
-         border, a panel behind copy): a double-click there is a near miss on
-         those words, not a wish for more. */
-      const over = (o) => o.type === "text" && o.inShape !== shape.id && !o.hidden &&
-        o.x < shape.x + shape.w && o.x + o.w > shape.x && o.y < shape.y + shape.h && o.y + o.h > shape.y;
-      if (state.elements.some(over)) return;
       if (ccLocked()) { ccRefuse("New text boxes"); return; }
       const kf = !isAdminMode() && kitFontFor("body");
       const font = kf || "Darker Grotesque";
@@ -8075,7 +8070,7 @@ import "./canvas-letter-spacing.js";
       const size = Math.max(10, Math.min(72, Math.round(Math.min(shape.h * 0.35, shape.w * 0.1))));
       t = {
         id: uid("text"), type: "text", inShape: shape.id, fontRole: "body",
-        text: SHAPE_TEXT_PROMPT, font: font, size: size, weight: 400, italic: false,
+        text: "", font: font, size: size, weight: 400, italic: false,
         color: isDarkFill(shape.fill) ? "#FFFFFF" : "#1c1d22",
         align: "center", letterSpacing: 0, lineHeight: 1.2,
         x: shape.x, y: shape.y, w: shape.w, h: Math.round(size * 1.2),
