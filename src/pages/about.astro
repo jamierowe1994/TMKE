@@ -74,6 +74,17 @@ const services = [
   { label: "Graphic Design & Content Creation", href: "/edit", img: SERVICE_IMG[2] },
   { label: "Website Development", href: "/contact", img: SERVICE_IMG[3] },
 ];
+// The Experts Group brands we work with, as a rolling strip at the foot of
+// The Marketing Experts' About page (Danielle, 10 Dec). Logos come from the
+// brand kits in admin (Fine & Country's from its own files), set in one ink
+// colour. The Mortgage Experts and The Auction Company join when we have
+// their logos. h is each logo's height relative to the others.
+const brandLogos = [
+  { name: "The Property Experts", src: "/assets/tme-about/brands/property-experts.webp", h: 1 },
+  { name: "Prestige Property Experts", src: "/assets/tme-about/brands/prestige-property-experts.webp", h: 1 },
+  { name: "The Letting Experts", src: "/assets/tme-about/brands/letting-experts.webp", h: 1 },
+  { name: "Fine & Country", src: "/assets/tme-about/brands/fine-and-country.webp", h: 0.82 },
+];
 // The Marketing Experts' What We Do (Danielle, 10 Dec): the four services
 // it offers, in her order. Videography has the camera close-up.
 if (isTME) {
@@ -247,6 +258,23 @@ if (isTME) {
       </div>
     </div>
   </section>
+
+  {isTME && (
+  <section class="about-brands" aria-label="The Experts Group brands we work with">
+    <div class="chapter about-brands-chapter">The Experts Group</div>
+    <div class="about-brands-viewport">
+      <div class="about-brands-track">
+        {[0, 1].map((half) => (
+          <div class="about-brands-set" aria-hidden={half === 1 ? "true" : undefined}>
+            {[0, 1, 2].flatMap(() => brandLogos).map((b) => (
+              <img src={b.src} alt={half === 0 ? b.name : ""} style={`height:calc(var(--brand-h) * ${b.h})`} loading="lazy" decoding="async" />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+  )}
 
 </BaseLayout>
 
@@ -556,9 +584,32 @@ if (isTME) {
      Marketing block left-aligned on the page margin, its heading in the home
      page's Chapter 02 lead type (the serif, regular). */
   .about-team--four .about-team-wrap { grid-template-columns: repeat(4, 1fr); }
+  /* The Experts Group brands strip (Danielle, 10 Dec): small ink logos rolling
+     slowly right to left, fading at both edges; pauses under the mouse.
+     Still and centred for reduced motion. */
+  .about-brands { --brand-h: 40px; background: var(--paper); padding: 0 0 clamp(60px, 9vh, 104px); }
+  .about-brands-chapter { margin: 0 var(--page-gutter) 36px; }
+  .about-brands-viewport { overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .about-brands-track { display: flex; width: max-content; animation: about-brands-roll 60s linear infinite; }
+  .about-brands-viewport:hover .about-brands-track { animation-play-state: paused; }
+  .about-brands-set { display: flex; align-items: center; gap: 110px; padding-right: 110px; }
+  .about-brands-set img { display: block; width: auto; opacity: 0.78; }
+  @keyframes about-brands-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (max-width: 600px) {
+    .about-brands { --brand-h: 30px; padding-bottom: 64px; }
+    .about-brands-chapter { margin: 0 22px 24px; }
+    .about-brands-set { gap: 56px; padding-right: 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .about-brands-track { animation: none; width: auto; justify-content: center; }
+    .about-brands-set { flex-wrap: wrap; justify-content: center; row-gap: 28px; padding: 0 var(--page-gutter); }
+    .about-brands-set img:nth-child(n+5), .about-brands-set[aria-hidden] { display: none; }
+  }
   @media (max-width: 900px) { .about-team--four .about-team-wrap { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 720px) { .about-team--four .about-team-wrap { grid-template-columns: 1fr; } }
-  .about-marketing--left .about-marketing-text { margin: 0; text-align: left; }
+  .about-marketing--left .about-marketing-text { margin: 0; text-align: left; max-width: 96%; }
   .about-marketing--left .about-marketing-h { font-family: var(--serif); font-weight: 400; letter-spacing: -0.02em; color: var(--ink); }
   .about-marketing-text {
     max-width: 860px;
