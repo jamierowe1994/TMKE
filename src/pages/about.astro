@@ -1,6 +1,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
+import { SITE } from "../data/site-brand.mjs";
+const isTME = SITE.key === "tme";
 
 const team = [
   {
@@ -41,6 +43,16 @@ const teamPhotos = await Promise.all(
   team.map((m) => getImage({ src: m.realImage, width: 900, height: 1200, quality: 72, format: "webp" }).then((r) => r.src))
 );
 team.forEach((m, i) => { m.photo = teamPhotos[i]; });
+// The Marketing Experts' About page has Jack too, so four cards (Danielle,
+// 10 Dec). His photo is already a 900 x 1200 WebP. TMKE keeps its three.
+if (isTME) {
+  team.push({
+    name: "Jack Bell",
+    role: "Videographer",
+    photo: "/assets/tme-about/jack-dec26.webp",
+    bio: "Jack is behind the camera on every shoot, from property tours to the Content Studio. Calm, considered and a stickler for quality, he knows what makes a property perform online, not just how to make it look good.",
+  });
+}
 
 
 const togetherImage = "https://assets.tmke.co.uk/TMKE%20About%20Us/Insta%20Phone.png";
@@ -100,7 +112,7 @@ const services = [
     </div>
   </section>
 
-  <section class="about-team">
+  <section class:list={["about-team", { "about-team--four": isTME }]}>
     <div class="about-team-wrap">
       {team.map((member) => (
         <article class="about-team-card">
@@ -120,7 +132,7 @@ const services = [
     <div class="about-intro-wrap">
       <div class="about-intro-grid">
         <aside class="about-intro-aside">
-          <h3>The Women Behind TMKE</h3>
+          <h3>{isTME ? "The Team Behind The Marketing Experts" : "The Women Behind TMKE"}</h3>
           <p>
             Built after seeing too many good agents held back by poor marketing.
             Not for lack of caring, but for lack of time, structure, and
@@ -137,7 +149,7 @@ const services = [
   </section>
 
   <!-- Marketing — left copy, right image (the image becomes a video / effect later) -->
-  <section class="about-marketing">
+  <section class:list={["about-marketing", { "about-marketing--left": isTME }]}>
     <div class="about-marketing-wrap">
       <div class="about-marketing-text">
         <h2 class="about-marketing-h">
@@ -503,6 +515,14 @@ const services = [
      is one centred column — a deliberate break between the team above and the
      services below, rather than copy stranded against an empty right half. */
   .about-marketing-wrap { max-width: none; }
+  /* The Marketing Experts (Danielle, 10 Dec): four team cards; the
+     Marketing block left-aligned on the page margin, its heading in the home
+     page's Chapter 02 lead type (the serif, regular). */
+  .about-team--four .about-team-wrap { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 900px) { .about-team--four .about-team-wrap { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 720px) { .about-team--four .about-team-wrap { grid-template-columns: 1fr; } }
+  .about-marketing--left .about-marketing-text { margin: 0; text-align: left; }
+  .about-marketing--left .about-marketing-h { font-family: var(--serif); font-weight: 400; letter-spacing: -0.02em; color: var(--ink); }
   .about-marketing-text {
     max-width: 860px;
     margin: 0 auto;
