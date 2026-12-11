@@ -151,9 +151,11 @@ const inside = [
         </button>
         <div class="sp-half-info" data-info="ccp" aria-hidden="true">
           <div class="sp-info-in">
-            <span class="sp-half-kicker">{CCP.kicker}</span>
-            <h3 class="sp-info-h">{CCP.title}</h3>
-            {CCP.paras.map((t) => <div class="sp-info-lede">{t}</div>)}
+            <div class="sp-info-head">
+              <span class="sp-half-kicker">{CCP.kicker}</span>
+              <h3 class="sp-info-h">{CCP.title}</h3>
+              {CCP.paras.map((t) => <div class="sp-info-lede">{t}</div>)}
+            </div>
             <div class="sp-info-cols">
               <div>
                 <span class="sp-info-sub">What&rsquo;s included</span>
@@ -181,9 +183,11 @@ const inside = [
         </button>
         <div class="sp-half-info" data-info="dfy" aria-hidden="true">
           <div class="sp-info-in">
-            <span class="sp-half-kicker">{DFY.kicker}</span>
-            <h3 class="sp-info-h">{DFY.title}</h3>
-            {DFY.paras.map((t) => <div class="sp-info-lede">{t}</div>)}
+            <div class="sp-info-head">
+              <span class="sp-half-kicker">{DFY.kicker}</span>
+              <h3 class="sp-info-h">{DFY.title}</h3>
+              {DFY.paras.map((t) => <div class="sp-info-lede">{t}</div>)}
+            </div>
             <div class="sp-info-cols">
               <div>
                 <span class="sp-info-sub">What&rsquo;s included</span>
@@ -367,7 +371,7 @@ const inside = [
     box-shadow: 0 34px 60px -30px rgba(28,29,34,0.55), 0 2px 6px rgba(28,29,34,0.12); transition: transform 0.6s cubic-bezier(.2,.7,.2,1); }
   .sp-half--dfy .sp-half-face:hover .sp-grid9 { transform: translate(-50%, calc(-50% - 6px)); }
   .sp-grid9 img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .sp-half-cap { position: absolute; z-index: 3; left: var(--page-gutter); right: var(--page-gutter); bottom: clamp(26px, 4vh, 44px); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .sp-half-cap { position: absolute; z-index: 3; left: var(--sp-pad); right: var(--sp-pad); bottom: var(--sp-pad); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
   .sp-half-kicker { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
   .sp-half-h { font-family: var(--sans); font-weight: 500; font-size: clamp(26px, 2.6vw, 40px); line-height: 0.98; letter-spacing: -0.025em; }
   .sp-half-more { margin-top: 6px; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
@@ -378,11 +382,16 @@ const inside = [
   .sp-half--ccp .sp-half-kicker, .sp-half--ccp .sp-half-more { color: rgba(244,242,241,0.78); }
   /* The other side's explanation, on wine. */
   .sp-half-info { position: absolute; inset: 0; z-index: 4; background: #371e28; color: var(--paper); overflow-y: auto; opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
-  .sp-info-in { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-start; padding: 32px clamp(28px, 3vw, 48px) clamp(26px, 4vh, 40px); }   /* top clears the nav */
+  /* Spacious and even (Danielle, 12 Dec): one inset all round, shared with the
+     pictures' captions; the words, the two columns and Back to both spread
+     evenly down the panel; the two columns the same width. */
+  .sp-plus { --sp-pad: clamp(32px, 3.4vw, 48px); }
+  .sp-info-in { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: var(--sp-pad); }
   .sp-info-in .sp-half-kicker { color: rgba(244,242,241,0.66); }
   .sp-info-h { margin: 12px 0 14px; font-family: var(--sans); font-weight: 500; font-size: clamp(26px, 2.6vw, 40px); line-height: 0.98; letter-spacing: -0.025em; color: var(--paper); }
   .sp-info-lede + .sp-info-lede { margin-top: 10px; }
-  .sp-info-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; margin-top: 26px; }
+  .sp-info-head .sp-half-kicker { display: block; line-height: 1; }   /* the inset measured to the letters, as at the foot */
+  .sp-info-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-pad); }
   .sp-info-sub { display: block; padding-bottom: 10px; border-bottom: 1px solid rgba(244,242,241,0.22); font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(244,242,241,0.66); }
   .sp-info-offer { margin-top: 14px; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #c9bcb7; }
   .sp-info-price { margin-top: 8px; font-family: var(--sans); font-weight: 500; font-size: 26px; line-height: 1.1; letter-spacing: -0.02em; color: var(--paper); }
@@ -400,7 +409,7 @@ const inside = [
   .sp-info-list li { flex: 1; display: flex; align-items: center; }
   .sp-info-list li { padding: 8px 0; border-bottom: 1px solid rgba(244,242,241,0.16); font-family: var(--sans); font-size: 13px; line-height: 1.4; color: rgba(244,242,241,0.86); }
   /* Both explanations start at the top, level with each other; Back to both sits at the foot. */
-  .sp-info-close { all: unset; cursor: pointer; align-self: flex-start; margin-top: auto; padding-top: 28px; display: inline-flex; gap: 12px; align-items: center; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
+  .sp-info-close { all: unset; cursor: pointer; align-self: flex-start; display: inline-flex; gap: 12px; align-items: center; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
   .sp-plus[data-picked="dfy"] .sp-half--ccp .sp-half-face,
   .sp-plus[data-picked="ccp"] .sp-half--dfy .sp-half-face { opacity: 0; pointer-events: none; }
   .sp-plus[data-picked="dfy"] [data-info="dfy"],
