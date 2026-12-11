@@ -14,6 +14,9 @@ const res = await fetch(`${base}/calendar/showcase?edition=property`);
 const data = res.ok ? await res.json() : null;
 const calPost = data && data.posts && data.posts.find((p) => p.image);
 // What's Inside's ribbon: this month's designed posts, each once (Danielle, 11 Dec).
+// Each card is made of thin upright strips, so it bends with the band at
+// the corners, as in Danielle's example.
+const STRIPS = 8;
 const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 24);
 if (!calPost) throw new Error("The Studio page needs a live Property month with at least one designed post.");
 
@@ -67,7 +70,11 @@ const inside = [
       <h2 class="sp-show-mid">What&rsquo;s inside: here&rsquo;s what you&rsquo;ll find when you sign in.</h2>
       <div class="sp-ribbon" aria-hidden="true">
         {ribbon.map((src) => (
-          <div class="sp-rib"><img src={src} alt="" loading="lazy" decoding="async" /><img class="sp-rib-back" src={src} alt="" loading="lazy" decoding="async" /></div>
+          <div class="sp-rib" style={`--img:url('${src}')`}>
+            {Array.from({ length: STRIPS }, (_, k) => (
+              <i class="sp-strip"><b style={`background-position:${(k / (STRIPS - 1)) * 100}% 0`}></b><b class="sp-strip-back" style={`background-position:${((STRIPS - 1 - k) / (STRIPS - 1)) * 100}% 0`}></b></i>
+            ))}
+          </div>
         ))}
       </div>
       <div class="sp-boxes">
@@ -149,9 +156,12 @@ const inside = [
   .sp-word--r { top: 52vh; transform: translateX(130vw); }
   .sp-show-mid { position: absolute; left: 50%; top: 48vh; transform: translate(-50%, -50%); margin: 0; max-width: 24ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
   .sp-ribbon { position: absolute; inset: 0; perspective: 1400px; perspective-origin: 50% 40%; transform-style: preserve-3d; pointer-events: none; }
-  .sp-rib { position: absolute; left: 0; top: 0; width: var(--sp-rib-w, 170px); aspect-ratio: 4 / 5; transform-style: preserve-3d; opacity: 0; will-change: transform, opacity; }
-  .sp-rib img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; backface-visibility: hidden; box-shadow: 0 18px 40px -18px rgba(28,29,34,0.35); }
-  .sp-rib img.sp-rib-back { transform: rotateY(180deg); }
+  .sp-rib { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; opacity: 0; will-change: transform, opacity; }
+  .sp-strip b { position: absolute; inset: 0; background-image: var(--img); background-size: 800% 100%; background-repeat: no-repeat; backface-visibility: hidden; }
+  .sp-strip b.sp-strip-back { transform: rotateY(180deg); }
+  .sp-strip:first-child b:not(.sp-strip-back), .sp-strip:last-child b.sp-strip-back { border-radius: 3px 0 0 3px; }
+  .sp-strip:last-child b:not(.sp-strip-back), .sp-strip:first-child b.sp-strip-back { border-radius: 0 3px 3px 0; }
   .sp-boxes { position: absolute; left: var(--page-gutter); right: var(--page-gutter); top: clamp(110px, 14vh, 140px); bottom: clamp(40px, 7vh, 70px); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 0 18px; }
   .sp-boxes::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #c9bcb7; opacity: var(--sp-rule, 0); }
   .sp-box { all: unset; box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; padding: 14px 0; cursor: pointer; opacity: 0; will-change: transform, opacity; }
@@ -230,6 +240,7 @@ const inside = [
     const L = show.querySelector<HTMLElement>(".sp-word--l"), R = show.querySelector<HTMLElement>(".sp-word--r");
     const mid = show.querySelector<HTMLElement>(".sp-show-mid");
     const ribs = [...show.querySelectorAll<HTMLElement>(".sp-rib")];
+    const strips = ribs[0]?.children.length || 8;
     const boxes = [...show.querySelectorAll<HTMLElement>(".sp-box")];
     const grid = show.querySelector<HTMLElement>(".sp-boxes");
     const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -287,16 +298,19 @@ const inside = [
       if (!samples.length) buildPath();
       const pathLen = samples[samples.length - 1].s, cw = ribW(), step = cw + GAP;
       const head = r * (pathLen + ribs.length * step);
-      ribs.forEach((el, i) => {
+      const sw = cw / strips;
+      ribs.forEach((card, i) => {
         const sPos = head - i * step;
-        if (r <= 0 || sPos < 0 || sPos > pathLen) { el.style.opacity = "0"; return; }
-        const q = at(sPos);
-        // Each card lies flat along the band, its edges in line with the next
-        // one's, so the band's top and bottom run as one smooth curve.
-        const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
-        const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
-        el.style.opacity = "1";
-        el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+        [...card.children].forEach((node, k) => {
+          const el = node as HTMLElement;
+          const sp = sPos - cw / 2 + (k + 0.5) * sw;
+          if (r <= 0 || sp < 0 || sp > pathLen) { el.style.opacity = "0"; return; }
+          const q = at(sp);
+          const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
+          const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
+          el.style.opacity = "1";
+          el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+        });
       });
       // The six: in from the edges, settling into the table (0.6 to 0.86).
       boxes.forEach((el, i) => {
