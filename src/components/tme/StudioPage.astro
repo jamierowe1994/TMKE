@@ -159,7 +159,7 @@ const inside = [
   .sp-rib { position: absolute; inset: 0; transform-style: preserve-3d; }
   .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; visibility: hidden; will-change: transform; }
   /* No opacity on the strips: it flattens them, and the back of each card would show its front mirrored. */
-  .sp-strip b { position: absolute; inset: 0; background-image: var(--img); background-size: 800% 100%; background-repeat: no-repeat; backface-visibility: hidden; }
+  .sp-strip b { pointer-events: auto; position: absolute; inset: 0; background-image: var(--img); background-size: 800% 100%; background-repeat: no-repeat; backface-visibility: hidden; }
   .sp-strip b.sp-strip-back { transform: rotateY(180deg); }
   .sp-strip:first-child b:not(.sp-strip-back), .sp-strip:last-child b.sp-strip-back { border-radius: 3px 0 0 3px; }
   .sp-strip:last-child b:not(.sp-strip-back), .sp-strip:first-child b.sp-strip-back { border-radius: 0 3px 3px 0; }
@@ -302,15 +302,16 @@ const inside = [
       const sw = cw / strips;
       ribs.forEach((card, i) => {
         const sPos = head - i * step;
+        const h = hov[i] || 0, grow = 1 + 0.32 * h;
         [...card.children].forEach((node, k) => {
           const el = node as HTMLElement;
-          const sp = sPos - cw / 2 + (k + 0.5) * sw;
+          const sp = sPos + (k + 0.5 - strips / 2) * sw * grow;
           if (r <= 0 || sp < 0 || sp > pathLen) { el.style.visibility = "hidden"; return; }
           const q = at(sp);
           const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
           const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
           el.style.visibility = "visible";
-          el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+          el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z + 140 * h}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg) scale(${grow})`;
         });
       });
       // The six: in from the edges, settling into the table (0.6 to 0.86).
@@ -329,12 +330,34 @@ const inside = [
     };
     // Each frame moves a share of the way to where the scroll says, so the
     // wheel steers it smoothly rather than in jumps.
+    // Hovering a card in the ribbon grows it towards you (Danielle, 11 Dec).
+    let hoverIdx = -1;
+    const hov = ribs.map(() => 0);
     const glide = () => {
+      // 0.16 a frame (was 0.1): it settles sooner once the wheel stops.
       const d = tgt - cur;
-      cur = Math.abs(d) < 0.0004 ? tgt : cur + d * 0.1;
+      cur = Math.abs(d) < 0.0004 ? tgt : cur + d * 0.16;
+      let hovering = false;
+      hov.forEach((v, i) => {
+        const goal = i === hoverIdx ? 1 : 0, dh = goal - v;
+        hov[i] = Math.abs(dh) < 0.002 ? goal : v + dh * 0.14;
+        if (hov[i] !== goal) hovering = true;
+      });
       paint(cur);
-      loop = cur !== tgt ? requestAnimationFrame(glide) : 0;
+      loop = cur !== tgt || hovering ? requestAnimationFrame(glide) : 0;
     };
+    const ribbonEl = show.querySelector<HTMLElement>(".sp-ribbon");
+    ribbonEl?.addEventListener("pointerover", (e) => {
+      const card = (e.target as HTMLElement).closest(".sp-rib");
+      hoverIdx = card ? ribs.indexOf(card as HTMLElement) : -1;
+      if (!loop) loop = requestAnimationFrame(glide);
+    });
+    ribbonEl?.addEventListener("pointerout", (e) => {
+      const to = (e.relatedTarget as HTMLElement | null)?.closest?.(".sp-rib");
+      if (to) return;
+      hoverIdx = -1;
+      if (!loop) loop = requestAnimationFrame(glide);
+    });
     const tick = () => {
       if (mq.matches) return;
       tgt = target();
