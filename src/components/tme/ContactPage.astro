@@ -12,9 +12,13 @@ import { SITE, memberHref } from "../../data/site-brand.mjs";
 import VideographyBooking from "../VideographyBooking.astro";
 import VideographyBrochureForm from "../VideographyBrochureForm.astro";
 import SMMForms from "../SMMForms.astro";
+import PageGlow from "./PageGlow.astro";
 
 const pic = async (src) => (await getImage({ src, width: 700, height: 933, quality: 72, format: "webp" })).src;
 const ABOUT = (n) => `https://assets.tmke.co.uk/TMKE%20About%20Us/About%20-%20Services%20${n}.png`;
+// The hero's picture: a phone, which Danielle is sending. Until then, the
+// hands-and-phone photo from About's What We Do.
+const HERO_IMG = (await getImage({ src: ABOUT(1), width: 600, height: 800, quality: 78, format: "webp" })).src;
 
 // Each route: its box, then its page. source is what the enquiry is saved
 // under, so admin › Enquiries can tell them apart.
@@ -62,11 +66,38 @@ const ROUTES = [
   title={`Contact — ${SITE.name}`}
   description="Get in touch with The Marketing Experts about videography, social media management, Studio support or anything else."
 >
-  <section class="ct">
-    <div class="ct-head">
-      <h1 class="ct-h">Contact Us</h1>
-      <p class="ct-intro">Choose what you&rsquo;d like to talk to us about and we&rsquo;ll make sure it reaches the right person.</p>
+  <!-- The About page's top, as Contact (Danielle, 12 Dec): the word, how it's
+       said, a line and Discover on the left, a picture on the right; the
+       moving light behind, with a slow storm along the foot. -->
+  <section class="about-lede ct-lede">
+    <PageGlow smoke />
+    <div class="about-lede-wrap">
+      <div class="about-lede-grid">
+        <div class="about-lede-copy">
+          <div class="about-lede-top">
+            <h1 class="about-lede-mark">Contact</h1>
+            <p class="about-lede-pron">
+              <span class="about-lede-phon">/<span class="ipa">ˈ</span>k<span class="ipa">ɒ</span>n.t<span class="ipa">æ</span>kt/</span>
+              <span class="about-lede-pos"><em>noun</em></span>
+            </p>
+          </div>
+          <div class="about-lede-bottom">
+            <p class="about-lede-text">
+              Whether it&rsquo;s a <strong>shoot</strong>, your <strong>social media</strong>,
+              help with <strong>the Studio</strong> or something else entirely, choose
+              where to start and we&rsquo;ll get back to you within one working day.
+            </p>
+            <a href="#ct-routes" class="about-lede-btn">Discover <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </div>
+        <figure class="about-lede-media">
+          <img src={HERO_IMG} alt="" loading="eager" />
+        </figure>
+      </div>
     </div>
+  </section>
+
+  <section class="ct" id="ct-routes">
     <div class="ct-grid">
       {ROUTES.map((r) => (
         <button type="button" class="ct-box" data-ct-open={r.key} style={`background-image:url('${r.img}')`} aria-controls={`ct-${r.key}`} aria-expanded="false">
@@ -242,22 +273,12 @@ const ROUTES = [
 
 <style>
   /* ============ The four boxes: the About page's What We Do ============ */
-  .ct {
-    height: 100vh; min-height: 620px; box-sizing: border-box;
-    display: flex; flex-direction: column;
-    padding: calc(84px + 60px) var(--page-gutter) 60px;
-    background: var(--paper);
-  }
-  .ct-head { margin-bottom: clamp(24px, 4vh, 41px); }
-  .ct-h {
-    margin: 0 0 12px; font-family: var(--sans); font-size: 16px; font-weight: 700;
-    line-height: normal; letter-spacing: 0; color: var(--gunmetal, #1c1d22);
-  }
-  .ct-intro { margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.75; color: rgba(28,29,34,0.72); }
-  .ct-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  /* The four boxes follow the top as About's team does: 40px below it, 60px to the footer. */
+  .ct { padding: 0 var(--page-gutter) 60px; background: var(--paper); }
+  .ct-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .ct-box {
     appearance: none; border: 0; padding: 0; cursor: pointer; text-align: left;
-    position: relative; overflow: hidden; isolation: isolate;
+    position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 3 / 4;
     background-color: var(--platinum, #e4e0dc); background-size: cover; background-position: center;
   }
   .ct-box::after {
@@ -338,9 +359,8 @@ const ROUTES = [
   :global(.vbf-scrim), :global(.smf-scrim) { z-index: 400; }
 
   @media (max-width: 980px) {
-    .ct { height: auto; min-height: 0; padding: calc(84px + 36px) var(--page-gutter) 48px; }
+    .ct { padding-bottom: 48px; }
     .ct-grid { grid-template-columns: repeat(2, 1fr); }
-    .ct-box { aspect-ratio: 3 / 4; }
   }
   @media (max-width: 700px) {
     .ct-fields { grid-template-columns: 1fr; }
@@ -349,5 +369,122 @@ const ROUTES = [
     .ct-extras--one { max-width: none; }
     .ct-back { top: 28px; }
     .ct-page-in { padding-top: 80px; }
+  }
+</style>
+
+<style is:global>
+  /* ============ The top: About's lede, copied from src/pages/about.astro so
+     the two match (its CSS only loads on About). global.css's The Marketing
+     Experts rules for .about-lede-* apply here as there. ============ */
+  body { --about-gap: 40px; }
+  .ct-lede { overflow: hidden; }
+  .ct-lede .about-lede-wrap { position: relative; z-index: 1; }
+  .about-lede {
+    position: relative;
+    background: var(--paper);
+    color: var(--ink);
+    padding: clamp(84px, 10vh, 106px) var(--page-gutter) var(--about-gap);
+  }
+  .about-lede-wrap {
+    max-width: none;
+    margin: 0 auto;
+  }
+  .about-lede-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: clamp(32px, 5vw, 80px);
+    align-items: stretch;
+  }
+  /* Copy column matches the image height; the top pair sits against the image
+     top, the bottom pair against its base. */
+  .about-lede-copy {
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .about-lede-mark {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(40px, 4.6vw, 66px);
+    line-height: 0.94;
+    letter-spacing: -0.05em;
+    margin: 0;
+    color: var(--ink);
+  }
+  /* Phonetic + part-of-speech — the "small abbreviation" beneath the wordmark. */
+  .about-lede-pron {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 12px 0 0;
+  }
+  .about-lede-phon {
+    font-family: var(--serif);
+    font-size: clamp(14px, 1.1vw, 17px);
+    letter-spacing: 0.06em;
+    color: rgba(28, 29, 34, 0.6);
+  }
+  .about-lede-pos {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(13px, 1vw, 15px);
+    color: rgba(28, 29, 34, 0.5);
+  }
+  .about-lede-text {
+    font-family: var(--sans);
+    font-size: clamp(13px, 1vw, 15px);
+    font-weight: 400;
+    line-height: 1.6;
+    color: rgba(28, 29, 34, 0.78);
+    margin: 0;
+    max-width: 44ch;
+  }
+  .about-lede-text strong { font-weight: 600; color: var(--ink); }
+  .about-lede-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding: 8px 24px;
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transition: background 0.3s, color 0.3s;
+  }
+  .about-lede-btn:hover { background: var(--ink); color: var(--paper); }
+  .about-lede-btn span { transition: transform 0.3s; }
+  .about-lede-btn:hover span { transform: translateX(4px); }
+  .about-lede-media {
+    margin: 0;
+    justify-self: end;
+  }
+  .about-lede-media img {
+    display: block;
+    height: clamp(300px, 36vh, 372px);
+    width: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 2px;
+  }
+  @media (max-width: 860px) {
+    .about-lede-grid { grid-template-columns: 1fr; gap: 32px; align-items: start; }
+    .about-lede-copy { display: block; }
+    .about-lede-bottom { margin-top: 26px; }
+    .about-lede-media { justify-self: stretch; }
+    .about-lede-media img { width: 100%; height: auto; aspect-ratio: 16 / 10; }
+  }
+
+  @media (max-width: 720px) {
+    .about-lede { padding: 92px 22px var(--about-gap); }
+  }
+  @media (max-width: 600px) {
+    .about-lede-text { font-size: 16px; line-height: 1.62; max-width: none; }
+    .about-lede { min-height: 0; padding-bottom: 31px; }
+    .about-lede-media { display: none; }
   }
 </style>

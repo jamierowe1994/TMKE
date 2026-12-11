@@ -1,0 +1,67 @@
+---
+// The moving light from the tops of the Videography and Social Media pages
+// (linen, white and a breath of stone, slowly circling with no edges), for the
+// tops of About and Contact on The Marketing Experts (Danielle, 12 Dec). Fades
+// to the plain page at its foot. Put it first inside a position:relative
+// section; the section's own content needs position:relative; z-index:1.
+//
+// smoke: a slow storm along the foot as well, two drifting layers of soft
+// noise in taupe and stone, moving against each other (Contact).
+interface Props { smoke?: boolean }
+const { smoke = false } = Astro.props;
+
+// Seamless noise tiles (stitchTiles), coloured in the palette: taupe and stone.
+const tile = (seed: number, rgb: [number, number, number], freq: string, a: string) =>
+  "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='420'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${freq}' numOctaves='4' seed='${seed}' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 ${rgb[0]} 0 0 0 0 ${rgb[1]} 0 0 0 0 ${rgb[2]} 0 0 0 ${a}'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`
+  );
+const SMOKE_A = tile(3, [0.494, 0.404, 0.396], "0.0028 0.008", "2.2 -0.95");   // taupe
+const SMOKE_B = tile(11, [0.788, 0.737, 0.718], "0.0036 0.011", "2.4 -0.9");   // stone
+---
+
+<div class="pg-glow" aria-hidden="true">
+  <div class="pg-glow-in"><span></span><span></span><span></span></div>
+  {smoke && (
+    <div class="pg-smoke">
+      <div class="pg-smoke-l pg-smoke-l--a" style={`background-image:url("${SMOKE_A}")`}></div>
+      <div class="pg-smoke-l pg-smoke-l--b" style={`background-image:url("${SMOKE_B}")`}></div>
+    </div>
+  )}
+</div>
+
+<style is:global>
+  .pg-glow { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }   /* no ground of its own, so it meets the page with no seam */
+  .pg-glow-in {
+    position: absolute; inset: 0; filter: blur(30px);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+  }
+  .pg-glow-in span { position: absolute; border-radius: 50%; will-change: transform; }
+  .pg-glow-in span:nth-child(1) { width: 80vw; height: 150vh; left: -15vw; top: -40vh; background: radial-gradient(closest-side, rgba(255,255,255,0.7), rgba(255,255,255,0.5) 30%, rgba(255,255,255,0.25) 58%, rgba(255,255,255,0.07) 82%, rgba(255,255,255,0)); animation: pg-orbit 24s linear infinite; }
+  .pg-glow-in span:nth-child(2) { width: 75vw; height: 140vh; left: 35vw; top: -20vh; background: radial-gradient(closest-side, rgba(234,229,225,0.9), rgba(234,229,225,0.62) 30%, rgba(234,229,225,0.3) 58%, rgba(234,229,225,0.08) 82%, rgba(234,229,225,0)); animation: pg-orbit-b 30s linear infinite; }
+  .pg-glow-in span:nth-child(3) { width: 55vw; height: 110vh; left: 15vw; top: 20vh; background: radial-gradient(closest-side, rgba(201,188,183,0.28), rgba(201,188,183,0.18) 35%, rgba(201,188,183,0.07) 70%, rgba(201,188,183,0)); animation: pg-orbit 36s linear infinite reverse; }
+  @keyframes pg-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
+  @keyframes pg-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
+
+  /* The storm: rises from the foot and thins out by half way up. */
+  .pg-smoke {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 75%;
+    -webkit-mask-image: linear-gradient(0deg, #000 0%, rgba(0,0,0,0.55) 40%, transparent 100%);
+    mask-image: linear-gradient(0deg, #000 0%, rgba(0,0,0,0.55) 40%, transparent 100%);
+    filter: blur(4px);
+  }
+  .pg-smoke-l {
+    position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + 1200px);
+    background-repeat: repeat; background-size: 1200px 100%;
+    will-change: transform;
+  }
+  .pg-smoke-l--a { animation: pg-drift 70s linear infinite, pg-breathe 13s ease-in-out infinite alternate; }
+  .pg-smoke-l--b { left: -1200px; animation: pg-drift-back 48s linear infinite, pg-breathe 9s ease-in-out infinite alternate-reverse; }
+  @keyframes pg-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-1200px, 0, 0); } }
+  @keyframes pg-drift-back { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(1200px, 0, 0); } }
+  @keyframes pg-breathe { from { opacity: 0.6; } to { opacity: 1; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pg-glow-in span, .pg-smoke-l { animation: none !important; }
+  }
+</style>

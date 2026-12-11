@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../data/site-brand.mjs";
+import PageGlow from "../components/tme/PageGlow.astro";
 const isTME = SITE.key === "tme";
 
 const team = [
@@ -102,7 +103,9 @@ if (isTME) {
   title="About — TMKE"
   description="TMKE is a marketing agency built specifically for agents who are tired of inconsistent, rushed, and underwhelming social media."
 >
-  <section class="about-lede">
+  <section class:list={["about-lede", { "about-lede--glow": isTME }]}>
+    {/* The Marketing Experts: the moving light from Videography and Social Media behind the top (Danielle, 12 Dec). */}
+    {isTME && <PageGlow />}
     <div class="about-lede-wrap">
       <div class="about-lede-grid">
         <div class="about-lede-copy">
@@ -302,6 +305,8 @@ if (isTME) {
     max-width: none;
     margin: 0 auto;
   }
+  .about-lede--glow { overflow: hidden; }
+  .about-lede--glow .about-lede-wrap { position: relative; z-index: 1; }
   .about-lede-grid {
     display: grid;
     grid-template-columns: 1fr auto;
