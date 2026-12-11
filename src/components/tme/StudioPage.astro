@@ -20,6 +20,33 @@ const STRIPS = 8;
 const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 14);   // 14 so the band's tail has gone before its head crosses back over it
 if (!calPost) throw new Error("The Studio page needs a live Property month with at least one designed post.");
 
+const grid9 = ribbon.slice(0, 9);   // Done For You's side: this month's posts as an Instagram grid
+
+const DFY = {
+  kicker: "Done For You", title: "Ten Posts a Month, Branded for You",
+  lede: "Our team brands and personalises ten posts for you every month, then sends them back to your calendar ready for you to review.",
+  items: [
+    "Everything in Content Calendar Plus",
+    "Ten posts professionally branded and personalised each month",
+    "Posts returned to your calendar for review and approval",
+    "The full library of previously published content",
+    "Advanced training courses and masterclasses",
+    "Free seasonal Edit packs",
+    "Discounted tickets to affiliated estate agency events",
+  ],
+};
+const CCP = {
+  kicker: "Content Calendar Plus", title: "Plan It and Post It in One Place",
+  lede: "All the content, without the extra steps. Create, edit and schedule your posts straight from the Studio.",
+  items: [
+    "Everything in the Content Calendar",
+    "Schedule and publish straight to Instagram and Facebook",
+    "Manage planned and scheduled posts in your own Content Calendar",
+    "A rolling three-month library of previous content",
+    "Additional platform training and strategy courses",
+  ],
+};
+
 const joinHref = memberHref("/join");
 const signInHref = memberHref("/login?next=" + encodeURIComponent("/account/studio"));
 
@@ -108,6 +135,53 @@ const inside = [
           <div class="sp-col-btns">
             <a href={joinHref} class="sp-btn sp-btn--solid">Create Your Account <span aria-hidden="true">&rarr;</span></a>
             <a href={signInHref} class="sp-btn sp-btn--line">Sign In <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- The two levels above the Content Calendar (Danielle, 12 Dec): slides up
+       over the section above, laid out as the Edit page's half-and-half.
+       Done For You leads, Content Calendar Plus second. Click one side and
+       the other fades into its explanation. -->
+  <section class="sp-plus" data-plus aria-label="Done For You and Content Calendar Plus">
+    <div class="sp-plus-halves">
+      <div class="sp-half sp-half--dfy">
+        <button type="button" class="sp-half-face" data-pick="dfy" aria-expanded="false">
+          <span class="sp-half-back" style="background-image:url('/assets/signup/2.webp')"></span>
+          <span class="sp-grid9" aria-hidden="true">{grid9.map((src) => <img src={src} alt="" loading="lazy" decoding="async" />)}</span>
+          <span class="sp-half-cap">
+            <span class="sp-half-kicker">{DFY.kicker}</span>
+            <span class="sp-half-h">{DFY.title}</span>
+            <span class="sp-half-more"><span class="sp-more-open">Find out more <span aria-hidden="true">&rarr;</span></span><span class="sp-more-close"><span aria-hidden="true">&larr;</span> Close</span></span>
+          </span>
+        </button>
+        <div class="sp-half-info" data-info="ccp" aria-hidden="true">
+          <div class="sp-info-in">
+            <span class="sp-half-kicker">{CCP.kicker}</span>
+            <h3 class="sp-info-h">{CCP.title}</h3>
+            <div class="sp-info-lede">{CCP.lede}</div>
+            <ul class="sp-info-list">{CCP.items.map((t) => <li>{t}</li>)}</ul>
+            <button type="button" class="sp-info-close" data-unpick><span aria-hidden="true">&larr;</span> Back to both</button>
+          </div>
+        </div>
+      </div>
+      <div class="sp-half sp-half--ccp">
+        <button type="button" class="sp-half-face" data-pick="ccp" aria-expanded="false" style="background-image:url('/assets/signup/3.webp')">
+          <span class="sp-half-cap">
+            <span class="sp-half-kicker">{CCP.kicker}</span>
+            <span class="sp-half-h">{CCP.title}</span>
+            <span class="sp-half-more"><span class="sp-more-open">Find out more <span aria-hidden="true">&rarr;</span></span><span class="sp-more-close"><span aria-hidden="true">&larr;</span> Close</span></span>
+          </span>
+        </button>
+        <div class="sp-half-info" data-info="dfy" aria-hidden="true">
+          <div class="sp-info-in">
+            <span class="sp-half-kicker">{DFY.kicker}</span>
+            <h3 class="sp-info-h">{DFY.title}</h3>
+            <div class="sp-info-lede">{DFY.lede}</div>
+            <ul class="sp-info-list">{DFY.items.map((t) => <li>{t}</li>)}</ul>
+            <button type="button" class="sp-info-close" data-unpick><span aria-hidden="true">&larr;</span> Back to both</button>
           </div>
         </div>
       </div>
@@ -221,7 +295,52 @@ const inside = [
   .sp-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* The grid underneath: three columns split by fine lines, small caps
      over a hairline, as on the Videography page. */
-  .sp-more { background: var(--paper); padding: 0 var(--page-gutter) 150px; }
+  /* Twice the six's gap above it (Danielle, 12 Dec): the six end one gap above
+     the stage's foot, and this adds the same again. It pins once its foot
+     reaches the screen's foot (top set by script), so the next section
+     slides up over it. */
+  .sp-more { position: sticky; top: var(--sp-more-top, 0px); z-index: 1; background: var(--paper); padding: clamp(48px, 7vh, 70px) var(--page-gutter) 150px; }
+
+  /* Done For You and Content Calendar Plus, as the Edit page's half-and-half. */
+  .sp-plus { position: relative; z-index: 2; height: 100vh; min-height: 560px; box-sizing: border-box; padding-top: 84px; background: var(--paper); }
+  .sp-plus-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; }
+  .sp-half { position: relative; overflow: hidden; min-width: 0; }
+  .sp-half-face { all: unset; box-sizing: border-box; position: absolute; inset: 0; cursor: pointer; overflow: hidden; background: rgba(28,29,34,0.06) center / cover no-repeat; transition: opacity 0.6s ease; }
+  .sp-half-back { position: absolute; inset: -24px; background: center / cover no-repeat; filter: blur(14px) brightness(1.12) saturate(0.8); }
+  .sp-half--dfy .sp-half-face::after { content: ""; position: absolute; inset: 0; background: rgba(244,242,241,0.38); }
+  .sp-half--ccp .sp-half-face::before { content: ""; position: absolute; inset: 0; background: rgba(20,18,22,0.45); transition: background 0.5s; }
+  .sp-half--ccp .sp-half-face:hover::before { background: rgba(20,18,22,0.52); }
+  .sp-grid9 { position: absolute; z-index: 2; left: 50%; top: 44%; transform: translate(-50%, -50%); height: 52%; aspect-ratio: 4 / 5; box-sizing: border-box;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; background: #fff;
+    box-shadow: 0 34px 60px -30px rgba(28,29,34,0.55), 0 2px 6px rgba(28,29,34,0.12); transition: transform 0.6s cubic-bezier(.2,.7,.2,1); }
+  .sp-half--dfy .sp-half-face:hover .sp-grid9 { transform: translate(-50%, calc(-50% - 6px)); }
+  .sp-grid9 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .sp-half-cap { position: absolute; z-index: 3; left: var(--page-gutter); right: var(--page-gutter); bottom: clamp(26px, 4vh, 44px); display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .sp-half-kicker { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+  .sp-half-h { font-family: var(--serif); font-weight: 300; font-size: clamp(26px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -0.03em; }
+  .sp-half-more { margin-top: 6px; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
+  .sp-more-close { display: none; }
+  .sp-half--dfy .sp-half-cap { color: #1c1d22; }
+  .sp-half--dfy .sp-half-kicker, .sp-half--dfy .sp-half-more { color: rgba(28,29,34,0.66); }
+  .sp-half--ccp .sp-half-cap { color: var(--paper); }
+  .sp-half--ccp .sp-half-kicker, .sp-half--ccp .sp-half-more { color: rgba(244,242,241,0.78); }
+  /* The other side's explanation, on wine. */
+  .sp-half-info { position: absolute; inset: 0; z-index: 4; background: #371e28; color: var(--paper); overflow-y: auto; opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
+  .sp-info-in { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; padding: 40px var(--page-gutter) clamp(26px, 4vh, 44px); }
+  .sp-info-in .sp-half-kicker { color: rgba(244,242,241,0.66); }
+  .sp-info-h { margin: 12px 0 14px; font-family: var(--serif); font-weight: 300; font-size: clamp(26px, 2.6vw, 40px); line-height: 1.05; letter-spacing: -0.03em; color: var(--paper); }
+  .sp-info-lede { max-width: 52ch; font-family: var(--sans); font-size: 15px; line-height: 1.6; color: rgba(244,242,241,0.86); }
+  .sp-info-list { list-style: none; margin: 26px 0 0; padding: 0; max-width: 560px; border-top: 1px solid rgba(244,242,241,0.22); }
+  .sp-info-list li { padding: 11px 0; border-bottom: 1px solid rgba(244,242,241,0.22); font-family: var(--sans); font-size: 14px; line-height: 1.5; color: rgba(244,242,241,0.86); }
+  .sp-info-close { all: unset; cursor: pointer; align-self: flex-start; margin-top: 28px; display: inline-flex; gap: 12px; align-items: center; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper); }
+  .sp-plus[data-picked="dfy"] .sp-half--ccp .sp-half-face,
+  .sp-plus[data-picked="ccp"] .sp-half--dfy .sp-half-face { opacity: 0; pointer-events: none; }
+  .sp-plus[data-picked="dfy"] [data-info="dfy"],
+  .sp-plus[data-picked="ccp"] [data-info="ccp"] { opacity: 1; visibility: visible; transition: opacity 0.6s ease 0.1s, visibility 0s; }
+  .sp-plus[data-picked="dfy"] .sp-half--dfy .sp-more-open,
+  .sp-plus[data-picked="ccp"] .sp-half--ccp .sp-more-open { display: none; }
+  .sp-plus[data-picked="dfy"] .sp-half--dfy .sp-more-close,
+  .sp-plus[data-picked="ccp"] .sp-half--ccp .sp-more-close { display: inline; }
   /* Two parts, in the split the Videography and Social Media boards use (1.12 : 1). */
   .sp-more-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
   .sp-col--wide .sp-col-h { font-size: clamp(32px, 3vw, 48px); }
@@ -280,11 +399,36 @@ const inside = [
     .sp-cta-pair { grid-template-columns: 1fr; }
     .sp-cta-col { padding: 22px 0; }
     .sp-cta-col + .sp-cta-col { border-left: 0; border-top: 1px solid #c9bcb7; }
-    .sp-more { padding: 64px 22px 96px; }
+    .sp-more { position: relative; top: auto; padding: 64px 22px 96px; }
+    .sp-plus { height: auto; min-height: 0; padding: 0; }
+    .sp-plus-halves { grid-template-columns: 1fr; }
+    .sp-half { aspect-ratio: 4 / 5; }
+    .sp-grid9 { top: 36%; height: 46%; }
+    .sp-half-cap, .sp-info-in { padding-left: 0; padding-right: 0; left: 22px; right: 22px; }
+    .sp-info-in { padding: 32px 22px; }
   }
 </style>
 
 <script>
+  // The section under the six pins once its foot reaches the screen's foot,
+  // so Done For You and Content Calendar Plus slide up over it.
+  {
+    const more = document.querySelector<HTMLElement>(".sp-more");
+    const pin = () => { if (more) more.style.setProperty("--sp-more-top", (innerHeight - more.offsetHeight) + "px"); };
+    pin(); addEventListener("resize", pin);
+    const plus = document.querySelector<HTMLElement>("[data-plus]");
+    if (plus) {
+      const set = (k: string) => {
+        if (k) plus.dataset.picked = k; else delete plus.dataset.picked;
+        plus.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.pick === k)));
+        plus.querySelectorAll<HTMLElement>("[data-info]").forEach((el) => el.setAttribute("aria-hidden", String(el.dataset.info !== k)));
+      };
+      plus.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.addEventListener("click", () => set(plus.dataset.picked === b.dataset.pick ? "" : b.dataset.pick || "")));
+      plus.querySelectorAll("[data-unpick]").forEach((b) => b.addEventListener("click", () => set("")));
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && plus.dataset.picked) set(""); });
+    }
+  }
+
   const show = document.querySelector<HTMLElement>("[data-show]");
   if (show) {
     const mq = matchMedia("(max-width: 980px), (prefers-reduced-motion: reduce)");
