@@ -93,17 +93,11 @@ const inside = [
        page's manner, the page's own words, then sign up or sign in. -->
   <section class="sp-more">
     <div class="sp-more-grid">
-      <div class="sp-col">
+      <div class="sp-col sp-col--wide">
         <span class="sp-eyebrow">The Studio</span>
         <div class="sp-col-body">
           <h2 class="sp-col-h">From an Idea to a Finished Post</h2>
           <div class="sp-col-text">The Studio is our member area at tmke.co.uk. Rather than handing you more tools to work out, it gives you a route to follow: an idea for what to post, a design to start from, and training for when you want to go further.</div>
-        </div>
-      </div>
-      <div class="sp-col">
-        <span class="sp-eyebrow">Yours to use</span>
-        <div class="sp-col-body">
-          <h2 class="sp-col-h">Part of The Experts Group</h2>
           <div class="sp-col-text">Being part of The Experts Group gives you access to the Studio, so it&rsquo;s already there for you to use. If you haven&rsquo;t signed in before, all you need is an account. It works on desktop and on your phone.</div>
         </div>
       </div>
@@ -184,7 +178,10 @@ const inside = [
   .sp-boxes { position: absolute; left: var(--page-gutter); right: var(--page-gutter); top: clamp(130px, 17vh, 170px); bottom: clamp(70px, 10vh, 100px); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 0 18px; }
   /* Lines above, between and below the two rows (Danielle, 11 Dec). */
   .sp-boxes::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--sp-rule, 0);
-    background: linear-gradient(#c9bcb7, #c9bcb7) 0 0 / 100% 1px no-repeat, linear-gradient(#c9bcb7, #c9bcb7) 0 50% / 100% 1px no-repeat, linear-gradient(#c9bcb7, #c9bcb7) 0 100% / 100% 1px no-repeat; }
+    background: linear-gradient(#c9bcb7, #c9bcb7) 0 0 / 100% 1px no-repeat, linear-gradient(#c9bcb7, #c9bcb7) 0 50% / 100% 1px no-repeat, linear-gradient(#c9bcb7, #c9bcb7) 0 100% / 100% 1px no-repeat,
+      /* and upright lines between the columns, in the middle of each gap */
+      linear-gradient(#c9bcb7, #c9bcb7) calc((100% - 36px) / 3 + 9px) 0 / 1px 100% no-repeat,
+      linear-gradient(#c9bcb7, #c9bcb7) calc((100% - 36px) * 2 / 3 + 27px) 0 / 1px 100% no-repeat; }
   .sp-box { all: unset; box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; padding: clamp(18px, 2.6vh, 26px) 0; cursor: pointer; opacity: 0; will-change: transform, opacity; }
   .sp-box-media { flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 3px; background: #eae5e1; box-shadow: 0 0 0 1px rgba(55,30,40,0.06); }
   .sp-box-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .8s cubic-bezier(.2,.8,.2,1); }
@@ -217,7 +214,11 @@ const inside = [
   /* The grid underneath: three columns split by fine lines, small caps
      over a hairline, as on the Videography page. */
   .sp-more { background: var(--paper); padding: clamp(80px, 10vh, 120px) var(--page-gutter) 150px; }
-  .sp-more-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Two parts, in the split the Videography and Social Media boards use (1.12 : 1). */
+  .sp-more-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .sp-col--wide .sp-col-h { font-size: clamp(32px, 3vw, 48px); }
+  .sp-col--wide .sp-col-text { max-width: 60ch; }
+  .sp-col--wide .sp-col-text + .sp-col-text { margin-top: 14px; }
   .sp-col { display: flex; flex-direction: column; min-height: 340px; padding: 0 clamp(20px, 2.6vw, 40px); }
   .sp-col:first-child { padding-left: 0; }
   .sp-col:last-child { padding-right: 0; }
