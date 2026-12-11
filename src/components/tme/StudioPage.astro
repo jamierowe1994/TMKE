@@ -79,6 +79,7 @@ const inside = [
        one and it opens over the six. -->
   <section class="sp-show" id="sp-inside" data-show>
     <div class="sp-show-stage">
+      <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
       <div class="sp-word sp-word--l" aria-hidden="true">What&rsquo;s</div>
       <div class="sp-word sp-word--r" aria-hidden="true">Inside</div>
       <h2 class="sp-show-mid">What&rsquo;s inside: here&rsquo;s what you&rsquo;ll find when you sign in.</h2>
@@ -118,7 +119,9 @@ const inside = [
 
   <!-- Underneath, once the six have settled: a plain grid in the Videography
        page's manner, the page's own words, then sign up or sign in. -->
+  <div class="sp-tail">
   <section class="sp-more">
+    <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
     <div class="sp-more-grid">
       <div class="sp-col sp-col--wide">
         <div class="sp-col-body">
@@ -187,6 +190,7 @@ const inside = [
       </div>
     </div>
   </section>
+  </div>
 </BaseLayout>
 
 <style>
@@ -234,8 +238,22 @@ const inside = [
   .sp-card-note { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: #7e6765; margin: 6px 0 0; max-width: 40ch; }
 
   /* ===== What's Inside, played on the scroll ===== */
-  .sp-show { position: relative; height: 640vh; background: var(--paper); }
-  .sp-show-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  /* 640vh of sequence, then a screen more with the six held still while the next section slides up over them (Danielle, 12 Dec). */
+  .sp-show { position: relative; height: calc(740vh + var(--sp-more-h, 550px)); background: var(--paper); }
+  .sp-show-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; clip-path: inset(0); }
+  /* The Videography and Social Media pages' moving light (Danielle, 12 Dec).
+     Fixed to the screen inside each layer, clipped to it, so the six and the
+     section sliding over them show the same light, in step. */
+  .sp-glow { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #f2eeeb; pointer-events: none; }
+  .sp-glow span { position: absolute; border-radius: 50%; will-change: transform; }
+  .sp-glow-in { position: absolute; inset: 0; filter: blur(30px); -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%); mask-image: linear-gradient(180deg, transparent 0%, #000 45%); }
+  .sp-glow span:nth-child(1) { width: 80vw; height: 150vh; left: -15vw; top: -40vh; background: radial-gradient(closest-side, rgba(255,255,255,0.7), rgba(255,255,255,0.5) 30%, rgba(255,255,255,0.25) 58%, rgba(255,255,255,0.07) 82%, rgba(255,255,255,0)); animation: sp-orbit 24s linear infinite; }
+  .sp-glow span:nth-child(2) { width: 75vw; height: 140vh; left: 35vw; top: -20vh; background: radial-gradient(closest-side, rgba(234,229,225,0.9), rgba(234,229,225,0.62) 30%, rgba(234,229,225,0.3) 58%, rgba(234,229,225,0.08) 82%, rgba(234,229,225,0)); animation: sp-orbit-b 30s linear infinite; }
+  .sp-glow span:nth-child(3) { width: 55vw; height: 110vh; left: 15vw; top: 20vh; background: radial-gradient(closest-side, rgba(201,188,183,0.28), rgba(201,188,183,0.18) 35%, rgba(201,188,183,0.07) 70%, rgba(201,188,183,0)); animation: sp-orbit 36s linear infinite reverse; }
+  @keyframes sp-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
+  @keyframes sp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
+  .sp-show-stage > :not(.sp-glow) { z-index: 1; }
+  .sp-more-grid { position: relative; z-index: 1; }
   .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 600; font-size: clamp(84px, 11.5vw, 190px); line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; color: #1c1d22; white-space: nowrap; will-change: transform; }
   .sp-word--l { top: 32vh; transform: translateX(-130vw); }
   .sp-word--r { top: 52vh; transform: translateX(130vw); }
@@ -294,11 +312,12 @@ const inside = [
      the stage's foot, and this adds the same again. It pins once its foot
      reaches the screen's foot (top set by script), so the next section
      slides up over it. */
-  .sp-more { position: sticky; top: var(--sp-more-top, 0px); z-index: 1; background: var(--paper); padding: clamp(48px, 7vh, 70px) var(--page-gutter) 150px; }
+  .sp-tail { position: relative; z-index: 2; margin-top: calc(-100vh - var(--sp-more-h, 550px)); }
+  .sp-more { position: sticky; top: var(--sp-more-top, 0px); z-index: 1; overflow: hidden; clip-path: inset(0); background: var(--paper); padding: clamp(48px, 7vh, 70px) var(--page-gutter) 150px; }
 
   /* Done For You and Content Calendar Plus, as the Edit page's half-and-half. */
   /* No band above the pictures (Danielle, 12 Dec): the pictures themselves are what slides up; they fill the screen below the 84px nav. */
-  .sp-plus { position: relative; z-index: 2; height: calc(100vh - 84px); min-height: 480px; }
+  .sp-plus { position: relative; z-index: 2; height: 100vh; min-height: 480px; }   /* full screen (Danielle, 12 Dec) */
   .sp-plus-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; }
   .sp-half { position: relative; overflow: hidden; min-width: 0; }
   .sp-half-face { all: unset; box-sizing: border-box; position: absolute; inset: 0; cursor: pointer; overflow: hidden; background: rgba(28,29,34,0.06) center / cover no-repeat; transition: opacity 0.6s ease; }
@@ -365,6 +384,8 @@ const inside = [
   /* Phones, tablets and reduced motion: the six as a plain table, no ribbon. */
   @media (max-width: 980px), (prefers-reduced-motion: reduce) {
     .sp-show { height: auto; padding: 96px var(--page-gutter) 0; }
+    .sp-tail { margin-top: 0; }
+    .sp-glow { display: none; }
     .sp-show-stage { position: relative; height: auto; overflow: visible; }
     .sp-word, .sp-ribbon { display: none; }
     .sp-show-mid { position: static; transform: none; max-width: none; text-align: left; margin-bottom: 28px; }
@@ -410,7 +431,11 @@ const inside = [
   // so Done For You and Content Calendar Plus slide up over it.
   {
     const more = document.querySelector<HTMLElement>(".sp-more");
-    const pin = () => { if (more) more.style.setProperty("--sp-more-top", (innerHeight - more.offsetHeight) + "px"); };
+    const pin = () => {
+      if (!more) return;
+      more.style.setProperty("--sp-more-top", (innerHeight - more.offsetHeight) + "px");
+      document.documentElement.style.setProperty("--sp-more-h", more.offsetHeight + "px");
+    };
     pin(); addEventListener("resize", pin);
     const plus = document.querySelector<HTMLElement>("[data-plus]");
     if (plus) {
@@ -526,7 +551,11 @@ const inside = [
       grid?.classList.toggle("is-settled", p > 0.88);
     };
     const target = () => {
-      const run = show.offsetHeight - innerHeight;
+      // The last screen of the section is the hold, while the next slides over.
+      // Held still while the sign-up section rises (its height) and Done For You rises (a screen).
+      const tail = document.querySelector<HTMLElement>(".sp-tail");
+      const hold = tail && parseFloat(getComputedStyle(tail).marginTop) < 0 ? -parseFloat(getComputedStyle(tail).marginTop) : 0;
+      const run = show.offsetHeight - innerHeight - hold;
       return run > 0 ? clamp(-show.getBoundingClientRect().top / run) : 0;
     };
     // Each frame moves a share of the way to where the scroll says, so the
