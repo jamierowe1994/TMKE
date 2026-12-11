@@ -2,6 +2,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { getPublishedPosts, getMembersPosts } from "../../data/blog.js";
+import { SITE, memberHref } from "../../data/site-brand.mjs";
 
 // Pulled from Supabase if configured, otherwise the static fallback.
 const allPosts = await getPublishedPosts();
@@ -60,6 +61,16 @@ for (let r = 0; pi < archivePosts.length; r++) {
     } else {
       gridItems.push({ type: "image", img: STATIC_POOL[gi++ % STATIC_POOL.length] });
     }
+  }
+}
+/* The Marketing Experts only (Danielle, 12 Dec): the grid's last picture
+   becomes a white View All, to the blog in the Member Hub. That page sends
+   anyone not signed in to sign in first, then on to it. TMKE unchanged. */
+const IS_TME = SITE.key === "tme";
+const VIEW_ALL = memberHref("/account/blog");
+if (IS_TME) {
+  for (let i = gridItems.length - 1; i >= 0; i--) {
+    if (gridItems[i].type === "image") { gridItems[i] = { type: "all" }; break; }
   }
 }
 
@@ -188,6 +199,8 @@ const featMeta = featured
                   <span class="arc-tile-name">{it.post.title}</span>
                 </span>
               </button>
+            ) : it.type === "all" ? (
+              <a class="arc-tile arc-tile--all" href={VIEW_ALL}>View All <span aria-hidden="true">&rarr;</span></a>
             ) : (
               <div class="arc-tile arc-tile--image" style={`background-image:url('${it.img}')`}></div>
             )
@@ -419,6 +432,42 @@ const featMeta = featured
     }
     .ins-member-alt a { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
 
+    /* ---- The Marketing Experts only (Danielle, 12 Dec): the join in the
+       style of the Studio's Done For You / Content Calendar Plus panels. One
+       48px inset all round (the board's 21 + 27), headings in the sans at 500,
+       small spaced capitals for the labels, hairline rules, square corners and
+       a full-width outlined button. TMKE unchanged. ---- */
+    /* Insights and the link step out of the way while the join is open, so the join has the whole board. */
+    :global(html[data-site="tme"]) .ins-intro.is-member .ins-eyebrow,
+    :global(html[data-site="tme"]) .ins-intro.is-member .ins-unlock { position: absolute; visibility: hidden; }
+    :global(html[data-site="tme"]) .ins-member { position: relative; margin: 6px; padding: 21px; gap: 20px; }
+    :global(html[data-site="tme"]) .ins-member-top { gap: 13px; }
+    :global(html[data-site="tme"]) .ins-member-x { top: 14px; right: 14px; font-size: 22px; }
+    :global(html[data-site="tme"]) .ins-member-h {
+      max-width: 85%; font-family: var(--sans); font-weight: 500;
+      font-size: clamp(26px, 2.4vw, 36px); line-height: 0.98; letter-spacing: -0.025em;
+    }
+    :global(html[data-site="tme"]) .ins-member-lede { font-size: 15px; line-height: 1.6; color: rgba(244,242,241,0.86); }
+    :global(html[data-site="tme"]) .ins-member-form { gap: 12px; margin-top: 2px; }
+    :global(html[data-site="tme"]) .ins-field { gap: 4px; }
+    :global(html[data-site="tme"]) .ins-field > span { font-size: 11px; letter-spacing: 0.2em; color: rgba(244,242,241,0.66); }
+    :global(html[data-site="tme"]) .ins-field input { padding: 8px 0 10px; font-size: 15px; border-bottom-color: rgba(244,242,241,0.22); border-radius: 0; }
+    :global(html[data-site="tme"]) .ins-check { font-size: 13px; color: rgba(244,242,241,0.72); }
+    :global(html[data-site="tme"]) .ins-join-btn {
+      align-self: stretch; justify-content: center; margin-top: 6px; height: 40px; padding: 0 20px; box-sizing: border-box;
+      border-radius: 0; background: transparent; color: var(--paper); border: 1px solid rgba(244,242,241,0.8);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+    }
+    :global(html[data-site="tme"]) .ins-join-btn:hover { background: var(--paper); color: #371e28; transform: none; }
+    :global(html[data-site="tme"]) .ins-member-alt { font-size: 13px; color: rgba(244,242,241,0.72); }
+    :global(html[data-site="tme"]) .ins-peek { border-radius: 0; border-color: rgba(244,242,241,0.22); background: transparent; padding: 18px 18px 18px 20px; gap: 20px; }
+    :global(html[data-site="tme"]) .ins-peek:hover { background: rgba(244,242,241,0.06); }
+    :global(html[data-site="tme"]) .ins-peek-lead { font-size: 11px; color: rgba(244,242,241,0.66); }
+    :global(html[data-site="tme"]) .ins-peek-note { font-size: 13px; color: rgba(244,242,241,0.72); }
+    :global(html[data-site="tme"]) .ins-peek-title { font-family: var(--sans); font-weight: 500; font-size: 18px; line-height: 1.1; letter-spacing: -0.015em; }
+    :global(html[data-site="tme"]) .ins-peek-meta { font-size: 11px; letter-spacing: 0.2em; color: rgba(244,242,241,0.66); }
+    :global(html[data-site="tme"]) .ins-peek-pic { border-radius: 0; width: 84px; height: 64px; }
+
     /* ---- The sneak peek: a card of its own at the foot, words left and the
        picture right. Clicking it turns the words over to the post's title and
        date — still no body, that is the thing they are joining for. ---- */
@@ -551,6 +600,15 @@ const featMeta = featured
     @media (max-width: 1200px) { .arc-grid { grid-template-columns: repeat(4, 1fr); } }
 
     .arc-tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 2px; }
+    /* The Marketing Experts: the last tile, white, View All to the Member Hub's blog. */
+    .arc-tile--all {
+      display: flex; align-items: center; justify-content: center; gap: 12px;
+      background: #fff; border: 1px solid var(--hairline); box-sizing: border-box;
+      color: #371e28; text-decoration: none;
+      font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+      transition: background 0.25s, color 0.25s;
+    }
+    .arc-tile--all:hover { background: #371e28; color: #fff; }
 
     /* Lead tiles — the 3 images: hero shown, caption over a soft gradient. */
     .arc-tile--lead {
