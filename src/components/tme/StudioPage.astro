@@ -56,17 +56,6 @@ const inside = [
     </div>
   </section>
 
-  <section class="sp-intro">
-    <div class="sp-intro-copy">
-      <h2 class="sp-h">From an Idea to a Finished Post</h2>
-      <p>The Studio is our member area at tmke.co.uk. Rather than handing you more tools to work out, it gives you a route to follow: an idea for what to post, a design to start from, and training for when you want to go further.</p>
-      <p>Being part of The Experts Group gives you access to the Studio, so it&rsquo;s already there for you to use. If you haven&rsquo;t signed in before, all you need is an account. It works on desktop and on your phone.</p>
-    </div>
-    <figure class="sp-wide">
-      <img src="/hub-tour/studio.jpg" alt="The Design Studio page in the Studio, with packs of templates to start from" loading="lazy" />
-    </figure>
-  </section>
-
   <!-- What's Inside, played on the scroll (Danielle, 11 Dec): the two words
        come in from either side, this month's posts sweep through in a ribbon,
        then the six parts of the Studio fly in and settle into a table. Click
@@ -77,7 +66,9 @@ const inside = [
       <div class="sp-word sp-word--r" aria-hidden="true">Inside</div>
       <h2 class="sp-show-mid">What&rsquo;s inside: here&rsquo;s what you&rsquo;ll find when you sign in.</h2>
       <div class="sp-ribbon" aria-hidden="true">
-        {ribbon.map((src) => <img class="sp-rib" src={src} alt="" loading="lazy" decoding="async" />)}
+        {ribbon.map((src) => (
+          <div class="sp-rib"><img src={src} alt="" loading="lazy" decoding="async" /><img class="sp-rib-back" src={src} alt="" loading="lazy" decoding="async" /></div>
+        ))}
       </div>
       <div class="sp-boxes">
         {inside.map((c, i) => (
@@ -104,19 +95,6 @@ const inside = [
     </div>
   </section>
 
-  <section class="sp-cta">
-    <h2 class="sp-cta-h">Your Studio Is Waiting</h2>
-    <div class="sp-cta-pair">
-      <div class="sp-cta-col">
-        <p>If you don&rsquo;t have an account yet, create one to get started.</p>
-        <a href={joinHref} class="sp-btn sp-btn--solid">Create Your Account <span aria-hidden="true">&rarr;</span></a>
-      </div>
-      <div class="sp-cta-col">
-        <p>If you&rsquo;re already a member, sign in at tmke.co.uk.</p>
-        <a href={signInHref} class="sp-btn sp-btn--line">Sign In <span aria-hidden="true">&rarr;</span></a>
-      </div>
-    </div>
-  </section>
 </BaseLayout>
 
 <style>
@@ -164,14 +142,16 @@ const inside = [
   .sp-card-note { font-family: var(--sans); font-size: 14px; line-height: 1.7; color: #7e6765; margin: 6px 0 0; max-width: 40ch; }
 
   /* ===== What's Inside, played on the scroll ===== */
-  .sp-show { position: relative; height: 560vh; background: var(--paper); }
+  .sp-show { position: relative; height: 640vh; background: var(--paper); }
   .sp-show-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
   .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 600; font-size: clamp(84px, 11.5vw, 190px); line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; color: #1c1d22; white-space: nowrap; will-change: transform; }
   .sp-word--l { top: 32vh; transform: translateX(-130vw); }
   .sp-word--r { top: 52vh; transform: translateX(130vw); }
   .sp-show-mid { position: absolute; left: 50%; top: 48vh; transform: translate(-50%, -50%); margin: 0; max-width: 24ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
   .sp-ribbon { position: absolute; inset: 0; perspective: 1300px; pointer-events: none; }
-  .sp-rib { position: absolute; left: 0; top: 0; width: clamp(140px, 13vw, 210px); aspect-ratio: 4 / 5; object-fit: cover; border-radius: 3px; box-shadow: 0 18px 40px -18px rgba(28,29,34,0.35); opacity: 0; will-change: transform, opacity; backface-visibility: hidden; }
+  .sp-rib { position: absolute; left: 0; top: 0; width: var(--sp-rib-w, 170px); aspect-ratio: 4 / 5; transform-style: preserve-3d; opacity: 0; will-change: transform, opacity; }
+  .sp-rib img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; backface-visibility: hidden; box-shadow: 0 18px 40px -18px rgba(28,29,34,0.35); }
+  .sp-rib img.sp-rib-back { transform: rotateY(180deg); }
   .sp-boxes { position: absolute; left: var(--page-gutter); right: var(--page-gutter); top: clamp(110px, 14vh, 140px); bottom: clamp(40px, 7vh, 70px); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 0 18px; }
   .sp-boxes::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #c9bcb7; opacity: var(--sp-rule, 0); }
   .sp-box { all: unset; box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; padding: 14px 0; cursor: pointer; opacity: 0; will-change: transform, opacity; }
@@ -256,18 +236,40 @@ const inside = [
     const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const out = (t: number) => 1 - Math.pow(1 - t, 3);
 
-    // The ribbon's path across the screen, bottom left to top right, in
-    // fractions of the screen; bez() gives a point and its direction.
-    const P = [[-0.2, 0.95], [0.3, 0.5], [0.62, 0.85], [1.25, -0.25]];
-    const bez = (t: number) => {
-      const u = 1 - t;
-      const x = u*u*u*P[0][0] + 3*u*u*t*P[1][0] + 3*u*t*t*P[2][0] + t*t*t*P[3][0];
-      const y = u*u*u*P[0][1] + 3*u*u*t*P[1][1] + 3*u*t*t*P[2][1] + t*t*t*P[3][1];
-      const dx = 3*u*u*(P[1][0]-P[0][0]) + 6*u*t*(P[2][0]-P[1][0]) + 3*t*t*(P[3][0]-P[2][0]);
-      const dy = 3*u*u*(P[1][1]-P[0][1]) + 6*u*t*(P[2][1]-P[1][1]) + 3*t*t*(P[3][1]-P[2][1]);
-      return { x, y, a: Math.atan2(dy * innerHeight, dx * innerWidth) };
+    // The ribbon's path (Danielle, 11 Dec): in from the bottom left on a
+    // diagonal, one loop (round the back, where the cards show their other
+    // side, over to the left), then back out to the right. Points are
+    // fractions of the screen across and down, and depth (+ nearer).
+    const PTS = [
+      [-0.3, 1.35, 0], [0.12, 0.95, 0.2], [0.5, 0.64, 0.45], [0.8, 0.42, 0.3],
+      [0.84, 0.24, -0.1], [0.55, 0.15, -0.45], [0.22, 0.22, -0.4], [0.08, 0.4, -0.05],
+      [0.3, 0.7, 0.4], [0.68, 0.74, 0.35], [1.0, 0.52, 0.1], [1.4, 0.3, 0],
+    ];
+    const cr = (a: number, b: number, c: number, d: number, t: number) =>
+      0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+    let samples: { x: number; y: number; z: number; s: number }[] = [];
+    const buildPath = () => {
+      samples = [];
+      const n = PTS.length - 1, per = 60;
+      let len = 0, px = 0, py = 0;
+      for (let k = 0; k < n; k++) for (let j = 0; j < per; j++) {
+        const t = j / per;
+        const a = PTS[Math.max(0, k - 1)], b = PTS[k], c = PTS[k + 1], d = PTS[Math.min(n, k + 2)];
+        const x = cr(a[0], b[0], c[0], d[0], t) * innerWidth, y = cr(a[1], b[1], c[1], d[1], t) * innerHeight, z = cr(a[2], b[2], c[2], d[2], t);
+        if (samples.length) len += Math.hypot(x - px, y - py);
+        samples.push({ x, y, z, s: len }); px = x; py = y;
+      }
     };
-    const GAP = 0.085;
+    const at = (s: number) => {
+      // The point s pixels along the path, and the way it's heading.
+      let lo = 0, hi = samples.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (samples[m].s < s) lo = m; else hi = m; }
+      const A = samples[lo], B = samples[hi], f = B.s > A.s ? clamp((s - A.s) / (B.s - A.s)) : 0;
+      return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dx: B.x - A.x, dy: B.y - A.y };
+    };
+    const ribW = () => Math.min(210, Math.max(130, innerWidth * 0.12));
+    const scaleAt = (z: number) => 0.62 + 0.9 * (z + 0.45);
+    const GAP = 16;
     // Where each of the six flies in from: its own edge.
     const FROM = [[-1.1, -0.6, -14], [0, -1.2, 8], [1.1, -0.6, 14], [-1.1, 0.7, 12], [0, 1.25, -8], [1.1, 0.7, -12]];
 
@@ -275,32 +277,42 @@ const inside = [
     const paint = (p: number) => {
       const vw = innerWidth;
       // Words: in from either side, past each other, and away (0 to 0.62).
-      const w = clamp(p / 0.62);
+      const w = clamp(p / 0.66);
       if (L) L.style.transform = `translateX(calc(-50% + ${(-1.25 + 2.5 * w) * vw * 0.62}px))`;
       if (R) R.style.transform = `translateX(calc(-50% + ${(1.25 - 2.5 * w) * vw * 0.62}px))`;
       if (mid) mid.style.opacity = String(1 - clamp((p - 0.44) / 0.1));
-      // The ribbon: this month's posts along the path (0.1 to 0.66).
-      const r = clamp((p - 0.1) / 0.56);
-      const travel = r * (ribs.length * GAP + 1.25);
-      ribs.forEach((el, i) => {
-        const t = 1.1 - (travel - i * GAP);
-        if (t < -0.15 || t > 1.15 || r <= 0) { el.style.opacity = "0"; return; }
-        const { x, y, a } = bez(clamp(t, -0.15, 1.15));
-        const near = Math.sin(Math.PI * clamp(t)) ** 2;
-        const sc = 0.55 + 1.15 * near;
-        el.style.opacity = String(clamp(Math.min(t + 0.15, 1.15 - t) * 6));
-        el.style.transform = `translate3d(${x * vw}px, ${y * innerHeight}px, 0) translate(-50%, -50%) rotate(${a}rad) rotateY(${(0.5 - t) * 70}deg) scale(${sc})`;
-        el.style.zIndex = String(Math.round(near * 100));
+      // The ribbon: this month's posts along the path, an even gap between
+      // each at its size there (0.08 to 0.7).
+      const r = clamp((p - 0.08) / 0.62);
+      if (!samples.length) buildPath();
+      const pathLen = samples[samples.length - 1].s, cw = ribW();
+      let head = r * (pathLen + ribs.length * cw * 1.25);
+      ribs.forEach((el) => {
+        const sPos = head;
+        if (r <= 0 || sPos < 0 || sPos > pathLen) { el.style.opacity = "0"; }
+        else {
+          const q = at(sPos), sc = scaleAt(q.z);
+          // Facing: square on going right, its back going left, edge on between.
+          const turn = Math.atan2(q.dy, q.dx);
+          const ry = Math.acos(Math.cos(turn)) * (180 / Math.PI);
+          const tilt = Math.sin(turn) * 10 * Math.cos(turn);
+          el.style.opacity = "1";
+          el.style.transform = `translate3d(${q.x}px, ${q.y}px, 0) translate(-50%, -50%) rotateZ(${tilt}deg) rotateY(${ry}deg) scale(${sc})`;
+          el.style.zIndex = String(Math.round((q.z + 1) * 100));
+        }
+        // The next one sits a card's width and a gap behind, at its size here.
+        const here = sPos >= 0 && sPos <= pathLen ? scaleAt(at(sPos).z) : 1;
+        head -= cw * here + GAP * here;
       });
       // The six: in from the edges, settling into the table (0.6 to 0.86).
       boxes.forEach((el, i) => {
-        const k = out(clamp((p - 0.6 - i * 0.025) / 0.2));
+        const k = out(clamp((p - 0.66 - i * 0.025) / 0.18));
         const [fx, fy, fr] = FROM[i] || [0, 1, 0];
         el.style.opacity = String(clamp(k * 1.6));
         el.style.transform = k >= 1 ? "" : `translate3d(${(1 - k) * fx * vw * 0.6}px, ${(1 - k) * fy * innerHeight * 0.6}px, 0) rotate(${(1 - k) * fr}deg) scale(${0.75 + 0.25 * k})`;
       });
-      grid?.style.setProperty("--sp-rule", String(clamp((p - 0.84) / 0.06)));
-      grid?.classList.toggle("is-settled", p > 0.84);
+      grid?.style.setProperty("--sp-rule", String(clamp((p - 0.88) / 0.05)));
+      grid?.classList.toggle("is-settled", p > 0.88);
     };
     const target = () => {
       const run = show.offsetHeight - innerHeight;
@@ -320,6 +332,8 @@ const inside = [
       if (!loop) loop = requestAnimationFrame(glide);
     };
     const reset = () => {
+      buildPath();
+      show.style.setProperty("--sp-rib-w", `${ribW()}px`);
       if (mq.matches) {
         [L, R, mid, ...ribs, ...boxes].forEach((el) => { if (el) { el.style.transform = ""; el.style.opacity = ""; } });
         return;
@@ -356,6 +370,6 @@ const inside = [
     show.querySelectorAll("[data-open-close]").forEach((b) => b.addEventListener("click", closeBox));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBox(); });
     // Scrolling on past the table puts an opened one away.
-    addEventListener("scroll", () => { if (open && !open.hidden && !mq.matches && target() < 0.84) closeBox(); }, { passive: true });
+    addEventListener("scroll", () => { if (open && !open.hidden && !mq.matches && target() < 0.88) closeBox(); }, { passive: true });
   }
 </script>
