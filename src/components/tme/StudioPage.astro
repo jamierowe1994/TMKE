@@ -80,9 +80,9 @@ const inside = [
   <section class="sp-show" id="sp-inside" data-show>
     <div class="sp-show-stage">
       <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
-      <div class="sp-word sp-word--l" aria-hidden="true">What&rsquo;s</div>
-      <div class="sp-word sp-word--r" aria-hidden="true">Inside</div>
-      <h2 class="sp-show-mid">What&rsquo;s inside: here&rsquo;s what you&rsquo;ll find when you sign in.</h2>
+      <div class="sp-word sp-word--l" aria-hidden="true">The Studio</div>
+      <div class="sp-word sp-word--r" aria-hidden="true">by The Marketing Experts.</div>
+      <h2 class="sp-show-mid">Built exclusively for agents across The Experts Group to create, plan and manage their marketing</h2>
       <div class="sp-ribbon" aria-hidden="true">
         {ribbon.map((src) => (
           <div class="sp-rib" style={`--img:url('${src}')`}>
@@ -244,10 +244,10 @@ const inside = [
   @keyframes sp-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
   @keyframes sp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
   .sp-show-stage > :not(.sp-glow) { z-index: 1; }
-  .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 600; font-size: clamp(84px, 11.5vw, 190px); line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; color: #1c1d22; white-space: nowrap; will-change: transform; }
+  .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 600; font-size: clamp(60px, 8vw, 132px); line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; color: #1c1d22; white-space: nowrap; will-change: transform; }
   .sp-word--l { top: 32vh; transform: translateX(-130vw); }
   .sp-word--r { top: 52vh; transform: translateX(130vw); }
-  .sp-show-mid { position: absolute; left: 50%; top: 48vh; transform: translate(-50%, -50%); margin: 0; max-width: 24ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
+  .sp-show-mid { position: absolute; left: 50%; top: 48vh; transform: translate(-50%, -50%); margin: 0; max-width: 34ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
   .sp-ribbon { position: absolute; inset: 0; perspective: 1400px; perspective-origin: 50% 40%; transform-style: preserve-3d; pointer-events: none; }
   .sp-rib { position: absolute; inset: 0; transform-style: preserve-3d; }
   .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; visibility: hidden; will-change: transform; }
@@ -476,8 +476,10 @@ const inside = [
       const vw = innerWidth;
       // Words: in from either side, past each other, and away (0 to 0.62).
       const w = clamp(p / 0.66);
-      if (L) L.style.transform = `translateX(calc(-50% + ${(-1.25 + 2.5 * w) * vw * 0.62}px))`;
-      if (R) R.style.transform = `translateX(calc(-50% + ${(1.25 - 2.5 * w) * vw * 0.62}px))`;
+      // Each word starts just off its side and ends just off the other, however long it is.
+      const ampL = vw / 2 + (L?.offsetWidth || 0) / 2 + 24, ampR = vw / 2 + (R?.offsetWidth || 0) / 2 + 24;
+      if (L) L.style.transform = `translateX(calc(-50% + ${(-1 + 2 * w) * ampL}px))`;
+      if (R) R.style.transform = `translateX(calc(-50% + ${(1 - 2 * w) * ampR}px))`;
       if (mid) mid.style.opacity = String(1 - clamp((p - 0.44) / 0.1));
       // The ribbon: this month's posts along the path, one card's width and
       // an even gap apart in real space (0.08 to 0.7).
