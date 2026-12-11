@@ -17,7 +17,7 @@ const calPost = data && data.posts && data.posts.find((p) => p.image);
 // Each card is made of thin upright strips, so it bends with the band at
 // the corners, as in Danielle's example.
 const STRIPS = 8;
-const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 24);
+const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 14);   // 14 so the band's tail has gone before its head crosses back over it
 if (!calPost) throw new Error("The Studio page needs a live Property month with at least one designed post.");
 
 const joinHref = memberHref("/join");
@@ -157,7 +157,8 @@ const inside = [
   .sp-show-mid { position: absolute; left: 50%; top: 48vh; transform: translate(-50%, -50%); margin: 0; max-width: 24ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
   .sp-ribbon { position: absolute; inset: 0; perspective: 1400px; perspective-origin: 50% 40%; transform-style: preserve-3d; pointer-events: none; }
   .sp-rib { position: absolute; inset: 0; transform-style: preserve-3d; }
-  .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; opacity: 0; will-change: transform, opacity; }
+  .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; visibility: hidden; will-change: transform; }
+  /* No opacity on the strips: it flattens them, and the back of each card would show its front mirrored. */
   .sp-strip b { position: absolute; inset: 0; background-image: var(--img); background-size: 800% 100%; background-repeat: no-repeat; backface-visibility: hidden; }
   .sp-strip b.sp-strip-back { transform: rotateY(180deg); }
   .sp-strip:first-child b:not(.sp-strip-back), .sp-strip:last-child b.sp-strip-back { border-radius: 3px 0 0 3px; }
@@ -304,11 +305,11 @@ const inside = [
         [...card.children].forEach((node, k) => {
           const el = node as HTMLElement;
           const sp = sPos - cw / 2 + (k + 0.5) * sw;
-          if (r <= 0 || sp < 0 || sp > pathLen) { el.style.opacity = "0"; return; }
+          if (r <= 0 || sp < 0 || sp > pathLen) { el.style.visibility = "hidden"; return; }
           const q = at(sp);
           const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
           const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
-          el.style.opacity = "1";
+          el.style.visibility = "visible";
           el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
         });
       });
