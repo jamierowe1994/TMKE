@@ -117,33 +117,10 @@ const inside = [
     </div>
   </section>
 
-  <!-- Underneath, once the six have settled: a plain grid in the Videography
-       page's manner, the page's own words, then sign up or sign in. -->
+  <!-- After the six (Danielle, 12 Dec): Done For You / Content Calendar Plus
+       slides up over them, then carries on up and away to show a light
+       screen beneath it with sign up / sign in in the middle. -->
   <div class="sp-tail">
-  <section class="sp-more">
-    <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
-    <div class="sp-more-grid">
-      <div class="sp-col sp-col--wide">
-        <div class="sp-col-body">
-          <h2 class="sp-col-h">From an Idea to a Finished Post</h2>
-          <div class="sp-col-text">The Studio is our member area at tmke.co.uk. Rather than handing you more tools to work out, it gives you a route to follow: an idea for what to post, a design to start from, and training for when you want to go further.</div>
-          <div class="sp-col-text">Being part of The Experts Group gives you access to the Studio, so it&rsquo;s already there for you to use. If you haven&rsquo;t signed in before, all you need is an account. It works on desktop and on your phone.</div>
-        </div>
-      </div>
-      <div class="sp-col">
-        <span class="sp-eyebrow">Get started</span>
-        <div class="sp-col-body">
-          <h2 class="sp-col-h">Your Studio Is Waiting</h2>
-          <div class="sp-col-text">If you don&rsquo;t have an account yet, create one to get started. If you&rsquo;re already a member, sign in at tmke.co.uk.</div>
-          <div class="sp-col-btns">
-            <a href={joinHref} class="sp-btn sp-btn--solid">Create Your Account <span aria-hidden="true">&rarr;</span></a>
-            <a href={signInHref} class="sp-btn sp-btn--line">Sign In <span aria-hidden="true">&rarr;</span></a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- The two levels above the Content Calendar (Danielle, 12 Dec): slides up
        over the section above, laid out as the Edit page's half-and-half.
        Done For You leads, Content Calendar Plus second. Click one side and
@@ -190,6 +167,20 @@ const inside = [
       </div>
     </div>
   </section>
+
+  <section class="sp-sign">
+    <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
+    <div class="sp-sign-in">
+      <span class="sp-sign-eyebrow">Get started</span>
+      <h2 class="sp-sign-h">Your Studio Is Waiting</h2>
+      <div class="sp-sign-text">If you don&rsquo;t have an account yet, create one to get started. If you&rsquo;re already a member, sign in at tmke.co.uk.</div>
+      <div class="sp-sign-btns">
+        <a href={joinHref} class="sp-btn sp-btn--solid">Create Your Account <span aria-hidden="true">&rarr;</span></a>
+        <a href={signInHref} class="sp-btn sp-btn--line">Sign In <span aria-hidden="true">&rarr;</span></a>
+      </div>
+    </div>
+  </section>
+  <div class="sp-sign-hold" aria-hidden="true"></div>
   </div>
 </BaseLayout>
 
@@ -239,7 +230,7 @@ const inside = [
 
   /* ===== What's Inside, played on the scroll ===== */
   /* 640vh of sequence, then a screen more with the six held still while the next section slides up over them (Danielle, 12 Dec). */
-  .sp-show { position: relative; height: calc(740vh + var(--sp-more-h, 550px)); background: var(--paper); }
+  .sp-show { position: relative; height: 740vh; background: var(--paper); }
   .sp-show-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; clip-path: inset(0); }
   /* The Videography and Social Media pages' moving light (Danielle, 12 Dec).
      Fixed to the screen inside each layer, clipped to it, so the six and the
@@ -253,7 +244,6 @@ const inside = [
   @keyframes sp-orbit { from { transform: rotate(0deg) translateX(12vw) rotate(0deg); } to { transform: rotate(360deg) translateX(12vw) rotate(-360deg); } }
   @keyframes sp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
   .sp-show-stage > :not(.sp-glow) { z-index: 1; }
-  .sp-more-grid { position: relative; z-index: 1; }
   .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 600; font-size: clamp(84px, 11.5vw, 190px); line-height: 0.8; letter-spacing: -0.05em; text-transform: uppercase; color: #1c1d22; white-space: nowrap; will-change: transform; }
   .sp-word--l { top: 32vh; transform: translateX(-130vw); }
   .sp-word--r { top: 52vh; transform: translateX(130vw); }
@@ -306,14 +296,21 @@ const inside = [
   .sp-open-close:hover { color: #7e6765; }
 
   .sp-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  /* The grid underneath: three columns split by fine lines, small caps
-     over a hairline, as on the Videography page. */
   /* Twice the six's gap above it (Danielle, 12 Dec): the six end one gap above
      the stage's foot, and this adds the same again. It pins once its foot
      reaches the screen's foot (top set by script), so the next section
      slides up over it. */
-  .sp-tail { position: relative; z-index: 2; margin-top: calc(-100vh - var(--sp-more-h, 550px)); }
-  .sp-more { position: sticky; top: var(--sp-more-top, 0px); z-index: 1; overflow: hidden; clip-path: inset(0); background: var(--paper); padding: clamp(48px, 7vh, 70px) var(--page-gutter) 150px; }
+  /* The pictures rise over the held six; the sign-up screen rises hidden
+     behind them, pins at the top, and is shown as they carry on up and away. */
+  .sp-tail { position: relative; z-index: 2; margin-top: -100vh; }
+  .sp-sign { position: sticky; top: 0; z-index: 1; height: 100vh; margin-top: -100vh; overflow: hidden; clip-path: inset(0); display: grid; place-items: center; background: #f2eeeb; }
+  .sp-sign-hold { height: 100vh; }
+  .sp-sign-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 84px var(--page-gutter) 0; }
+  .sp-sign-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #371e28; }
+  .sp-sign-h { margin: 18px 0 16px; font-family: var(--sans); font-weight: 500; font-size: clamp(36px, 3.4vw, 48px); line-height: 0.94; letter-spacing: -0.025em; color: #1c1d22; }
+  .sp-sign-text { max-width: 46ch; font-family: var(--sans); font-size: 15px; line-height: 1.6; color: rgba(28,29,34,0.72); }
+  .sp-sign-btns { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .sp-sign-btns .sp-btn { margin-top: 0; }
 
   /* Done For You and Content Calendar Plus, as the Edit page's half-and-half. */
   /* No band above the pictures (Danielle, 12 Dec): the pictures themselves are what slides up; they fill the screen below the 84px nav. */
@@ -356,22 +353,6 @@ const inside = [
   .sp-plus[data-picked="ccp"] .sp-half--ccp .sp-more-open { display: none; }
   .sp-plus[data-picked="dfy"] .sp-half--dfy .sp-more-close,
   .sp-plus[data-picked="ccp"] .sp-half--ccp .sp-more-close { display: inline; }
-  /* Two parts, in the split the Videography and Social Media boards use (1.12 : 1). */
-  .sp-more-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
-  .sp-col--wide .sp-col-h { font-size: clamp(32px, 3vw, 48px); }
-  .sp-col--wide .sp-col-body { padding-top: 0; }   /* no eyebrow or line: the words start at the top */
-  .sp-col--wide .sp-col-text { max-width: 60ch; }
-  .sp-col--wide .sp-col-text + .sp-col-text { margin-top: 14px; }
-  .sp-col { display: flex; flex-direction: column; min-height: 340px; padding: 0 20px; }   /* 20px each side of the line, as on the Videography board and the six */
-  .sp-col:first-child { padding-left: 0; }
-  .sp-col:last-child { padding-right: 0; }
-  .sp-col + .sp-col { border-left: 1px solid #c9bcb7; }
-  .sp-eyebrow { padding-bottom: 14px; border-bottom: 1px solid #c9bcb7; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #1c1d22; }
-  .sp-col-body { flex: 1; display: flex; flex-direction: column; padding-top: clamp(40px, 6vh, 64px); }
-  .sp-col-h { margin: 0 0 16px; font-family: var(--sans); font-weight: 500; font-size: clamp(24px, 2.1vw, 32px); line-height: 0.98; letter-spacing: -0.025em; color: #1c1d22; }
-  .sp-col-text { font-family: var(--sans); font-size: 14px; line-height: 1.75; color: rgba(28,29,34,0.72); max-width: 44ch; }
-  .sp-col-btns { margin-top: auto; padding-top: 28px; display: flex; flex-wrap: wrap; gap: 12px; }
-  .sp-col-btns .sp-btn { margin-top: 0; }
 
   /* The close: one heading, two paths side by side. */
   .sp-cta { padding-top: 128px; padding-bottom: clamp(96px, 14vh, 150px); text-align: center; }
@@ -385,6 +366,8 @@ const inside = [
   @media (max-width: 980px), (prefers-reduced-motion: reduce) {
     .sp-show { height: auto; padding: 96px var(--page-gutter) 0; }
     .sp-tail { margin-top: 0; }
+    .sp-sign { position: relative; margin-top: 0; height: auto; padding: 96px 0; }
+    .sp-sign-hold { display: none; }
     .sp-glow { display: none; }
     .sp-show-stage { position: relative; height: auto; overflow: visible; }
     .sp-word, .sp-ribbon { display: none; }
@@ -398,10 +381,7 @@ const inside = [
     .sp-open-media { aspect-ratio: 4 / 3; }
   }
   @media (max-width: 860px) {
-    .sp-more-grid { grid-template-columns: 1fr; gap: 48px; }
-    .sp-col { min-height: 0; padding: 0 !important; }
-    .sp-col + .sp-col { border-left: 0; }
-    .sp-lede-grid { grid-template-columns: 1fr; gap: 32px; }
+          .sp-lede-grid { grid-template-columns: 1fr; gap: 32px; }
     .sp-lede-copy { display: flex; gap: 26px; }
     .sp-lede-media { justify-self: stretch; }
     .sp-lede-media img { width: 100%; height: auto; aspect-ratio: 16 / 10; }
@@ -416,7 +396,6 @@ const inside = [
     .sp-cta-pair { grid-template-columns: 1fr; }
     .sp-cta-col { padding: 22px 0; }
     .sp-cta-col + .sp-cta-col { border-left: 0; border-top: 1px solid #c9bcb7; }
-    .sp-more { position: relative; top: auto; padding: 64px 22px 96px; }
     .sp-plus { height: auto; min-height: 0; padding: 0; }
     .sp-plus-halves { grid-template-columns: 1fr; }
     .sp-half { aspect-ratio: 4 / 5; }
@@ -427,16 +406,8 @@ const inside = [
 </style>
 
 <script>
-  // The section under the six pins once its foot reaches the screen's foot,
-  // so Done For You and Content Calendar Plus slide up over it.
+  // Done For You / Content Calendar Plus: click one side, the other shows its explanation.
   {
-    const more = document.querySelector<HTMLElement>(".sp-more");
-    const pin = () => {
-      if (!more) return;
-      more.style.setProperty("--sp-more-top", (innerHeight - more.offsetHeight) + "px");
-      document.documentElement.style.setProperty("--sp-more-h", more.offsetHeight + "px");
-    };
-    pin(); addEventListener("resize", pin);
     const plus = document.querySelector<HTMLElement>("[data-plus]");
     if (plus) {
       const set = (k: string) => {
@@ -552,7 +523,7 @@ const inside = [
     };
     const target = () => {
       // The last screen of the section is the hold, while the next slides over.
-      // Held still while the sign-up section rises (its height) and Done For You rises (a screen).
+      // Held still for a screen while Done For You / Content Calendar Plus rises over the six.
       const tail = document.querySelector<HTMLElement>(".sp-tail");
       const hold = tail && parseFloat(getComputedStyle(tail).marginTop) < 0 ? -parseFloat(getComputedStyle(tail).marginTop) : 0;
       const run = show.offsetHeight - innerHeight - hold;
