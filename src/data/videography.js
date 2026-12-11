@@ -87,9 +87,9 @@ export const PRODUCTS = [
     pricingMode: "tiers",
     pricingHeading: "Booking and Pricing",
     priceTiers: [
-      { label: "Single Session", sub: "1.5 hours of filming · 12 short-form videos", minutes: 90, prices: { direct: 16500 } },
-      { label: "Half Day", sub: "3 hours of filming · 24 short-form videos", minutes: 180, prices: { direct: 32500 } },
-      { label: "Full Day", sub: "8 hours of filming · 60 short-form videos", minutes: 480, prices: { direct: 78500 } },
+      { label: "Single Session", sub: "1.5 hours of filming · 12 short-form videos", minutes: 90, prices: { direct: 14000 } },
+      { label: "Half Day", sub: "3 hours of filming · 24 short-form videos", minutes: 180, prices: { direct: 25500 } },
+      { label: "Full Day", sub: "8 hours of filming · 60 short-form videos", minutes: 480, prices: { direct: 63000 } },
     ],
     bookCtaLabel: "Book a Session",
     // Gated waitlist flow: pick package -> work-email-gated details -> preferred
@@ -130,7 +130,7 @@ export const PRODUCTS = [
       "On the portals, that impression comes down entirely to the quality of the media. Listings with professional photography and video consistently outperform those without, generating more clicks, more enquiries, and more viewings.",
       "Professional media doesn't just help a listing perform — it protects it. A property that looks its best from day one generates momentum, and momentum matters.",
     ],
-    // The Gold package — the entry tier, matching the "from £550" headline below.
+    // The Gold package — the entry tier, matching the "from £590" headline below.
     // Fine & Country agents receive Platinum (premium floor plan, three reels,
     // up to 60 photos); the difference is called out in pricingProse.
     // Source of truth for both tiers: packagesByTier in lib/videography-config.js.
@@ -142,7 +142,7 @@ export const PRODUCTS = [
       "Floor plan",
       "Two 60-second reels (portrait)",
       "Professional photography — up to 25 photos",
-      "10 × 5:4 photos (grid/newsfeed) & 10 × 16:9 photos (story/reels)",
+      "10 grid (4:5) & 10 story (9:16) social photos",
       "YouTube thumbnail",
     ],
     extrasHeading: "Optional Extras",
@@ -155,13 +155,13 @@ export const PRODUCTS = [
     pricingMode: "prose",
     pricingHeading: "Bookings and Pricing",
     pricingProse: [
-      "Property packages start from £550 +VAT for the Gold package. Fine & Country agents receive the Platinum package — a premium floor plan, three 60-second reels and photography up to 60 images — from £625 +VAT. Your rate is calculated automatically based on your membership or network, so just click below for a personalised quote.",
+      "Property packages start from £590 +VAT for the Gold package. Fine & Country agents receive the Platinum package — a premium floor plan, three 60-second reels and photography up to 60 images — from £740 +VAT. Your rate is calculated automatically based on your membership or network, so just click below for a personalised quote.",
       "Jack covers a 40-mile radius of NN14, Kettering. Outside of that area? No problem — travel expenses apply for anything beyond the 40 miles, there and back, and we'll factor that into your quote automatically.",
     ],
     priceTiers: [
       // Gold (TEG brands) is the headline "from" rate; Fine & Country agents get
       // the Platinum package — see propertyTierForBrand in lib/videography-config.js.
-      { label: "Property package", sub: "Full media package", minutes: 480, prices: { direct: 55000, "fine-and-country": 62500 } },
+      { label: "Property package", sub: "Full media package", minutes: 480, prices: { direct: 59000, "fine-and-country": 74000 } },
     ],
     bookCtaLabel: "Check Availability",
     aboutHeading: "About",
@@ -205,10 +205,7 @@ export const PRODUCTS = [
       "Portrait elevator pitch video",
       "Five professional headshots",
       "10 lifestyle photographs",
-    ],
-    extrasHeading: "Optional Add-Ons",
-    extras: [
-      { label: "10 × 60-second B-roll scenes", price: "£155 +VAT" },
+      "10 × 60-second B-roll snippets",
     ],
     pricingMode: "prose",
     pricingHeading: "Booking & Pricing",

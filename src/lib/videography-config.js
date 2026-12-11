@@ -96,15 +96,17 @@ export const SERVICES = {
     surcharge: false,           // studio-based, no travel surcharge
     select: "single",           // pick one session
     sessions: [
-      { key: "single", name: "Single Session", price_pence: 16500, output: "12 short-form videos", desc: "1.5 hrs filming + 1.5 hrs editing." },
-      { key: "half",   name: "Half Day",       price_pence: 32500, output: "24 short-form videos", desc: "3 hrs filming + 3 hrs editing." },
-      { key: "full",   name: "Full Day",       price_pence: 78500, output: "60 short-form videos", desc: "8 hrs filming + 8 hrs editing." },
+      { key: "single", name: "Single Session", price_pence: 14000, output: "12 short-form videos", desc: "1.5 hrs filming + 1.5 hrs editing." },
+      { key: "half",   name: "Half Day",       price_pence: 25500, output: "24 short-form videos", desc: "3 hrs filming + 3 hrs editing." },
+      { key: "full",   name: "Full Day",       price_pence: 63000, output: "60 short-form videos", desc: "8 hrs filming + 8 hrs editing." },
     ],
   },
 
   /* Photography, built from the PHOTOGRAPHY rate card below so the prices have
      one home. Sessions are the three packages, priced at the member/TEG rate,
-     which is what the page quotes. The key is "photography", which is what
+     which is what the page quotes. Silver / Gold / Platinum at £195 / £225 /
+     £310 + VAT from Danielle's final packages, 12 Dec 2026; the keys stay
+     photo-25/40/60 so older bookings still resolve. The key is "photography", which is what
      VideographyBooking saves as service_type — the admin board keys its
      "Photography only" pill off exactly that (Admin chat, 7 Oct). */
   "photography": {
@@ -115,9 +117,9 @@ export const SERVICES = {
     select: "single",
     requiresPropertyAddress: true,
     sessions: [
-      { key: "photo-25", name: "25 Photo Package", price_pence: 21500, output: "25 portal photographs", desc: "2 hrs on site + 1.5 hrs editing, including drone." },
-      { key: "photo-40", name: "40 Photo Package", price_pence: 27500, output: "40 portal photographs", desc: "3 hrs on site + 2 hrs editing, including drone." },
-      { key: "photo-60", name: "60 Photo Package", price_pence: 34000, output: "60 portal photographs", desc: "4 hrs on site + 2.5 hrs editing, including drone." },
+      { key: "photo-25", name: "Silver Package",   price_pence: 19500, output: "25 portal photographs", desc: "Including drone shots, plus 10 grid (4:5) and 10 story (9:16) social photos." },
+      { key: "photo-40", name: "Gold Package",     price_pence: 22500, output: "40 portal photographs", desc: "Including drone shots, plus 10 grid (4:5) and 10 story (9:16) social photos." },
+      { key: "photo-60", name: "Platinum Package", price_pence: 31000, output: "60 portal photographs", desc: "Including drone shots, plus 10 grid (4:5) and 10 story (9:16) social photos." },
     ],
   },
 
@@ -128,28 +130,33 @@ export const SERVICES = {
     surcharge: true,
     select: "package",          // one package, by brand
     requiresPropertyAddress: true,
+    // Gold £590, Platinum £740 + VAT: Danielle's final packages, 12 Dec 2026.
     packagesByTier: {
       gold: {
-        key: "gold", name: "Gold Package", from_pence: 55000,
+        key: "gold", name: "Gold Package", from_pence: 59000,
         inclusions: [
           "Presenter-led video tour (landscape)",
           "Drone videography and photography",
           "360 virtual tour",
           "Floor plan",
           "2 × 60-second Reels (portrait)",
-          "Professional photography up to 25 photos (10 × 5:4 + 10 × 16:9)",
+          "Professional photography up to 25 photos",
+          "10 grid (4:5) social photos",
+          "10 story (9:16) social photos",
           "YouTube thumbnail",
         ],
       },
       platinum: {
-        key: "platinum", name: "Platinum Package", from_pence: 62500,
+        key: "platinum", name: "Platinum Package", from_pence: 74000,
         inclusions: [
           "Presenter-led video tour (landscape)",
           "Drone videography and photography",
           "360 virtual tour",
           "Premium floor plan",
           "3 × 60-second Reels (portrait)",
-          "Professional photography up to 60 photos (10 × 5:4 + 10 × 16:9)",
+          "Professional photography up to 60 photos",
+          "10 grid (4:5) social photos",
+          "10 story (9:16) social photos",
           "YouTube thumbnail",
         ],
       },
@@ -177,8 +184,9 @@ export const SERVICES = {
     select: "multi",            // members may combine packages
     requiresLocationAddress: true,
     packages: [
-      { key: "launch", name: "Launch Package",              price_pence: 29500, desc: "Landscape + portrait elevator pitch video, 5 professional headshots, and 10 lifestyle photographs." },
-      { key: "broll",  name: "10 × 60-second B-roll scenes", price_pence: 15500, desc: "10 × 60-second short-form clips, filmed and edited." },
+      // B-roll is inside the £295 since 12 Dec 2026 (Danielle); it was a £155
+      // add-on. The key stays "launch" so older bookings still resolve.
+      { key: "launch", name: "The Agent | On Location", price_pence: 29500, desc: "Landscape + portrait elevator pitch video, 5 professional headshots, 10 lifestyle photographs and 10 × 60-second B-roll snippets." },
     ],
     // Indicative only — non-members are routed to the enquiry form, not a booking.
     // External rate card (2026), ex-VAT: Standard agency £325, Scaleable £385.
@@ -248,7 +256,9 @@ export const RATE_CARD = {
 };
 
 /* ---------------------------------------------------------------------------
-   Photography packages (Danielle's pricing sheet, 7 Oct 2026). The rate
+   Photography packages (Danielle's pricing sheet, 7 Oct 2026; member prices
+   and Silver/Gold/Platinum names from her final packages, 12 Dec 2026, which
+   are set prices rather than the mark-up below; external prices unchanged). The rate
    card's source; SERVICES.photography is the bookable side, at member_pence.
 
    Cost is labour (photography + editing + amends buffer) at the hourly rate,
@@ -264,13 +274,13 @@ export const PHOTOGRAPHY = {
   travel_pence: 2200,
   commission: 0.10,            // of the labour cost
   packages: [
-    { key: "photo-25", name: "25 Photo Package", photos: 25, member_pence: 21500, ext_standard_pence: 26500, ext_scaleable_pence: 31000, photo: 2, edit: 1.5, amends: 1 },
-    { key: "photo-40", name: "40 Photo Package", photos: 40, member_pence: 27500, ext_standard_pence: 34000, ext_scaleable_pence: 40000, photo: 3, edit: 2,   amends: 1 },
-    { key: "photo-60", name: "60 Photo Package", photos: 60, member_pence: 34000, ext_standard_pence: 41500, ext_scaleable_pence: 49000, photo: 4, edit: 2.5, amends: 1 },
+    { key: "photo-25", name: "Silver Package", photos: 25, member_pence: 19500, ext_standard_pence: 26500, ext_scaleable_pence: 31000, photo: 2, edit: 1.5, amends: 1 },
+    { key: "photo-40", name: "Gold Package", photos: 40, member_pence: 22500, ext_standard_pence: 34000, ext_scaleable_pence: 40000, photo: 3, edit: 2,   amends: 1 },
+    { key: "photo-60", name: "Platinum Package", photos: 60, member_pence: 31000, ext_standard_pence: 41500, ext_scaleable_pence: 49000, photo: 4, edit: 2.5, amends: 1 },
   ],
 };
 export const photoInclusions = (pk) =>
-  `${pk.photos} portal photographs (including drone shots), 10 × 5:4 photos (Grid/Newsfeed) and 10 × 16:9 photos (Story/Reels)`;
+  `${pk.photos} portal photographs (including drone shots), 10 grid (4:5) newsfeed photos and 10 story/reel (9:16) photos`;
 // What a package costs us to produce, in pence: £171 / £220 / £270 on the sheet.
 export function photoCostPence(pk) {
   const labour = (pk.photo + pk.edit + pk.amends) * PHOTOGRAPHY.hourly_pence;
