@@ -14,7 +14,7 @@ const res = await fetch(`${base}/calendar/showcase?edition=property`);
 const data = res.ok ? await res.json() : null;
 const calPost = data && data.posts && data.posts.find((p) => p.image);
 // What's Inside's ribbon: this month's designed posts, each once (Danielle, 11 Dec).
-const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 16);
+const ribbon = [...new Set((data?.posts || []).map((p) => p.image).filter(Boolean))].slice(0, 24);
 if (!calPost) throw new Error("The Studio page needs a live Property month with at least one designed post.");
 
 const joinHref = memberHref("/join");
@@ -269,7 +269,7 @@ const inside = [
       return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dx: B.x - A.x, dy: B.y - A.y, dz: B.z - A.z };
     };
     const ribW = () => Math.min(230, Math.max(140, innerWidth * 0.135));
-    const GAP = 16;
+    const GAP = 10;
     // Where each of the six flies in from: its own edge.
     const FROM = [[-1.1, -0.6, -14], [0, -1.2, 8], [1.1, -0.6, 14], [-1.1, 0.7, 12], [0, 1.25, -8], [1.1, 0.7, -12]];
 
@@ -291,9 +291,10 @@ const inside = [
         const sPos = head - i * step;
         if (r <= 0 || sPos < 0 || sPos > pathLen) { el.style.opacity = "0"; return; }
         const q = at(sPos);
-        // Turned to run along the band, with a little of its rise and fall.
+        // Each card lies flat along the band, its edges in line with the next
+        // one's, so the band's top and bottom run as one smooth curve.
         const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
-        const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI) * 0.15;
+        const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
         el.style.opacity = "1";
         el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
       });
