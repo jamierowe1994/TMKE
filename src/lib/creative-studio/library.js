@@ -3,6 +3,7 @@
 import { downloadZip } from "client-zip";
 import { supabase } from "../supabase.js";
 import { makeThumb, putThumb, thumbKeyFor, isBlackPicture } from "../thumbs.js";
+import { partUpload, uploadLine, describeUploadError, freshToken } from "../part-upload.js";
 import { $, $$, esc, api, token, toast, pop, closePop, confirmPop, chip, rowsOf, fmtD, fmtSize, cleanName, isFilm, isPhoto, isEditable, saveFile, hooks, WORKER, ROOT, MONTHS } from "./common.js";
 
 const TYPES = ["Event coverage", "Content Studio", "Property shoots", "New starter", "Agent shoots", "Our own"];
@@ -344,49 +345,60 @@ async function addToPortal() {
 }
 
 /* ---------- Uploading ---------- */
-const PART = 8 * 1024 * 1024;
+// The sending is ../part-upload.js (Danielle for Jack, 11 Dec 2026): parts
+// with a fresh sign-in each, tried again patiently, two files at a time, and a
+// stopped file carries on from where it got to.
 let afterPick = null, pickTo = "";
 function pickFiles(to, after) { pickTo = to; afterPick = after || null; $("#cs-file").click(); }
 $("#cs-file").addEventListener("change", (e) => { sendAll(e.target.files, pickTo, afterPick); e.target.value = ""; });
 function uploadRow(name) {
   const box = $("#cs-uploads") || host(), row = document.createElement("div");
-  row.className = "cs-up"; row.innerHTML = `<span>${esc(name)}</span><span class="cs-muted" data-s>Preparing…</span>`;
+  row.className = "cs-up"; row.innerHTML = `<span>${esc(name)}</span><span class="cs-muted" data-s>Waiting its turn</span>`;
   box.appendChild(row);
-  return { stat: (t) => { row.querySelector("[data-s]").textContent = t; } };
+  return {
+    stat: (t) => { row.querySelector("[data-s]").textContent = t; },
+    retry: (fn) => {
+      if (row.querySelector("button")) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "cs-btn sm"; b.textContent = "Try again";
+      b.addEventListener("click", () => { b.remove(); fn(); });
+      row.appendChild(b);
+    },
+  };
 }
-async function uploadFile(file, into) {
-  const ui = uploadRow(file.name), t = await token();
-  const jsonHead = { "Content-Type": "application/json", Authorization: "Bearer " + t };
-  const create = await fetch(`${WORKER}/create`, { method: "POST", headers: jsonHead, body: JSON.stringify({ prefix: into, fileName: file.name, contentType: file.type || "application/octet-stream" }) });
-  if (!create.ok) { ui.stat("Failed to start"); throw new Error("start"); }
-  const { key, uploadId } = await create.json();
-  const out = [], count = Math.max(1, Math.ceil(file.size / PART));
-  try {
-    for (let i = 0; i < count; i++) {
-      const blob = file.slice(i * PART, Math.min((i + 1) * PART, file.size));
-      for (let attempt = 0; ; attempt++) {
-        try {
-          const res = await fetch(`${WORKER}/part?key=${encodeURIComponent(key)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${i + 1}`, { method: "PUT", headers: { Authorization: "Bearer " + t }, body: blob });
-          if (!res.ok) throw new Error("part");
-          out.push({ partNumber: i + 1, etag: (await res.json()).etag });
-          break;
-        } catch (err) { if (attempt >= 2) throw err; await new Promise((r) => setTimeout(r, 800 * (attempt + 1))); }
-      }
-      ui.stat(`Uploading ${Math.round(((i + 1) / count) * 100)}%`);
+const uploadsInLine = uploadLine(2);
+async function uploadFile(file, into, ui) {
+  const job = partUpload({
+    worker: WORKER, file,
+    createBody: { prefix: into, fileName: file.name, contentType: file.type || "application/octet-stream" },
+    onProgress: (sent) => ui.stat(`Uploading ${file.size ? Math.round((sent / file.size) * 100) : 0}%`),
+    onNote: (text) => ui.stat(text + "…"),
+  });
+  const go = async (again) => {
+    try {
+      ui.stat(job.started() ? "Carrying on…" : "Preparing…");
+      const { key } = await job.run();
+      // Made here from the file in hand, so it costs nothing to fetch.
+      try { ui.stat("Making a thumbnail…"); const small = await makeThumb(file, file.name, file.type); if (small) await putThumb(WORKER, await freshToken(), thumbKeyFor(key), small); } catch (_) { /* a slower tile, nothing worse */ }
+      ui.stat(fmtSize(file.size) + ", done");
+      // Carried on by hand after the batch had finished: show it where it landed.
+      if (again) { await loadFolders(); if (L.open) openFolder(L.open.prefix, true); }
+    } catch (err) {
+      ui.stat(describeUploadError(err, job.count));
+      // What has arrived is kept, so trying again carries on rather than starting over.
+      ui.retry(() => go(true));
+      throw err;
     }
-    const fin = await fetch(`${WORKER}/complete`, { method: "POST", headers: jsonHead, body: JSON.stringify({ key, uploadId, parts: out }) });
-    if (!fin.ok) throw new Error("finish");
-  } catch (err) { ui.stat("Failed. Please try again."); throw err; }
-  // Made here from the file in hand, so it costs nothing to fetch.
-  try { ui.stat("Making a thumbnail…"); const small = await makeThumb(file, file.name, file.type); if (small) await putThumb(WORKER, t, thumbKeyFor(key), small); } catch (_) { /* a slower tile, nothing worse */ }
-  ui.stat(fmtSize(file.size) + ", done");
+  };
+  await go(false);
 }
 async function sendAll(list, into, after) {
   const files = Array.from(list || []);
   if (!files.length) return;
-  const results = await Promise.allSettled(files.map((f) => uploadFile(f, into)));
+  // A row for every file straight away, then two at a time.
+  const results = await Promise.allSettled(files.map((f) => { const ui = uploadRow(f.name); return uploadsInLine(() => uploadFile(f, into, ui)); }));
   const failed = results.filter((r) => r.status === "rejected").length;
-  toast(failed ? `${failed} of ${files.length} couldn't be uploaded.` : `${plural(files.length, "file")} uploaded.`);
+  toast(failed ? `${failed} of ${files.length} stopped. Each says why, and Try again carries on from where it got to.` : `${plural(files.length, "file")} uploaded.`);
   await loadFolders();
   if (after) return after();
   if (L.open) openFolder(L.open.prefix, true);

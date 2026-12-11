@@ -1753,6 +1753,8 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     .vid-up-fill { height: 100%; width: 0; background: var(--english-violet); border-radius: 999px; transition: width 0.2s ease; }
     .vid-up-fill.is-done { background: #2c7a4b; }
     .vid-up-fill.is-error { background: #a05a3c; }
+    .vid-up-stat { white-space: normal; text-align: right; }
+    .vid-up-retry { margin-top: 10px; height: 28px; padding: 0 12px; border: 1px solid var(--english-violet); border-radius: 4px; background: var(--english-violet); color: #fff; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
 
     /* A clear break between dropping files and the list of what has landed -
        they are two different jobs and were running into each other. */
@@ -1949,6 +1951,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     import { VIDEO_SERVICES, serviceByLabel, guessService } from "../../data/videography-services.js";
     import { renderClientPortals, renderShootPortal, shootPortalKey } from "../../lib/client-portal-admin.js";
     import { makeThumb, putThumb, thumbKeyFor } from "../../lib/thumbs.js";
+    import { partUpload, uploadLine, describeUploadError, freshToken, UploadError } from "../../lib/part-upload.js";
     import { renderInvoiceHtml } from "../../lib/invoice-render.js";
     import { supabase, gbpFromPence } from "../../lib/supabase.js";
     import { defaultEmailSubject, defaultEmailBody, payLine, invoiceEmail } from "../../lib/invoice-email.js";
@@ -1956,7 +1959,6 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
 
     // Deployed Cloudflare Worker URL (worker/). Set PUBLIC_R2_WORKER_URL in env.
     const WORKER_URL = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
-    const PART_SIZE = 50 * 1024 * 1024; // 50 MB parts
 
     /* Invoicing happens two days BEFORE the shoot, so `invoiced` sits early.
        Payment is not a stage - it arrives at different points depending on the
@@ -6853,8 +6855,16 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     function handleFiles(fileList, category, prefix) {
       const bookingId = deliverBooking();
       if (!WORKER_URL || !bookingId) return;
-      Array.from(fileList || []).forEach((file) => uploadFile(file, bookingId, category || null, prefix || null));
+      // Two at a time, the rest wait their turn (Danielle for Jack, 11 Dec
+      // 2026). All at once, a folder of films shared one connection, every
+      // part crawled, and the hour a sign-in lasts ran out part-way.
+      Array.from(fileList || []).forEach((file) => {
+        const ui = uploadRowUI(file, category || null);
+        ui.setStat("Waiting its turn");
+        uploadsInLine(() => uploadFile(file, bookingId, category || null, prefix || null, ui));
+      });
     }
+    const uploadsInLine = uploadLine(2);
 
     function uploadRowUI(file, category) {
       const wrap = document.getElementById("vid-uploads");
@@ -6874,112 +6884,77 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         setPct: (p) => { row.querySelector(".vid-up-fill").style.width = Math.round(p) + "%"; },
         done: () => row.querySelector(".vid-up-fill").classList.add("is-done"),
         error: () => row.querySelector(".vid-up-fill").classList.add("is-error"),
+        // A stopped upload keeps the parts that arrived: Try again carries on from the next one.
+        retry: (fn) => {
+          if (row.querySelector(".vid-up-retry")) return;
+          const b = document.createElement("button");
+          b.type = "button"; b.className = "vid-up-retry"; b.textContent = "Try again";
+          b.addEventListener("click", () => { b.remove(); row.querySelector(".vid-up-fill").classList.remove("is-error"); fn(); });
+          row.appendChild(b);
+        },
         remove: () => row.remove(),
       };
     }
 
-    function putPart(token, key, uploadId, partNumber, blob, onProgress) {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const u = `${WORKER_URL}/part?key=${encodeURIComponent(key)}&uploadId=${encodeURIComponent(uploadId)}&partNumber=${partNumber}`;
-        xhr.open("PUT", u);
-        xhr.setRequestHeader("Authorization", "Bearer " + token);
-        xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded); };
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try { resolve(JSON.parse(xhr.responseText)); } catch (_) { reject(new Error("Bad part response")); }
-          } else reject(new Error("Part " + partNumber + " failed (" + xhr.status + ")"));
-        };
-        xhr.onerror = () => reject(new Error("Network error on part " + partNumber));
-        xhr.send(blob);
+    // The sending itself is src/lib/part-upload.js: parts with a fresh sign-in
+    // each, tried again with growing waits, and able to carry on after a stop.
+    async function uploadFile(file, bookingId, category, prefix, ui) {
+      const total = file.size;
+      const job = partUpload({
+        worker: WORKER_URL, file,
+        // Send the folder so the file lands somewhere a person can find,
+        // rather than under a booking id nobody can read.
+        // A box knows its own folder, which can be one inside another
+        // ("Other/Interviews") - a folder + category pair cannot say that.
+        createBody: prefix
+          ? { prefix, fileName: file.name, contentType: file.type || "application/octet-stream" }
+          : { bookingId, fileName: file.name, contentType: file.type || "application/octet-stream", folder: archiveFolderFor(bookingId), category },
+        onProgress: (sent, part, count) => {
+          const pct = total ? (sent / total) * 100 : 0;
+          ui.setPct(pct);
+          ui.setStat("Uploading " + Math.round(pct) + "% · part " + part + "/" + count);
+        },
+        onNote: (text) => ui.setStat(text + "…"),
       });
-    }
-
-    async function uploadFile(file, bookingId, category, prefix) {
-      const ui = uploadRowUI(file, category);
-      try {
-        const token = await authToken();
-        if (!token) throw new Error("Not signed in");
-        ui.setStat("Preparing…");
-        const cRes = await fetch(`${WORKER_URL}/create`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          // Send the folder so the file lands somewhere a person can find,
-          // rather than under a booking id nobody can read.
-          // A box knows its own folder, which can be one inside another
-          // ("Other/Interviews") - a folder + category pair cannot say that.
-          body: JSON.stringify(prefix
-            ? { prefix, fileName: file.name, contentType: file.type || "application/octet-stream" }
-            : {
-              bookingId, fileName: file.name,
-              contentType: file.type || "application/octet-stream",
-              folder: archiveFolderFor(bookingId), category,
-            }),
-        });
-        if (!cRes.ok) throw new Error("Create failed (" + cRes.status + ")");
-        const { key, uploadId } = await cRes.json();
-
-        const total = file.size;
-        const partCount = Math.max(1, Math.ceil(total / PART_SIZE));
-        const parts = [];
-        let baseLoaded = 0;
-        for (let i = 0; i < partCount; i++) {
-          const start = i * PART_SIZE;
-          const blob = file.slice(start, Math.min(start + PART_SIZE, total));
-          const partNumber = i + 1;
-          let attempt = 0;
-          for (;;) {
-            try {
-              const res = await putPart(token, key, uploadId, partNumber, blob, (loaded) => {
-                const pct = total ? ((baseLoaded + loaded) / total) * 100 : 0;
-                ui.setPct(pct);
-                ui.setStat("Uploading " + Math.round(pct) + "% · part " + partNumber + "/" + partCount);
-              });
-              parts.push({ partNumber, etag: res.etag });
-              baseLoaded += blob.size;
-              ui.setPct((baseLoaded / total) * 100);
-              break;
-            } catch (err) {
-              if (++attempt >= 3) throw err;
-              ui.setStat("Retrying part " + partNumber + " (" + attempt + ")…");
-              await new Promise((r) => setTimeout(r, 800 * attempt));
-            }
-          }
-        }
-
-        ui.setStat("Finalising…");
-        const fRes = await fetch(`${WORKER_URL}/complete`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify({ key, uploadId, parts }),
-        });
-        if (!fRes.ok) throw new Error("Complete failed (" + fRes.status + ")");
-
-        // A small picture of it, made here from the file in hand, so the Library
-        // can show the folder without pulling the originals.
+      let recorded = false;
+      const go = async () => {
         try {
-          ui.setStat("Making a thumbnail…");
-          const small = await makeThumb(file, file.name, file.type);
-          if (small) await putThumb(WORKER_URL, token, thumbKeyFor(key), small);
-        } catch (_) { /* only means a slower tile later */ }
+          ui.setStat(job.started() ? "Carrying on…" : "Preparing…");
+          const { key } = await job.run();
 
-        // The file is in R2 by this point; this row is what makes it findable.
-        // The error was previously discarded, so a rejected row - RLS, a missing
-        // column, anything - still reported "done" and then simply never
-        // appeared. An upload that isn't recorded is a lost file, so it says so.
-        const { error: rowErr } = await supabase.from("videography_deliverables").insert({
-          booking_id: bookingId, file_name: file.name, r2_key: key,
-          size_bytes: file.size, content_type: file.type || null, kind: kindFromType(file.type),
-          category: category || null,
-        });
-        if (rowErr) throw new Error("Uploaded, but not recorded: " + rowErr.message);
+          // A small picture of it, made here from the file in hand, so the Library
+          // can show the folder without pulling the originals.
+          try {
+            ui.setStat("Making a thumbnail…");
+            const small = await makeThumb(file, file.name, file.type);
+            if (small) await putThumb(WORKER_URL, await freshToken(), thumbKeyFor(key), small);
+          } catch (_) { /* only means a slower tile later */ }
 
-        ui.setPct(100); ui.done(); ui.setStat(fmtBytes(file.size) + " · done", "is-done");
-        setTimeout(() => ui.remove(), 2500);
-        if (deliverBooking() === bookingId) loadDeliverFiles();
-      } catch (err) {
-        ui.error(); ui.setStat((err && err.message) || "Upload failed", "is-error");
-      }
+          // The file is in R2 by this point; this row is what makes it findable.
+          // The error was previously discarded, so a rejected row - RLS, a missing
+          // column, anything - still reported "done" and then simply never
+          // appeared. An upload that isn't recorded is a lost file, so it says so.
+          if (!recorded) {
+            const { error: rowErr } = await supabase.from("videography_deliverables").insert({
+              booking_id: bookingId, file_name: file.name, r2_key: key,
+              size_bytes: file.size, content_type: file.type || null, kind: kindFromType(file.type),
+              category: category || null,
+            });
+            if (rowErr) throw new Error("Uploaded, but not recorded: " + rowErr.message);
+            recorded = true;
+          }
+
+          ui.setPct(100); ui.done(); ui.setStat(fmtBytes(file.size) + " · done", "is-done");
+          setTimeout(() => ui.remove(), 2500);
+          if (deliverBooking() === bookingId) loadDeliverFiles();
+        } catch (err) {
+          ui.error();
+          ui.setStat(err instanceof UploadError ? describeUploadError(err, job.count) : ((err && err.message) || "Upload failed"), "is-error");
+          // What has arrived is kept, so trying again carries on rather than starting over.
+          ui.retry(go);
+        }
+      };
+      await go();
     }
 
     // Reset the per-box counts on the category drop-boxes.
