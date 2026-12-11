@@ -1,0 +1,353 @@
+---
+// The Marketing Experts' Contact page (Danielle, 12 Dec 2026). Set like the
+// About page's What We Do: a heading, a line, and four boxes, one per route in.
+// A box slides a wine page up over the screen with a contact form for that
+// route. Videography and Social Media Management carry their brochure and a
+// discovery call beside the form; Studio Support carries Forgot password.
+// Rendered by src/pages/contact.astro on The Marketing Experts build only, so
+// TMKE's /contact is untouched.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getImage } from "astro:assets";
+import { SITE, memberHref } from "../../data/site-brand.mjs";
+import VideographyBooking from "../VideographyBooking.astro";
+import VideographyBrochureForm from "../VideographyBrochureForm.astro";
+import SMMForms from "../SMMForms.astro";
+
+const pic = async (src) => (await getImage({ src, width: 700, height: 933, quality: 72, format: "webp" })).src;
+const ABOUT = (n) => `https://assets.tmke.co.uk/TMKE%20About%20Us/About%20-%20Services%20${n}.png`;
+
+// Each route: its box, then its page. source is what the enquiry is saved
+// under, so admin › Enquiries can tell them apart.
+const ROUTES = [
+  {
+    key: "videography", label: "Videography", img: await pic("https://assets.tmke.co.uk/camera%20view.jpg"),
+    title: "Let’s Talk Videography",
+    lede: "Property photography, videography and on-location shoots. Tell us what you have in mind, or download the brochure and book a call.",
+    source: "videography_contact", topic: "Videography",
+    extras: [
+      { label: "Download a Brochure", attr: { "data-vid-brochure": "" } },
+      { label: "Book a Discovery Call", attr: { "data-vbook": "discovery" } },
+    ],
+  },
+  {
+    key: "social-media", label: "Social Media Management", img: await pic(ABOUT(1)),
+    title: "Let’s Talk Social Media",
+    lede: "Social media managed for you, from planning to posting. Tell us where you are now, or download the brochure and book a call.",
+    source: "contact_social_media", topic: "Social Media Management",
+    extras: [
+      { label: "Download a Brochure", attr: { "data-smm-form": "brochure" } },
+      { label: "Book a Discovery Call", attr: { "data-smm-form": "discovery" } },
+    ],
+  },
+  {
+    key: "studio-support", label: "Studio Support", img: "/assets/signup/3.webp",
+    title: "Studio Support",
+    lede: "Something not working in the Studio? Tell us what’s happening and we’ll help you sort it. Locked out? Reset your password below.",
+    source: "contact_studio_support", topic: "Studio Support",
+    extras: [
+      { label: "Forgot Password", href: memberHref("/forgot-password") },
+    ],
+  },
+  {
+    key: "general", label: "General Enquiries", img: await pic(ABOUT(3)),
+    title: "General Enquiries",
+    lede: "Anything else? Send us a message and we’ll make sure it reaches the right person.",
+    source: "contact_general", topic: "General",
+    extras: [],
+  },
+];
+---
+
+<BaseLayout
+  title={`Contact — ${SITE.name}`}
+  description="Get in touch with The Marketing Experts about videography, social media management, Studio support or anything else."
+>
+  <section class="ct">
+    <div class="ct-head">
+      <h1 class="ct-h">Contact Us</h1>
+      <p class="ct-intro">Choose what you&rsquo;d like to talk to us about and we&rsquo;ll make sure it reaches the right person.</p>
+    </div>
+    <div class="ct-grid">
+      {ROUTES.map((r) => (
+        <button type="button" class="ct-box" data-ct-open={r.key} style={`background-image:url('${r.img}')`} aria-controls={`ct-${r.key}`} aria-expanded="false">
+          <span class="ct-box-label">{r.label}</span>
+        </button>
+      ))}
+    </div>
+  </section>
+
+  {ROUTES.map((r) => (
+    <section class="ct-page" id={`ct-${r.key}`} data-ct-page={r.key} role="dialog" aria-modal="true" aria-labelledby={`ct-${r.key}-h`} aria-hidden="true" data-lenis-prevent>
+      <button type="button" class="ct-back" data-ct-close>
+        <span aria-hidden="true">&larr;</span> Back to all
+      </button>
+      <div class="ct-page-in">
+        <span class="ct-kicker">{r.label}</span>
+        <h2 class="ct-page-h" id={`ct-${r.key}-h`}>{r.title}</h2>
+        <p class="ct-page-lede">{r.lede}</p>
+
+        <form class="ct-form" data-ct-form data-source={r.source} data-topic={r.topic} novalidate>
+          <div class="ct-fields">
+            <label class="ct-field"><span>Full name</span>
+              <input name="full_name" type="text" autocomplete="name" required placeholder="Jane Smith" /></label>
+            <label class="ct-field"><span>Email</span>
+              <input name="email" type="email" autocomplete="email" required placeholder="you@agency.co.uk" /></label>
+            <label class="ct-field"><span>Phone</span>
+              <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" /></label>
+            <label class="ct-field"><span>Agency or brand</span>
+              <input name="business_name" type="text" autocomplete="organization" placeholder="e.g. The Property Experts" /></label>
+            <label class="ct-field ct-field--full"><span>Message</span>
+              <textarea name="message" rows="3" required placeholder="How can we help?"></textarea></label>
+          </div>
+          <div class="ct-form-foot">
+            <label class="ct-check">
+              <input type="checkbox" name="marketing_consent" />
+              <span>Keep me updated with news and offers from The Marketing Experts. Unsubscribe anytime.</span>
+            </label>
+            <button type="submit" class="ct-btn ct-send">Send Enquiry <span aria-hidden="true">&rarr;</span></button>
+          </div>
+          <p class="ct-err" role="alert" hidden></p>
+          <div class="ct-done" hidden>
+            <p class="ct-done-h">Thank you, it&rsquo;s on its way.</p>
+            <p class="ct-done-p">We&rsquo;ll be back in touch within one working day.</p>
+          </div>
+        </form>
+
+        {r.extras.length > 0 && (
+          <div class="ct-or"><span>Or</span></div>
+          <div class:list={["ct-extras", { "ct-extras--one": r.extras.length === 1 }]}>
+            {r.extras.map((x) => x.href ? (
+              <a class="ct-btn" href={x.href}>{x.label} <span aria-hidden="true">&rarr;</span></a>
+            ) : (
+              <button type="button" class="ct-btn" {...x.attr}>{x.label} <span aria-hidden="true">&rarr;</span></button>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  ))}
+
+  <VideographyBrochureForm />
+  <VideographyBooking />
+  <SMMForms />
+</BaseLayout>
+
+<script>
+  import { supabase } from "../../lib/supabase.js";
+  import { track } from "../../lib/track.js";
+  const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").trim().replace(/\/+$/, "");
+  const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---- Open and close the route pages ----
+  const pages = [...document.querySelectorAll("[data-ct-page]")];
+  const boxes = [...document.querySelectorAll("[data-ct-open]")];
+  let current = null, opener = null;
+  const lenis = () => window.__lenis;
+  function open(key, fromHash = false) {
+    const page = pages.find((p) => p.dataset.ctPage === key);
+    if (!page) return;
+    if (current) current.classList.remove("is-open"), current.setAttribute("aria-hidden", "true");
+    current = page;
+    opener = boxes.find((b) => b.dataset.ctOpen === key) || null;
+    boxes.forEach((b) => b.setAttribute("aria-expanded", String(b === opener)));
+    page.setAttribute("aria-hidden", "false");
+    page.scrollTop = 0;
+    requestAnimationFrame(() => page.classList.add("is-open"));
+    document.documentElement.classList.add("ct-locked");
+    lenis()?.stop?.();
+    if (!fromHash) history.replaceState(null, "", "#" + key);
+    setTimeout(() => page.querySelector(".ct-back")?.focus({ preventScroll: true }), 500);
+  }
+  function close() {
+    if (!current) return;
+    const page = current; current = null;
+    page.classList.remove("is-open");
+    page.setAttribute("aria-hidden", "true");
+    boxes.forEach((b) => b.setAttribute("aria-expanded", "false"));
+    document.documentElement.classList.remove("ct-locked");
+    lenis()?.start?.();
+    history.replaceState(null, "", location.pathname + location.search);
+    opener?.focus({ preventScroll: true });
+  }
+  boxes.forEach((b) => b.addEventListener("click", () => open(b.dataset.ctOpen)));
+  document.querySelectorAll("[data-ct-close]").forEach((b) => b.addEventListener("click", close));
+  document.addEventListener("keydown", (e) => {
+    // The brochure and booking pop-ups sit over the page and close themselves first.
+    if (e.key === "Escape" && current && !document.querySelector(".vbf-modal.is-open, .smf-modal.is-open, .vb.is-open")) close();
+  });
+  // /contact#videography (and the rest) opens that route straight away.
+  const fromHash = location.hash.slice(1);
+  if (fromHash) open(fromHash, true);
+
+  // ---- Send an enquiry: saved to enquiries, then the enquirer into the CRM,
+  //      as the TMKE contact form does. ----
+  document.querySelectorAll("form[data-ct-form]").forEach((form) => {
+    const send = form.querySelector(".ct-send");
+    const err = form.querySelector(".ct-err");
+    const done = form.querySelector(".ct-done");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!form.checkValidity()) { form.reportValidity(); return; }
+      err.hidden = true;
+      send.disabled = true; send.classList.add("is-sending");
+      const fd = new FormData(form);
+      const full = String(fd.get("full_name") || "").trim().replace(/\s+/g, " ");
+      const sp = full.indexOf(" ");
+      const first = sp > 0 ? full.slice(0, sp) : full;
+      const last = sp > 0 ? full.slice(sp + 1) : "";
+      const message = String(fd.get("message") || "").trim();
+      const payload = {
+        first_name: first, last_name: last,
+        email: String(fd.get("email") || "").trim(),
+        phone: String(fd.get("phone") || "").trim() || null,
+        business_name: String(fd.get("business_name") || "").trim() || null,
+        industry: null,
+        message: `[${form.dataset.topic}] ${message}`,
+        marketing_consent: !!fd.get("marketing_consent"),
+        source: form.dataset.source,
+      };
+      const insert = async () => {
+        let res = await supabase.from("enquiries").insert(payload);
+        if (res && res.error && /marketing_consent/i.test(res.error.message || "")) {
+          const { marketing_consent, ...rest } = payload;
+          res = await supabase.from("enquiries").insert(rest);
+        }
+        return res;
+      };
+      const [result] = await Promise.all([insert(), delay(900)]);
+      send.disabled = false; send.classList.remove("is-sending");
+      if (result && result.error) {
+        console.error("[The Marketing Experts] enquiry insert failed", result.error);
+        err.textContent = "Sorry, we couldn’t send that. Please try again, or email hello@tmke.co.uk.";
+        err.hidden = false;
+        return;
+      }
+      if (WORKER) {
+        fetch(`${WORKER}/contact/enquirer`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: payload.email, first_name: payload.first_name, last_name: payload.last_name,
+            phone: payload.phone, business_name: payload.business_name, industry: null,
+            message: payload.message, marketing_consent: payload.marketing_consent,
+          }),
+        }).catch(() => {});
+      }
+      track("enquiry_sent", { form: "contact_" + (form.dataset.source || "") });
+      form.classList.add("is-done");
+      done.hidden = false;
+      form.reset();
+    });
+  });
+</script>
+
+<style>
+  /* ============ The four boxes: the About page's What We Do ============ */
+  .ct {
+    height: 100vh; min-height: 620px; box-sizing: border-box;
+    display: flex; flex-direction: column;
+    padding: calc(84px + 60px) var(--page-gutter) 60px;
+    background: var(--paper);
+  }
+  .ct-head { margin-bottom: clamp(24px, 4vh, 41px); }
+  .ct-h {
+    margin: 0 0 12px; font-family: var(--sans); font-size: 16px; font-weight: 700;
+    line-height: normal; letter-spacing: 0; color: var(--gunmetal, #1c1d22);
+  }
+  .ct-intro { margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.75; color: rgba(28,29,34,0.72); }
+  .ct-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .ct-box {
+    appearance: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+    position: relative; overflow: hidden; isolation: isolate;
+    background-color: var(--platinum, #e4e0dc); background-size: cover; background-position: center;
+  }
+  .ct-box::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(28,25,22,0) 42%, rgba(28,25,22,0.68));
+    transition: background 0.4s;
+  }
+  .ct-box:hover::after, .ct-box:focus-visible::after { background: linear-gradient(180deg, rgba(28,25,22,0.12) 28%, rgba(28,25,22,0.8)); }
+  .ct-box-label {
+    position: absolute; left: 18px; bottom: 18px; z-index: 1; color: var(--paper);
+    font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+
+  /* ============ A route's page: wine, sliding up over the screen ============ */
+  .ct-page {
+    position: fixed; inset: 0; z-index: 150;   /* over the nav: it's a page of its own, Back to all is the way out */ overflow-y: auto; overscroll-behavior: contain;
+    background: #371e28; color: var(--paper);
+    transform: translateY(100%); visibility: hidden;
+    transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s linear 0.7s;
+  }
+  .ct-page.is-open { transform: none; visibility: visible; transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s; }
+  :global(html.ct-locked), :global(html.ct-locked body) { overflow: hidden; }
+  .ct-back {
+    all: unset; cursor: pointer; position: absolute; left: var(--page-gutter); top: 41px;
+    display: inline-flex; gap: 12px; align-items: center;
+    font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper);
+  }
+  .ct-back:hover, .ct-back:focus-visible { opacity: 0.7; }
+  .ct-page-in {
+    box-sizing: border-box; width: min(100%, 1000px); margin: 0 auto;
+    padding: 96px var(--page-gutter) 48px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
+  .ct-kicker { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(244,242,241,0.66); }
+  .ct-page-h {
+    margin: 14px 0 16px; font-family: var(--sans); font-weight: 500;
+    font-size: clamp(40px, 5vw, 72px); line-height: 0.98; letter-spacing: -0.03em; color: var(--paper);
+  }
+  .ct-page-lede { margin: 0 0 clamp(24px, 4vh, 41px); max-width: 56ch; font-family: var(--sans); font-size: 15px; line-height: 1.6; color: rgba(244,242,241,0.86); }
+
+  .ct-form { width: 100%; text-align: left; }
+  .ct-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 41px; }
+  .ct-field { display: flex; flex-direction: column; gap: 4px; }
+  .ct-field--full { grid-column: 1 / -1; }
+  .ct-field > span { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(244,242,241,0.66); }
+  .ct-field input, .ct-field textarea {
+    appearance: none; background: none; border: 0; border-radius: 0; border-bottom: 1px solid rgba(244,242,241,0.22);
+    padding: 8px 0 10px; color: var(--paper); font-family: var(--sans); font-size: 15px; resize: none;
+  }
+  .ct-field input::placeholder, .ct-field textarea::placeholder { color: rgba(244,242,241,0.38); }
+  .ct-field input:focus, .ct-field textarea:focus { outline: none; border-bottom-color: var(--paper); }
+  .ct-form-foot { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 41px; }
+  .ct-check { display: flex; align-items: flex-start; gap: 10px; font-family: var(--sans); font-size: 13px; line-height: 1.45; color: rgba(244,242,241,0.72); }
+  .ct-check input { margin: 2px 0 0; accent-color: var(--paper); }
+
+  .ct-btn {
+    flex: 0 0 auto; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    height: 44px; padding: 0 28px; cursor: pointer; white-space: nowrap; text-decoration: none;
+    background: transparent; border: 1px solid rgba(244,242,241,0.8); border-radius: 0; color: var(--paper);
+    font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase;
+    transition: background 0.25s, color 0.25s, opacity 0.25s;
+  }
+  .ct-btn:hover, .ct-btn:focus-visible { background: var(--paper); color: #371e28; }
+  .ct-send.is-sending { opacity: 0.55; cursor: default; }
+  .ct-err { margin: 14px 0 0; font-family: var(--sans); font-size: 13px; color: #f2c6c6; }
+  .ct-form.is-done .ct-fields, .ct-form.is-done .ct-form-foot { display: none; }
+  .ct-done { text-align: center; padding: 24px 0; }
+  .ct-done-h { margin: 0 0 6px; font-family: var(--sans); font-weight: 500; font-size: 28px; letter-spacing: -0.02em; color: var(--paper); }
+  .ct-done-p { margin: 0; font-family: var(--sans); font-size: 15px; color: rgba(244,242,241,0.86); }
+
+  .ct-or { width: 100%; display: flex; align-items: center; gap: 20px; margin: clamp(20px, 3.5vh, 32px) 0; }
+  .ct-or::before, .ct-or::after { content: ""; flex: 1; height: 1px; background: rgba(244,242,241,0.22); }
+  .ct-or span { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(244,242,241,0.66); }
+  .ct-extras { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 41px; }
+  .ct-extras--one { grid-template-columns: minmax(0, 1fr); max-width: calc((100% - 41px) / 2); }
+
+  /* The brochure and booking pop-ups open over a route's page. */
+  :global(.vbf-scrim), :global(.smf-scrim) { z-index: 400; }
+
+  @media (max-width: 980px) {
+    .ct { height: auto; min-height: 0; padding: calc(84px + 36px) var(--page-gutter) 48px; }
+    .ct-grid { grid-template-columns: repeat(2, 1fr); }
+    .ct-box { aspect-ratio: 3 / 4; }
+  }
+  @media (max-width: 700px) {
+    .ct-fields { grid-template-columns: 1fr; }
+    .ct-form-foot { flex-direction: column; align-items: stretch; gap: 20px; }
+    .ct-extras { grid-template-columns: 1fr; gap: 12px; }
+    .ct-extras--one { max-width: none; }
+    .ct-back { top: 28px; }
+    .ct-page-in { padding-top: 80px; }
+  }
+</style>
