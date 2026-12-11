@@ -281,7 +281,7 @@ const inside = [
       return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f, dx: B.x - A.x, dy: B.y - A.y, dz: B.z - A.z };
     };
     const ribW = () => Math.min(230, Math.max(140, innerWidth * 0.135));
-    const GAP = 10;
+    const GAP = 12.5;   // a quarter more than 10 (Danielle, 11 Dec)
     // Where each of the six flies in from: its own edge.
     const FROM = [[-1.1, -0.6, -14], [0, -1.2, 8], [1.1, -0.6, 14], [-1.1, 0.7, 12], [0, 1.25, -8], [1.1, 0.7, -12]];
 
@@ -302,16 +302,27 @@ const inside = [
       const sw = cw / strips;
       ribs.forEach((card, i) => {
         const sPos = head - i * step;
-        const h = hov[i] || 0, grow = 1 + 0.32 * h;
+        // Hovered, a card straightens out of the band into one flat panel
+        // and lifts a little towards you (Danielle, 11 Dec); same size.
+        const h = hov[i] || 0;
+        const mid = sPos >= 0 && sPos <= pathLen ? at(sPos) : null;
+        const n = mid ? Math.hypot(mid.dx, mid.dy, mid.dz) || 1 : 1;
         [...card.children].forEach((node, k) => {
           const el = node as HTMLElement;
-          const sp = sPos + (k + 0.5 - strips / 2) * sw * grow;
+          const off = (k + 0.5 - strips / 2) * sw;
+          const sp = sPos + off;
           if (r <= 0 || sp < 0 || sp > pathLen) { el.style.visibility = "hidden"; return; }
-          const q = at(sp);
+          let q = at(sp);
+          if (h > 0 && mid) {
+            // Where the strip sits on the flat panel: along the band's direction at the card's middle.
+            const fx = mid.x + (mid.dx / n) * off, fy = mid.y + (mid.dy / n) * off, fz = mid.z + (mid.dz / n) * off;
+            q = { x: q.x + (fx - q.x) * h, y: q.y + (fy - q.y) * h, z: q.z + (fz - q.z) * h,
+                  dx: q.dx + (mid.dx - q.dx) * h, dy: q.dy + (mid.dy - q.dy) * h, dz: q.dz + (mid.dz - q.dz) * h };
+          }
           const yaw = Math.atan2(-q.dz, q.dx) * (180 / Math.PI);
           const roll = Math.atan2(q.dy, Math.hypot(q.dx, q.dz)) * (180 / Math.PI);
           el.style.visibility = "visible";
-          el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z + 140 * h}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg) scale(${grow})`;
+          el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z + 70 * h}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
         });
       });
       // The six: in from the edges, settling into the table (0.6 to 0.86).
