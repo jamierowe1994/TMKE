@@ -13,6 +13,7 @@ import VideographyBooking from "../VideographyBooking.astro";
 import VideographyBrochureForm from "../VideographyBrochureForm.astro";
 import SMMForms from "../SMMForms.astro";
 import PageGlow from "./PageGlow.astro";
+import Swells from "./Swells.astro";
 
 const pic = async (src) => (await getImage({ src, width: 700, height: 933, quality: 72, format: "webp" })).src;
 const ABOUT = (n) => `https://assets.tmke.co.uk/TMKE%20About%20Us/About%20-%20Services%20${n}.png`;
@@ -70,7 +71,8 @@ const ROUTES = [
        said, a line and Discover on the left, a picture on the right; the
        moving light behind, with a slow storm along the foot. -->
   <section class="about-lede ct-lede">
-    <PageGlow smoke />
+    <PageGlow />
+    <Swells tone="light" />
     <div class="about-lede-wrap">
       <div class="about-lede-grid">
         <div class="about-lede-copy">
@@ -112,6 +114,7 @@ const ROUTES = [
       <button type="button" class="ct-back" data-ct-close>
         <span aria-hidden="true">&larr;</span> Back to all
       </button>
+      <Swells tone="wine" fixed />
       <div class="ct-page-in">
         <span class="ct-kicker">{r.label}</span>
         <h2 class="ct-page-h" id={`ct-${r.key}-h`}>{r.title}</h2>
@@ -302,12 +305,13 @@ const ROUTES = [
   .ct-page.is-open { transform: none; visibility: visible; transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s; }
   :global(html.ct-locked), :global(html.ct-locked body) { overflow: hidden; }
   .ct-back {
-    all: unset; cursor: pointer; position: absolute; left: var(--page-gutter); top: 41px;
+    all: unset; cursor: pointer; position: absolute; z-index: 2; left: var(--page-gutter); top: 41px;
     display: inline-flex; gap: 12px; align-items: center;
     font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper);
   }
   .ct-back:hover, .ct-back:focus-visible { opacity: 0.7; }
   .ct-page-in {
+    position: relative; z-index: 1;   /* above the swells */
     box-sizing: border-box; width: min(100%, 1000px); margin: 0 auto;
     padding: 96px var(--page-gutter) 48px;
     display: flex; flex-direction: column; align-items: center; text-align: center;

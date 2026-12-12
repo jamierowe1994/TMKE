@@ -1,0 +1,69 @@
+---
+// Swells (Danielle, 12 Dec): rolling waves in the palette along the foot of a
+// section, in place of the smoke. Each layer is a seamless wave twice the
+// width of the screen, sliding sideways at its own speed while it rises and
+// falls, so the layers cross over each other.
+//
+// tone "light": for paper grounds (the Contact hero): stone, taupe and wine.
+// tone "wine": for the wine route pages: ink, taupe, stone and linen.
+//
+// Put it inside a position:relative (or fixed) parent; the parent's content
+// needs position:relative; z-index:1 to sit above it.
+interface Props { tone?: "light" | "wine"; fixed?: boolean }
+const { tone = "light", fixed = false } = Astro.props;
+
+// One period is 1440 wide; the path covers two, so sliding it by half loops.
+const H = 300;
+const wave = (base: number, parts: [number, number, number][]) => {
+  const pts: string[] = [];
+  for (let x = 0; x <= 2880; x += 12) {
+    let y = base;
+    for (const [amp, n, phase] of parts) y += amp * Math.sin((x / 1440) * Math.PI * 2 * n + phase);
+    pts.push(`${x},${y.toFixed(1)}`);
+  }
+  return `M0,${H} L${pts.join(" L")} L2880,${H} Z`;
+};
+
+const LAYERS = {
+  light: [
+    { d: wave(96, [[34, 2, 0], [14, 5, 1.3]]),  fill: "#c9bcb7", op: 0.6, speed: 34, bob: 9 },   // stone, furthest back
+    { d: wave(150, [[30, 3, 2.1], [12, 7, 0.4]]), fill: "#7e6765", op: 0.3, speed: 24, bob: 7 },   // taupe
+    { d: wave(196, [[26, 2, 4.0], [10, 6, 2.6]]), fill: "#371e28", op: 0.26, speed: 17, bob: 11 },  // wine, nearest
+  ],
+  wine: [
+    { d: wave(70, [[38, 2, 0.6], [14, 5, 2.0]]),  fill: "#1c1d22", op: 0.35, speed: 36, bob: 10 },  // ink, furthest back
+    { d: wave(120, [[32, 3, 3.1], [12, 7, 1.1]]), fill: "#7e6765", op: 0.42, speed: 26, bob: 8 },   // taupe
+    { d: wave(170, [[28, 2, 1.7], [10, 6, 4.2]]), fill: "#c9bcb7", op: 0.2, speed: 19, bob: 12 },   // stone
+    { d: wave(222, [[22, 3, 5.0], [8, 8, 0.2]]),  fill: "#eae5e1", op: 0.1, speed: 14, bob: 6 },    // linen, nearest
+  ],
+}[tone];
+---
+
+<div class:list={["sw", `sw--${tone}`, { "sw--fixed": fixed }]} aria-hidden="true">
+  {LAYERS.map((l, i) => (
+    <div class="sw-bob" style={`--sw-bob:${l.bob}px; animation-duration:${6 + i * 1.7}s; animation-delay:-${i * 1.3}s`}>
+      <svg class="sw-wave" viewBox={`0 0 2880 ${H}`} preserveAspectRatio="none" style={`animation-duration:${l.speed}s; animation-direction:${i % 2 ? "reverse" : "normal"}`}>
+        <path d={l.d} fill={l.fill} fill-opacity={l.op} />
+      </svg>
+    </div>
+  ))}
+</div>
+
+<style is:global>
+  .sw { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(160px, 32vh, 300px); z-index: 0; overflow: hidden; pointer-events: none; }
+  .sw--fixed { position: fixed; }
+  /* On the paper hero the waves thin out at the very foot, so the hero meets the boxes below with no line. */
+  .sw--light {
+    height: clamp(130px, 25vh, 215px);   /* lighter than on wine, as the intro and Discover sit over it */
+    -webkit-mask-image: linear-gradient(0deg, transparent 0%, #000 34%);
+    mask-image: linear-gradient(0deg, transparent 0%, #000 34%);
+  }
+  .sw-bob { position: absolute; inset: 0; animation: sw-bob 7s ease-in-out infinite alternate; will-change: transform; }
+  .sw-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; display: block; animation: sw-slide 24s linear infinite; will-change: transform; }
+  @keyframes sw-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+  @keyframes sw-bob { from { transform: translate3d(0, var(--sw-bob), 0); } to { transform: translate3d(0, calc(var(--sw-bob) * -1), 0); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sw-bob, .sw-wave { animation: none !important; }
+  }
+</style>
