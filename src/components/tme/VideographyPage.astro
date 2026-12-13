@@ -11,7 +11,6 @@ import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
 import VideographyBooking from "../VideographyBooking.astro";
 import VideographyBrochureForm from "../VideographyBrochureForm.astro";
-import { VIDEOGRAPHY_BROCHURE } from "../../data/videography.js";
 
 const A = "https://assets.tmke.co.uk/Jack%20-%20headshots/";
 const pic = async (src, width, height) =>
@@ -21,10 +20,10 @@ const pic = async (src, width, height) =>
 const REEL = "https://assets.tmke.co.uk/Jack%20Photos%20-%20Homepage/Property%20Edit%20Video%201%20.mov";
 // The ways in, after How it works: the same list as TMKE's videography page.
 const ways = [
-  { t: "Download a Brochure", lead: "The full breakdown, in writing.", body: VIDEOGRAPHY_BROCHURE.cardBody.split(/(?<=in one place\.) /), cta: "Download a brochure", attr: { "data-vid-brochure": true } },
-  { t: "Book a Consultation", lead: "Twenty minutes, no pitch.", body: "Not sure which service is right for you, or want to talk it through before committing? Jump on a quick call with Jack directly, no pressure and no sales pitch.", cta: "Book a time that suits you", attr: { "data-vbook": "discovery" } },
-  { t: "Book a Shoot", lead: "A day with the team.", body: "Ready to go? Browse our full range of videography and photography services, choose what works for you, and secure your session in minutes.", cta: "Book a shoot", attr: { "data-vbook": "choose" } },
-  { t: "Explore our Services", lead: "Four ways to work with us.", body: "Property photography, property videography, on-location shoots and The Content Studio, with what is included and what each costs.", cta: "See the services", attr: { "data-go": "0" } },
+  // Danielle's wording (13 Dec). Explore our Services came out of this list.
+  { t: "Download a Brochure", lead: "Everything you need to know.", body: "Explore our photography and videography services in one place, with a full breakdown of our packages, what\u2019s included, how it works and what it costs.", cta: "Download a brochure", attr: { "data-vid-brochure": true } },
+  { t: "Book a Consultation", lead: "Let\u2019s talk through your options.", body: "Not sure which service is right for you? Book a quick call with Jack to discuss what you have in mind. No pressure, no sales pitch.", cta: "Book a consultation", attr: { "data-vbook": "discovery" } },
+  { t: "Book a Shoot", lead: "Ready when you are.", body: "Choose your package, check availability and book your next photography or videography session online in minutes.", cta: "Book a shoot", attr: { "data-vbook": "choose" } },
 ];
 const LEDE_IMG = await pic("https://assets.tmke.co.uk/camera%20view.jpg", 700, 933);
 
@@ -100,9 +99,10 @@ const faqs = [
 ];
 
 const steps = [
-  { t: "Book", d: "Choose your package and a date. Your price is worked out for you, travel included." },
-  { t: "Shoot", d: "Jack films at the property, on location with you, or in the Content Studio." },
-  { t: "Deliver", d: "Edited photos and videos arrive in your client portal, ready to use." },
+  // Danielle's wording (13 Dec).
+  { t: "Book", d: "Choose your package, view your pricing and secure your preferred date through our online booking system." },
+  { t: "Shoot", d: "Jack captures your content at the property, on location or in our Content Studio." },
+  { t: "Deliver", d: "We professionally edit and deliver your content digitally, ready to use across your marketing." },
 ];
 
 const canonical = new URL("/videography", SITE.site || Astro.url).href;
@@ -238,7 +238,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       <div class="vp-label vp-proc-label vp-slide">Our process</div>
       <div class="vp-proc-main">
         <h2 class="vp-big vp-big--xl vp-slide">How it works</h2>
-        <p class="vp-proc-sub vp-slide">Three steps from booking to having it on your feed.</p>
+        <p class="vp-proc-sub vp-slide">From booking your shoot to receiving your content, in three simple steps.</p>
         <div class="vp-steps">
           {steps.map((s, i) => (
             <div class="vp-step" data-step={i}>
@@ -264,7 +264,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       <div class="vp-ways-head">
         <span class="vp-eyebrow">Get started</span>
         <h2 class="vp-ways-h">Start With the Right Support.</h2>
-        <div class="vp-ways-note">Tell us what you need filming and we&rsquo;ll tell you what makes sense, including if the honest answer is a conversation first.</div>
+        <div class="vp-ways-note">Whether you&rsquo;re ready to book or want to talk through your options first, we&rsquo;re here to help.</div>
         <div class="vp-ways-btns">
           <button type="button" class="vp-ways-btn" data-vbook="choose">Book a shoot <span aria-hidden="true">&rarr;</span></button>
           <button type="button" class="vp-ways-btn vp-ways-btn--line" data-ways-swap aria-pressed="false"><span data-swap-label>FAQs</span> <span aria-hidden="true">&rarr;</span></button>
@@ -514,6 +514,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-step.is-in { opacity: 1; transform: none; }
   .vp-step-title { margin: 32px 0 20px; font-family: var(--sans); font-size: clamp(26px, 2.1vw, 32px); font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: #1c1d22; }
   .vp-step-text { margin: 0; max-width: 34ch; font-size: 17px; line-height: 1.6; color: #8a8790; }
+  /* All three steps on three lines (Danielle, 13 Dec): Book's line is too long for two in its column, so each wraps at the same fixed width. */
+  @media (min-width: 601px) { .vp-step-text { max-width: 255px; } }
   .vp-steps-line { position: relative; height: 1px; margin-top: clamp(48px, 9vh, 90px); }
   .vp-steps-fill { position: absolute; inset: 0; background: #c9c6cb; transform-origin: left; transform: scaleX(0); }
   .vp-steps-line i { position: absolute; top: -9px; width: 18px; height: 18px; margin-left: -9px; opacity: 0; transition: opacity .4s ease; }
@@ -539,7 +541,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-ways-btns .vp-ways-btn { margin-top: 0; }
   .vp-ways-btn--line { background: transparent; color: #371e28; box-shadow: inset 0 0 0 1px #371e28; }
   .vp-ways-btn--line:hover { background: #371e28; color: #f4f2f1; }
-  .vp-ways-list { transition: opacity .35s ease; }
+  /* The list sits at the foot, its last line level with Book a shoot and FAQs (13 Dec). */
+  .vp-ways-list { transition: opacity .35s ease; align-self: end; }
   .vp-ways-list.is-fading { opacity: 0; }
   .vp-way-copy:last-child { margin-bottom: 24px; }
   .vp-way { border-bottom: 1px solid rgba(28,29,34,0.14); }
