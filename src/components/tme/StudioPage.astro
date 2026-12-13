@@ -285,13 +285,12 @@ const inside = [
   @keyframes sp-orbit-b { from { transform: rotate(180deg) translateX(10vw) rotate(-180deg); } to { transform: rotate(540deg) translateX(10vw) rotate(-540deg); } }
   .sp-show-stage > :not(.sp-glow) { z-index: 1; }
   /* Set like the site's other big headings: medium weight, normal case (Danielle, 13 Dec). */
-  .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 500; font-size: clamp(56px, 6.6vw, 110px); line-height: 0.92; letter-spacing: -0.035em; color: #1c1d22; white-space: nowrap; will-change: transform; }
+  .sp-word { position: absolute; left: 50%; font-family: var(--sans); font-weight: 500; font-size: clamp(48px, 6.6vw, 110px); line-height: 0.92; letter-spacing: -0.035em; color: #1c1d22; white-space: nowrap; will-change: transform; }
   /* Both on one line in the middle of the screen; they meet and bounce back (13 Dec). */
-  /* Smaller than before so the two together fit the screen when they meet. */
   .sp-word--l, .sp-word--r { top: 50vh; margin-top: -0.46em; }
   .sp-word--l { transform: translateX(-130vw); }
   .sp-word--r { transform: translateX(130vw); }
-  .sp-show-mid { position: absolute; left: 50%; top: calc(50vh + clamp(56px, 6.6vw, 110px) * 0.46 + 36px); transform: translate(-50%, 0);   /* under the words now they share a line (13 Dec) */ margin: 0; max-width: 34ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
+  .sp-show-mid { position: absolute; left: 50%; top: 50vh; transform: translate(-50%, -50%);   /* dead centre; the words meet it from either side (13 Dec) */ margin: 0; max-width: 34ch; text-align: center; font-family: var(--sans); font-size: 12px; font-weight: 600; line-height: 1.35; letter-spacing: 0.04em; text-transform: uppercase; color: #1c1d22; }
   .sp-ribbon { position: absolute; inset: 0; perspective: 1400px; perspective-origin: 50% 40%; transform-style: preserve-3d; pointer-events: none; }
   .sp-rib { position: absolute; inset: 0; transform-style: preserve-3d; }
   .sp-strip { position: absolute; left: 0; top: 0; width: calc(var(--sp-rib-w, 170px) / 8 + 1.5px); height: calc(var(--sp-rib-w, 170px) * 1.25); transform-style: preserve-3d; visibility: hidden; will-change: transform; }
@@ -579,14 +578,21 @@ const inside = [
       // Words (Danielle, 13 Dec): in from either side on one line, meet in
       // the middle as one phrase, then bounce back the way they came (0 to 0.66).
       const w = clamp(p / 0.66);
+      // They hit the four lines in the middle and bounce off (Danielle, 13 Dec).
+      const midW = mid ? mid.offsetWidth : 0, gap = 28;
+      // "by The Marketing Experts." comes down in size until it fits its side of the screen.
+      if (L && R) {
+        const lsz = parseFloat(getComputedStyle(L).fontSize);
+        R.style.fontSize = lsz + "px";
+        const room = (vw - midW) / 2 - gap - Math.max(24, vw * 0.04);
+        if (R.offsetWidth > room) R.style.fontSize = (lsz * room / R.offsetWidth).toFixed(1) + "px";
+      }
       const lw = L?.offsetWidth || 0, rw = R?.offsetWidth || 0;
-      const gap = parseFloat(getComputedStyle(L || show).fontSize) * 0.26;
-      const whole = lw + gap + rw;
-      // Where each sits when they meet (centre, from the screen's middle) and where it waits off screen.
-      const meetL = -whole / 2 + lw / 2, meetR = whole / 2 - rw / 2;
+      // Where each sits when it hits (centre, from the screen's middle) and where it waits off screen.
+      const meetL = -midW / 2 - gap - lw / 2, meetR = midW / 2 + gap + rw / 2;
       const offL = -vw / 2 - lw / 2 - 24, offR = vw / 2 + rw / 2 + 24;
-      // 0 = off screen, 1 = touching: slowing into the meet, quickening away.
-      const k = w < 0.5 ? out(w / 0.5) : 1 - Math.pow((w - 0.5) / 0.5, 3);
+      // 0 = off screen, 1 = touching: speeding up into the hit, fast off it, slowing as it goes.
+      const k = w < 0.5 ? Math.pow(w / 0.5, 2) : Math.pow(1 - (w - 0.5) / 0.5, 2);
       if (L) L.style.transform = `translateX(calc(-50% + ${offL + (meetL - offL) * k}px))`;
       if (R) R.style.transform = `translateX(calc(-50% + ${offR + (meetR - offR) * k}px))`;
       if (mid) mid.style.opacity = String(1 - clamp((p - 0.44) / 0.1));
