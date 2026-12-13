@@ -1,0 +1,146 @@
+---
+// The first-visit opening on The Marketing Experts' home page (Danielle,
+// 13 Dec, after Studio Olimpo): a plain paper screen, "The Marketing Experts"
+// on the left above one small picture and a count to 100 on the right. The
+// picture rises up from the bottom, flicks through a few of our photos and
+// stops on the home hero's own photo, which then opens out to exactly where
+// the hero sits. Once it has landed, the name comes in and the three links
+// fade in after it (index.astro, .tme-hero-line).
+//
+// Once per visit (sessionStorage), home page only, never with reduced motion.
+// BaseLayout's head script adds html.tme-intro before anything paints, so
+// the page never shows first; this script takes it off when the picture lands.
+interface Props { images: string[]; hero: string }
+const { images, hero } = Astro.props;
+const all = [...images, hero];
+---
+
+<div class="tme-intro-ov" id="tme-intro" aria-hidden="true">
+  <div class="ti-card" id="ti-card">
+    <div class="ti-label"><span>The Marketing Experts</span><span class="ti-count" id="ti-count">0</span></div>
+    <div class="ti-pic" id="ti-pic">
+      {all.map((src, i) => <img src={src} alt="" decoding="async" class={i === 0 ? "is-on" : ""} />)}
+      <span class="ti-tint"></span>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  .tme-intro-ov { display: none; }
+  html.tme-intro .tme-intro-ov { display: block; position: fixed; inset: 0; z-index: 9800; background: #f4f2f1; visibility: visible; }
+  .ti-card { position: absolute; left: 50%; top: 50%; width: clamp(180px, 16vw, 300px); transform: translate(-50%, -50%); }
+  .ti-label {
+    position: absolute; left: 0; right: 0; bottom: calc(100% + 12px);
+    display: flex; justify-content: space-between; gap: 24px;
+    font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #1c1d22;
+    white-space: nowrap; opacity: 0; transition: opacity 0.4s ease;
+  }
+  .ti-count { font-variant-numeric: tabular-nums; }
+  .tme-intro-ov.is-label .ti-label { opacity: 1; }
+  .tme-intro-ov.is-open .ti-label { opacity: 0; transition-duration: 0.25s; }
+  .ti-pic {
+    position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 0;
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path 0.9s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  .tme-intro-ov.is-up .ti-pic { clip-path: inset(0 0 0 0); }
+  .ti-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .ti-pic img.is-on { opacity: 1; }
+  /* The hero's own wine wash, coming in as the picture opens so it lands matching. */
+  .ti-tint { position: absolute; inset: 0; background: rgba(55,30,40,0.22); opacity: 0; transition: opacity 0.9s ease; }
+  .tme-intro-ov.is-open .ti-tint { opacity: 1; }
+  .tme-intro-ov.is-gone { opacity: 0; transition: opacity 0.35s ease; }
+
+  /* The hero's words wait for the picture, then come in: the name first, then the links. */
+  html.tme-intro .tme-hero-name, html.tme-intro .tme-hero-nav a { opacity: 0; }
+  html.tme-intro-words .tme-hero-name { animation: ti-name 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  html.tme-intro-words .tme-hero-nav a { animation: ti-fade 0.7s ease both; }
+  html.tme-intro-words .tme-hero-nav a:nth-child(1) { animation-delay: 0.45s; }
+  html.tme-intro-words .tme-hero-nav a:nth-child(2) { animation-delay: 0.6s; }
+  html.tme-intro-words .tme-hero-nav a:nth-child(3) { animation-delay: 0.75s; }
+  @keyframes ti-name { from { opacity: 0; transform: translate3d(-60px, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes ti-fade { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+</style>
+
+<script is:inline>
+  (function () {
+    var root = document.documentElement;
+    if (!root.classList.contains("tme-intro")) return;
+    var ov = document.getElementById("tme-intro");
+    var card = document.getElementById("ti-card");
+    var pic = document.getElementById("ti-pic");
+    var count = document.getElementById("ti-count");
+    var imgs = pic.querySelectorAll("img");
+    var done = false;
+
+    function finish() {
+      if (done) return;
+      done = true;
+      ov.classList.add("is-gone");
+      root.classList.remove("tme-intro");
+      root.classList.add("tme-intro-words");
+      setTimeout(function () { ov.remove(); root.classList.remove("tme-intro-words"); }, 1800);
+    }
+    // Never hold the page: whatever happens, it shows within 6 seconds.
+    setTimeout(finish, 6000);
+
+    function ready(img) {
+      return img.complete ? Promise.resolve() : new Promise(function (r) { img.onload = img.onerror = r; });
+    }
+    var loaded = Promise.race([
+      Promise.all(Array.prototype.map.call(imgs, ready)),
+      new Promise(function (r) { setTimeout(r, 1800); }),
+    ]);
+
+    function countTo(ms) {
+      var t0 = performance.now();
+      (function step(t) {
+        var k = Math.min(1, (t - t0) / ms);
+        count.textContent = String(Math.round(100 * (1 - Math.pow(1 - k, 2))));
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+
+    loaded.then(function () {
+      ov.classList.add("is-label");
+      countTo(200 + 900 + 230 * (imgs.length - 1) + 350);   // reaches 100 as the picture starts to open
+      setTimeout(function () { ov.classList.add("is-up"); }, 200);
+      // Flick through the photos, stopping on the hero's.
+      var i = 0;
+      var flick = setInterval(function () {
+        imgs[i].classList.remove("is-on");
+        i += 1;
+        imgs[i].classList.add("is-on");
+        if (i >= imgs.length - 1) clearInterval(flick);
+      }, 230);
+      // Open out to exactly where the hero's frame sits.
+      setTimeout(function () {
+        var frame = document.querySelector(".tme-hero-frame");
+        if (!frame) return finish();
+        var to = frame.getBoundingClientRect();
+        var from = pic.getBoundingClientRect();
+        var radius = getComputedStyle(frame).borderRadius || "0px";
+        // Out of the centred card first (its transform would carry a fixed child with it).
+        ov.appendChild(pic);
+        pic.style.position = "fixed";
+        pic.style.left = from.left + "px";
+        pic.style.top = from.top + "px";
+        pic.style.width = from.width + "px";
+        pic.style.height = from.height + "px";
+        pic.style.aspectRatio = "auto";
+        pic.getBoundingClientRect();
+        ov.classList.add("is-open");
+        var ease = " .95s cubic-bezier(.76,0,.24,1)";
+        pic.style.transition = ["left", "top", "width", "height", "border-radius"].map(function (p) { return p + ease; }).join(", ");
+        pic.style.left = to.left + "px";
+        pic.style.top = to.top + "px";
+        pic.style.width = to.width + "px";
+        pic.style.height = to.height + "px";
+        pic.style.borderRadius = radius;
+        // Hand over once it has landed (a slow device still gets there; a stuck one shows the page anyway).
+        pic.addEventListener("transitionend", function (e) { if (e.propertyName === "width") finish(); });
+        setTimeout(finish, 1800);
+      }, 200 + 900 + 230 * (imgs.length - 1) + 350);
+    });
+  })();
+</script>

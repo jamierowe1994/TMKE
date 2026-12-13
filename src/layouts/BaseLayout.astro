@@ -81,7 +81,12 @@ const isEditing = Astro.url.searchParams.has("edit");
 // Public chrome-less pages (the /services + /videography decks) opt in via
 // pageTransition so the cover↔reveal handshake stays symmetric site-wide;
 // otherwise default to "on unless hideNav". Backend/editing always off.
-const enableTransition = !isBackend && !isEditing && (pageTransition ?? !hideNav);
+// The Marketing Experts (Danielle, 13 Dec): no loading screen between pages;
+// the browser fades one page into the next instead (@view-transition below).
+const isTmeSite = SITE.key === "tme";
+const enableTransition = !isTmeSite && !isBackend && !isEditing && (pageTransition ?? !hideNav);
+// Its home page opens with the first-visit intro (components/tme/HomeIntro.astro).
+const tmeHomeIntro = isTmeSite && (path === "/" || path === "");
 
 // Keep the signed-in areas out of search. They are real, reachable pages, but
 // what a crawler sees is the empty shell before anyone signs in - nothing worth
@@ -164,6 +169,15 @@ const publishRev = process.env.PUBLISH_REV || "";
       src="https://unpkg.com/lenis@1.1.20/dist/lenis.min.js"
       is:inline></script>
 
+    {isTmeSite && (
+      <style is:inline set:html={"@view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }"} />
+    )}
+    {tmeHomeIntro && (
+      <>
+        <script is:inline set:html={`try { if (!sessionStorage.getItem("tme:intro") && !matchMedia("(prefers-reduced-motion: reduce)").matches) { document.documentElement.classList.add("tme-intro"); sessionStorage.setItem("tme:intro", "1"); } } catch (e) {}`} />
+        <style is:inline set:html={"html.tme-intro { overflow: hidden; scrollbar-gutter: stable; background: #f4f2f1; } html.tme-intro body { visibility: hidden; }"} />
+      </>
+    )}
     {
       enableTransition && (
         <>
