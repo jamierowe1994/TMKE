@@ -31,13 +31,21 @@ const links: { label: string; href: string }[] = SITE.nav;
       ))
     }
   </div>
+  {SITE.key === "tme" && (
+    /* The Marketing Experts (Danielle, 13 Dec): the burger sits in the middle
+       of the bar and the menu drops down from the top (styles: global.css,
+       "Centred burger and drop-down menu"). */
+    <button type="button" class="nav-menu-btn nav-menu-btn--centre" aria-label="Open menu" aria-controls="nav-drawer" aria-expanded="false" data-nav-drawer-open>
+      <span class="nav-menu-btn-glyph" aria-hidden="true"><span></span><span></span><span></span></span>
+    </button>
+  )}
   <div class="nav-actions">
     {/* "Create account" is no longer here: widening the members button (so Login and
         Members share one edge) brought it up against this link. It lives in the Menu
         drawer, which opens on desktop as well as mobile, so /join is still one click
         from every page. */}
     <a href={memberHref("/login")} id="nav-login" class="nav-cta js-nav-login" aria-label="Login to your TMKE account"><span>Login</span></a>
-    <button
+    {SITE.key !== "tme" && <button
       type="button"
       class="nav-menu-btn"
       id="nav-burger"
@@ -50,7 +58,7 @@ const links: { label: string; href: string }[] = SITE.nav;
           (/services, /videography) carry, so every header on the site opens the
           same way (Dani, 7 Oct). The label is on aria-label for screen readers. */}
       <span class="nav-menu-btn-glyph" aria-hidden="true"><span></span><span></span><span></span></span>
-    </button>
+    </button>}
   </div>
 </nav>
 

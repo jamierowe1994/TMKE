@@ -4250,6 +4250,59 @@ body:has(.tme-hero) .nav.nav--over-hero .nav-cta { opacity: 0; pointer-events: n
   color: rgba(240,238,235,0.45);
 }
 body.nav-drawer-open { overflow: hidden; }
+/* Login + Create account travel together; on TMKE the group is invisible to layout. */
+.nav-drawer-acts { display: contents; }
+
+/* ===== The Marketing Experts: centred burger and drop-down menu (Danielle, 13 Dec)
+   The burger sits in the middle of the bar. The menu drops down from the top
+   as one wine sheet: the pages down the left, Login and Create account on the
+   right, the close × where the burger was. TMKE keeps its side drawer. ===== */
+html[data-site="tme"] .nav-menu-btn--centre { grid-column: 2; grid-row: 1; justify-self: center; }
+html[data-site="tme"] .nav-drawer-panel {
+  top: 0; left: 0; right: 0; bottom: auto; width: auto; max-height: 100vh; border-radius: 0;
+  transform: translateY(-100%); transition: transform 0.6s cubic-bezier(.76, 0, .24, 1);
+  box-shadow: 0 30px 90px -28px rgba(0,0,0,0.6);
+  padding: 26px var(--page-gutter) 48px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "head head" "links acts" "links foot";
+  grid-template-rows: auto auto 1fr; column-gap: 41px; row-gap: 41px;
+}
+html[data-site="tme"] .nav-drawer.is-open .nav-drawer-panel { transform: translateY(0); }
+html[data-site="tme"] .nav-drawer-panel::before { display: none; }
+html[data-site="tme"] .nav-drawer-head { grid-area: head; position: relative; min-height: 22px; padding: 0; }
+html[data-site="tme"] .nav-drawer-close {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 30px; height: 30px; border: 0; border-radius: 0; font-size: 34px; font-weight: 300; padding: 0 0 3px;
+}
+html[data-site="tme"] .nav-drawer-close:hover { background: none; opacity: 0.62; }
+html[data-site="tme"] .nav-drawer-links { grid-area: links; margin: 0; gap: 0; border-top: 1px solid rgba(240,238,235,0.14); }
+html[data-site="tme"] .nav-drawer-link {
+  grid-template-columns: 40px 1fr auto; padding: 14px 0; border-bottom-color: rgba(240,238,235,0.14);
+  font-weight: 500; font-size: clamp(22px, 2.3vw, 34px); line-height: 1.1; letter-spacing: -0.015em;
+}
+html[data-site="tme"] .nav-drawer-link:hover, html[data-site="tme"] .nav-drawer-link.is-active { padding-left: 10px; }
+html[data-site="tme"] .nav-drawer-link.is-active { color: var(--paper); }
+html[data-site="tme"] .nav-drawer-link:hover { color: rgba(244, 242, 241, 0.6); }
+html[data-site="tme"] .nav-drawer-link-num { font-size: 11px; }
+html[data-site="tme"] .nav-drawer-link-arrow { font-size: 18px; }
+html[data-site="tme"] .nav-drawer-acts { grid-area: acts; display: flex; flex-direction: column; gap: 12px; width: min(100%, 380px); justify-self: end; }
+html[data-site="tme"] .nav-drawer-signup { margin-top: 0; letter-spacing: 0.22em; opacity: 1; }
+html[data-site="tme"] .nav-drawer-foot { grid-area: foot; justify-self: end; align-self: end; width: min(100%, 380px); margin: 0; }
+html[data-site="tme"] .nav-drawer-mark { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }   /* the same as the bar's name */
+/* The foot carries hello@tmke.co.uk; hidden until The Marketing Experts has its own address. */
+html[data-site="tme"] .nav-drawer-foot { display: none; }
+@media (max-width: 600px) {
+  html[data-site="tme"] .nav-drawer-panel {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "links" "acts" "foot";
+    grid-template-rows: auto; row-gap: 28px; padding: 14px 22px 32px; overflow-y: auto;
+    transition: transform 0.6s cubic-bezier(.76, 0, .24, 1);
+  }
+  html[data-site="tme"] .nav-drawer-link { font-size: 22px; padding: 12px 0; }
+  /* Phones have no room in the middle beside the name: the burger, and the × on the menu, sit on the right. */
+  html[data-site="tme"] .nav-menu-btn--centre { grid-column: 3; justify-self: end; }
+  html[data-site="tme"] .nav-drawer-close { left: auto; right: 0; transform: translateY(-50%); }
+  html[data-site="tme"] .nav-drawer-acts, html[data-site="tme"] .nav-drawer-foot { width: 100%; justify-self: stretch; }
+}
 
 /* ===== MOBILE-ONLY (phones ≤600px) — livelier drawer open: the panel
    sweeps in with a rounded leading edge that flattens as it lands, and the
@@ -4868,7 +4921,7 @@ html[data-site="tme"] .ch4-label-chapter::before { display: none; }
    Chapter 03's 30px photo frame add to it: 150px to see, like its top. */
 @media (min-width: 981px) {
   html[data-site="tme"] #about.editorial { padding-top: 150px; padding-bottom: 106px; }
-  html[data-site="tme"] #edit.edit-gallery { padding-top: 150px; }
+  html[data-site="tme"] #edit.edit-gallery { padding-top: 120px; }   /* 150px from Chapter 03's last panel, which keeps 30px of its own below (13 Dec) */
   html[data-site="tme"] #news.news { margin-bottom: 150px; }
 }
 
