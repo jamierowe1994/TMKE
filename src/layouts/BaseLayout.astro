@@ -87,6 +87,12 @@ const isTmeSite = SITE.key === "tme";
 const enableTransition = !isTmeSite && !isBackend && !isEditing && (pageTransition ?? !hideNav);
 // Its home page opens with the first-visit intro (components/tme/HomeIntro.astro).
 const tmeHomeIntro = isTmeSite && (path === "/" || path === "");
+// Its page titles say The Marketing Experts, never TMKE (Danielle, 13 Dec):
+// "About — TMKE" becomes "About — The Marketing Experts", and the home page's
+// "TMKE — The Marketing Experts" just "The Marketing Experts".
+const pageTitle = isTmeSite
+  ? (title || "").replace(/^TMKE\s*—\s*The Marketing Experts$/, "The Marketing Experts").replace(/\bTMKE\b/g, "The Marketing Experts")
+  : title;
 
 // Keep the signed-in areas out of search. They are real, reachable pages, but
 // what a crawler sees is the empty shell before anyone signs in - nothing worth
@@ -118,7 +124,7 @@ const publishRev = process.env.PUBLISH_REV || "";
     <UpdateNotice />
     <ResizeFallback />
 
-    <title>{title}</title>
+    <title>{pageTitle}</title>
     <meta name="description" content={description} />
     {hideFromSearch && <meta name="robots" content="noindex,nofollow" />}
     {publishRev && <meta name="publish-rev" content={publishRev} />}
@@ -129,13 +135,13 @@ const publishRev = process.env.PUBLISH_REV || "";
     {pwa && <link rel="apple-touch-icon" href={pwa.icon} />}
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
+    <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL(ogImage, Astro.site).href} />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
+    <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={new URL(ogImage, Astro.site).href} />
 
