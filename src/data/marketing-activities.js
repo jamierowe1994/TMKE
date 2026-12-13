@@ -16,7 +16,8 @@
    `afterDates` puts a field straight after the date and time; `buttons` are
    links shown as buttons after the dates (print: the packs, a new design).
    `line` is the one sentence under the title saying what the activity is
-   (Dani, 17 Oct). `checklistFirst` puts the checklist straight after the
+   (Dani, 17 Oct). A campaign whose checklist has a "... posts created and
+   planned" step gets Design a post (schedule.astro, Danielle, 13 Dec). `checklistFirst` puts the checklist straight after the
    dates (campaigns); `noChecklist` leaves it off (a follow-up has a contact).
 
    Two flags:
@@ -155,6 +156,8 @@ export const ACTIVITIES = [
     timeRequired: true, title: "address", fields: [
       { key: "address", kind: "text", label: "Property address", required: true },
       { key: "end_time", kind: "endTime", label: "End time", optional: true },
+      // A photo of the property fills the day's square on the calendar (Danielle, 13 Dec).
+      { key: "photo", kind: "photo", label: "Photo of the property", optional: true },
       // An open house belongs to its campaign: linked both ways (Dani, 16 Oct).
       { key: "campaign_id", kind: "campaignLink", label: "Campaign", optional: true },
     ] },

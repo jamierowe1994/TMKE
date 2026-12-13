@@ -675,6 +675,10 @@ import "../../styles/account-sections.css";
     /* A day's entries sit at the foot of the square; a second stacks on top
        of the first, upwards (Dani, 17 Oct). */
     .cal-day > .cal-day-head { margin-bottom: auto; }
+    /* A day with a photo (an open house's): the picture takes the square, its entry underneath. */
+    .cal-day.has-photo > .cal-day-head { margin-bottom: 0; }
+    .cal-day-photo { flex: 1 1 auto; min-height: 24px; margin: 0 -4px; background: var(--platinum) center / cover no-repeat; }
+    .cal-day.is-past .cal-day-photo { opacity: 0.55; }
     .cal-day-head {
       display: flex; align-items: center; justify-content: space-between;
       gap: 6px;
@@ -1184,6 +1188,11 @@ import "../../styles/account-sections.css";
     #act-form .act-files-btn, #act-form .act-check-add button { height: 31px; }
     .act-btns { display: flex; flex-wrap: wrap; gap: 8px; }
     .act-btns .act-files-btn { text-decoration: none; }
+    .act-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .act-photo-img { width: 72px; height: 90px; border-radius: 4px; background: var(--platinum) center / cover no-repeat; border: 1px solid rgba(28,29,34,0.12); }
+    .act-photo-img[hidden] { display: none; }
+    .act-photo-row [hidden] { display: none; }
+    .act-photo-note { margin: 6px 0 0; font-family: var(--sans); font-size: var(--ws-t-meta); color: rgba(28,29,34,0.55); }
     .act-campaign { display: flex; gap: 8px; align-items: center; }
     .act-campaign .post-input { flex: 1; min-width: 0; }
     .act-linked { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1970,6 +1979,8 @@ import "../../styles/account-sections.css";
       return days;
     }
 
+    // An entry's picture: its own photo (an open house), or its first linked design's (Danielle, 13 Dec).
+    const actPicture = (p) => { const d = p && p.details; if (!d) return ''; const u = [d.photo, d.design_thumb].find((x) => typeof x === 'string' && /^https:\/\//.test(x)); return u || ''; };
     function renderCalendar() {
       // The strip's chapter label lives inside this heading, so replace only
       // the month text rather than the whole node.
@@ -2053,14 +2064,18 @@ import "../../styles/account-sections.css";
           return `<span class="cal-chip cal-chip--post ${statusClass}" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>`;
         }).join('');
         const moreHtml = hiddenCount > 0 ? `<span class="cal-day-more">+${hiddenCount} more</span>` : '';
+        // A photo on the day's entry (an open house's) fills the square, its entry underneath (Danielle, 13 Dec).
+        const photoOf = visiblePosts.map((p) => (isAct(p) && !p.__cont ? actPicture(p) : '')).find(Boolean);
+        const photoHtml = photoOf ? `<span class="cal-day-photo" style="background-image:url('${escapeHtml(photoOf)}')" aria-hidden="true"></span>` : '';
         const postsMark = dayPosts ? `<span class="cal-chip cal-chip--posts" data-to-posts title="Open the Content Calendar">${dayPosts} ${dayPosts === 1 ? 'post' : 'posts'}</span>` : '';
 
         return `
-          <button type="button" class="${cls}" data-date="${key}" role="gridcell">
+          <button type="button" class="${cls}${photoHtml ? ' has-photo' : ''}" data-date="${key}" role="gridcell">
             <div class="cal-day-head">
               <span class="cal-day-num">${d.getDate()}</span>
               <span class="cal-day-dow">${escapeHtml(dowLabel)}</span>
             </div>
+            ${photoHtml}
             ${promptsHtml}
             ${holsHtml}
             ${postsHtml}
@@ -2597,6 +2612,7 @@ import "../../styles/account-sections.css";
               const planKey = p.activity === 'content_planning' ? planMonthOf(p) : '';
               return `
               <div class="day-item day-item--act" style="--cat:${c.colour}" data-id="${escapeHtml(String(p.id))}"${planKey ? ` data-plan-month="${planKey}"` : ''} role="button" tabindex="0" title="${p.booking ? 'Open your bookings' : planKey ? 'Open your content plan' : 'Open this'}">
+                ${actPicture(p) ? `<div class="day-item-thumb" style="background-image:url('${escapeHtml(actPicture(p))}')"></div>` : ''}
                 <div class="day-item-body">
                   <span class="day-item-kind">${escapeHtml(a.label)}${p.details && p.details.shoot ? ' · ' + escapeHtml(p.details.shoot) : ''}${p.booking ? ' · TMKE booking' : ''}</span>
                   <h4 class="day-item-title">${escapeHtml(p.title || a.label)}</h4>
@@ -3898,6 +3914,14 @@ import "../../styles/account-sections.css";
               <button type="button" class="act-files-btn act-testi-copy" data-testi-copy="body">Copy message</button>
             </div>
           </div></div>`;
+        if (f.kind === 'photo') return `<div class="post-field act-photo" data-photo>${lab}
+          <input type="hidden" data-f="${f.key}" value="${escapeHtml(v)}" />
+          <div class="act-photo-row">
+            <span class="act-photo-img"${v ? ` style="background-image:url('${escapeHtml(v)}')"` : ' hidden'}></span>
+            <label class="act-files-btn"><input type="file" accept="image/*" data-photo-input hidden /><span data-photo-btn>${v ? 'Change photo' : 'Add a photo'}</span></label>
+            <button type="button" class="act-files-btn" data-photo-del${v ? '' : ' hidden'}>Remove</button>
+          </div>
+          <p class="act-photo-note" data-photo-note>It fills the day on your calendar.</p></div>`;
         if (f.kind === 'campaignLink') return `<div class="post-field">${lab}<div class="act-campaign"><select class="post-input" data-f="${f.key}" data-campaign-pick data-was="${escapeHtml(v)}"><option value="">No campaign</option></select><button type="button" class="act-files-btn" data-open-campaign hidden>Open it</button></div></div>`;
         return `<label class="post-field">${lab}<input type="text" class="post-input" data-f="${f.key}" value="${escapeHtml(v)}" placeholder="${escapeHtml(f.placeholder || '')}" maxlength="160" /></label>`;
       };
@@ -3909,7 +3933,7 @@ import "../../styles/account-sections.css";
       $actForm.style.setProperty('--cat', c.colour);
       $actForm.innerHTML = `
         <p class="act-kind">${escapeHtml(c.label)} · ${escapeHtml(a.label)}</p>
-        ${fields.filter((f) => !f.afterDates && !['endDate', 'endTime', 'printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'campaignLink'].includes(f.kind)).map(field).join('')}
+        ${fields.filter((f) => !f.afterDates && !['endDate', 'endTime', 'printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'campaignLink', 'photo'].includes(f.kind)).map(field).join('')}
         <div class="act-row">
           <label class="post-field"><span class="post-label">${fields.some((f) => f.kind === 'endDate') ? 'Start date' : 'Date'}</span>
             <input type="date" class="post-input" data-f="date" value="${escapeHtml(item ? item.scheduled_date : actDate)}" /></label>
@@ -3920,9 +3944,13 @@ import "../../styles/account-sections.css";
         </div>
         ${fields.filter((f) => f.afterDates).map(field).join('')}
         ${a.buttons ? `<div class="act-btns">${a.buttons.map((b) => `<a class="act-files-btn" href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>` : ''}
+        ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${(a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
+          <a class="act-files-btn" href="/account/schedule?view=posts" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
+          <a class="act-files-btn" href="/account/editor?new=1" target="_blank" rel="noopener">Start a new design</a>
+          <a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">From your packs</a></div></div>` : ''}
         ${a.category === 'campaigns' && item ? `<div class="post-field" data-linked-events hidden></div>` : ''}
         ${a.checklistFirst ? checklistHtml : ''}
-        ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files'].includes(f.kind)).map(field).join('')}
+        ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo'].includes(f.kind)).map(field).join('')}
         ${a.link ? `<a class="act-link" href="${a.link.href}">${escapeHtml(a.link.label)} &rarr;</a>` : ''}
         ${a.key === 'content_planning' ? `<a class="act-link" data-plan-open href="${planUrl(planMonthOf(item || { scheduled_date: actDate }))}">Open your content plan &rarr;</a>` : ''}
         <label class="post-field"><span class="post-label">Notes <span class="pick-optional">— optional</span></span>
@@ -3947,6 +3975,9 @@ import "../../styles/account-sections.css";
         const l = $actForm.querySelector('[data-plan-open]'); if (l) l.href = planUrl(e.target.value);
       });
       linkCampaigns(item);
+      // From the Content Calendar only for those who have it.
+      const ccOnly = $actForm.querySelector('[data-cc-only]');
+      if (ccOnly) memberAccess(supabase).then((acc) => { if (acc && acc.calendar) ccOnly.hidden = false; }).catch(() => {});
       // Designs, once they have loaded.
       const pickers = [...$actForm.querySelectorAll('[data-designs]')];
       if (pickers.length) {
@@ -4188,6 +4219,45 @@ import "../../styles/account-sections.css";
         entry.uploading = false; actFreshPaths.add(path); drawFiles(key);
       }
     }
+    /* An open house's photo (Danielle, 13 Dec): one picture, made web-sized
+       (ccWebImage) and kept in calendar-assets like a post's, so the day's
+       square on the calendar can show it. */
+    let actPhotoBusy = false;
+    function setActPhoto(url) {
+      const box = $actForm.querySelector('[data-photo]'); if (!box) return;
+      box.querySelector('input[type="hidden"]').value = url || '';
+      const img = box.querySelector('.act-photo-img');
+      img.hidden = !url; img.style.backgroundImage = url ? `url('${url}')` : '';
+      box.querySelector('[data-photo-btn]').textContent = url ? 'Change photo' : 'Add a photo';
+      box.querySelector('[data-photo-del]').hidden = !url;
+    }
+    $actForm?.addEventListener('change', async (e) => {
+      const inp = e.target.closest && e.target.closest('[data-photo-input]'); if (!inp) return;
+      const file = inp.files && inp.files[0]; inp.value = '';
+      if (!file || !/^image\//.test(file.type || '')) return;
+      const acct = await plannerStore();
+      if (!acct || acct.blocked) return actError(acct ? acct.reason : "You're signed out — sign in again.");
+      const note = $actForm.querySelector('[data-photo-note]');
+      actError(''); actPhotoBusy = true; if (note) note.textContent = 'Uploading your photo…';
+      try {
+        const data = await ccWebImage(file, 1600);
+        const mm = data && /^data:([^;]+);base64,(.+)$/.exec(data);
+        if (!mm) throw new Error("That photo couldn't be read.");
+        const bin = atob(mm[2]), bytes = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+        const ext = mm[1] === 'image/png' ? 'png' : 'jpg';
+        const path = `${acct.uid}/${acct.training ? 'training/' : ''}planner/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await acct.db.storage.from('calendar-assets').upload(path, new Blob([bytes], { type: mm[1] }), { contentType: mm[1], upsert: false, cacheControl: '31536000' });
+        if (error) throw new Error(error.message || 'try again');
+        setActPhoto(acct.db.storage.from('calendar-assets').getPublicUrl(path).data.publicUrl);
+        if (note) note.textContent = 'It fills the day on your calendar.';
+      } catch (err) {
+        if (note) note.textContent = 'It fills the day on your calendar.';
+        actError(`Your photo didn't upload: ${err.message || 'try again'}.`);
+      }
+      actPhotoBusy = false;
+    });
+    $actForm?.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-photo-del]')) setActPhoto(''); });
     $actForm?.addEventListener('change', (e) => {
       const inp = e.target.closest && e.target.closest('[data-files-input]'); if (!inp) return;
       const key = inp.closest('[data-files]').dataset.files;
@@ -4237,6 +4307,7 @@ import "../../styles/account-sections.css";
       for (const f of a.fields || []) {
         if (f.kind === 'endDate') continue;
         if (f.kind === 'testimonial') continue;   // a message to copy, not a field to keep
+        if (f.kind === 'photo' && actPhotoBusy) return actError('Wait for the photo to finish uploading.');
         if (f.kind === 'files') {
           const list = (actFiles[f.key] || []);
           if (list.some((x) => x.uploading)) return actError('Wait for the files to finish uploading.');
@@ -4246,6 +4317,8 @@ import "../../styles/account-sections.css";
         if (f.kind === 'printDesign' || f.kind === 'printDesigns' || f.kind === 'linkedDesigns') {
           const ids = [...$actForm.querySelectorAll(`[data-f="${f.key}"] .act-design.is-on`)].map((b) => b.dataset.designId);
           if (f.kind === 'printDesign') { if (ids[0]) details[f.key] = ids[0]; } else if (ids.length) details[f.key] = ids;
+          // The first linked design's picture shows on the calendar (Danielle, 13 Dec).
+          if (f.kind === 'linkedDesigns' && ids.length) { const first = (actDesigns || []).find((x) => String(x.id) === ids[0]); if (first && /^https:\/\//.test(first.thumb_url || '')) details.design_thumb = first.thumb_url; }
           continue;
         }
         const v = val(f.key);
