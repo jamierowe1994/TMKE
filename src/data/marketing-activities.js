@@ -189,6 +189,8 @@ export const ACTIVITIES = [
       { key: "address", kind: "text", label: "Property address", required: true },
       { key: "campaign", kind: "text", label: "Campaign name", optional: true },
       { key: "end_date", kind: "endDate", label: "End date", optional: true },
+      // The listing's photo; it shows on the calendar before a linked design's (Danielle, 13 Dec).
+      { key: "photo", kind: "photo", label: "Photo of the property", optional: true },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
     checklist: [
