@@ -6,12 +6,23 @@ import "../../styles/workspace.css";
 import "../../styles/ws-system.css";
 import "../../styles/account-sections.css";
 ---
-<!-- A Done For You subscriber's own page (Danielle, 14 Dec 2026). Reached from
-     "Open Done For You" on Your plan. This is the frame only: who they are and
-     that their posts come to them by email to approve, which is how it works
-     today (Admin › Done For You › Send for approval). What goes in it is still
-     to be designed with Danielle. Anyone not on Done For You is sent back to
-     Your plan. -->
+<!-- A Done For You subscriber's portal (Danielle, 14 Dec 2026). Reached from
+     "Open Done For You" on Your plan. Three chapters, all read from the
+     Worker's GET /dfy/portal (worker/src/dfy-portal.js):
+
+       Your posts         this month and next month, side by side as two tabs.
+                          Posts come out a week at a time, on the Friday before
+                          their week, and only once scheduled, so the Worker
+                          sends only those. Each opens large: every slide of a
+                          carousel, a reel's video, its caption, and the day and
+                          time it goes out, with "Notice something wrong?".
+       About you          their questionnaire: a banner until it's sent, then
+                          theirs to view and add to for as long as they're with us.
+       Your subscription  what's paid for this month and next, the next payment
+                          and the last day to cancel before it.
+
+     Everything said on the page is in COPY. Anyone not on Done For You is sent
+     back to Your plan. -->
 
 <BaseLayout
   dashboard
@@ -31,97 +42,395 @@ import "../../styles/account-sections.css";
             <p class="ws-hero-sub">Your social media posts, made by our team around your business and branding.</p>
           </div>
         </section>
-        <section class="ws-block" aria-labelledby="dfm-h" id="dfm-block" hidden>
-          <header class="ws-block-head"><h2 class="ws-block-h" id="dfm-h"><span class="ws-block-ch">Chapter 01</span>Your posts</h2></header>
+
+        <!-- Until their questionnaire is sent: the first thing on the page. -->
+        <section class="dfm-first" id="dfm-first" hidden>
+          <div class="dfm-photo" id="dfm-first-photo" role="img" aria-label="Your photo" hidden></div>
+          <div class="dfm-body dfm-body--dark">
+            <p class="dfm-strap" id="dfm-first-strap"></p>
+            <p class="dfm-name" id="dfm-first-name"></p>
+            <p class="dfm-blurb" id="dfm-first-blurb"></p>
+            <p class="dfm-go"><a class="ws-btn ws-btn--ghost" id="dfm-first-go" href="#"></a></p>
+          </div>
+        </section>
+
+        <section class="ws-block" aria-labelledby="dfp-h" id="dfp-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dfp-h"><span class="ws-block-ch">Chapter 01</span>Your posts</h2></header>
+          <div class="dfp-top">
+            <div class="dfp-tabs" id="dfp-tabs" role="tablist" aria-label="Month"></div>
+            <p class="dfp-note" id="dfp-note"></p>
+          </div>
+          <div id="dfp-months"></div>
+        </section>
+
+        <section class="ws-block" aria-labelledby="dfq-h" id="dfq-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dfq-h"><span class="ws-block-ch">Chapter 02</span>About you</h2></header>
           <div class="dfm-card">
-            <div class="dfm-photo" id="dfm-photo" role="img" aria-label="Your photo" hidden></div>
+            <div class="dfm-photo" id="dfq-photo" role="img" aria-label="Your photo" hidden></div>
             <div class="dfm-body">
-              <p class="dfm-strap" id="dfm-strap">Your current month</p>
-              <p class="dfm-name" id="dfm-name">We're getting your posts ready.</p>
-              <p class="dfm-blurb">When they're ready to look at, we'll email you a link to review and approve them.</p>
+              <p class="dfm-strap" id="dfq-strap"></p>
+              <p class="dfm-name" id="dfq-name"></p>
+              <p class="dfm-blurb" id="dfq-blurb"></p>
+              <p class="dfm-go"><a class="ws-btn ws-btn--primary" id="dfq-go" href="#"></a></p>
             </div>
           </div>
         </section>
-        <!-- Their questionnaire (Danielle, 14 Dec 2026): the same link as in their welcome email. -->
-        <section class="ws-block" aria-labelledby="dfq-h" id="dfq-block" hidden>
-          <header class="ws-block-head"><h2 class="ws-block-h" id="dfq-h"><span class="ws-block-ch">Chapter 02</span>About you</h2></header>
-          <div class="dfm-body">
-            <p class="dfm-strap" id="dfq-strap">Your questionnaire</p>
-            <p class="dfm-name" id="dfq-name">Tell us about you.</p>
-            <p class="dfm-blurb" id="dfq-blurb">Fifteen questions about your service, your community and you, with a place to add your own photos and videos. It's what makes your posts yours.</p>
-            <p class="dfm-go"><a class="ws-btn ws-btn--primary" id="dfq-go" href="#">Start your questionnaire</a></p>
-          </div>
+
+        <section class="ws-block" aria-labelledby="dfb-h" id="dfb-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dfb-h"><span class="ws-block-ch">Chapter 03</span>Your subscription</h2></header>
+          <div class="dfb" id="dfb"></div>
         </section>
         <HubFootBar />
       </div>
     </main>
+
+    <!-- A post, opened large. -->
+    <div class="dfv" id="dfv" role="dialog" aria-modal="true" aria-labelledby="dfv-title" hidden>
+      <div class="dfv-card">
+        <button type="button" class="dfv-x" id="dfv-x" aria-label="Close">&times;</button>
+        <div class="dfv-art" id="dfv-art"></div>
+        <div class="dfv-side">
+          <p class="dfm-strap" id="dfv-when"></p>
+          <h3 class="dfv-title" id="dfv-title"></h3>
+          <p class="dfv-type" id="dfv-type"></p>
+          <div class="dfv-cap" id="dfv-cap"></div>
+          <div class="dfv-wrong" id="dfv-wrong"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <style is:global>
     .dfm-back { color: inherit; text-decoration: none; }
-    #dfm-block[hidden], #dfq-block[hidden] { display: none; }
+    .ws-block[hidden], .dfm-first[hidden], .dfv[hidden] { display: none; }
     .dfm-go { margin: 16px 0 0; }
-    .dfm-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+    .dfm-card, .dfm-first { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .dfm-card:has(.dfm-photo:not([hidden])), .dfm-first:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+    .dfm-first { margin-bottom: 28px; }
     .dfm-photo { min-height: 240px; border-radius: var(--ws-r); border: 1px solid var(--ws-line); background: var(--lilac, #eae5e1) center top / cover no-repeat; }
     .dfm-photo[hidden] { display: none; }
     .dfm-body { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px 22px; min-width: 0; }
+    .dfm-body--dark { background: var(--english-violet); }
+    .dfm-body--dark .dfm-strap { color: rgba(244,242,241,0.7); }
+    .dfm-body--dark .dfm-name { color: #fff; }
+    .dfm-body--dark .dfm-blurb { color: rgba(244,242,241,0.86); }
     .dfm-strap { margin: 0; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--english-violet); }
     .dfm-name { margin: 8px 0 4px; font-family: var(--serif); font-size: clamp(24px, 2.2vw, 28px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; color: var(--ws-ink); }
     .dfm-blurb { margin: 4px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 62ch; }
-    @media (max-width: 900px) { .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .dfm-photo { min-height: 0; aspect-ratio: 4 / 3; } }
+
+    /* Your posts */
+    .dfp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; }
+    .dfp-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--lilac, #eae5e1); }
+    .dfp-tab { appearance: none; border: 0; background: none; cursor: pointer; padding: 8px 18px; border-radius: 999px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ws-tx); }
+    .dfp-tab[aria-selected="true"] { background: #fff; color: var(--english-violet); }
+    .dfp-note { margin: 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
+    .dfp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 18px 14px; }
+    .dfp-post { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 8px; min-width: 0; font-family: var(--sans); color: var(--ws-ink); }
+    .dfp-art { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: var(--ws-r); overflow: hidden; background: var(--lilac, #eae5e1) center / cover no-repeat; border: 1px solid var(--ws-line); transition: transform 0.3s var(--ws-ease, ease); }
+    .dfp-post:hover .dfp-art, .dfp-post:focus-visible .dfp-art { transform: translateY(-3px); }
+    .dfp-post:focus-visible { outline: none; }
+    .dfp-post:focus-visible .dfp-art { box-shadow: 0 0 0 2px var(--english-violet); }
+    .dfp-kind { position: absolute; left: 8px; top: 8px; padding: 4px 8px; border-radius: 999px; background: rgba(55,30,40,0.84); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+    .dfp-when { font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--english-violet); }
+    .dfp-title { font-size: var(--ws-t-body); line-height: 1.3; color: var(--ws-ink); }
+    .dfp-empty { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 26px; }
+    .dfp-more { margin: 16px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
+
+    /* Your subscription */
+    .dfb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .dfb-box { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 22px 24px; min-width: 0; }
+    .dfb-rows { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 0; }
+    .dfb-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-ink); }
+    .dfb-rows li span:last-child { color: var(--ws-tx); text-align: right; }
+    .dfb-rows li.is-paid span:last-child { color: var(--english-violet); font-weight: 600; }
+    .dfb-p { margin: 10px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 56ch; }
+    .dfb-p b { color: var(--ws-ink); font-weight: 600; }
+    .dfb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+    /* A post, opened large */
+    .dfv { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(28,20,24,0.72); }
+    .dfv-card { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); width: min(980px, 100%); max-height: min(760px, calc(100vh - 40px)); background: #fff; border-radius: var(--ws-r); overflow: hidden; }
+    .dfv-x { position: absolute; right: 10px; top: 8px; z-index: 2; appearance: none; border: 0; background: none; cursor: pointer; font-size: 28px; line-height: 1; color: var(--ws-tx); padding: 4px 8px; }
+    .dfv-art { position: relative; background: #1c1418; display: grid; place-items: center; min-height: 0; }
+    .dfv-art img, .dfv-art video { display: block; width: 100%; height: 100%; max-height: min(760px, calc(100vh - 40px)); object-fit: contain; }
+    .dfv-nav { position: absolute; top: 50%; transform: translateY(-50%); appearance: none; border: 0; cursor: pointer; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.92); color: var(--english-violet); font-size: 20px; line-height: 1; }
+    .dfv-nav[disabled] { opacity: 0.35; cursor: default; }
+    .dfv-prev { left: 10px; } .dfv-next { right: 10px; }
+    .dfv-count { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 4px 10px; border-radius: 999px; background: rgba(28,20,24,0.7); color: #fff; font-family: var(--sans); font-size: 12px; }
+    .dfv-side { padding: 28px 28px 24px; overflow-y: auto; min-width: 0; }
+    .dfv-title { margin: 8px 0 2px; font-family: var(--serif); font-weight: 300; font-size: clamp(22px, 2vw, 26px); letter-spacing: -0.02em; line-height: 1.12; color: var(--ws-ink); }
+    .dfv-type { margin: 0 0 16px; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
+    .dfv-cap { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.55; color: var(--ws-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .dfv-cap .dfv-tags { display: block; margin-top: 12px; color: var(--ws-tx); }
+    .dfv-wrong { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ws-line); font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
+    .dfv-link { appearance: none; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: var(--english-violet); text-decoration: underline; text-underline-offset: 3px; }
+    .dfv-wrong textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 10px 0; padding: 10px 12px; border: 1px solid #e2d9d4; border-radius: 6px; font: inherit; color: var(--ws-ink); resize: vertical; }
+    .dfv-wrong textarea:focus { outline: none; border-color: var(--english-violet); }
+    .dfv-wrong-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .dfv-err { color: #a3261d; }
+
+    @media (max-width: 900px) {
+      .dfm-card:has(.dfm-photo:not([hidden])), .dfm-first:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+      .dfm-photo { min-height: 0; aspect-ratio: 4 / 3; }
+      .dfb { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 760px) {
+      .dfv { padding: 0; }
+      .dfv-card { grid-template-columns: minmax(0, 1fr); width: 100%; height: 100%; max-height: none; border-radius: 0; overflow-y: auto; }
+      .dfv-art img, .dfv-art video { max-height: 62vh; }
+      .dfv-side { overflow: visible; padding: 22px 18px 28px; }
+      .dfv-x { position: fixed; right: 10px; top: 10px; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: rgba(255,255,255,0.92); color: var(--english-violet); font-size: 24px; }
+      .dfp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 
   <script>
     import { supabase, signOutEverywhere } from "../../lib/supabase.js";
     import { memberAccess } from "../../lib/calendar-month.js";
     import { applyFocus } from "../../lib/photo-focus.js";
+    import { monthLabel, dayLabel, addMonths, releaseDay } from "../../lib/dfy-portal.js";
 
     const BASE = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     const HERE = "/account/done-for-you";
     const $ = (id) => document.getElementById(id);
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
 
-    function paint(me) {
-      const months = (me && Array.isArray(me.months) ? me.months : []).slice().sort();
-      // The latest month they've paid for, by name: "January 2027".
-      const m = String(months[months.length - 1] || "").match(/^(\d{4})-(\d{2})$/);
-      if (m) {
-        const name = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-        $("dfm-strap").textContent = name;
-        $("dfm-name").textContent = `We're getting your ${name.split(" ")[0]} posts ready.`;
+    // Everything the page says. Danielle's to reword.
+    const COPY = {
+      first: {
+        strap: "Your first step",
+        name: "Tell us about you, {first}.",
+        nameGoing: "Carry on where you left off, {first}.",
+        blurb: "Before we start on your posts we'd like to get to know you. Fifteen questions about your service, your community and you, with a place to add your own photos and videos. It takes the place of a call, and it's what makes your posts yours.",
+        blurbGoing: "You've answered {n} of 15. Your answers are saved, so pick up where you stopped and press Send when you're done.",
+        go: "Start your questionnaire", goGoing: "Carry on with your questionnaire",
+      },
+      about: {
+        strap: "{n} of 15 answered", strapPhotos: "{n} of 15 answered · {p} of your photos",
+        name: "This is what we know about you.",
+        blurb: "Your answers and photos stay open to you for as long as you're with us. Change an answer, or add new photos and videos, whenever something changes. We're told when you do.",
+        go: "View or update your answers",
+      },
+      posts: {
+        note: "Each Friday we add your posts for the week ahead.",
+        none: { h: "We're working on your {month} posts.", p: "They appear here a week at a time: each Friday we add the posts going out the following week, with the day and time each one is scheduled for." },
+        later: { h: "{month} comes next.", p: "We start on {month}'s posts in the last week of {before}. Its first posts appear here on {friday}." },
+        unpaid: { h: "{month} isn't paid for yet.", p: "Your payment for {month} is taken on {date}. Once it has gone through, we start on its posts." },
+        ending: { h: "Your subscription ends after {last}.", p: "There are no posts for {month}." },
+        more: "More of {month}'s posts appear each Friday.",
+        kinds: { single: "Post", carousel: "Carousel", reel: "Reel" },
+        slides: "{n} slides",
+      },
+      view: {
+        when: "Scheduled for {day} at {time}",
+        wrongQ: "Notice something wrong?", wrongLink: "Tell us",
+        wrongHint: "Tell us what to change and we'll look at it before it goes out.",
+        send: "Send to the team", cancel: "Cancel", sending: "Sending…",
+        sent: "Thank you. We've got your message and we'll look at this post.",
+        failed: "That didn't send. Please try again.",
+      },
+      bill: {
+        paidH: "What you've paid for", paid: "Paid", unpaid: "Not paid yet", none: "Not included",
+        nextH: "Your next payment",
+        next: "<b>{price}</b> is taken on <b>{date}</b>, for {month}'s posts.",
+        cancel: "To stop before {month}, cancel by <b>{by}</b>. After that date {month} is paid for and delivered, and your subscription ends when it finishes.",
+        cancelPassed: "The last day to cancel before {month} was {by}.",
+        ending: "Your subscription is ending. Your posts carry on until the end of <b>{last}</b>, and no further payment is taken.",
+        pastDue: "Your last payment didn't go through. Update your card under Billing and we'll try again. We hold your next month's posts until it's paid.",
+        noSub: "We couldn't find a card subscription for you. If that's not right, message us.",
+        test: "This is a test subscription, so no payment is taken.",
+        billing: "Billing and invoices", manage: "Manage or cancel",
+      },
+    };
+
+    const clock = (hm) => { const [h, m] = String(hm).split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""}${h < 12 ? "am" : "pm"}`; };
+    const longDate = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+    const bg = (el, src) => { el.style.backgroundImage = `url("${String(src).replace(/["\\\n]/g, "")}")`; };
+
+    let DATA = null, TOKEN = "", OPEN_KEY = null, VIEW = null;
+
+    /* ---- About you, and the first-step banner ---- */
+    function paintAbout() {
+      const q = DATA.questionnaire, c = DATA.client, n = Number(q.answered) || 0;
+      if (!q.sent) {
+        const F = COPY.first, V = { first: c.first || "", n };
+        $("dfm-first-strap").textContent = F.strap;
+        $("dfm-first-name").textContent = fill(n ? F.nameGoing : F.name, V).replace(/, \.$/, ".");
+        $("dfm-first-blurb").textContent = fill(n ? F.blurbGoing : F.blurb, V);
+        $("dfm-first-go").textContent = n ? F.goGoing : F.go;
+        $("dfm-first-go").href = q.url;
+        if (c.photo) { const el = $("dfm-first-photo"); bg(el, c.photo); el.hidden = false; applyFocus(el, c.photo, c.focus); }
+        $("dfm-first").hidden = false;
+        return;
       }
-      if (me && me.photo) {
-        const el = $("dfm-photo");
-        el.style.backgroundImage = `url("${String(me.photo).replace(/["\\\n]/g, "")}")`;
-        el.hidden = false;
-        $("dfm-block").hidden = false;
-        // Centred on their face, where the Worker found one (photo-focus.js).
-        applyFocus(el, me.photo, me.focus);
+      const A = COPY.about;
+      $("dfq-strap").textContent = fill(q.photos ? A.strapPhotos : A.strap, { n, p: q.photos });
+      $("dfq-name").textContent = A.name;
+      $("dfq-blurb").textContent = A.blurb;
+      $("dfq-go").textContent = A.go;
+      $("dfq-go").href = q.url;
+      if (c.photo) { const el = $("dfq-photo"); bg(el, c.photo); el.hidden = false; applyFocus(el, c.photo, c.focus); }
+      $("dfq-block").hidden = false;
+    }
+
+    /* ---- Your posts: this month and next ---- */
+    function monthBody(m) {
+      const P = COPY.posts, B = DATA.billing, month = monthLabel(m.key), V = { month };
+      if (m.posts.length) {
+        return `<div class="dfp-grid">${m.posts.map((p) => `
+          <button type="button" class="dfp-post" data-post="${esc(p.id)}">
+            <span class="dfp-art" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}"><span class="dfp-kind">${esc(P.kinds[p.type] || P.kinds.single)}</span></span>
+            <span class="dfp-when">${esc(dayLabel(p.day))} · ${esc(clock(p.time))}</span>
+            <span class="dfp-title">${esc(p.title)}</span>
+          </button>`).join("")}</div><p class="dfp-more">${esc(fill(P.more, V))}</p>`;
       }
-      $("dfm-block").hidden = false;
-      // Their questionnaire: how far through they are, and their own link to it.
-      const q = me && me.questionnaire;
-      if (q && q.url) {
-        const n = Number(q.answered) || 0;
-        $("dfq-go").href = q.url;
-        if (n >= 15) {
-          $("dfq-strap").textContent = "15 of 15 answered";
-          $("dfq-name").textContent = "We know you a little better now.";
-          $("dfq-blurb").textContent = "Thought of something else, or found more photos? Add to your answers whenever you like.";
-          $("dfq-go").textContent = "Update your answers";
-        } else if (n > 0) {
-          $("dfq-strap").textContent = `${n} of 15 answered`;
-          $("dfq-go").textContent = "Carry on with your questionnaire";
-        }
-        $("dfq-block").hidden = false;
+      let T = P.none;
+      if (!m.paid) {
+        if (B.status === "cancelling") { T = P.ending; V.last = B.ends_after ? monthLabel(B.ends_after) : ""; }
+        else if (B.next_payment && B.next_payment.for === m.key) { T = P.unpaid; V.date = longDate(B.next_payment.date); }
+        else if (!m.current) { T = P.later; }
+      } else if (!m.current) T = P.later;
+      if (T === P.later) { V.before = monthLabel(addMonths(m.key, -1)); V.friday = dayLabel(releaseDay(m.key + "-01"), true); }
+      return `<div class="dfp-empty"><p class="dfm-name" style="margin-top:0">${esc(fill(T.h, V))}</p><p class="dfm-blurb">${esc(fill(T.p, V))}</p></div>`;
+    }
+    function paintPosts() {
+      const ms = DATA.months || [];
+      if (!ms.length) return;
+      if (!OPEN_KEY) OPEN_KEY = (ms.find((m) => m.current) || ms[0]).key;
+      $("dfp-tabs").innerHTML = ms.map((m) => `<button type="button" class="dfp-tab" role="tab" data-month="${m.key}" aria-selected="${m.key === OPEN_KEY}">${esc(monthLabel(m.key))}</button>`).join("");
+      $("dfp-note").textContent = COPY.posts.note;
+      $("dfp-months").innerHTML = monthBody(ms.find((m) => m.key === OPEN_KEY));
+      $("dfp-block").hidden = false;
+    }
+
+    /* ---- Your subscription ---- */
+    function paintBilling() {
+      const B = DATA.billing, K = COPY.bill;
+      const row = (x) => `<li class="${x.paid ? "is-paid" : ""}"><span>${esc(monthLabel(x.key, true))}</span><span>${x.paid ? K.paid : B.status === "cancelling" ? K.none : K.unpaid}</span></li>`;
+      let next = "";
+      if (B.status === "cancelling") next = `<p class="dfb-p">${fill(K.ending, { last: esc(B.ends_after ? monthLabel(B.ends_after, true) : "") })}</p>`;
+      else if (B.status === "past_due") next = `<p class="dfb-p">${esc(K.pastDue)}</p>`;
+      else if (B.next_payment) {
+        const V = { price: esc(B.price), date: esc(longDate(B.next_payment.date)), month: esc(monthLabel(B.next_payment.for)), by: esc(longDate(B.cancel_by.date)) };
+        next = `<p class="dfb-p">${fill(K.next, V)}</p><p class="dfb-p">${fill(B.cancel_by.passed ? K.cancelPassed : K.cancel, V)}</p>`;
+      } else next = `<p class="dfb-p">${esc(K.noSub)}</p>`;
+      $("dfb").innerHTML = `
+        <div class="dfb-box"><p class="dfm-strap">${esc(K.paidH)}</p><ul class="dfb-rows">${row(B.this_month)}${row(B.next_month)}</ul></div>
+        <div class="dfb-box"><p class="dfm-strap">${esc(K.nextH)}</p>${next}${B.test ? `<p class="dfb-p">${esc(K.test)}</p>` : ""}
+          <div class="dfb-acts"><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=billing">${esc(K.billing)}</a><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=plan">${esc(K.manage)}</a></div></div>`;
+      $("dfb-block").hidden = false;
+    }
+
+    /* ---- A post, opened large ---- */
+    function showSlide() {
+      const p = VIEW.post, art = $("dfv-art");
+      if (p.type === "reel" && p.video) {
+        art.innerHTML = `<video controls playsinline preload="metadata" ${p.slides[0] ? `poster="${esc(p.slides[0])}"` : ""} src="${esc(p.video)}"></video>`;
+        return;
       }
+      const n = p.slides.length;
+      art.innerHTML = `${p.slides[VIEW.at] ? `<img src="${esc(p.slides[VIEW.at])}" alt="${esc(p.title)}${n > 1 ? `, slide ${VIEW.at + 1} of ${n}` : ""}">` : ""}
+        ${n > 1 ? `<button type="button" class="dfv-nav dfv-prev" data-go="-1" aria-label="Previous slide" ${VIEW.at === 0 ? "disabled" : ""}>&lsaquo;</button>
+          <button type="button" class="dfv-nav dfv-next" data-go="1" aria-label="Next slide" ${VIEW.at === n - 1 ? "disabled" : ""}>&rsaquo;</button>
+          <span class="dfv-count">${VIEW.at + 1} of ${n}</span>` : ""}`;
+    }
+    function wrongBox(state, msg) {
+      const W = COPY.view;
+      $("dfv-wrong").innerHTML = state === "sent" ? `<span>${esc(W.sent)}</span>`
+        : state === "open" ? `<label for="dfv-msg">${esc(W.wrongHint)}</label><textarea id="dfv-msg" maxlength="1500"></textarea>
+            <div class="dfv-wrong-acts"><button type="button" class="ws-btn ws-btn--primary" data-wrong="send">${esc(W.send)}</button><button type="button" class="dfv-link" data-wrong="close">${esc(W.cancel)}</button>${msg ? `<span class="dfv-err" role="alert">${esc(msg)}</span>` : ""}</div>`
+        : `${esc(W.wrongQ)} <button type="button" class="dfv-link" data-wrong="open">${esc(W.wrongLink)}</button>`;
+      if (state === "open") $("dfv-msg").focus();
+    }
+    function openPost(id) {
+      const p = (DATA.months || []).flatMap((m) => m.posts).find((x) => x.id === id);
+      if (!p) return;
+      VIEW = { post: p, at: 0, from: document.activeElement };
+      const P = COPY.posts;
+      $("dfv-when").textContent = fill(COPY.view.when, { day: dayLabel(p.day, true), time: clock(p.time) });
+      $("dfv-title").textContent = p.title;
+      $("dfv-type").textContent = [P.kinds[p.type] || P.kinds.single, p.type === "carousel" && p.slides.length > 1 ? fill(P.slides, { n: p.slides.length }) : ""].filter(Boolean).join(" · ");
+      $("dfv-cap").innerHTML = `${esc(p.caption)}${p.hashtags ? `<span class="dfv-tags">${esc(p.hashtags)}</span>` : ""}`;
+      showSlide(); wrongBox();
+      $("dfv").hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      $("dfv-x").focus();
+    }
+    function closePost() {
+      if (!VIEW) return;
+      $("dfv").hidden = true; $("dfv-art").innerHTML = "";
+      document.documentElement.style.overflow = "";
+      const back = VIEW.from; VIEW = null;
+      if (back && back.focus) back.focus();
+    }
+    async function sendWrong(btn) {
+      const message = ($("dfv-msg").value || "").trim();
+      if (!message) { $("dfv-msg").focus(); return; }
+      btn.disabled = true; btn.textContent = COPY.view.sending;
+      let ok = false, why = "";
+      if (!TOKEN) ok = true;   // local preview
+      else {
+        try {
+          const res = await fetch(`${BASE}/dfy/portal/concern`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ post_id: VIEW.post.id, message }) });
+          const out = await res.json().catch(() => ({}));
+          ok = res.ok && out.ok; why = out.error || "";
+        } catch (_) {}
+      }
+      if (ok) wrongBox("sent");
+      else { const kept = message; wrongBox("open", why || COPY.view.failed); $("dfv-msg").value = kept; }
+    }
+
+    document.addEventListener("click", (e) => {
+      const t = e.target.closest ? e.target : null;
+      if (!t) return;
+      const tab = t.closest("[data-month]");
+      if (tab) { OPEN_KEY = tab.dataset.month; paintPosts(); return; }
+      const post = t.closest("[data-post]");
+      if (post) { openPost(post.dataset.post); return; }
+      const go = t.closest("[data-go]");
+      if (go && VIEW) { VIEW.at = Math.max(0, Math.min(VIEW.post.slides.length - 1, VIEW.at + Number(go.dataset.go))); showSlide(); return; }
+      const w = t.closest("[data-wrong]");
+      if (w) { if (w.dataset.wrong === "send") sendWrong(w); else wrongBox(w.dataset.wrong === "open" ? "open" : ""); return; }
+      if (t.id === "dfv-x" || t.id === "dfv") closePost();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!VIEW) return;
+      if (e.key === "Escape") closePost();
+      if (e.target.closest && e.target.closest("textarea")) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") { VIEW.at = Math.max(0, Math.min(VIEW.post.slides.length - 1, VIEW.at + (e.key === "ArrowRight" ? 1 : -1))); showSlide(); }
+    });
+
+    function paint(data) {
+      DATA = data;
+      if (!DATA || !DATA.client) return;
+      paintAbout(); paintPosts(); paintBilling();
+    }
+
+    // Local preview only: a made-up subscriber. ?state=new for someone who has only just joined.
+    function demo() {
+      const fresh = new URLSearchParams(location.search).get("state") === "new";
+      const now = new Date(), k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, nx = addMonths(k, 1);
+      const img = (n) => `/assets/dfy-waitlist/after-${String(n).padStart(2, "0")}.webp`;
+      const post = (i, day, time, type, title, n) => ({ id: "p" + i, title, type, day: `${k}-${String(day).padStart(2, "0")}`, time, cover: img(i), slides: Array.from({ length: n || 1 }, (_, j) => img(((i + j - 1) % 10) + 1)), video: null,
+        caption: "If we haven't met yet, I'm Alex, your local property expert in Cheshire.\n\nI help people buy and sell homes with one point of contact from start to finish.", hashtags: "#Cheshire #EstateAgent" });
+      return {
+        ok: true, today: `${k}-15`,
+        client: { name: "Alex Mercer", first: "Alex", photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true } },
+        questionnaire: { url: "/done-for-you/questionnaire?demo", answered: fresh ? 0 : 15, sent: !fresh, photos: fresh ? 0 : 12 },
+        billing: { this_month: { key: k, paid: true }, next_month: { key: nx, paid: false }, last_paid: k, status: "active", price: "£79 + VAT", test: false,
+          next_payment: { date: `${k}-21`, for: nx, due: false }, cancel_by: { date: `${k}-20`, for: nx, passed: false }, ends_after: null },
+        months: [
+          { key: k, current: true, paid: true, posts: fresh ? [] : [post(1, 4, "09:00", "single", "In Case We Haven't Met"), post(2, 6, "18:30", "carousel", "Is This the Year You Finally Buy a Home?", 3), post(3, 8, "12:00", "reel", "Come With Me to a Valuation"), post(4, 11, "09:00", "carousel", "A Local's Guide to Surviving January", 6), post(5, 13, "17:00", "carousel", "What I'd Tell Any Homeowner Thinking of Selling This Year", 6)] },
+          { key: nx, current: false, paid: false, posts: [] },
+        ],
+      };
     }
 
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
-        // Local preview only: the frame with a made-up client.
-        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true }, questionnaire: { url: "/done-for-you/questionnaire?demo", answered: 3 } }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
+        if (import.meta.env.DEV) { paint(demo()); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
         location.replace("/login?next=" + encodeURIComponent(HERE));
         return;
       }
@@ -134,13 +443,13 @@ import "../../styles/account-sections.css";
       try { access = await memberAccess(supabase); } catch (_) {}
       if (!access || !access.done_for_you) { location.replace("/account/settings?tab=plan"); return; }
 
-      let me = null;
+      TOKEN = session.access_token;
+      let out = null;
       try {
-        const res = await fetch(`${BASE}/dfy/me`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-        const out = res.ok ? await res.json().catch(() => null) : null;
-        me = (out && out.client) || null;
+        const res = await fetch(`${BASE}/dfy/portal`, { headers: { Authorization: `Bearer ${TOKEN}` } });
+        out = res.ok ? await res.json().catch(() => null) : null;
       } catch (_) {}
-      paint(me);
+      paint(out);
       requestAnimationFrame(() => document.body.classList.add("is-loaded"));
     })();
   </script>

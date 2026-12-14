@@ -59,6 +59,14 @@ export const COPY = {
     bell: "{name} has sent their Done For You questionnaire",
     bellAgain: "{name} has updated their Done For You questionnaire",
   },
+  // After it's been sent, a change tells the team, once a day at most.
+  changed: {
+    subject: "{name} has changed their Done For You questionnaire",
+    heading: "{name} has changed something in their questionnaire",
+    line: "Since sending it, they've changed an answer or added or removed a photo or video. Their Done For You profile has the latest. You'll hear about changes once a day at most.",
+    button: "Open their profile",
+    bell: "{name} has changed their Done For You questionnaire",
+  },
   errors: {
     bad: "This link isn't right. Open the link in your welcome email again.",
     notReady: "The questionnaire isn't switched on yet.",
@@ -133,6 +141,22 @@ async function tellTeam(d, to, { subject, heading, lines, button, href }) {
     <p style="${S.P}"><a href="${esc(d.site + href)}" style="${S.BTN}">${esc(button)}</a></p>
   </div>`;
   try { return await d.sendEmail({ to, subject, html: await d.wrap(html) }); } catch (e) { return { ok: false, error: e && e.message }; }
+}
+
+/* They can come back to their questionnaire for as long as they're with us
+   (Danielle, 14 Dec: "they've always got a point where they can add or edit
+   information over to us... we should also receive notifications that
+   something has changed"). Once it has been sent, a later change tells
+   Danielle and Angel: once a day at most, because the bell's key is the day
+   and a second line for the same day is refused, so an afternoon of edits is
+   one email and not fifty. Before it's first sent nothing is said. */
+async function toldOfChange(d, c) {
+  if (!c.story_submitted_at) return;
+  const R = COPY.changed, V = { name: nameOf(c) }, day = new Date().toISOString().slice(0, 10);
+  try {
+    const res = await d.sbPost("admin_notifications", { area: "social", event: "dfy_story_changed", title: fill(R.bell, V), body: null, href: adminHref(c), recipients: DFY_STORY_TO.map((a) => String(a).toLowerCase()), meta: { key: `story-change:${c.id}:${day}` } });
+    if (res && res.ok) await tellTeam(d, DFY_STORY_TO, { subject: fill(R.subject, V), heading: fill(R.heading, V), lines: [R.line], button: R.button, href: adminHref(c) });
+  } catch (e) { console.error("dfy story change", e && e.message); }
 }
 
 /* The welcome email: what they've signed up for, what happens next, and the
@@ -231,6 +255,7 @@ export async function dfyStoryRoute(d, request, url, path) {
     if (!b || !b.story) return d.json({ error: "Nothing to save." }, 400);
     const story = cleanStory(b.story);
     const res = await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { story, updated_by: "questionnaire" });
+    if (res && res.ok && JSON.stringify(story) !== JSON.stringify(cleanStory(c.story))) await toldOfChange(d, c);
     return res && res.ok ? d.json({ ok: true, answered: storyAnswered(story) }, 200) : d.json({ error: "That didn't save. Please try again." }, 502);
   }
 
@@ -250,6 +275,7 @@ export async function dfyStoryRoute(d, request, url, path) {
     const now = ((await d.sbGet("dfy_clients", `id=eq.${c.id}&select=photos&limit=1`)) || [])[0];
     const list = now && Array.isArray(now.photos) ? now.photos : photos();
     const res = await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { photos: [...list, { src, tag: g.you.media.tag, from: "questionnaire", part: g.key, name, at: new Date().toISOString() }], updated_by: "questionnaire" });
+    if (res && res.ok) await toldOfChange(d, c);
     return res && res.ok ? d.json({ ok: true, photo: { src, name } }, 200) : fail("store", 502);
   }
 
@@ -284,6 +310,7 @@ export async function dfyStoryRoute(d, request, url, path) {
     const now = ((await d.sbGet("dfy_clients", `id=eq.${c.id}&select=videos&limit=1`)) || [])[0];
     const list = now && Array.isArray(now.videos) ? now.videos : videos();
     const res = await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { videos: [...list, entry], updated_by: "questionnaire" });
+    if (res && res.ok) await toldOfChange(d, c);
     return res && res.ok ? d.json({ ok: true, video: { key, url: entry.url, name: entry.name } }, 200) : fail("store", 502);
   }
   if (path.endsWith("/dfy/story/video-cancel") && request.method === "POST") {
@@ -305,6 +332,7 @@ export async function dfyStoryRoute(d, request, url, path) {
       if (!res || !res.ok) return fail("store", 502);
       const at = src.indexOf(`/pack-images/dfy/${c.id}/`);
       if (at > -1) { try { await d.dropPhoto(src.slice(at + "/pack-images/".length).split("?")[0]); } catch (_) {} }
+      await toldOfChange(d, c);
       return d.json({ ok: true }, 200);
     }
     const key = String(b.key || "");
@@ -312,6 +340,7 @@ export async function dfyStoryRoute(d, request, url, path) {
     const res = await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { videos: videos().filter((v) => !(v && v.key === key)), updated_by: "questionnaire" });
     if (!res || !res.ok) return fail("store", 502);
     try { await d.bucket.delete(key); } catch (_) {}
+    await toldOfChange(d, c);
     return d.json({ ok: true }, 200);
   }
 

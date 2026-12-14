@@ -32,6 +32,7 @@ import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
+import { dfyPortalRoute } from "./dfy-portal.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
 import { shootChange } from "./shoot-change.js";
 import { submitHours } from "./brand-hours.js";
@@ -7301,6 +7302,9 @@ function dfyStoryDeps(env, request, url) {
     base: unsubBase(env), site: invSite(env),
     styles: { WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN },
     user: async () => { const u = request ? await getUser(request, env) : null; return u && isAdminEmail(u) ? u.email : null; },
+    // Whoever is signed in, member or staff (the portal, dfy-portal.js), and where a photo's face is.
+    member: async () => (request ? getUser(request, env) : null),
+    focus: (src) => photoFocus(env, src),
     json: (body, status) => json(body, status, request, env),
     sign: (prefix, id) => invSignFor(env, prefix, id),
     verify: (prefix, token) => invVerifyFor(env, prefix, token),
@@ -10771,6 +10775,12 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       if (path.endsWith("/dfy/story") || path.includes("/dfy/story/")) {
         return dfyStoryRoute(dfyStoryDeps(env, request, url), request, url, path);
       }
+      // Their portal: what has come out of this month's and next month's posts,
+      // what they've paid for, "Notice something wrong?", and the team adding a
+      // reel's video to a post (dfy-portal.js).
+      if (path.endsWith("/dfy/portal") || path.includes("/dfy/portal/") || path.includes("/dfy/post/video-")) {
+        return dfyPortalRoute(dfyStoryDeps(env, request, url), request, url, path);
+      }
       // Where each of these pictures should sit when cropped: admins, a few at a time.
       if (path.endsWith("/photo-focus") && request.method === "POST") {
         const user = await getUser(request, env);
@@ -11309,9 +11319,9 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       // here to post it, and the planner plays it. Ranges answered so it plays
       // and scrubs without arriving whole.
       // A Done For You client's questionnaire videos (dfy-story/<profile>/) play from here too.
-      if ((request.method === "GET" || request.method === "HEAD") && (path.includes("/reel/file/member-reels/") || path.includes("/reel/file/dfy-story/"))) {
+      if ((request.method === "GET" || request.method === "HEAD") && (path.includes("/reel/file/member-reels/") || path.includes("/reel/file/dfy-story/") || path.includes("/reel/file/dfy-posts/"))) {
         const key = decodeURIComponent(path.slice(path.indexOf("/reel/file/") + "/reel/file/".length));
-        if (!/^(member-reels|dfy-story)\/[0-9a-f-]{36}\/[^/]+\.(mp4|mov)$/.test(key)) return json({ error: "Not found" }, 404, request, env);
+        if (!/^(member-reels|dfy-story|dfy-posts)\/[0-9a-f-]{36}\/[^/]+\.(mp4|mov)$/.test(key)) return json({ error: "Not found" }, 404, request, env);
         if (request.method === "HEAD") {
           const h = await env.BUCKET.head(key);
           if (!h) return new Response(null, { status: 404 });
