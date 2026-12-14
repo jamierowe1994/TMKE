@@ -177,6 +177,13 @@ const ROUTES = [
   const boxes = [...document.querySelectorAll("[data-ct-open]")];
   let current = null, opener = null;
   const lenis = () => window.__lenis;
+  // The clip that matches a box on screen, so the page grows from it.
+  function fromBox(page, box) {
+    if (!box) { page.style.removeProperty("--ct-from"); return; }
+    const r = box.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = innerHeight;
+    page.style.setProperty("--ct-from", `inset(${Math.max(0, r.top)}px ${Math.max(0, vw - r.right)}px ${Math.max(0, vh - r.bottom)}px ${Math.max(0, r.left)}px)`);
+  }
   function open(key, fromHash = false) {
     const page = pages.find((p) => p.dataset.ctPage === key);
     if (!page) return;
@@ -186,6 +193,11 @@ const ROUTES = [
     boxes.forEach((b) => b.setAttribute("aria-expanded", String(b === opener)));
     page.setAttribute("aria-hidden", "false");
     page.scrollTop = 0;
+    // Jump to the box's shape with no animation, then grow from there.
+    page.style.transition = "none";
+    fromBox(page, opener);
+    void page.offsetWidth;
+    page.style.transition = "";
     requestAnimationFrame(() => page.classList.add("is-open"));
     document.documentElement.classList.add("ct-locked");
     lenis()?.stop?.();
@@ -195,6 +207,7 @@ const ROUTES = [
   function close() {
     if (!current) return;
     const page = current; current = null;
+    fromBox(page, opener);
     page.classList.remove("is-open");
     page.setAttribute("aria-hidden", "true");
     boxes.forEach((b) => b.setAttribute("aria-expanded", "false"));
@@ -299,17 +312,22 @@ const ROUTES = [
   .ct-page {
     position: fixed; inset: 0; z-index: 150;   /* over the nav: it's a page of its own, Back to all is the way out */ overflow-y: auto; overscroll-behavior: contain;
     background: #371e28; color: var(--paper);
-    transform: translateY(100%); visibility: hidden;
-    transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s linear 0.7s;
+    /* Grows out of the box that was clicked, as The Studio's pop-outs do, and
+       shrinks back into it (Danielle, 14 Dec: the slide up felt too set apart). */
+    clip-path: var(--ct-from, inset(50% 50% 50% 50%)); visibility: hidden;
+    transition: clip-path 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.8s;
   }
-  .ct-page.is-open { transform: none; visibility: visible; transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1), visibility 0s; }
+  .ct-page.is-open { clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s; }
+  .ct-page .ct-page-in, .ct-page .ct-back { opacity: 0; transform: translateY(16px); transition: opacity 0.3s ease, transform 0.3s ease; }
+  .ct-page.is-open .ct-page-in, .ct-page.is-open .ct-back { opacity: 1; transform: none; transition: opacity 0.6s ease 0.35s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s; }
+  @media (prefers-reduced-motion: reduce) { .ct-page, .ct-page.is-open, .ct-page .ct-page-in, .ct-page .ct-back { transition-duration: 0.01s; transition-delay: 0s; } }
   :global(html.ct-locked), :global(html.ct-locked body) { overflow: hidden; }
   .ct-back {
     all: unset; cursor: pointer; position: absolute; z-index: 2; left: var(--page-gutter); top: 41px;
     display: inline-flex; gap: 12px; align-items: center;
     font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--paper);
   }
-  .ct-back:hover, .ct-back:focus-visible { opacity: 0.7; }
+  .ct-back:hover, .ct-back:focus-visible, .ct-page.is-open .ct-back:hover, .ct-page.is-open .ct-back:focus-visible { opacity: 0.7; }
   .ct-page-in {
     position: relative; z-index: 1;   /* above the swells */
     box-sizing: border-box; width: min(100%, 1000px); margin: 0 auto;
