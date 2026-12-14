@@ -4363,10 +4363,43 @@ import "../../styles/account-sections.css";
       if (dropped.length) acct.db.storage.from(CAL_FILES).remove(dropped).catch(() => {});
       actFreshPaths.clear();
       items = items.filter((x) => !actEditing || String(x.id) !== String(actEditing.id)).concat(res.data);
+      if (a.key === 'open_house_campaign') await syncListingSteps(acct, res.data, actEditing).catch(() => {});
       renderCalendar();
       $actSave.textContent = 'Saved ✓';
       setTimeout(() => { closeAct(); refreshDayUnder(); }, 500);
       return res.data;   // Save & add to my calendar adds this one
+    }
+
+    /* An Open House campaign linked to a New Listing campaign (Danielle,
+       14 Dec) puts two steps on the listing's checklist: "Open house
+       planned", ticked once it's linked, and "Open house done", ticked when
+       the open house's own checklist is all done. They carry `auto` so they
+       can be found again, kept up to date on every save of the open house,
+       and taken off when it's unlinked or removed. */
+    async function syncListingSteps(acct, oh, before) {
+      const tag = 'open_house:' + oh.id;
+      const newId = oh && oh.details && oh.details.campaign_id ? String(oh.details.campaign_id) : '';
+      const oldId = before && before.details && before.details.campaign_id ? String(before.details.campaign_id) : '';
+      const write = async (id, fn) => {
+        const { data } = await acct.db.from(acct.table).select('id, checklist').eq('user_id', acct.uid).eq('id', id).maybeSingle();
+        if (!data) return;
+        const list = fn(Array.isArray(data.checklist) ? data.checklist.map((x) => ({ ...x })) : []);
+        const { data: up } = await acct.db.from(acct.table).update({ checklist: list }).eq('id', id).eq('user_id', acct.uid).select('*').single();
+        if (up) items = items.map((x) => (String(x.id) === String(id) ? up : x));
+      };
+      if (oldId && oldId !== newId) await write(oldId, (list) => list.filter((x) => !(x && typeof x.auto === 'string' && x.auto.startsWith(tag))));
+      if (!oh || !newId) return;
+      const ck = Array.isArray(oh.checklist) ? oh.checklist : [];
+      const done = ck.length > 0 && ck.every((x) => x && x.done);
+      await write(newId, (list) => {
+        const put = (suffix, text, on) => {
+          const i = list.findIndex((x) => x && x.auto === tag + suffix);
+          if (i >= 0) list[i] = { ...list[i], done: on }; else list.push({ text, done: on, auto: tag + suffix });
+        };
+        put(':planned', 'Open house planned', true);
+        put(':done', 'Open house done', done);
+        return list;
+      });
     }
 
     async function deleteAct() {
@@ -4381,7 +4414,11 @@ import "../../styles/account-sections.css";
       items = items.filter((x) => String(x.id) !== String(actEditing.id));
       renderCalendar(); closeAct(); refreshDayUnder();
       undoToast(`“${was.title || activityOf(was.activity).label}” removed from your calendar.`, () => restoreEntry(was), {
-        onExpire: () => { if (gone.length) acct.db.storage.from(CAL_FILES).remove(gone).catch(() => {}); },
+        onExpire: () => {
+          if (gone.length) acct.db.storage.from(CAL_FILES).remove(gone).catch(() => {});
+          // A removed open house comes off its New Listing campaign's checklist.
+          if (was.activity === 'open_house_campaign') syncListingSteps(acct, { ...was, details: { ...(was.details || {}), campaign_id: null } }, was).then(renderCalendar).catch(() => {});
+        },
       });
     }
 
