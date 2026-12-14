@@ -20,6 +20,25 @@ import "../../styles/money-os.css";
         </div>
       </section>
 
+      <nav class="pr-tabs" aria-label="Prompts">
+        <button type="button" data-tab="list" class="on">Prompts</button>
+        <button type="button" data-tab="preview">How members see them</button>
+      </nav>
+
+      <!-- Where each part of a prompt turns up for a member (Danielle, 14 Dec:
+           "so we can remember what we're actually doing when we come back to
+           this"). Drawn from the rows on this page, unsaved edits included. -->
+      <section class="pr-prev" id="pr-prev" hidden>
+        <div class="bar">
+          <label class="pick pr-pick">
+            <span>Show</span>
+            <select id="pr-prev-sel" aria-label="Prompt to preview"></select>
+          </label>
+        </div>
+        <div class="pr-prev-grid" id="pr-prev-grid"></div>
+      </section>
+
+      <div id="pr-list">
       <p class="pr-status" id="pr-status">Loading…</p>
 
       <div class="pr-empty" id="pr-empty" hidden>
@@ -62,6 +81,7 @@ import "../../styles/money-os.css";
           </table>
         </div>
       </section>
+      </div>
     </div>
   </div>
 
@@ -223,7 +243,7 @@ import "../../styles/money-os.css";
               </div>
               <textarea class="pr-in pr-ta pr-vid-f" data-f="say" rows="2" placeholder="What to film and how to edit">${esc(r.say)}</textarea>
               <textarea class="pr-in pr-ta pr-vid-f" data-f="cover" rows="2" placeholder="What the cover needs to carry">${esc(r.cover)}</textarea>
-              <textarea class="pr-in pr-ta pr-still-f" data-f="detail" rows="3" placeholder="Make it yours: a question on one line (ending with ?), its answer on the next, and so on.">${esc(r.detail)}</textarea>
+              <textarea class="pr-in pr-ta pr-still-f" data-f="detail" rows="2" placeholder="Make it yours: a question on one line (ending with ?), its answer on the next, and so on.">${esc(r.detail)}</textarea>
             </div>
           </td>
           <td class="pr-c-opens">
@@ -231,8 +251,10 @@ import "../../styles/money-os.css";
             <span class="pr-dim">${o.dim}</span>
           </td>
           <td class="pr-c-act">
-            <button type="button" class="pr-save" data-save>Save</button>
-            <button type="button" class="pr-del" data-del aria-label="Delete">&times;</button>
+            <div class="pr-acts">
+              <button type="button" class="pr-save" data-save>Save</button>
+              <button type="button" class="pr-del" data-del aria-label="Delete">&times;</button>
+            </div>
           </td>
         </tr>`;
       }).join("");
@@ -395,6 +417,105 @@ import "../../styles/money-os.css";
       await load();
     });
 
+    // ---- How members see them -------------------------------------------
+    // Each place a prompt reaches, drawn the way the member's page draws it,
+    // with a line on which parts it uses and when it appears. Kept in step
+    // with: account/index.astro (Today's prompt, Your week), schedule.astro
+    // (Planner calendar), content-plan.astro (Content plan) and editor.astro
+    // (the Studio's Prompt card).
+    let tab = "list";
+    let prevId = "";
+    const label = (r) => (r.kind === "dated" ? `${r.name || "New day"}: ` : "Evergreen: ") + (r.angle || "");
+    function fillPicker() {
+      const sel = $("pr-prev-sel");
+      const upcoming = view();
+      if (!prevId || !ROWS.some((r) => r.id === prevId)) prevId = (upcoming[0] || ROWS[0] || {}).id || "";
+      const opt = (r) => `<option value="${esc(r.id)}"${r.id === prevId ? " selected" : ""}>${esc(label(r).slice(0, 90))}</option>`;
+      const t = (r) => { const d = nextOf(r); return d ? d.getTime() : Infinity; };
+      const dated = ROWS.filter((r) => r.kind === "dated").sort((a, b) => t(a) - t(b));
+      const ever = ROWS.filter((r) => r.kind !== "dated");
+      sel.innerHTML = `<optgroup label="Dated, in the order they come round">${dated.map(opt).join("")}</optgroup>`
+        + `<optgroup label="Evergreen">${ever.map(opt).join("")}</optgroup>`;
+    }
+    function detailHtml(text) {
+      return String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean)
+        .map((l) => `<span class="${/\?$/.test(l) ? "pv-q" : "pv-a"}">${esc(l)}</span>`).join("");
+    }
+    function renderPreview() {
+      fillPicker();
+      const r = ROWS.find((x) => x.id === prevId);
+      const grid = $("pr-prev-grid");
+      if (!r) { grid.innerHTML = ""; return; }
+      const dated = r.kind === "dated";
+      const reel = !!r.is_video;
+      const cta = reel ? "Design the cover" : "Design this post";
+      const nd = nextOf(r);
+      const dayTxt = nd ? nd.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "";
+      const hook = esc(r.angle || "");
+      const guide = esc(r.brief || "");
+      const card = (place, where, body, note) => `
+        <article class="pv-card">
+          <header><p class="mo-eye">${place}</p><div class="pv-where">${where}</div></header>
+          <div class="pv-stage">${body}</div>
+          <p class="pv-note">${note}</p>
+        </article>`;
+      const off = (why) => `<div class="pv-off">${why}</div>`;
+
+      const today = dated
+        ? off("Dated prompts don't show here. Today's prompt is evergreen only.")
+        : `<div class="pv-today"><span class="pv-k">Today's prompt</span><p class="pv-idea">“${hook}”</p><p class="pv-hint">${guide}</p>
+             <div class="pv-foot"><span class="pv-btn">Create this post →</span><span class="pv-round" title="Another idea">↻</span></div></div>`;
+
+      const week = `<div class="pv-day"><span class="pv-dname">${dated && nd ? nd.toLocaleDateString("en-GB", { weekday: "short" }) : "Thu"}</span><span class="pv-dnum">${dated && nd ? nd.getDate() : "18"}</span>
+          <span class="pv-flag">${dated ? esc(r.name || "") : "Idea ready"}</span><span class="pv-didea">${hook}</span><span class="pv-dhint">${guide}</span><span class="pv-dcta">${cta} →</span></div>`;
+
+      const planner = dated
+        ? `<div class="pv-cal"><div class="pv-cal-day"><span class="pv-dnum">${nd ? nd.getDate() : ""}</span><span class="pv-chip">${esc(r.name || "")}</span></div>
+             <div class="pv-panel"><span class="pv-k">Suggested for this day</span><span class="pv-flag">${esc(r.name || "")}</span><strong>${hook}</strong><span class="pv-dhint">${guide}</span><span class="pv-link">${cta} →</span></div></div>`
+        : off("Evergreen prompts don't show on the Planner calendar. Only dated ones sit on their day.");
+
+      const plan = dated
+        ? `<div class="pv-plan"><span class="pv-k">${esc(dayTxt)}</span>
+             <p class="pv-row"><span>Key date</span><span>${esc(r.name || "")}</span></p>
+             <p class="pv-row"><span>Content prompt</span><span><strong>${hook}</strong> ${guide}</span></p>
+             <span class="pv-btn">Add prompt to my plan</span></div>`
+        : off("Evergreen prompts don't show in the Content plan. Only dated ones are offered on their day.");
+
+      const parts = reel
+        ? `<span class="pv-part"><b>What to film and how to edit</b><i>${esc(r.say || "")}</i></span><span class="pv-part"><b>Your cover</b><i>${esc(r.cover || "")}</i></span>`
+        : (r.detail ? `<span class="pv-part"><b>Make it yours</b><i>${detailHtml(r.detail)}</i></span>` : "");
+      const studio = `<div class="pv-studio">
+          <div class="pv-prompt"><span class="pv-ptop"><b>Prompt</b><i>${dated ? esc(r.name || "") : "Today's prompt"}${reel ? " · Reel" : ""}</i></span>
+            <span class="pv-pangle">${hook}</span><span class="pv-pbrief">${guide}</span>${parts}</div>
+          <div class="pv-canvas${reel ? " is-reel" : ""}"><span>${reel ? "Reel cover<br>1080 × 1920" : "Post<br>1080 × 1440"}</span></div>
+        </div>`;
+
+      grid.innerHTML = [
+        card("Home page", "Today's prompt", today,
+          "Hook in quotes, guidance under it. One evergreen prompt a day, the same for everyone, taking turns through all of them; Another idea shuffles."),
+        card("Home page", "Your week", week,
+          dated ? `On its own day (next: ${esc(dayTxt)}), if the member has nothing booked or planned that day. The flag is the day's name.`
+                : "Fills an empty day in the member's week, flagged Idea ready. Changes week to week."),
+        card("Planner", "Calendar", planner,
+          "The day's name sits on the date. Clicking the day shows the hook and guidance with a button into the Studio."),
+        card("Planner", "Content plan", plan,
+          "In a day's pop-out. Add prompt to my plan copies the day's name in as the title and the hook and guidance as the description."),
+        card("Studio", reel ? "Prompt card and reel cover" : "Prompt card and canvas", studio,
+          reel ? "Opened from any of the above: a 1080 × 1920 reel cover. The card shows everything, including the two reel lines; this is the only place they appear."
+               : `Opened from any of the above: a 1080 × 1440 post. ${r.detail ? "Make it yours shows here only, questions in bold." : "No Make it yours written, so the card ends at the guidance."}`),
+      ].join("");
+    }
+    $("pr-prev-sel").addEventListener("change", (e) => { prevId = e.target.value; renderPreview(); });
+    document.querySelector(".pr-tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tab]");
+      if (!b) return;
+      tab = b.dataset.tab;
+      document.querySelectorAll(".pr-tabs [data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+      $("pr-list").hidden = tab !== "list";
+      $("pr-prev").hidden = tab !== "preview";
+      if (tab === "preview") renderPreview();
+    });
+
     load();
   </script>
 
@@ -422,13 +543,18 @@ import "../../styles/money-os.css";
 
     /* The table holds fields, so rows grow with them rather than sitting at
        the money pages' fixed 42px. */
-    #pr .pr-table { table-layout: fixed; min-width: 900px; }
+    /* Narrower than the page (Danielle, 14 Dec): a hook or guidance is never
+       more than two lines, so the fields are about a third less wide and
+       Opens as and the buttons sit straight after them. */
+    #pr .pr-table { table-layout: fixed; width: auto; min-width: 0; }
     #pr .pr-table th { height: 38px; white-space: nowrap; }
     #pr .pr-table td { height: auto; padding: 12px; white-space: normal; vertical-align: top; }
     #pr .pr-c-when { width: 120px; }
     #pr .pr-c-name { width: 170px; }
-    #pr .pr-c-opens { width: 112px; }
-    #pr .pr-c-act { width: 104px; }
+    #pr .pr-table th:nth-child(3) { width: 600px; }
+    #pr .pr-c-opens { width: 120px; }
+    #pr .pr-c-act { width: 130px; }
+    #pr .pr-acts { display: flex; align-items: center; gap: 4px; }
     #pr .pr-table tr.is-past td { background: #fcfbfa; }
     /* A row that would mislead a member gets an edge, not a shout. */
     #pr .pr-table tr.is-incomplete td { background: var(--bad-l); }
@@ -438,7 +564,8 @@ import "../../styles/money-os.css";
     #pr .pr-in { display: block; width: 100%; height: 34px; margin: 0; padding: 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 400; line-height: 1.35; box-shadow: none; }
     #pr .pr-in:focus { outline: 0; border-color: var(--wine); }
     #pr .pr-in:disabled { background: var(--linen); color: var(--tx); }
-    #pr .pr-ta { height: auto; margin-top: 6px; padding: 8px 10px; resize: vertical; }
+    /* Two lines tall, growing only if the words need more. */
+    #pr .pr-ta { height: auto; min-height: calc(2 * 1.35em + 18px); margin-top: 6px; padding: 8px 10px; resize: vertical; field-sizing: content; }
     #pr .pr-rule { display: block; margin-top: 6px; color: var(--tx); }
     #pr .pr-past { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 4px; background: var(--linen); color: var(--tx); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 
@@ -464,7 +591,68 @@ import "../../styles/money-os.css";
     #pr .pr-save { padding: 0 12px; }
     #pr .pr-save:hover:not(:disabled) { border-color: var(--wine); color: var(--wine); }
     #pr tr.is-dirty .pr-save { background: var(--wine); border-color: var(--wine); color: #fff; }
-    #pr .pr-del { width: 30px; margin-left: 4px; padding: 0; font-size: 16px; letter-spacing: 0; color: var(--tx); }
+    #pr .pr-del { flex: none; width: 30px; margin: 0; padding: 0; font-size: 16px; letter-spacing: 0; color: var(--tx); }
     #pr .pr-del:hover { border-color: var(--bad); color: var(--bad); }
+    /* Tabs, as on Pack orders. */
+    #pr .pr-tabs { display: flex; gap: 26px; margin: -8px 0 20px; box-shadow: inset 0 -1px 0 var(--linen); }
+    #pr .pr-tabs button { flex: none; height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tx); cursor: pointer; }
+    #pr .pr-tabs button.on { color: var(--wine); border-bottom-color: var(--wine); }
+    #pr #pr-list[hidden], #pr .pr-prev[hidden] { display: none; }
+
+    /* How members see them: one card per place, the member's look in
+       miniature, and a line on what it uses and when. */
+    #pr .pr-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; }
+    #pr .pr-pick span { color: var(--tx); }
+    #pr .pr-pick select { height: 30px; max-width: 640px; width: 100%; padding: 0 8px; border: 1px solid var(--edge); border-radius: 4px; }
+    #pr .pr-prev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+    #pr .pv-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+    #pr .pv-card .mo-eye { margin: 0 0 4px; }
+    #pr .pv-where { font-family: var(--serif); font-weight: 300; font-size: 20px; letter-spacing: -0.04em; line-height: 1.1; }
+    #pr .pv-stage { padding: 16px; border-radius: 4px; background: var(--linen); }
+    #pr .pv-note { margin: 0; color: var(--tx); }
+    #pr .pv-off { padding: 18px 6px; color: var(--tx); text-align: center; }
+    #pr .pv-k { display: block; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--tx); }
+    #pr .pv-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 4px; background: var(--wine); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+    #pr .pv-link { color: var(--wine); font-weight: 600; }
+
+    #pr .pv-today { padding: 18px; border-radius: 4px; background: #fff; }
+    #pr .pv-idea { margin: 10px 0 0; font-family: var(--serif); font-weight: 300; font-size: 22px; line-height: 1.15; letter-spacing: -0.04em; }
+    #pr .pv-hint { margin: 8px 0 0; color: var(--tx); }
+    #pr .pv-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+    #pr .pv-round { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--edge); border-radius: 50%; color: var(--wine); }
+
+    #pr .pv-day { display: flex; flex-direction: column; gap: 6px; max-width: 220px; padding: 14px; border-radius: 4px; background: #fff; }
+    #pr .pv-dname { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--tx); }
+    #pr .pv-dnum { font-family: var(--serif); font-weight: 300; font-size: 26px; line-height: 1; }
+    #pr .pv-flag { margin-top: 6px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--wine); }
+    #pr .pv-didea { font-weight: 600; line-height: 1.3; }
+    #pr .pv-dhint { color: var(--tx); }
+    #pr .pv-dcta { margin-top: 4px; color: var(--wine); font-weight: 600; }
+
+    #pr .pv-cal { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: start; }
+    #pr .pv-cal-day { display: flex; flex-direction: column; gap: 8px; min-height: 92px; padding: 8px; border-radius: 4px; background: #fff; }
+    #pr .pv-cal-day .pv-dnum { font-size: 18px; }
+    #pr .pv-chip { display: block; padding: 3px 6px; border-radius: 4px; background: var(--stone); color: var(--ink); font-size: 11px; line-height: 1.25; }
+    #pr .pv-panel { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 4px; background: #fff; }
+    #pr .pv-panel .pv-flag { margin-top: 0; }
+
+    #pr .pv-plan { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 4px; background: #fff; }
+    #pr .pv-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; margin: 0; }
+    #pr .pv-row span:first-child { color: var(--tx); }
+    #pr .pv-plan .pv-btn { align-self: flex-start; }
+
+    #pr .pv-studio { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 12px; align-items: start; }
+    #pr .pv-prompt { display: flex; flex-direction: column; padding: 14px; border-radius: 12px; background: var(--wine); color: #fff; }
+    #pr .pv-ptop b { display: block; font-size: 11px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    #pr .pv-ptop i { font-style: normal; font-weight: 600; }
+    #pr .pv-pangle { display: block; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.22); line-height: 1.45; }
+    #pr .pv-pbrief { display: block; padding-top: 8px; color: rgba(255,255,255,.76); }
+    #pr .pv-part { display: block; padding-top: 14px; }
+    #pr .pv-part b { display: block; font-size: 9px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+    #pr .pv-part i { display: block; padding-top: 4px; font-style: normal; color: rgba(255,255,255,.85); }
+    #pr .pv-part .pv-q { display: block; margin-top: 6px; font-weight: 600; color: #fff; }
+    #pr .pv-part .pv-a { display: block; }
+    #pr .pv-canvas { display: grid; place-items: center; aspect-ratio: 1080 / 1440; border: 1px solid var(--stone); border-radius: 2px; background: #fff; color: var(--tx); font-size: 11px; text-align: center; line-height: 1.3; }
+    #pr .pv-canvas.is-reel { aspect-ratio: 1080 / 1920; }
   </style>
 </AdminShell>
