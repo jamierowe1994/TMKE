@@ -1306,6 +1306,11 @@ import "../../styles/account-sections.css";
     .act-pick:hover { border-color: var(--cat); transform: translateY(-1px); }
     .act-pick:focus-visible { outline: 2px solid var(--cat); outline-offset: 2px; }
     .act-form { display: grid; gap: 14px; }
+    /* The form's three sections, each under the house's wine strip (Danielle, 14 Dec). */
+    .act-form .act-sec { display: grid; gap: 14px; min-width: 0; }
+    .act-form .act-sec + .act-sec { margin-top: 18px; }
+    .act-sec-head { margin: 0; padding: 11px 18px; background: var(--english-violet); border-radius: 4px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #fff; }
+    .act-sec-body { display: grid; gap: 14px; min-width: 0; }
     .act-kind { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cat); }
     .act-kind::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--cat); }
     .act-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -4076,7 +4081,7 @@ import "../../styles/account-sections.css";
         if (f.kind === 'number') return `<label class="post-field">${lab}<input type="number" min="0" class="post-input" data-f="${f.key}" value="${escapeHtml(v)}" /></label>`;
         if (f.kind === 'endDate') return `<label class="post-field">${lab}<input type="date" class="post-input" data-f="end_date" value="${escapeHtml(v)}" /></label>`;
         if (f.kind === 'endTime') return `<label class="post-field">${lab}<input type="text" readonly data-time data-time-optional placeholder="Choose a time" class="post-input" data-f="end_time" value="${escapeHtml(v)}" /></label>`;
-        if (f.kind === 'platform') return `<label class="post-field">${lab}<select class="post-input" data-f="platform"><option value="">Choose…</option>${PLATFORMS.map((p) => `<option${p === v ? ' selected' : ''}>${escapeHtml(p)}</option>`).join('')}</select></label>`;
+        if (f.kind === 'platform') return `<label class="post-field">${lab}<select class="post-input" data-f="platform"><option value="">Choose…</option>${(f.options || PLATFORMS).map((p) => `<option${p === v ? ' selected' : ''}>${escapeHtml(p)}</option>`).join('')}</select></label>`;
         if (f.kind === 'printDesign' || f.kind === 'printDesigns' || f.kind === 'linkedDesigns') return `<div class="post-field">${lab}<div class="act-designs" data-designs="${f.kind}" data-f="${f.key}"><p class="act-none">Loading your designs…</p></div></div>`;
         if (f.kind === 'testimonial') return `<div class="post-field act-testi" data-testi>${lab.replace(' <span class="pick-optional">— optional</span>', '')}
           <div class="act-testi-tones">${TESTIMONIAL_TONES.map((t) => `<button type="button" class="act-files-btn" data-testi-tone="${t.key}" aria-pressed="false">${escapeHtml(t.label)}</button>`).join('')}</div>
@@ -4113,9 +4118,14 @@ import "../../styles/account-sections.css";
           <div class="act-check-add"><input type="text" class="post-input" data-check-new placeholder="Add a step" maxlength="160" /><button type="button" class="act-files-btn act-side-btn" data-check-add>Add</button></div>
         </div>`;
       $actForm.style.setProperty('--cat', c.colour);
-      $actForm.innerHTML = `
-        <p class="act-kind">${escapeHtml(c.label)} · ${escapeHtml(a.label)}</p>
-        ${fields.filter((f) => !f.afterDates && !['endDate', 'endTime', 'printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'campaignLink', 'photo'].includes(f.kind)).map(field).join('')}
+      /* Three sections (Danielle, 14 Dec): Start, the basics (what, when, how
+         or where); Details, what it takes (copy, designs, files, the plan, or
+         the checklist, each step with its action); Anything else, the notes
+         and the reminder. */
+      const DETAIL_KINDS = ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo', 'campaignLink', 'testimonial'];
+      const sec = (name, body) => String(body).trim() ? `<section class="act-sec"><p class="act-sec-head">${name}</p><div class="act-sec-body">${body}</div></section>` : '';
+      const startHtml = `
+        ${fields.filter((f) => !f.afterDates && !['endDate', 'endTime'].includes(f.kind) && !DETAIL_KINDS.includes(f.kind)).map(field).join('')}
         <div class="act-row">
           <label class="post-field"><span class="post-label">${fields.some((f) => f.kind === 'endDate') ? 'Start date' : 'Date'}</span>
             <input type="date" class="post-input" data-f="date" value="${escapeHtml(item ? item.scheduled_date : actDate)}" /></label>
@@ -4124,7 +4134,9 @@ import "../../styles/account-sections.css";
             <input type="text" readonly data-time${a.timeRequired ? '' : ' data-time-optional'} placeholder="${a.timeRequired ? 'Choose a time' : 'All day'}" class="post-input" data-f="time" value="${escapeHtml(hasTime ? time : '')}" /></label>
           ${fields.filter((f) => f.kind === 'endTime').map(field).join('')}
         </div>
-        ${fields.filter((f) => f.afterDates).map(field).join('')}
+        ${fields.filter((f) => f.afterDates && !DETAIL_KINDS.includes(f.kind)).map(field).join('')}`;
+      const detailsHtml = `
+        ${fields.filter((f) => f.afterDates && DETAIL_KINDS.includes(f.kind)).map(field).join('')}
         ${a.buttons ? `<div class="act-btns">${a.buttons.map((b) => `<a class="act-files-btn" href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>` : ''}
         ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${!a.phases && (a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
           <a class="act-files-btn" href="/account/schedule?view=posts${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
@@ -4137,12 +4149,18 @@ import "../../styles/account-sections.css";
         ${a.category === 'campaigns' && item && !a.phases ? `<div class="post-field" data-link-posts hidden></div>` : ''}
         ${a.link ? `<a class="act-link" href="${a.link.href}">${escapeHtml(a.link.label)} &rarr;</a>` : ''}
         ${a.key === 'content_planning' ? `<a class="act-link" data-plan-open href="${planUrl(planMonthOf(item || { scheduled_date: actDate }))}">Open your content plan &rarr;</a>` : ''}
+        ${fields.filter((f) => f.kind === 'campaignLink').map(field).join('')}
+        ${a.checklistFirst || a.noChecklist ? '' : checklistHtml}`;
+      const restHtml = `
         <label class="post-field"><span class="post-label">Notes <span class="pick-optional">— optional</span></span>
           <textarea class="post-textarea act-notes" data-f="notes" rows="2" maxlength="2000">${escapeHtml((item && item.notes) || '')}</textarea></label>
-        ${fields.filter((f) => f.kind === 'campaignLink').map(field).join('')}
-        ${a.checklistFirst || a.noChecklist ? '' : checklistHtml}
         <label class="post-remind"><input type="checkbox" data-f="reminder" ${remind ? 'checked' : ''} />
-          <span>Remind me on the day <span class="post-remind-note">&mdash; we'll email you at 8am that morning</span></span></label>
+          <span>Remind me on the day <span class="post-remind-note">&mdash; we'll email you at 8am that morning</span></span></label>`;
+      $actForm.innerHTML = `
+        <p class="act-kind">${escapeHtml(c.label)} · ${escapeHtml(a.label)}</p>
+        ${sec('Start', startHtml)}
+        ${sec('Details', detailsHtml)}
+        ${sec('Anything else', restHtml)}
         <div class="post-error" data-act-error hidden></div>`;
       drawChecklist();
       if (a.phases) loadActDesigns().then(() => drawChecklist()).catch(() => {});
@@ -4379,9 +4397,27 @@ import "../../styles/account-sections.css";
        note; Note shows it. Steps not in the stages (added by hand, or put
        there by a linked open house) follow under "Your own steps". */
     const stepDay = (v) => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    /* A step opened: its draft, and its files (a files step, Danielle, 14 Dec)
+       in actFiles.__step so the form's upload code serves it too. */
+    function openStep(i) {
+      dropStepUploads();
+      actStepOpen = i;
+      actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] };
+      actFiles.__step = (actChecklist[i].files || []).map((x) => ({ ...x }));
+    }
+    // Files uploaded to a step that's closed without saving come off storage.
+    function dropStepUploads() {
+      if (actStepOpen < 0 || !actFiles.__step) return;
+      const kept = new Set(((actChecklist[actStepOpen] || {}).files || []).map((x) => x.path));
+      const gone = actFiles.__step.filter((x) => x.kind === 'file' && x.path && !kept.has(x.path) && actFreshPaths.has(x.path)).map((x) => x.path);
+      gone.forEach((p) => actFreshPaths.delete(p));
+      if (gone.length) filesDb().then((db) => db.storage.from(CAL_FILES).remove(gone)).catch(() => {});
+      delete actFiles.__step;
+    }
     function stepSummary(x, kind) {
       if (kind === 'datetime' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}${x.end ? ` to ${x.end}` : ''}` : '');
       if (kind === 'doneOn' && x.on) return 'Done on ' + stepDay(x.on);
+      if (kind === 'files' && (x.files || []).length) return x.files.length === 1 ? (x.files[0].kind === 'link' ? String(x.files[0].url).replace(/^https?:\/\//, '').replace(/\/$/, '') : x.files[0].name) : `${x.files.length} files and links`;
       const name = (id) => { const d = (actDesigns || []).find((y) => String(y.id) === String(id)); return d ? (d.name || 'Untitled design') : ''; };
       if (kind === 'print' && x.print_id) return name(x.print_id);
       if (kind === 'posts') {
@@ -4399,6 +4435,13 @@ import "../../styles/account-sections.css";
           <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="date" value="${v('date')}" /></label>
           <label class="post-field"><span class="post-label">Starts</span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label>
           <label class="post-field"><span class="post-label">Ends</span><input type="time" class="post-input" data-step-f="end" value="${v('end')}" /></label></div>`;
+      if (kind === 'files') body = `<div class="post-field act-files" data-files="__step"><span class="post-label">Files and links</span>
+          <div class="act-files-list" data-files-list></div>
+          <div class="act-files-add">
+            <label class="act-files-btn"><input type="file" multiple accept="${FILE_ACCEPT}" data-files-input hidden />Upload files</label>
+            <input type="text" inputmode="url" spellcheck="false" class="post-input" data-files-url placeholder="Or paste a link" />
+            <button type="button" class="act-files-btn" data-files-link>Add link</button>
+          </div></div>`;
       if (kind === 'doneOn') body = `<label class="post-field act-step-on"><span class="post-label">Done on</span><input type="date" class="post-input" data-step-f="on" value="${escapeHtml(x.on || ymd(new Date()))}" /></label>`;
       if (kind === 'print' || kind === 'posts') {
         if (!actDesigns) body = `<p class="act-none">Loading your designs…</p>`;
@@ -4455,6 +4498,7 @@ import "../../styles/account-sections.css";
         box.innerHTML = groups.concat(own).filter((g) => g.rows.length).map((g) =>
           `<div class="act-stage"><p class="act-stage-head">${escapeHtml(g.name)}${g.when ? ` <span>· ${escapeHtml(g.when)}</span>` : ''}</p>${g.rows.join('')}</div>`).join('');
       } else box.innerHTML = actChecklist.map(row).join('');
+      if (actStepOpen >= 0 && actFiles.__step) drawFiles('__step');
       const done = actChecklist.filter((x) => x.done).length;
       const pr = $actForm.querySelector('[data-progress]');
       if (pr) pr.textContent = actChecklist.length ? `${done} of ${actChecklist.length} done` : '— optional';
@@ -4472,7 +4516,9 @@ import "../../styles/account-sections.css";
     const actFreshPaths = new Set();   // uploaded since the form opened, not saved yet
     const filePathsOf = (it) => {
       const d = (it && it.details) || {};
-      return Object.values(d).filter(Array.isArray).flat().filter((x) => x && x.kind === 'file' && x.path).map((x) => x.path);
+      // A step's files too (Danielle, 14 Dec).
+      const steps = Array.isArray(it && it.checklist) ? it.checklist.flatMap((x) => (x && Array.isArray(x.files) ? x.files : [])) : [];
+      return Object.values(d).filter(Array.isArray).flat().concat(steps).filter((x) => x && x.kind === 'file' && x.path).map((x) => x.path);
     };
     const fmtSize = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
     function drawFiles(key) {
@@ -4657,7 +4703,7 @@ import "../../styles/account-sections.css";
         return actError(/column|activity/i.test(m) ? 'The calendar needs one update before it can hold this (supabase/calendar_activities.sql).' : (m || "Couldn't save that."));
       }
       // Files taken off a saved entry go from storage too, now it's saved.
-      const keptPaths = new Set(Object.values(details).flat().filter((x) => x && x.kind === 'file').map((x) => x.path));
+      const keptPaths = new Set(Object.values(details).flat().concat(actChecklist.flatMap((x) => x.files || [])).filter((x) => x && x.kind === 'file').map((x) => x.path));
       const dropped = filePathsOf(actEditing).filter((p) => !keptPaths.has(p));
       if (dropped.length) acct.db.storage.from(CAL_FILES).remove(dropped).catch(() => {});
       actFreshPaths.clear();
@@ -5014,15 +5060,15 @@ import "../../styles/account-sections.css";
       const op = e.target.closest('[data-step-open]');
       if (op) {
         const i = +op.dataset.stepOpen;
-        if (actStepOpen === i) { actStepOpen = -1; actStepDraft = null; }
-        else { actStepOpen = i; actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] }; }
+        if (actStepOpen === i) { dropStepUploads(); actStepOpen = -1; actStepDraft = null; }
+        else { openStep(i); }
         drawChecklist(); return;
       }
       const nb = e.target.closest('[data-step-note]');
       if (nb) {
         const i = +nb.dataset.stepNote;
         if (String(actChecklist[i].note || '').trim()) { actStepNotes.has(i) ? actStepNotes.delete(i) : actStepNotes.add(i); }
-        else { actStepOpen = i; actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] }; }
+        else { openStep(i); }
         drawChecklist();
         if (actStepOpen === i) $actForm.querySelector('[data-step-f="note"]')?.focus();
         return;
@@ -5041,13 +5087,15 @@ import "../../styles/account-sections.css";
         return;
       }
       if (e.target.closest('[data-step-save]') && actStepOpen >= 0) {
+        if ((actFiles.__step || []).some((x) => x.uploading)) return actError('Wait for your files to finish uploading.');
         const d = { ...actStepDraft, done: true };
+        if (stepOf(actKey, d.text).kind === 'files') d.files = (actFiles.__step || []).map(({ uploading, ...x }) => x);
         Object.keys(d).forEach((k) => { if (d[k] === '' || (Array.isArray(d[k]) && !d[k].length)) delete d[k]; });
         actChecklist[actStepOpen] = d;
         if (d.note) actStepNotes.add(actStepOpen);
         actStepOpen = -1; actStepDraft = null; drawChecklist(); return;
       }
-      if (e.target.closest('[data-step-close]')) { actStepOpen = -1; actStepDraft = null; drawChecklist(); return; }
+      if (e.target.closest('[data-step-close]')) { dropStepUploads(); actStepOpen = -1; actStepDraft = null; drawChecklist(); return; }
       if (e.target.closest('[data-check-add]')) {
         const inp = $actForm.querySelector('[data-check-new]');
         const t = String(inp.value || '').trim();

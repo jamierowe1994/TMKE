@@ -60,6 +60,8 @@ export const CATEGORIES = [
    Every activity also has its date, an optional time (unless `timeRequired`),
    notes, a checklist and the reminder tickbox. `title` names the field whose
    value becomes the entry's title on the calendar. */
+// Where an email goes out from (Danielle, 14 Dec): mailing tools and agency CRMs.
+export const EMAIL_PLATFORMS = ["Mailchimp", "Rex", "Reapit", "Alto", "Street", "Loop", "Outlook or Gmail", "Other"];
 export const ACTIVITIES = [
   // Content & Social
   { key: "content_planning", category: "content", label: "Content Planning",
@@ -91,6 +93,8 @@ export const ACTIVITIES = [
     line: "An email to your contacts, such as your newsletter or a new listing.",
     title: "subject", fields: [
       { key: "subject", kind: "text", label: "Subject", required: true },
+      // Where it's sent from (Danielle, 14 Dec).
+      { key: "platform", kind: "platform", label: "Platform", optional: true, options: EMAIL_PLATFORMS },
       { key: "copy", kind: "files", label: "The copy", optional: true },
       // Who it's for, to refer back to; nothing is sent to them (Dani, 16 Oct).
       { key: "audience", kind: "area", label: "Your audience", optional: true, placeholder: "e.g. Sellers within two miles of CV22" },
@@ -175,10 +179,10 @@ export const ACTIVITIES = [
     ],
     phases: [
       { name: "Gather", when: "once the sale completes", steps: [
-        ["Seller happy for the sale to be shared"],
+        ["Seller happy for the sale to be shared", "doneOn"],
         ["Sale details gathered: days on the market, viewings and offers"],
-        ["Photos chosen, including the sold board"],
-        ["Testimonial from the seller"] ] },
+        ["Photos chosen, including the sold board", "files"],
+        ["Testimonial from the seller", "files"] ] },
       { name: "Share", when: "the week after", steps: [
         ["Story of the Sale post created and planned", "posts"],
         ["Just Sold cards designed for the street", "print"],
@@ -197,10 +201,10 @@ export const ACTIVITIES = [
     ],
     phases: [
       { name: "Prepare", when: "before it goes live", steps: [
-        ["Photos edited"],
-        ["Video and virtual tour ready"],
-        ["Floor plan ready"],
-        ["Property description written"] ] },
+        ["Photos edited", "files"],
+        ["Video and virtual tour ready", "files"],
+        ["Floor plan ready", "files"],
+        ["Property description written", "files"] ] },
       { name: "Launch", when: "the day it goes live", steps: [
         ["Listing live on the portals", "doneOn"],
         ["Launch posts created and planned", "posts"],
@@ -289,7 +293,8 @@ export const ACTIVITIES = [
    order they're done, each with what it asks for when it's opened:
    datetime (date, start, end), posts (linked designs, a post on the
    calendar, Design a post), print (a print design), doneOn (the date it was
-   done) or nothing (a note). Every step has a note. The checklist a new
+   done), files (uploads and links, Danielle, 14 Dec) or nothing (a note).
+   Every step has a note. The checklist a new
    entry starts with is the phases' steps, in order. */
 ACTIVITIES.forEach((a) => { if (a.phases) a.checklist = a.phases.flatMap((p) => p.steps.map((st) => st[0])); });
 export function stepOf(activityKey, text) {
