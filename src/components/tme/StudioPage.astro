@@ -64,18 +64,18 @@ const signInHref = memberHref("/login?next=" + encodeURIComponent("/account/stud
 // Danielle's Studio screenshots (13 Dec), 1600 x 1333, from the training account.
 const S = (n) => `/assets/tme-studio/${n}-dec26.webp`;
 const inside = [
-  { name: "Design Studio", img: S("design-studio"), pos: "center top",
+  { name: "Design Studio", img: S("design-studio"), tall: S("design-studio-tall"), pos: "center top",
     text: "Design social posts and print materials from a ready-made template or from scratch, using the colours, fonts and logos in your brand kit." },
-  { name: "Content Calendar", img: S("content-calendar"), pos: "center top",
+  { name: "Content Calendar", img: S("content-calendar"), tall: S("content-calendar-tall"), pos: "center top",
     text: "Each month brings a calendar of ready-made posts for your brand, each with its design and a caption to edit and share.",
     note: "Live now for The Property Experts, with other brands to follow." },
   { name: "Marketing Planner", img: S("marketing-planner"), pos: "center top",
     text: "See what to post and when, with ideas and prompts you can turn straight into a design." },
-  { name: "Training Studio", img: S("training-studio"), pos: "center top",
+  { name: "Training Studio", img: S("training-studio"), tall: S("training-studio-tall"), pos: "center top",
     text: "Work through short courses and guides on social media and marketing, written for estate agency, at your own pace." },
-  { name: "Exclusive Blog Content", img: S("blog"), pos: "center top",
+  { name: "Exclusive Blog Content", img: S("blog"), tall: S("blog-tall"), pos: "center top",
     text: "Read articles that are only available to members." },
-  { name: "Community", img: S("community"), pos: "center top",
+  { name: "Community", img: S("community"), tall: S("community-tall"), pos: "center top",
     text: "Start a conversation with other members." },
 ];
 ---
@@ -115,7 +115,7 @@ const inside = [
         <div class="sp-open" hidden>
           {inside.map((c, i) => (
             <article class="sp-open-item" data-open={i} hidden>
-              <div class:list={["sp-open-media", c.contain && "is-contain"]}><img src={c.img} alt="" loading="lazy" style={`object-position:${c.pos}`} /></div>
+              <div class:list={["sp-open-media", c.contain && "is-contain"]}><img src={c.img} alt="" loading="lazy" style={`object-position:${c.pos}`} />{c.tall && <img class="sp-open-tall" src={c.tall} alt="" loading="lazy" style="object-position:center top" />}</div>
               <div class="sp-open-copy">
                 <span class="sp-open-num">{String(i + 1).padStart(2, "0")} / 06</span>
                 <h3 class="sp-open-name">{c.name}</h3>
@@ -331,6 +331,11 @@ const inside = [
   .sp-open-media { min-height: 0; position: relative; }
   .sp-open-media img { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; background: #eae5e1;
     transition: left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
+  /* The portrait view fades in over the box's picture as it grows, and out again as it shrinks back (14 Dec). */
+  .sp-open-media img.sp-open-tall { opacity: 0;
+    transition: opacity .5s ease .1s, left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
+  .sp-open.is-on .sp-open-media img.sp-open-tall { opacity: 1; }
+  .sp-open:not(.is-on) .sp-open-media img.sp-open-tall { transition-delay: 0s; }
   .sp-open-media.is-contain { padding: 28px 0; box-sizing: border-box; }
   .sp-open-media.is-contain img { object-fit: contain; }
   .sp-open-copy { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 4px; opacity: 0; transform: translateY(16px); transition: opacity .5s ease .25s, transform .7s cubic-bezier(.2,.8,.2,1) .25s; }
@@ -707,7 +712,8 @@ const inside = [
     // itself grows from there to its place, so there is nothing to swap at
     // either end (Danielle, 14 Dec).
     let openIdx = -1, hideT = 0;
-    const pic = (i: number) => items[i]?.querySelector<HTMLImageElement>(".sp-open-media img") || null;
+    const pics = (i: number) => [...(items[i]?.querySelectorAll<HTMLImageElement>(".sp-open-media img") || [])];
+    const pic = (i: number) => pics(i)[0] || null;
     // Where box i's picture sits, from the open panel and from the open picture's own place.
     const fromBox = (i: number) => {
       const o = open!.getBoundingClientRect();
@@ -718,7 +724,11 @@ const inside = [
         left: bm.left - fm.left, top: bm.top - fm.top, w: bm.width, h: bm.height,
       };
     };
-    const setPic = (img: HTMLImageElement, f: { left: number; top: number; w: number; h: number } | null) => {
+    const setPic = (first: HTMLImageElement, f: { left: number; top: number; w: number; h: number } | null) => {
+      const all = [...(first.parentElement?.querySelectorAll<HTMLImageElement>("img") || [first])];
+      all.forEach((img) => setOne(img, f));
+    };
+    const setOne = (img: HTMLImageElement, f: { left: number; top: number; w: number; h: number } | null) => {
       img.style.left = f ? f.left + "px" : ""; img.style.top = f ? f.top + "px" : "";
       img.style.width = f ? f.w + "px" : ""; img.style.height = f ? f.h + "px" : "";
     };
@@ -730,13 +740,13 @@ const inside = [
       open.hidden = false;
       const img = pic(i);
       open.style.transition = "none";
-      if (img) img.style.transition = "none";
+      pics(i).forEach((im) => (im.style.transition = "none"));
       const f = fromBox(i);
       open.style.setProperty("--sp-from", f.clip);
       if (img && !mq.matches) setPic(img, f);
       void open.offsetWidth;
       open.style.transition = "";
-      if (img) img.style.transition = "";
+      pics(i).forEach((im) => (im.style.transition = ""));
       requestAnimationFrame(() => { open.classList.add("is-on"); if (img) setPic(img, null); });
     };
     const closeBox = () => {
@@ -746,7 +756,7 @@ const inside = [
       open.style.setProperty("--sp-from", f.clip);
       open.classList.remove("is-on");
       if (img && !mq.matches) setPic(img, f);
-      hideT = window.setTimeout(() => { open.hidden = true; if (img) { img.style.transition = "none"; setPic(img, null); void img.offsetWidth; img.style.transition = ""; } }, 720);
+      hideT = window.setTimeout(() => { open.hidden = true; if (img) { const all = pics(openIdx); all.forEach((im) => (im.style.transition = "none")); setPic(img, null); void img.offsetWidth; all.forEach((im) => (im.style.transition = "")); } }, 720);
     };
     boxes.forEach((b, i) => b.addEventListener("click", () => openBox(i)));
     show.querySelectorAll("[data-open-close]").forEach((b) => b.addEventListener("click", closeBox));
