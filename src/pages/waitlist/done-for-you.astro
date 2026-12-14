@@ -439,6 +439,20 @@ const price = PRICES.subscription;
           grid.style.setProperty("--img-h", h.toFixed(2) + "px");
         }
       });
+      // How It Works' heading starts level with the subscription card's first words.
+      const stepsIntro = document.querySelector(".sn-steps .sn-opt-intro");
+      const cardWords = document.querySelector(".sn-options .sn-card-p");
+      if (stepsIntro && cardWords) {
+        stepsIntro.style.removeProperty("margin-top");
+        if (desktop.matches) {
+          const h = stepsIntro.querySelector(".sn-more-h");
+          const first = document.querySelector(".sn-step");
+          // Only as far as the room above the steps allows, so short screens never overlap.
+          const room = first ? first.getBoundingClientRect().top - stepsIntro.getBoundingClientRect().bottom - 16 : 0;
+          const off = Math.min(cardWords.getBoundingClientRect().top - h.getBoundingClientRect().top, room);
+          if (off > 0) stepsIntro.style.marginTop = off.toFixed(1) + "px";
+        }
+      }
       // The steps and the subscription card end on the board's foot too.
       document.querySelectorAll(".sn-opt-band, .sn-step-band").forEach((band) => {
         if (!board0) return;
