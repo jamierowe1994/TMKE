@@ -105,7 +105,7 @@ try { built = await getMembersPosts(); } catch (_) {}
   </div>
 
   <script>
-    import { isDemo as demoOn, lock, lockClicks } from "../../lib/demo.js";
+    import { isDemo as demoOn, isTrainingDemo, lock, lockClicks } from "../../lib/demo.js";
     import { supabase, signOutEverywhere} from "../../lib/supabase.js";
     import { fillPostReel } from "../../lib/pack-reel.js";
     import { blogFlowCss } from "../../lib/blog-flow.js";
@@ -117,6 +117,14 @@ try { built = await getMembersPosts(); } catch (_) {}
         if (!import.meta.env.DEV && !demoOn()) location.replace('/login?next=' + encodeURIComponent('/account/blog'));
         // Local preview only: read the pieces without signing in.
         if (import.meta.env.DEV && !demoOn()) { requestAnimationFrame(() => document.body.classList.add('is-loaded', 'ws-ready')); wireReader(); }
+        /* The training demo locks nothing, so its articles open (Danielle,
+           14 Dec: clicking one did nothing). It reads the pieces built into
+           the page: there is no member to read the database as. */
+        if (demoOn() && isTrainingDemo()) {
+          requestAnimationFrame(() => document.body.classList.add('is-loaded', 'ws-ready'));
+          wireReader(false);
+          return;
+        }
         if (demoOn()) {
           // The demo sees what is on the blog; reading is for members.
           requestAnimationFrame(() => document.body.classList.add('is-loaded', 'ws-ready'));
@@ -253,7 +261,7 @@ try { built = await getMembersPosts(); } catch (_) {}
       window.scrollTo(0, 0);
     }
 
-    async function wireReader() {
+    async function wireReader(live = true) {
       const route = () => show(decodeURIComponent(location.hash.slice(1)));
       window.addEventListener('hashchange', route);
       document.getElementById('mb-back').addEventListener('click', (e) => { e.preventDefault(); history.pushState(null, '', '/account/blog'); show(null); });
@@ -263,6 +271,7 @@ try { built = await getMembersPosts(); } catch (_) {}
         navigator.clipboard?.writeText(location.href).then(() => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy link'; }, 1800); });
       });
       route();
+      if (!live) return;
       const { data, error } = await supabase.from('blog_posts')
         .select('slug,title,eyebrow,category,standfirst,hero_image_url,hero_image_alt,body_html,body_markdown,body_styles,publish_date,published_at,created_at,read_time_minutes,author_name,audience')
         .eq('status', 'published').in('audience', ['members', 'both']).order('publish_date', { ascending: false });
