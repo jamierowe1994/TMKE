@@ -3967,6 +3967,7 @@ import "../../styles/account-sections.css";
         ${a.category === 'campaigns' && item ? `<div class="post-field" data-linked-events hidden></div>` : ''}
         ${a.checklistFirst ? checklistHtml : ''}
         ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo'].includes(f.kind)).map(field).join('')}
+        ${a.category === 'campaigns' && item ? `<div class="post-field" data-link-posts hidden></div>` : ''}
         ${a.link ? `<a class="act-link" href="${a.link.href}">${escapeHtml(a.link.label)} &rarr;</a>` : ''}
         ${a.key === 'content_planning' ? `<a class="act-link" data-plan-open href="${planUrl(planMonthOf(item || { scheduled_date: actDate }))}">Open your content plan &rarr;</a>` : ''}
         <label class="post-field"><span class="post-label">Notes <span class="pick-optional">— optional</span></span>
@@ -4108,7 +4109,10 @@ import "../../styles/account-sections.css";
           .eq('user_id', acct.uid).gte('scheduled_date', since).order('scheduled_date', { ascending: true }).limit(120);
         const free = (cand || []).filter((e) => isPostItem(e) && e.status !== 'cancelled' && !(e.details && String(e.details.campaign_id || '') === String(item.id)));
         const linkHtml = free.length ? `<span class="post-label">Link a post already on your calendar</span><div class="act-campaign"><select class="post-input" data-link-post-pick><option value="">Choose a post</option>${free.map((e) => `<option value="${escapeHtml(String(e.id))}">${escapeHtml(when(e))} · ${escapeHtml(e.title || 'Post')}</option>`).join('')}</select><button type="button" class="act-files-btn" data-link-post="${escapeHtml(String(item.id))}">Link</button></div>` : '';
-        if (html || linkHtml) { back.innerHTML = html + linkHtml; back.hidden = false; }
+        // Under Linked designs (Danielle, 14 Dec): a saved design links there, a planned post here.
+        if (html) { back.innerHTML = html; back.hidden = false; }
+        const lp = $actForm.querySelector('[data-link-posts]');
+        if (lp) { lp.innerHTML = linkHtml; lp.hidden = !linkHtml; }
       }
     }
     $actForm?.addEventListener('click', async (e) => {
@@ -4423,14 +4427,19 @@ import "../../styles/account-sections.css";
       };
       if (oldId && oldId !== newId) await write(oldId, (list) => list.filter((x) => !(x && typeof x.auto === 'string' && x.auto.startsWith(tag))));
       if (!oh || !newId) return;
-      const ck = Array.isArray(oh.checklist) ? oh.checklist : [];
-      const done = ck.length > 0 && ck.every((x) => x && x.done);
+      /* Planned once every step before the day is done; done once every step
+         is, the follow-up included (Danielle, 14 Dec: not ticked just for linking). */
+      const ck = (Array.isArray(oh.checklist) ? oh.checklist : []).filter((x) => x && !x.auto);
+      const after = (x) => /\bafter the event\b|\bfollow-up\b|\bthank-you\b/i.test(String(x.text || ''));
+      const before = ck.filter((x) => !after(x));
+      const planned = before.length > 0 && before.every((x) => x.done);
+      const done = ck.length > 0 && ck.every((x) => x.done);
       await write(newId, (list) => {
         const put = (suffix, text, on) => {
           const i = list.findIndex((x) => x && x.auto === tag + suffix);
           if (i >= 0) list[i] = { ...list[i], done: on }; else list.push({ text, done: on, auto: tag + suffix });
         };
-        put(':planned', 'Open house planned', true);
+        put(':planned', 'Open house planned', planned);
         put(':done', 'Open house done', done);
         return list;
       });
