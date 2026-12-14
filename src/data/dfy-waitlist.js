@@ -65,7 +65,7 @@ export const DFY = {
   // Section 3: how it works (Danielle, 14 Dec).
   steps: {
     label: "How It Works",
-    heading: "Getting to Know You. Then Getting to Work.",
+    heading: "Getting to Know You.\nThen Getting to Work.",
     intro: "Good marketing should feel like it comes from you.\nThat's why we take the time to understand your business before we start creating your content.",
     items: [
       { title: "Getting Started", body: "Once you've subscribed, we'll guide you through a short, one-time onboarding process to collect everything we need to personalise your marketing." },
