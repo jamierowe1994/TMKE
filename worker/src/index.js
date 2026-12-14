@@ -7239,6 +7239,55 @@ async function ccShowcaseLabels(env, titles) {
   return have;
 }
 // A published month row this member may open, or null.
+/* ---- Where a photo should sit when it's cropped (Danielle, 14 Dec 2026) ----
+   A portrait shown in a wide box was cut at the middle, which is rarely where
+   the face is. Each picture is looked at once: the centre of the main face
+   if there is one, otherwise of whatever the picture is of, as a percentage
+   across and down. Kept by address in photo_focus (photo_focus.sql), so it
+   is never asked twice. Null when the table isn't there yet or the picture
+   can't be read, and the page keeps its usual crop. */
+async function photoFocus(env, src) {
+  let url = String(src || "").trim();
+  if (url.startsWith("/")) url = invSite(env) + url;
+  if (!/^https?:\/\//i.test(url) || url.length > 900) return null;
+  const have = await sbGet(env, "photo_focus", `src=eq.${encodeURIComponent(url)}&select=x,y,face&limit=1`);
+  if (!have) return null;                       // photo_focus.sql hasn't run
+  if (have[0]) return have[0].x == null ? null : { x: Number(have[0].x), y: Number(have[0].y), face: !!have[0].face };
+  let found = null;
+  try {
+    // A smaller copy where our own storage can make one; the original otherwise.
+    const small = url.includes("/storage/v1/object/public/") ? url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/") + "?width=768&resize=contain&quality=70" : null;
+    let res = small ? await fetch(small).catch(() => null) : null;
+    if (!res || !res.ok || !/^image\//.test(res.headers.get("content-type") || "")) res = await fetch(url).catch(() => null);
+    const type = res && res.ok ? (res.headers.get("content-type") || "").split(";")[0].trim() : "";
+    if (/^image\/(jpeg|png|webp|gif)$/.test(type)) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.length && buf.length <= 4_500_000) {
+        let bin = "";
+        for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+        const schema = { type: "object", additionalProperties: false, required: ["face", "x", "y"],
+          properties: { face: { type: "boolean" }, x: { type: "number" }, y: { type: "number" } } };
+        const ai = await aiFetch(env, "help", { max_tokens: 2000, output_config: { format: { type: "json_schema", schema } },
+          messages: [{ role: "user", content: [
+            { type: "image", source: { type: "base64", media_type: type, data: btoa(bin) } },
+            { type: "text", text: "This photo will be cropped to fit a box of a different shape. Say where its point of interest is, so the crop can be centred there. If a person's face is clearly visible, set face to true and give the centre of the main face (between the eyes). Otherwise set face to false and give the centre of the main subject. x is the percentage across from the left edge, y the percentage down from the top edge, each from 0 to 100." },
+          ] }] });
+        if (ai.ok) {
+          const out = await ai.json().catch(() => null);
+          const text = out && Array.isArray(out.content) ? out.content.filter((c) => c.type === "text").map((c) => c.text).join("") : "";
+          let j = null; try { j = JSON.parse(text); } catch (_) {}
+          if (j && Number.isFinite(Number(j.x)) && Number.isFinite(Number(j.y))) {
+            found = { x: Math.min(100, Math.max(0, Math.round(Number(j.x)))), y: Math.min(100, Math.max(0, Math.round(Number(j.y)))), face: !!j.face };
+          }
+        } else return null;                     // Claude couldn't be asked: try again another time
+      }
+    }
+  } catch (_) { return null; }
+  // Kept even when nothing was found (x null), so an unreadable picture isn't tried on every visit.
+  try { await sbPost(env, "photo_focus", { src: url, x: found ? found.x : null, y: found ? found.y : null, face: found ? found.face : false }, "resolution=merge-duplicates,return=minimal"); } catch (_) {}
+  return found;
+}
+
 /* ---- The Done For You waitlist (Danielle, 11 Nov 2026; dfy_waitlist.sql) ----
    Done For You opens in January. In December the website's waitlist page
    takes sign-ups: 10 spaces, TEG agents only (dfy_audience "teg"); from
@@ -10676,7 +10725,18 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const pics = Array.isArray(c.photos) ? c.photos.filter((p) => p && p.src) : [];
         const kit = c.kit || {};
         const photo = c.cover_url || (pics.find((p) => p.tag === "lifestyle") || pics[0] || {}).src || kit.headshot || kit.brandPhoto || "";
-        return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, months: Array.isArray(c.months) ? c.months : [] } }, 200, request, env);
+        const focus = photo ? await photoFocus(env, photo) : null;
+        return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, focus, months: Array.isArray(c.months) ? c.months : [] } }, 200, request, env);
+      }
+      // Where each of these pictures should sit when cropped: admins, a few at a time.
+      if (path.endsWith("/photo-focus") && request.method === "POST") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const srcs = [...new Set((Array.isArray(b && b.srcs) ? b.srcs : []).map((s) => String(s || "")).filter(Boolean))].slice(0, 6);
+        const out = {};
+        for (const s of srcs) out[s] = await photoFocus(env, s);
+        return json({ ok: true, focus: out }, 200, request, env);
       }
 
       // ---- Done For You waitlist: the website's page (public) ----

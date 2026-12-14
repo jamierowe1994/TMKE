@@ -64,6 +64,7 @@ import "../../styles/account-sections.css";
   <script>
     import { supabase, signOutEverywhere } from "../../lib/supabase.js";
     import { memberAccess } from "../../lib/calendar-month.js";
+    import { applyFocus } from "../../lib/photo-focus.js";
 
     const BASE = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     const HERE = "/account/done-for-you";
@@ -82,6 +83,9 @@ import "../../styles/account-sections.css";
         const el = $("dfm-photo");
         el.style.backgroundImage = `url("${String(me.photo).replace(/["\\\n]/g, "")}")`;
         el.hidden = false;
+        $("dfm-block").hidden = false;
+        // Centred on their face, where the Worker found one (photo-focus.js).
+        applyFocus(el, me.photo, me.focus);
       }
       $("dfm-block").hidden = false;
     }
@@ -90,7 +94,7 @@ import "../../styles/account-sections.css";
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         // Local preview only: the frame with a made-up client.
-        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp" }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
+        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true } }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
         location.replace("/login?next=" + encodeURIComponent(HERE));
         return;
       }

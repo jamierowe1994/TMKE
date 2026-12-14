@@ -295,6 +295,7 @@ import "../../styles/money-os.css";
     import { zipFiles } from '../../lib/zip-store.js';
     import { fitScrim } from '../../lib/revenue.js';
     import { DFY_REVIEWERS } from '../../lib/team-roles.js';
+    import { applyFocus } from '../../lib/photo-focus.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
@@ -407,8 +408,31 @@ import "../../styles/money-os.css";
       view = v; cur = id || null;
       render(); window.scrollTo({ top: 0 });
     }
+    /* The header, centred on their face rather than the middle of the
+       picture (Danielle, 14 Dec 2026; photo-focus.js). Asked of the Worker
+       once per picture, which keeps the answer. */
+    const focusKnown = new Map();
+    async function focusBanner() {
+      const el = document.querySelector('.dfy-banner[data-focus-src]');
+      if (!el) return;
+      const src = el.dataset.focusSrc;
+      if (!focusKnown.has(src)) {
+        focusKnown.set(src, (async () => {
+          try {
+            const { data } = await supabase.auth.getSession();
+            const res = await fetch(WORKER + '/photo-focus', { method: 'POST', headers: { Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ srcs: [src] }) });
+            const j = await res.json().catch(() => null);
+            return (j && j.focus && j.focus[src]) || null;
+          } catch (_) { return null; }
+        })());
+      }
+      const f = await focusKnown.get(src);
+      const now = document.querySelector('.dfy-banner[data-focus-src]');
+      if (f && now && now.dataset.focusSrc === src) applyFocus(now, src, f);
+    }
     function render() {
       $('dfy-app').innerHTML = view === 'client' && client() ? clientView(client()) : listView();
+      focusBanner();
       const u = addressOf(null);
       if (!restoring && u !== addressOf(null, location.href)) history.pushState(null, '', u);
     }
@@ -503,7 +527,7 @@ import "../../styles/money-os.css";
       const cover = c.cover_url || (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
       return `
       <div class="dfy-crumb"><button type="button" data-act="list">Done For You</button><span>›</span><span>${esc(c.name)}</span></div>
-      <section class="dfy-banner" style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
+      <section class="dfy-banner" ${cover ? `data-focus-src="${esc(cover)}"` : ''} style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
         <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.kind === 'teg_social' ? `<span>${esc(smmWords(c))}</span>` : ''}${c.ended_on ? '<span>Ended</span>' : ''}</div>
         <div class="dfy-ban-row"><div><h2>${esc(c.name)}</h2><p>${esc([about(c).role, kitOf(c).company].filter(Boolean).join(', '))}</p></div>
           <div class="mo-acts"><button type="button" class="vbtn" data-act="cover">Change header</button>${c.contact_id ? '<button type="button" class="vbtn" data-act="card">Contact card</button>' : ''}

@@ -340,6 +340,7 @@ import "../../styles/account-sections.css";
     import { supabase, gbpFromPence } from '../../lib/supabase.js';
     import { memberAccess, refreshMemberAccess, EDITION_LABEL } from '../../lib/calendar-month.js';
     import { isTrainingDemo } from '../../lib/demo.js';
+    import { applyFocus } from '../../lib/photo-focus.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -715,6 +716,8 @@ import "../../styles/account-sections.css";
       if (!el || !dfyMe || !dfyMe.photo) return;
       el.style.backgroundImage = `url("${String(dfyMe.photo).replace(/["\\\n]/g, '')}")`;
       el.hidden = false;
+      // Centred on their face, where the Worker found one (photo-focus.js).
+      applyFocus(el, dfyMe.photo, dfyMe.focus);
     }
 
     async function change(what) {
@@ -1019,7 +1022,7 @@ import "../../styles/account-sections.css";
         const lvl = params.get('demo') === 'dfy' ? 'done_for_you' : 'scheduling';
         access = { ok: true, level: lvl, calendar: true, scheduling: false, done_for_you: lvl === 'done_for_you', editions: ['property'], edition: 'property', source: 'test', test: true };
         bill = { vat_rate: 20, upgrade: { level: lvl, status: params.get('state') || 'active', price_pence: 1200, renews_on: '2027-01-14T12:00:00Z', ends_on: params.get('state') === 'cancelling' ? '2027-01-14T12:00:00Z' : null }, offer: null, due: {} };
-        dfyMe = { name: 'Alex Mercer', photo: params.get('photo') === 'none' ? null : '/images/demo-brand/alex-mercer-brand-photo.webp' };
+        dfyMe = { name: 'Alex Mercer', photo: params.get('photo') === 'none' ? null : '/images/demo-brand/alex-mercer-brand-photo.webp', focus: { x: 50, y: 30, face: true } };
         paintPlan(); show('plan'); return;
       }
       if (!session) { if (!isDemo) location.replace('/login?next=' + encodeURIComponent(HERE + location.search)); return; }
