@@ -853,6 +853,7 @@ import "../../styles/account-sections.css";
       transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .day-backdrop.is-open .day-panel { transform: translateX(0); }
+    .day-backdrop.is-open.is-tucked .day-panel { transform: translateX(100%); }
 
     @media (prefers-reduced-motion: reduce) {
       .day-backdrop, .day-panel { transition: none; }
@@ -890,6 +891,8 @@ import "../../styles/account-sections.css";
        moves down 8px and the line comes up 8px, so the date and the line
        stay exactly where they were. */
     .act-panel .day-h { margin-top: 12px; }
+    /* Half the gap between the date and the title (Danielle, 14 Dec). */
+    #act-modal .act-panel .day-h { margin-top: 0; }
     .act-panel .act-line { margin-top: 0; }
     /* Their own calendar: the entry menu and the sync panel. */
     .mycal-menu { position: fixed; z-index: 1300; min-width: 220px; padding: 6px; background: #fff; border-radius: 8px;
@@ -1169,6 +1172,17 @@ import "../../styles/account-sections.css";
 
     /* ---- Add to this day: the activity chooser and its form ---- */
     .act-panel { width: min(820px, calc(100vw - 32px)); }
+    /* Twice the room round the edge (Danielle, 14 Dec); wider by the same, so
+       the choices keep their size. */
+    #act-modal .act-panel { width: min(876px, calc(100vw - 32px)); }
+    #act-modal .act-panel > .day-head { padding: 56px 56px 18px; }
+    #act-modal .act-panel > .pick-body { padding: 22px 56px 52px; }
+    #act-modal .act-panel > .day-foot { padding: 18px 56px 48px; }
+    @media (max-width: 720px) {
+      #act-modal .act-panel > .day-head { padding: 28px 28px 18px; }
+      #act-modal .act-panel > .pick-body { padding: 22px 28px 26px; }
+      #act-modal .act-panel > .day-foot { padding: 18px 28px 24px; }
+    }
     #act-modal { display: flex; align-items: center; justify-content: center; padding: 16px; }
     #act-modal[hidden], .act-form[hidden], .act-choose[hidden], #act-foot[hidden], #act-delete[hidden], #act-save[hidden] { display: none; }
     /* Content & Social over Something Else down the first column; beside it
@@ -3858,6 +3872,8 @@ import "../../styles/account-sections.css";
       showActModal();
     }
     function showActModal() {
+      // The day's panel slides away while this is open, and back as it closes (Danielle, 14 Dec).
+      $dayModal.classList.add('is-tucked');
       $actModal.hidden = false;
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => $actModal.classList.add('is-open'));
@@ -3866,6 +3882,7 @@ import "../../styles/account-sections.css";
       if (actFreshPaths.size) { const p = [...actFreshPaths]; actFreshPaths.clear(); filesDb().then((db) => db.storage.from(CAL_FILES).remove(p)).catch(() => {}); }
       $actModal.classList.remove('is-open');
       $actModal.hidden = true;
+      $dayModal.classList.remove('is-tucked');
       actEditing = null;
       if ($dayModal.hidden) document.body.style.overflow = '';
     }
