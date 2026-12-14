@@ -93,9 +93,8 @@ const BRANDS = {
       { label: "Social Media Management", href: "/services" },
     ],
     freeAssets: false,
-    /* Still to decide with Ian: its own contact address and social accounts.
-       Until then these are TMKE's. */
-    email: "hello@tmke.co.uk",
+    /* Contact address agreed by Danielle 14 Dec. Social accounts are still TMKE's. */
+    email: "info@themarketingexperts.co.uk",
     facebookDomainVerification: "",
     /* The pages this site keeps (first path segment; "" is the home page).
        Every other page becomes a forward to tmke.co.uk. Step 2 adds the
