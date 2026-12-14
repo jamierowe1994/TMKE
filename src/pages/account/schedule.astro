@@ -1761,6 +1761,8 @@ import "../../styles/account-sections.css";
     import { loadPrompts, upcomingFrom, keyForDay, canvasForPrompt } from '../../data/content-calendar.js';
     import { logUsage, logUsageOnce } from '../../lib/usage-log.js';
     import { needTotals, needLabel } from '../../lib/need-summary.js';
+    import { catchCampaign } from '../../lib/planner-campaign.js';
+    catchCampaign();   // a campaign's Design a post opened this tab (Danielle, 14 Dec)
     import { loadPublishedMonth, loadPost as loadCcPost, memberAccess, monthKey as ccMonthKey, monthPostsName, fmtPostDate, POST_TYPE_LABEL, EDITION_LABEL, setPreferredEdition } from '../../lib/calendar-month.js';
     import { zernioOf, isScheduled, schedulePost, checkPost, cancelPost, resendIfScheduled, cancelIfScheduled } from '../../lib/schedule-sync.js';
 
@@ -1980,7 +1982,18 @@ import "../../styles/account-sections.css";
     }
 
     // An entry's picture: its own photo (an open house), or its first linked design's (Danielle, 13 Dec).
-    const actPicture = (p) => { const d = p && p.details; if (!d) return ''; const u = [d.photo, d.design_thumb].find((x) => typeof x === 'string' && /^https:\/\//.test(x)); return u || ''; };
+    const actPicture = (p) => {
+      const d = p && p.details; if (!d) return '';
+      const u = [d.photo, d.design_thumb].find((x) => typeof x === 'string' && /^https:\/\//.test(x));
+      if (u) return u;
+      // A campaign with neither: its first linked post's picture (Danielle, 14 Dec).
+      if (p.activity && activityOf(p.activity).category === 'campaigns') {
+        const post = items.filter((x) => isPostItem(x) && x.status !== 'cancelled' && x.details && String(x.details.campaign_id || '') === String(p.id)).sort((a, b) => String(a.scheduled_date).localeCompare(String(b.scheduled_date)))[0];
+        const img = post && (post.thumbnail_url || post.asset_url);
+        if (img && /^https:\/\//.test(img)) return img;
+      }
+      return '';
+    };
     function renderCalendar() {
       // The strip's chapter label lives inside this heading, so replace only
       // the month text rather than the whole node.
@@ -3751,6 +3764,8 @@ import "../../styles/account-sections.css";
 
     /* The designs a form can attach: print designs for print and canvassing,
        any design for a launch campaign. Loaded once. */
+    // Made in another tab (Design a post opens one): read again when this tab is back in view (Danielle, 14 Dec).
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') actDesigns = null; });
     async function loadActDesigns() {
       if (actDesigns) return actDesigns;
       const store = await designStore();
@@ -3945,9 +3960,10 @@ import "../../styles/account-sections.css";
         ${fields.filter((f) => f.afterDates).map(field).join('')}
         ${a.buttons ? `<div class="act-btns">${a.buttons.map((b) => `<a class="act-files-btn" href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>` : ''}
         ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${(a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
-          <a class="act-files-btn" href="/account/schedule?view=posts" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
-          <a class="act-files-btn" href="/account/editor?new=1" target="_blank" rel="noopener">Start a new design</a>
-          <a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">From your packs</a></div></div>` : ''}
+          <a class="act-files-btn" href="/account/schedule?view=posts${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
+          <a class="act-files-btn" href="/account/editor?new=1${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener">Start a new design</a>
+          <a class="act-files-btn" href="/account/studio${item ? `?campaign=${encodeURIComponent(item.id)}` : ''}#packs" target="_blank" rel="noopener">From your packs</a></div>
+          <p class="act-photo-note">${item ? 'Posts you put on your calendar from here are linked to this campaign.' : 'Save this campaign first and the posts you design from here will be linked to it.'}</p></div>` : ''}
         ${a.category === 'campaigns' && item ? `<div class="post-field" data-linked-events hidden></div>` : ''}
         ${a.checklistFirst ? checklistHtml : ''}
         ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo'].includes(f.kind)).map(field).join('')}
@@ -4085,9 +4101,27 @@ import "../../styles/account-sections.css";
           posts.length ? `<span class="post-label">In your Content Calendar</span><p class="act-posts-line">${posts.length} ${posts.length === 1 ? 'post' : 'posts'} planned: ${posts.map((e) =>
             `<button type="button" data-open-post="${escapeHtml(String(e.id))}" data-date="${escapeHtml(e.scheduled_date)}" title="${escapeHtml(e.title || '')}">${escapeHtml(when(e))}</button>`).join(', ')}</p>` : '',
         ].join('');
-        if (html) { back.innerHTML = html; back.hidden = false; }
+        /* A post already on the calendar, linked from here (Danielle, 14 Dec):
+           one made before the campaign, or without going through Design a post. */
+        const since = ymd(new Date(Date.now() - 30 * 864e5));
+        const { data: cand } = await acct.db.from(acct.table).select('id, title, activity, scheduled_date, scheduled_time, status, details')
+          .eq('user_id', acct.uid).gte('scheduled_date', since).order('scheduled_date', { ascending: true }).limit(120);
+        const free = (cand || []).filter((e) => isPostItem(e) && e.status !== 'cancelled' && !(e.details && String(e.details.campaign_id || '') === String(item.id)));
+        const linkHtml = free.length ? `<span class="post-label">Link a post already on your calendar</span><div class="act-campaign"><select class="post-input" data-link-post-pick><option value="">Choose a post</option>${free.map((e) => `<option value="${escapeHtml(String(e.id))}">${escapeHtml(when(e))} · ${escapeHtml(e.title || 'Post')}</option>`).join('')}</select><button type="button" class="act-files-btn" data-link-post="${escapeHtml(String(item.id))}">Link</button></div>` : '';
+        if (html || linkHtml) { back.innerHTML = html + linkHtml; back.hidden = false; }
       }
     }
+    $actForm?.addEventListener('click', async (e) => {
+      const b = e.target.closest && e.target.closest('[data-link-post]'); if (!b) return;
+      const pick = $actForm.querySelector('[data-link-post-pick]'); const id = pick && pick.value; if (!id) return;
+      const acct = await plannerStore(); if (!acct || acct.blocked) return;
+      const { data: row } = await acct.db.from(acct.table).select('details').eq('id', id).eq('user_id', acct.uid).maybeSingle();
+      const details = { ...((row && row.details) || {}), campaign_id: String(b.dataset.linkPost) };
+      const { data: up, error } = await acct.db.from(acct.table).update({ details }).eq('id', id).eq('user_id', acct.uid).select('*').single();
+      if (error || !up) return actError("That post couldn't be linked. Try again.");
+      items = items.map((x) => (String(x.id) === String(id) ? up : x));
+      linkCampaigns(actEditing); renderCalendar();
+    });
     // Open a linked entry in place of this one.
     async function openLinked(id) {
       const acct = await plannerStore();

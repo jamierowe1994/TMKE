@@ -7259,6 +7259,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
   -->
   <script>
     import { syncBrandCache, freeStudioDrafts } from '../../lib/brand-cache.js';
+    import { catchCampaign, plannerCampaign } from '../../lib/planner-campaign.js';
+    catchCampaign();   // a campaign's Design a post (Danielle, 14 Dec)
     import { openingBrand } from '../../lib/opening-kit.js';
     import { supabase } from '../../lib/supabase.js';
     import { loadBrandFonts } from '../../lib/brand-fonts.js';
@@ -9252,6 +9254,9 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       const d = {};
       if (ccPlanPost) { d.cc_post_id = String(ccPlanPost.id); d.cc_month = (ccPlanPost.month && ccPlanPost.month.month) || null; }
       if (reelVideo) { d.video = reelVideo; reelUsed = true; }
+      // Designed from a campaign's Design a post: the campaign lists it.
+      const camp = plannerCampaign();
+      if (camp) d.campaign_id = camp;
       return Object.keys(d).length ? { details: d } : {};
     }
     // An existing row (a content-plan post, or a share waiting to go out).
