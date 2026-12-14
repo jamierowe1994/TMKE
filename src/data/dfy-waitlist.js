@@ -71,6 +71,7 @@ export const DFY = {
     includesLabel: "What's included",
     includes: [
       "Ten professionally personalised posts every month",
+      "Two reels, four static posts and four carousels each month",
       "Content tailored to you, your business and local area",
       "Personalised artwork and social media captions",
       "Integration of your own photography and content",
