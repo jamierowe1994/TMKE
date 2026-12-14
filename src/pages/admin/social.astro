@@ -2275,7 +2275,7 @@ const mgmtPackages = (management && management.packages) || [];
 
     /* Inter-brand (Danielle, 5 Nov 2026): another of our brands pays. The
        invoice is billed to that brand at its address, goes to Paula at TEG
-       accounts, is copied to accounts payable, Rosie-Anne and the client's MD
+       accounts, is copied to accounts payable and the client's MD
        (the client's own email), and names the client on it. The same route as
        a brand-paid videography shoot. */
     const SF_IB = VIDEO_INVOICE_ROUTES.brand_invoice_teg;
@@ -2888,7 +2888,7 @@ const mgmtPackages = (management && management.packages) || [];
             + sfPF("What comes out of it", `<textarea class="sf-in" id="sfe-out" rows="3" placeholder="e.g. 36 reels a quarter, 3 posts a week">${esc(pdE.outputs || "")}</textarea>`)
             + sfPF("Platforms we manage", `<span class="sf-plat">${SF_PLATS.map((p) => `<label><input type="checkbox" data-sfe-plat="${p}"${plats.includes(p) ? " checked" : ""}> ${sfIcon(p)} ${p}</label>`).join("")}</span>`))
           + sfSec("Working with us", sfPF("Managed by", `<select class="sf-in" id="sfe-mgr">${sfMgrOptions(r.social_media_manager)}</select>`, "Who looks after them, from the first enquiry.") + sfPF("Started", sfIn("sfe-start", r.start_date, "date")) + sfPF("Inter-brand", sfTog("sfe-ibi", !!r.inter_brand_invoice), "Yes when another of our brands pays for this client.")
-            + sfPF("Brand that pays", `<select class="sf-in" id="sfe-brand"><option value="">Choose…</option>${SF_BRANDS.map((b) => `<option value="${b.key}"${r.billed_brand === b.key ? " selected" : ""}>${esc(b.label)}</option>`).join("")}</select>`, `Inter-brand only. The invoice goes to Paula at TEG accounts, copied to accounts payable, Rosie-Anne and ${sfFirst(r)}.`)),
+            + sfPF("Brand that pays", `<select class="sf-in" id="sfe-brand"><option value="">Choose…</option>${SF_BRANDS.map((b) => `<option value="${b.key}"${r.billed_brand === b.key ? " selected" : ""}>${esc(b.label)}</option>`).join("")}</select>`, `Inter-brand only. The invoice goes to Paula at TEG accounts, copied to accounts payable and ${sfFirst(r)}.`)),
           `<span class="sf-say" id="sf-save-msg"></span>${sfFootBtn(false, "data-sf-close", "Cancel")}${sfFootBtn(true, 'data-sf="save-client"', "Save")}`, { edit: true });
         sfWirePackageFields();
         if (arg === "package") setTimeout(() => { const el = $("sfe-pkg-sec"); if (el) el.closest(".sf-sec")?.scrollIntoView({ block: "start", behavior: "smooth" }); $("sfe-pkg")?.focus({ preventScroll: true }); }, 60);
@@ -3087,7 +3087,7 @@ const mgmtPackages = (management && management.packages) || [];
           const cc = ib ? ib.cc : (rec && rec.cc_email) || (last && last.cc_email) || "";
           const addr = ib ? ib.address : (rec && rec.bill_to_address) || r.business_address || "";
           const day = (rec && rec.day_of_month) || 5, dueOn = (rec && rec.due_day) || 28;
-          const ibNote = ib ? `<div class="sf-lock"><b>Inter-brand.</b> ${ib.brand ? `Billed to ${esc(ib.billTo)}` : "Choose the brand that pays in Client › Edit first"}, sent to Paula at TEG accounts, copied to accounts payable, Rosie-Anne and ${sfFirst(r)}. ${esc(ib.client)} is named on the invoice as the client.</div>` : "";
+          const ibNote = ib ? `<div class="sf-lock"><b>Inter-brand.</b> ${ib.brand ? `Billed to ${esc(ib.billTo)}` : "Choose the brand that pays in Client › Edit first"}, sent to Paula at TEG accounts, copied to accounts payable and ${sfFirst(r)}. ${esc(ib.client)} is named on the invoice as the client.</div>` : "";
           sfShell(eye, rec ? "Edit the monthly invoice" : "Set up the monthly invoice", chip, tabs,
             (!rec ? `<div class="sf-lock"><b>No monthly invoice yet.</b> Until this is saved, ${esc(name)} isn't invoiced each month and won't show on Monthly invoices.</div>` : "") + ibNote
             + sfSec("What we charge", sfPF("Monthly fee", sfIn("sfm-amt", rec && rec.amount_pence ? (rec.amount_pence / 100).toFixed(2) : (parseMoney(r.price) ? (parseMoney(r.price) / 100).toFixed(2) : ""), "number", "0.00"), "Before VAT.")
@@ -3097,7 +3097,7 @@ const mgmtPackages = (management && management.packages) || [];
               + sfPF("Raised on", `<select class="sf-in" id="sfm-day">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}"${Number(day) === i + 1 ? " selected" : ""}>The ${i + 1}${ordinal(i + 1)} of each month</option>`).join("")}</select>`, "The automatic invoicing raises every social client's on the 5th.")
               + sfPF("Due on", `<select class="sf-in" id="sfm-due">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}"${Number(dueOn) === i + 1 ? " selected" : ""}>The ${i + 1}${ordinal(i + 1)}</option>`).join("")}</select>`))
             + sfSec("Who pays", sfPF("Bill to", ro(sfIn("sfm-bill", bill, "text", ib ? "Choose the brand in Client › Edit" : ""))) + sfPF("Invoice email", ro(sfIn("sfm-email", mail, "email")), ib ? "TEG accounts." : "")
-              + sfPF("Copy to", sfIn("sfm-cc", cc, "text", "Comma-separated"), ib ? "Accounts payable, Rosie-Anne and the client's MD." : "")
+              + sfPF("Copy to", sfIn("sfm-cc", cc, "text", "Comma-separated"), ib ? "Accounts payable and the client's MD." : "")
               + sfPF("Billing address", `<textarea class="sf-in" id="sfm-addr" rows="3"${ib ? " readonly" : ""}>${esc(addr)}</textarea>`)
               + (ib ? sfPF("Client name", esc(ib.client)) : sfPF("Card payment", sfTog("sfm-card", !!(rec && rec.pay_by_card)), "Yes puts a Pay by card button on the invoice email. Bank details are on the invoice either way."))),
             `<span class="sf-say" id="sf-save-msg"></span>${rec ? sfFootBtn(false, 'data-sf="inv-cancel"', "Cancel") : sfFootBtn(false, "data-sf-close", "Not now")}${sfFootBtn(true, 'data-sf="save-monthly"', rec ? "Save" : "Set up invoicing")}`, { edit: true });

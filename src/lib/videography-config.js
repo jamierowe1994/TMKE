@@ -780,11 +780,12 @@ export function invoiceItemLabel(b) {
    Returns the fields createInvoiceDraft takes. */
 /* Who a shoot's invoice goes to, by how it's paid for: Danielle's
    "Invoicing Automation" sheet, 21 Oct 2026. Accounts at Newman see every
-   one, card or not, so they can put it into QuickBooks. */
+   one, card or not, so they can put it into QuickBooks. Rosie-Anne came
+   off every route when she left the business (Danielle, 14 Dec 2026). */
 export const VIDEO_INVOICE_ROUTES = {
-  agent_card:        { cc: "accounts@newman.uk.com, paula@newman.uk.com, Rosie-Anne@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
-  brand_invoice:     { to: "Paula@newman.uk.com", cc: "accountspayable@newman.uk.com, Rosie-Anne@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
-  brand_invoice_teg: { to: "Paula@newman.uk.com", cc: "accountspayable@newman.uk.com, Rosie-Anne@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
+  agent_card:        { cc: "accounts@newman.uk.com, paula@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
+  brand_invoice:     { to: "Paula@newman.uk.com", cc: "accountspayable@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
+  brand_invoice_teg: { to: "Paula@newman.uk.com", cc: "accountspayable@newman.uk.com", bcc: "hello@tmke.co.uk", template: "minimal", terms: 10 },
 };
 export function bookingInvoiceDraft(b, { accountsCc = null, settings = SURCHARGE_DEFAULTS } = {}) {
   if (!b || nothingToPay(b)) return null;
