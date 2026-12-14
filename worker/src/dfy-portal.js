@@ -57,7 +57,8 @@ async function monthFor(d, c, key, today) {
   const cm = ((await d.sbGet("content_months", `edition=eq.${encodeURIComponent(EDITION[c.edition] || c.edition)}&month=eq.${key}-01&select=id&limit=1`)) || [])[0];
   if (!cm) return out;
   const rows = await d.sbGet("dfy_client_posts", `client_id=eq.${c.id}&month_id=eq.${cm.id}&select=id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url&order=post_date.asc`);
-  if (rows === null) return { ...out, error: "notReady" };
+  // Before supabase/dfy_portal.sql has run nothing can be scheduled, so nothing shows: the rest of the page still opens.
+  if (rows === null) return out;
   const shown = rows.filter((r) => isReleased(r, today));
   if (!shown.length) return out;
   const src = (await d.sbGet("content_month_posts", `id=${inList([...new Set(shown.map((r) => r.source_post_id).filter(Boolean))])}&select=id,title,post_type,template_id`)) || [];
@@ -158,7 +159,6 @@ export async function dfyPortalRoute(d, request, url, path) {
     const months = [];
     for (const key of [now, next]) {
       const m = await monthFor(d, c, key, today);
-      if (m.error) return fail("notReady", 503);
       months.push({ ...m, paid: (c.months || []).includes(key), current: key === now });
     }
     return d.json({
