@@ -490,7 +490,10 @@ import "../../styles/money-os.css";
           <div class="pv-canvas${reel ? " is-reel" : ""}"><span>${reel ? "Reel cover<br>1080 × 1920" : "Post<br>1080 × 1440"}</span></div>
         </div>`;
 
-      grid.innerHTML = [
+      // Home page on its own row; the Planner and Studio three in one row of
+      // equal boxes, the picture taking up the difference so each note
+      // starts at the same height (Danielle, 14 Dec).
+      const cards = [
         card("Home page", "Today's prompt", today,
           "Hook in quotes, guidance under it. One evergreen prompt a day, the same for everyone, taking turns through all of them; Another idea shuffles."),
         card("Home page", "Your week", week,
@@ -503,7 +506,9 @@ import "../../styles/money-os.css";
         card("Studio", reel ? "Prompt card and reel cover" : "Prompt card and canvas", studio,
           reel ? "Opened from any of the above: a 1080 × 1920 reel cover. The card shows everything, including the two reel lines; this is the only place they appear."
                : `Opened from any of the above: a 1080 × 1440 post. ${r.detail ? "Make it yours shows here only, questions in bold." : "No Make it yours written, so the card ends at the guidance."}`),
-      ].join("");
+      ];
+      grid.innerHTML = `<div class="pv-row pv-row-home">${cards.slice(0, 2).join("")}</div>`
+        + `<div class="pv-row pv-row-main">${cards.slice(2).join("")}</div>`;
     }
     $("pr-prev-sel").addEventListener("change", (e) => { prevId = e.target.value; renderPreview(); });
     document.querySelector(".pr-tabs").addEventListener("click", (e) => {
@@ -604,12 +609,18 @@ import "../../styles/money-os.css";
     #pr .pr-pick { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; }
     #pr .pr-pick span { color: var(--tx); }
     #pr .pr-pick select { height: 30px; max-width: 640px; width: 100%; padding: 0 8px; border: 1px solid var(--edge); border-radius: 4px; }
-    #pr .pr-prev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
-    #pr .pv-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+    #pr .pr-prev-grid { display: grid; gap: 14px; }
+    #pr .pv-row { display: grid; gap: 14px; align-items: stretch; }
+    #pr .pv-row-home { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); max-width: calc((100% - 28px) * 2 / 3 + 14px); }
+    #pr .pv-row-main { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    /* Every box in a row is as tall as the tallest; the picture grows to fill,
+       so the notes underneath all start on one line. */
+    #pr .pv-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+    #pr .pv-card .pv-stage { flex: 1 1 auto; }
     #pr .pv-card .mo-eye { margin: 0 0 4px; }
     #pr .pv-where { font-family: var(--serif); font-weight: 300; font-size: 20px; letter-spacing: -0.04em; line-height: 1.1; }
     #pr .pv-stage { padding: 16px; border-radius: 4px; background: var(--linen); }
-    #pr .pv-note { margin: 0; color: var(--tx); }
+    #pr .pv-note { margin: 0; min-height: calc(3 * 1.35em); color: var(--tx); }
     #pr .pv-off { padding: 18px 6px; color: var(--tx); text-align: center; }
     #pr .pv-k { display: block; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--tx); }
     #pr .pv-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 4px; background: var(--wine); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
