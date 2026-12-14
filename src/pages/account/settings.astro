@@ -493,6 +493,12 @@ import "../../styles/account-sections.css";
       $('ya-plan').innerHTML = cards.join('');
       paintAlerts();
       paintUpgrade();
+      // Arriving from "Activate Content Calendar Plus" (#ya-up-block): the block is
+      // only drawn now, so the browser's own jump missed it. Once only (14 Dec).
+      if (location.hash === '#ya-up-block' && !$('ya-up-block')?.hidden && !window.__yaUpJumped) {
+        window.__yaUpJumped = true;
+        requestAnimationFrame(() => $('ya-up-block').scrollIntoView({ block: 'start' }));
+      }
       loadAccounts();
       paintBrief();
     }

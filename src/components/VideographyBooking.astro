@@ -761,7 +761,8 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
           const tier = propertyTierForBrand(audience && audience.brand) || "gold";
           chosen = svc.packagesByTier[tier];
           duration = 480; // 8 hrs on site, per the pricing workbook
-          incl = chosen.inclusions.map((x) => "· " + x).join("<br>");
+          // The Marketing Experts leaves the YouTube thumbnail off: it sits with social media there (Danielle, 14 Dec).
+          incl = chosen.inclusions.filter((x) => !(document.documentElement.dataset.site === "tme" && /youtube thumbnail/i.test(x))).map((x) => "· " + x).join("<br>");
           addOnList = svc.addOns;
           priceLabel = `from ${gbp(chosen.from_pence)} +VAT`;
         } else {
