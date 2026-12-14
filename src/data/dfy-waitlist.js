@@ -53,7 +53,7 @@ export const DFY = {
   steps: {
     label: "How It Works",
     heading: "Getting to Know You. Then Getting to Work.",
-    intro: "Good marketing should feel like it comes from you. That's why we take the time to understand your business before we start creating your content.",
+    intro: "Good marketing should feel like it comes from you.\nThat's why we take the time to understand your business before we start creating your content.",
     items: [
       { title: "Getting Started", body: "Once you've subscribed, we'll guide you through a short, one-time onboarding process to collect everything we need to personalise your marketing." },
       { title: "Getting to Know You", body: "Tell us about your business, your local area, your experience and your journey as an agent. You'll also have the opportunity to upload your own photography and visual content." },
