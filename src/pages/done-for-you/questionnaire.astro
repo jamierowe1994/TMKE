@@ -220,7 +220,7 @@ const NEXT = [
     .dq-home {
       height: 100%; box-sizing: border-box;
       display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-      grid-template-rows: minmax(0, 1fr); gap: clamp(28px, 3.4vw, 60px);
+      grid-template-rows: minmax(0, 1fr); gap: clamp(22px, 2.7vw, 48px);   /* a fifth closer than it was (Danielle, 14 Dec) */
       padding: var(--inset) var(--page-gutter) var(--bottom);
     }
     .dq-label, .dq-eyebrow {
@@ -275,7 +275,10 @@ const NEXT = [
     .dq-saved.is-bad { color: #f2c6c6; }
 
     /* ----- The ruled column: one part at a time. Its words scroll, its foot stays put ----- */
-    .dq-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+    /* The questions' scrollbar sits inside the page's right margin line, not in
+       the margin (Danielle, 14 Dec: the right margin read as smaller than the
+       left). Everything in the column shares one right edge, just inside it. */
+    .dq-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding-right: calc(6px + var(--dq-sb, 0px)); }
     .dq-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
     .dq-exit { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--english-violet); text-decoration: none; white-space: nowrap; opacity: 0.7; transition: opacity 0.2s ease; }
     .dq-exit:hover, .dq-exit:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
@@ -312,16 +315,18 @@ const NEXT = [
     /* Their Facebook and Instagram, under the first step of What happens next. */
     .dq-social { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
     .dq-social:empty { display: none; }
-    .dq-acc { display: flex; flex-direction: column; gap: 6px; min-height: 118px; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 16px 18px; }
+    .dq-acc { display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 14px 16px; }
+    /* What it is on the left, what to do about it on the right, along the card's foot (Danielle, 14 Dec). */
+    .dq-acc-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-top: auto; }
     .dq-acc .dq-num { display: inline-flex; align-items: center; gap: 8px; }
     .dq-acc svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
     .dq-acc svg.is-fill { fill: currentColor; stroke: none; }
     .dq-acc-v { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); min-width: 0; }
     .dq-acc-v img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
     .dq-acc-v span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .dq-acc-s { margin: auto 0 0; font-family: var(--sans); font-size: 12px; line-height: 1.45; color: rgba(28,29,34,0.6); }
+    .dq-acc-s { margin: 0; font-family: var(--sans); font-size: 12px; line-height: 1.45; color: rgba(28,29,34,0.6); }
     .dq-acc-s.is-on { color: #2f6b4f; font-weight: 600; }
-    .dq-acc .dq-btn { align-self: flex-start; margin-top: auto; }
+    .dq-acc .dq-btn { flex: none; }
     .dq-social-note { grid-column: 1 / -1; margin: 0; max-width: 90%; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(28,29,34,0.6); }
     .dq-social-note a { color: var(--english-violet); }
     .dq-social-one { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 16px 18px; }
@@ -398,6 +403,7 @@ const NEXT = [
       .dq { height: auto; min-height: 100vh; overflow: visible; }
       .dq-home { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 40px; padding: 90px 24px 48px; }
       .dq-board-mid { margin-top: 8px !important; }
+      .dq-main { padding-right: 0; }
       .dq-parts { margin-top: 14px; }
       .dq-h, .dq-lede, .dq-p { max-width: none; }
       .dq-band { display: block; }
@@ -757,8 +763,8 @@ const NEXT = [
         const a = accounts.find((x) => x.platform === k);
         const who = a && a.username ? (k === "instagram" && !a.username.startsWith("@") ? "@" + a.username : a.username) : name;
         return a
-          ? `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><p class="dq-acc-v">${a.picture ? `<img src="${escH(a.picture)}" alt="">` : ""}<span>${escH(who)}</span></p><p class="dq-acc-s is-on">Connected</p></div>`
-          : `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><p class="dq-acc-v"><span>Not connected</span></p><button type="button" class="dq-btn" data-connect="${k}">Connect ${name} <span aria-hidden="true">&rarr;</span></button></div>`;
+          ? `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><div class="dq-acc-row"><p class="dq-acc-v">${a.picture ? `<img src="${escH(a.picture)}" alt="">` : ""}<span>${escH(who)}</span></p><p class="dq-acc-s is-on">Connected</p></div></div>`
+          : `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><div class="dq-acc-row"><p class="dq-acc-v"><span>Not connected</span></p><button type="button" class="dq-btn" data-connect="${k}">Connect ${name} <span aria-hidden="true">&rarr;</span></button></div></div>`;
       }).join("") + `<p class="dq-social-note">${accounts.length >= SOC.length ? "Both connected. You can manage them any time in Your Account." : "Facebook asks you to sign in with your personal account, then choose your business Page. Instagram needs a Business or Creator account."} ${GUIDE}</p>`;
       box.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", async () => {
         if (!token) return;   // the demo
