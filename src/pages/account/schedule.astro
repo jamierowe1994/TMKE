@@ -747,6 +747,22 @@ import "../../styles/account-sections.css";
     .cal-chip--act.is-cont { padding: 0; height: 6px; min-height: 6px; font-size: 0; opacity: 0.7; }
     .cal-chip--booking { font-style: italic; }
 
+    /* A member's own post, at the top of the day on Your calendar (Danielle, 14 Dec). */
+    .cal-chip--mine { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 8px 6px; white-space: normal; }
+    .cal-mine-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cal-mine-m { display: flex; align-items: center; gap: 6px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.9; }
+    .cal-mine-ic { display: inline-flex; font-style: normal; }
+    .cal-mine-ic svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .cal-mine-time { margin-right: auto; }
+    .cal-day-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .cal-day-foot > .cal-chip { align-self: stretch; }
+    .cal[data-cal-view="posts"] .cal-day:has(.cal-chip--mine) > .cal-day-head { margin-bottom: 0; }
+    @media (max-width: 780px) { .cal-mine-m { display: none; } }
+    .cal-day:has(.cal-day-foot) > .cal-day-more { margin-top: 0; }
+    /* Scheduled reads from its icons, so it's filled like any post of theirs, never outlined like a prompt. */
+    .cal-chip--post.cal-chip--mine.is-zsched { background: var(--violet-deep); color: var(--paper); border-color: var(--violet-deep); }
+    .cal-chip--post.cal-chip--mine.is-zsched::before { content: none; }
+
     .cal-day-more {
       font-family: var(--sans);
       font-size: var(--ws-t-label);
@@ -1979,6 +1995,57 @@ import "../../styles/account-sections.css";
     function fmtFullDate(d) {
       return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
+    /* A member's own post on Your calendar says what it is (Danielle, 14 Dec):
+       scheduled, the platforms it goes to and the time; planned, a planner
+       mark and the time; a bell when a reminder is set. Prompts and key dates
+       stay plain, so the two read apart. */
+    function calIc(k) {
+      return ({
+        instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></svg>',
+        facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5z"/></svg>',
+        planned: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="1.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>',
+        sent: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg>',
+        bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+      })[k] || '';
+    }
+    // Account id -> platform, for a scheduled post's accounts (asked once a visit).
+    var calAccPlat = new Map(), calAccAsked = false;
+    function calPlatsOf(z) {
+      const out = new Set();
+      (z.results || []).forEach((r) => { if (r && r.platform) out.add(r.platform); });
+      let unknown = false;
+      (z.accounts || []).forEach((id) => {
+        const s = String(id), m = /^training-(instagram|facebook)$/.exec(s);
+        const pl = m ? m[1] : calAccPlat.get(s);
+        if (pl) out.add(pl); else unknown = true;
+      });
+      if (unknown && !calAccAsked) {
+        calAccAsked = true;
+        plannerStore().then((acct) => (acct && !acct.training ? schedStatus(acct) : null)).then((st) => {
+          ((st && st.accounts) || []).forEach((a) => { if (a && a.platform) calAccPlat.set(String(a.id), a.platform); });
+          if (st) renderCalendar();
+        }).catch(() => {});
+      }
+      return [...out].filter((x) => x === 'instagram' || x === 'facebook');
+    }
+    function calPostMeta(p) {
+      const z = zernioOf(p) || {};
+      const live = z.status === 'scheduled' || z.status === 'posting' || z.status === 'posted' || z.status === 'partial';
+      const time = p.has_time === false ? '' : (z.scheduled_for && live
+        ? new Date(z.scheduled_for).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })
+        : fmtTime(p.scheduled_time));
+      let lead;
+      if (live) {
+        const plats = calPlatsOf(z);
+        lead = plats.length ? plats.map((x) => `<i class="cal-mine-ic" title="${x === 'instagram' ? 'Instagram' : 'Facebook'}">${calIc(x)}</i>`).join('')
+          : `<i class="cal-mine-ic" title="Scheduled">${calIc('sent')}</i>`;
+      } else {
+        lead = `<i class="cal-mine-ic" title="Planned">${calIc('planned')}</i>`;
+      }
+      const bell = !live && p.reminder !== false && p.status !== 'done' && p.status !== 'cancelled'
+        ? `<i class="cal-mine-ic" title="Reminder set">${calIc('bell')}</i>` : '';
+      return `<span class="cal-mine-m">${lead}${time ? `<span class="cal-mine-time">${escapeHtml(time)}</span>` : ''}${bell}</span>`;
+    }
     function fmtTime(t) {
       // t is a "HH:MM:SS" string from Postgres; render as "HH:MM".
       if (!t) return '09:00';
@@ -2105,7 +2172,8 @@ import "../../styles/account-sections.css";
             : p.status === 'reminder_sent' ? 'is-sent'
             : p.status === 'cancelled' ? 'is-cancelled'
             : !postIsMade(p) ? 'is-todo' : '';
-          return `<span class="cal-chip cal-chip--post ${statusClass}" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>`;
+          if (calView !== 'posts') return `<span class="cal-chip cal-chip--post ${statusClass}" title="${escapeHtml(p.title)}">${escapeHtml(p.title)}</span>`;
+          return `<span class="cal-chip cal-chip--post cal-chip--mine ${statusClass}" title="${escapeHtml(p.title)}"><span class="cal-mine-t">${escapeHtml(p.title)}</span>${calPostMeta(p)}</span>`;
         }).join('');
         const moreHtml = hiddenCount > 0 ? `<span class="cal-day-more">+${hiddenCount} more</span>` : '';
         // A photo on the day's entry (an open house's) fills the square, its entry underneath (Danielle, 13 Dec).
@@ -2120,11 +2188,11 @@ import "../../styles/account-sections.css";
               <span class="cal-day-dow">${escapeHtml(dowLabel)}</span>
             </div>
             ${photoHtml}
-            ${promptsHtml}
+            ${calView === 'posts' && postsHtml ? `${postsHtml}${moreHtml}<div class="cal-day-foot">${promptsHtml}${holsHtml}</div>` : `${promptsHtml}
             ${holsHtml}
             ${postsHtml}
             ${moreHtml}
-            ${postsMark}
+            ${postsMark}`}
           </button>
         `;
       }).join('');
