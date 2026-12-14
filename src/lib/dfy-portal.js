@@ -73,19 +73,34 @@ export function isReleased(p, today) {
   return !!(p && p.scheduled_at && day && releaseDay(day) <= (today || londonYmd()));
 }
 
+/* The months a subscriber sees, as tabs (Danielle, 14 Dec): only months they
+   have paid for. Last month if it was theirs, this month if it is, and next
+   month once its payment has gone through. Someone who joins in December for
+   January sees January alone, with no December. With nothing in that window,
+   the first paid month still to come. */
+export function dfyMonthsShown(months, today) {
+  const t = today || londonYmd(), now = monthKey(t);
+  const paid = [...new Set((Array.isArray(months) ? months : []).filter((k) => /^\d{4}-\d{2}$/.test(k)))].sort();
+  const win = [addMonths(now, -1), now, addMonths(now, 1)].filter((k) => paid.includes(k));
+  if (win.length) return win;
+  const ahead = paid.find((k) => k > now);
+  return ahead ? [ahead] : [];
+}
+
 /* What they have paid for and what comes next.
      months  the months paid for, "2027-01" (dfy_clients.months)
      sub     their subscription row, if any: { status, cancel_at_period_end }
      today   the UK date
-   Returns this month and next (paid or not), the next payment and the last
-   day to cancel before it, or the month it ends after. */
+   Returns the paid months worth showing (from last month on; a month that
+   has started unpaid is never listed, because they simply don't have it),
+   the next payment with the month it's for and the last day to cancel
+   before it, or the month it ends after. */
 export function dfyBilling({ months, sub, today }) {
   const t = today || londonYmd();
   const paid = [...new Set((Array.isArray(months) ? months : []).filter((k) => /^\d{4}-\d{2}$/.test(k)))].sort();
   const now = monthKey(t), next = addMonths(now, 1);
   const out = {
-    this_month: { key: now, paid: paid.includes(now) },
-    next_month: { key: next, paid: paid.includes(next) },
+    paid: paid.filter((k) => k >= addMonths(now, -1)),
     last_paid: paid[paid.length - 1] || null,
     status: !sub ? "none" : sub.status === "past_due" ? "past_due" : (sub.status === "cancelling" || sub.cancel_at_period_end) ? "cancelling" : "active",
     next_payment: null, cancel_by: null, ends_after: null,
@@ -93,7 +108,7 @@ export function dfyBilling({ months, sub, today }) {
   if (out.status === "cancelling") { out.ends_after = out.last_paid; return out; }
   if (out.status === "none") return out;
   // The first month not yet paid for, and the 21st before it.
-  let m = out.last_paid && out.last_paid >= now ? addMonths(out.last_paid, 1) : next;
+  const m = out.last_paid && out.last_paid >= now ? addMonths(out.last_paid, 1) : next;
   const before = addMonths(m, -1);
   out.next_payment = { date: `${before}-${pad(DFY_PAY_DAY)}`, for: m, due: `${before}-${pad(DFY_PAY_DAY)}` < t };
   out.cancel_by = { date: `${before}-${pad(DFY_CANCEL_BY)}`, for: m, passed: `${before}-${pad(DFY_CANCEL_BY)}` < t };

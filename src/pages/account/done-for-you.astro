@@ -44,13 +44,16 @@ import "../../styles/account-sections.css";
         </section>
 
         <!-- Until their questionnaire is sent: the first thing on the page. -->
-        <section class="dfm-first" id="dfm-first" hidden>
-          <div class="dfm-photo" id="dfm-first-photo" role="img" aria-label="Your photo" hidden></div>
-          <div class="dfm-body dfm-body--dark">
-            <p class="dfm-strap" id="dfm-first-strap"></p>
-            <p class="dfm-name" id="dfm-first-name"></p>
-            <p class="dfm-blurb" id="dfm-first-blurb"></p>
-            <p class="dfm-go"><a class="ws-btn ws-btn--ghost" id="dfm-first-go" href="#"></a></p>
+        <section class="ws-block" id="dfm-first" aria-label="Your questionnaire" hidden>
+          <div class="dfm-card">
+            <div class="dfm-photo" id="dfm-first-photo" role="img" aria-label="Your photo" hidden></div>
+            <div class="dfm-body dfm-body--dark">
+              <p class="dfm-strap" id="dfm-first-strap"></p>
+              <p class="dfm-name" id="dfm-first-name"></p>
+              <p class="dfm-blurb" id="dfm-first-blurb"></p>
+              <div class="dfm-prog" id="dfm-first-prog"></div>
+              <p class="dfm-go"><a class="ws-btn ws-btn--ghost" id="dfm-first-go" href="#"></a></p>
+            </div>
           </div>
         </section>
 
@@ -102,21 +105,30 @@ import "../../styles/account-sections.css";
 
   <style is:global>
     .dfm-back { color: inherit; text-decoration: none; }
-    .ws-block[hidden], .dfm-first[hidden], .dfv[hidden], .dfp-top[hidden] { display: none; }
-    .dfm-go { margin: 16px 0 0; }
-    .dfm-card, .dfm-first { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-    .dfm-card:has(.dfm-photo:not([hidden])), .dfm-first:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
-    .dfm-first { margin-bottom: 28px; }
+    .ws-block[hidden], .dfv[hidden], .dfp-top[hidden] { display: none; }
+    /* Words run to three quarters of their box, never a narrow column (Danielle, 14 Dec). */
+    .dfm-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+    /* The button sits at the foot of its box, on the left. */
+    .dfm-go { margin: auto 0 0; padding-top: 22px; }
     .dfm-photo { min-height: 240px; border-radius: var(--ws-r); border: 1px solid var(--ws-line); background: var(--lilac, #eae5e1) center top / cover no-repeat; }
     .dfm-photo[hidden] { display: none; }
-    .dfm-body { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px 22px; min-width: 0; }
+    .dfm-body { display: flex; flex-direction: column; background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px 24px; min-width: 0; }
     .dfm-body--dark { background: var(--english-violet); }
     .dfm-body--dark .dfm-strap { color: rgba(244,242,241,0.7); }
     .dfm-body--dark .dfm-name { color: #fff; }
     .dfm-body--dark .dfm-blurb { color: rgba(244,242,241,0.86); }
     .dfm-strap { margin: 0; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--english-violet); }
     .dfm-name { margin: 8px 0 4px; font-family: var(--serif); font-size: clamp(24px, 2.2vw, 28px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; color: var(--ws-ink); }
-    .dfm-blurb { margin: 4px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 62ch; }
+    .dfm-blurb { margin: 4px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 75%; }
+    /* What's left of the questionnaire: a bar a step. */
+    .dfm-prog { max-width: 75%; margin-top: 20px; }
+    .dfm-prog-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+    .dfm-prog-bar li { display: grid; gap: 8px; min-width: 0; font-family: var(--sans); font-size: var(--ws-t-body); color: rgba(244,242,241,0.86); }
+    .dfm-prog-track { display: block; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+    .dfm-prog-track i { display: block; height: 100%; border-radius: 999px; background: #fff; }
+    .dfm-prog-bar b { display: block; font-weight: 600; color: #fff; }
+    .dfm-prog-left { margin: 14px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: rgba(244,242,241,0.86); }
 
     /* Your posts */
     .dfp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 16px; }
@@ -133,19 +145,18 @@ import "../../styles/account-sections.css";
     .dfp-kind { position: absolute; left: 8px; top: 8px; padding: 4px 8px; border-radius: 999px; background: rgba(55,30,40,0.84); color: #fff; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
     .dfp-when { font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--english-violet); }
     .dfp-title { font-size: var(--ws-t-body); line-height: 1.3; color: var(--ws-ink); }
-    .dfp-empty { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 26px; }
+    .dfp-empty { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px; }
     .dfp-more { margin: 16px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
 
     /* Your subscription */
-    .dfb { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .dfb-box { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 22px 24px; min-width: 0; }
-    .dfb-rows { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 0; }
-    .dfb-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-ink); }
+    .dfb-box { display: flex; flex-direction: column; background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px; min-width: 0; }
+    .dfb-rows { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; gap: 0; border-bottom: 1px solid rgba(28,29,34,0.12); }
+    .dfb-rows li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-ink); }
     .dfb-rows li span:last-child { color: var(--ws-tx); text-align: right; }
     .dfb-rows li.is-paid span:last-child { color: var(--english-violet); font-weight: 600; }
-    .dfb-p { margin: 10px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 56ch; }
+    .dfb-p { margin: 10px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 75%; }
     .dfb-p b { color: var(--ws-ink); font-weight: 600; }
-    .dfb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .dfb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 22px; }
 
     /* A post, opened large */
     .dfv { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(28,20,24,0.72); }
@@ -170,9 +181,10 @@ import "../../styles/account-sections.css";
     .dfv-err { color: #a3261d; }
 
     @media (max-width: 900px) {
-      .dfm-card:has(.dfm-photo:not([hidden])), .dfm-first:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+      .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
       .dfm-photo { min-height: 0; aspect-ratio: 4 / 3; }
-      .dfb { grid-template-columns: minmax(0, 1fr); }
+      .dfm-blurb, .dfb-p, .dfm-prog { max-width: none; }
+      .dfm-prog-bar { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     }
     @media (max-width: 760px) {
       .dfv { padding: 0; }
@@ -204,9 +216,13 @@ import "../../styles/account-sections.css";
         strap: "Your first step",
         name: "Tell us about you, {first}.",
         nameGoing: "Carry on where you left off, {first}.",
+        nameSend: "One thing left, {first}: press Send.",
         blurb: "Before we start on your posts we'd like to get to know you. Fifteen questions about your service, your community and you, with a place to add your own photos and videos. It takes the place of a call, and it's what makes your posts yours.",
-        blurbGoing: "You've answered {n} of 15. Your answers are saved, so pick up where you stopped and press Send when you're done.",
-        go: "Start your questionnaire", goGoing: "Carry on with your questionnaire",
+        blurbGoing: "You've answered {n} of 15 questions and everything so far is saved. Pick up where you stopped, then press Send when you're done.",
+        blurbSend: "You've answered all 15 questions. Open your questionnaire, check you're happy with it, and press Send so our team can start on your posts.",
+        go: "Start your questionnaire", goGoing: "Carry on with your questionnaire", goSend: "Check it and send",
+        steps: { photos: "Your photos", send: "Send it to us", of: "{n} of {of}", added: "{n} added", noPhotos: "None yet", todo: "To do", done: "Done" },
+        left: "Left to do: {list}.", leftQs: "{label} ({n} to answer)", leftPhotos: "add your photos", leftSend: "send it to us",
       },
       about: {
         strap: "{n} of 15 answered", strapPhotos: "{n} of 15 answered · {p} of your photos",
@@ -218,8 +234,8 @@ import "../../styles/account-sections.css";
         note: "Each Friday we add your posts for the week ahead.",
         none: { h: "We're working on your {month} posts.", p: "They appear here a week at a time: each Friday we add the posts going out the following week, with the day and time each one is scheduled for." },
         later: { h: "{month} comes next.", p: "We start on {month}'s posts in the last week of {before}. Its first posts appear here on {friday}." },
-        unpaid: { h: "{month} isn't paid for yet.", p: "Your payment for {month} is taken on {date}. Once it has gone through, we start on its posts." },
-        ending: { h: "Your subscription ends after {last}.", p: "There are no posts for {month}." },
+        past: { h: "Nothing to show for {month}.", p: "No posts were scheduled for {month}." },
+        nothing: { h: "You don't have a month to show yet.", p: "Your posts appear here once a month is paid for. Your subscription, below, shows when your next payment is taken." },
         more: "More of {month}'s posts appear each Friday.",
         kinds: { single: "Post", carousel: "Carousel", reel: "Reel" },
         slides: "{n} slides",
@@ -233,13 +249,12 @@ import "../../styles/account-sections.css";
         failed: "That didn't send. Please try again.",
       },
       bill: {
-        paidH: "What you've paid for", paid: "Paid", unpaid: "Not paid yet", none: "Not included",
-        nextH: "Your next payment",
-        next: "<b>{price}</b> is taken on <b>{date}</b>, for {month}'s posts.",
+        h: "What you've paid for", paid: "Paid",
+        nextRow: "{price} taken on {date}", failedRow: "Payment didn't go through",
         cancel: "To stop before {month}, cancel by <b>{by}</b>. After that date {month} is paid for and delivered, and your subscription ends when it finishes.",
-        cancelPassed: "The last day to cancel before {month} was {by}.",
+        cancelPassed: "The last day to cancel before {month} was {by}, so {month} is paid for and delivered.",
         ending: "Your subscription is ending. Your posts carry on until the end of <b>{last}</b>, and no further payment is taken.",
-        pastDue: "Your last payment didn't go through. Update your card under Billing and we'll try again. We hold your next month's posts until it's paid.",
+        pastDue: "Your last payment didn't go through. Update your card under Billing and we'll try again. We hold that month's posts until it's paid.",
         noSub: "We couldn't find a card subscription for you. If that's not right, message us.",
         test: "This is a test subscription, so no payment is taken.",
         billing: "Billing and invoices", manage: "Manage or cancel",
@@ -256,12 +271,19 @@ import "../../styles/account-sections.css";
     function paintAbout() {
       const q = DATA.questionnaire, c = DATA.client, n = Number(q.answered) || 0;
       if (!q.sent) {
-        const F = COPY.first, V = { first: c.first || "", n };
+        const F = COPY.first, S = F.steps, V = { first: c.first || "", n }, all = n >= 15;
         $("dfm-first-strap").textContent = F.strap;
-        $("dfm-first-name").textContent = fill(n ? F.nameGoing : F.name, V).replace(/, \.$/, ".");
-        $("dfm-first-blurb").textContent = fill(n ? F.blurbGoing : F.blurb, V);
-        $("dfm-first-go").textContent = n ? F.goGoing : F.go;
+        $("dfm-first-name").textContent = fill(all ? F.nameSend : n ? F.nameGoing : F.name, V).replace(/, ([.:])/, "$1");
+        $("dfm-first-blurb").textContent = fill(all ? F.blurbSend : n ? F.blurbGoing : F.blurb, V);
+        $("dfm-first-go").textContent = all ? F.goSend : n ? F.goGoing : F.go;
         $("dfm-first-go").href = q.url;
+        // What's left: the three parts, their photos, and Send.
+        const steps = (q.parts || []).map((x) => ({ label: x.label, say: fill(S.of, { n: x.answered, of: x.of }), at: x.of ? x.answered / x.of : 0, left: x.answered < x.of ? fill(F.leftQs, { label: x.label, n: x.of - x.answered }) : "" }));
+        steps.push({ label: S.photos, say: q.photos ? fill(S.added, { n: q.photos }) : S.noPhotos, at: q.photos ? 1 : 0, left: q.photos ? "" : F.leftPhotos });
+        steps.push({ label: S.send, say: S.todo, at: 0, left: F.leftSend });
+        const left = steps.map((x) => x.left).filter(Boolean);
+        $("dfm-first-prog").innerHTML = `<ol class="dfm-prog-bar">${steps.map((x) => `<li><span class="dfm-prog-track"><i style="width:${Math.round(x.at * 100)}%"></i></span><span><b>${esc(x.label)}</b>${esc(x.say)}</span></li>`).join("")}</ol>
+          <p class="dfm-prog-left">${esc(fill(F.left, { list: left.join(", ") }))}</p>`;
         if (c.photo) { const el = $("dfm-first-photo"); bg(el, c.photo); el.hidden = false; applyFocus(el, c.photo, c.focus); }
         $("dfm-first").hidden = false;
         return;
@@ -278,28 +300,29 @@ import "../../styles/account-sections.css";
 
     /* ---- Your posts: this month and next ---- */
     function monthBody(m) {
-      const P = COPY.posts, B = DATA.billing, month = monthLabel(m.key), V = { month };
+      const P = COPY.posts, month = monthLabel(m.key), V = { month };
       if (m.posts.length) {
         return `<div class="dfp-grid">${m.posts.map((p) => `
           <button type="button" class="dfp-post" data-post="${esc(p.id)}">
             <span class="dfp-art" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}"><span class="dfp-kind">${esc(P.kinds[p.type] || P.kinds.single)}</span></span>
             <span class="dfp-when">${esc(dayLabel(p.day))} · ${esc(clock(p.time))}</span>
             <span class="dfp-title">${esc(p.title)}</span>
-          </button>`).join("")}</div><p class="dfp-more">${esc(fill(P.more, V))}</p>`;
+          </button>`).join("")}</div>${m.past ? "" : `<p class="dfp-more">${esc(fill(P.more, V))}</p>`}`;
       }
-      let T = P.none;
-      if (!m.paid) {
-        if (B.status === "cancelling") { T = P.ending; V.last = B.ends_after ? monthLabel(B.ends_after) : ""; }
-        else if (B.next_payment && B.next_payment.for === m.key) { T = P.unpaid; V.date = longDate(B.next_payment.date); }
-        else if (!m.current) { T = P.later; }
-      } else if (!m.current) T = P.later;
+      const T = m.current ? P.none : m.past ? P.past : P.later;
       if (T === P.later) { V.before = monthLabel(addMonths(m.key, -1)); V.friday = dayLabel(releaseDay(m.key + "-01"), true); }
       return `<div class="dfp-empty"><p class="dfm-name" style="margin-top:0">${esc(fill(T.h, V))}</p><p class="dfm-blurb">${esc(fill(T.p, V))}</p></div>`;
     }
     function paintPosts() {
       const ms = DATA.months || [];
-      if (!ms.length) return;
-      if (!OPEN_KEY) OPEN_KEY = (ms.find((m) => m.current) || ms[0]).key;
+      // Only months they've paid for come back. None at all: say where to look.
+      if (!ms.length) {
+        const N = COPY.posts.nothing;
+        $("dfp-months").innerHTML = `<div class="dfp-empty"><p class="dfm-name" style="margin-top:0">${esc(N.h)}</p><p class="dfm-blurb">${esc(N.p)}</p></div>`;
+        $("dfp-top").hidden = true; $("dfp-block").hidden = false;
+        return;
+      }
+      if (!OPEN_KEY || !ms.some((m) => m.key === OPEN_KEY)) OPEN_KEY = (ms.find((m) => m.current) || ms.find((m) => !m.past) || ms[ms.length - 1]).key;
       $("dfp-tabs").innerHTML = ms.map((m) => `<button type="button" class="dfp-tab" role="tab" data-month="${m.key}" aria-selected="${m.key === OPEN_KEY}">${esc(monthLabel(m.key))}</button>`).join("");
       $("dfp-note").textContent = COPY.posts.note;
       $("dfp-months").innerHTML = monthBody(ms.find((m) => m.key === OPEN_KEY));
@@ -308,19 +331,18 @@ import "../../styles/account-sections.css";
 
     /* ---- Your subscription ---- */
     function paintBilling() {
-      const B = DATA.billing, K = COPY.bill;
-      const row = (x) => `<li class="${x.paid ? "is-paid" : ""}"><span>${esc(monthLabel(x.key, true))}</span><span>${x.paid ? K.paid : B.status === "cancelling" ? K.none : K.unpaid}</span></li>`;
-      let next = "";
-      if (B.status === "cancelling") next = `<p class="dfb-p">${fill(K.ending, { last: esc(B.ends_after ? monthLabel(B.ends_after, true) : "") })}</p>`;
-      else if (B.status === "past_due") next = `<p class="dfb-p">${esc(K.pastDue)}</p>`;
-      else if (B.next_payment) {
-        const V = { price: esc(B.price), date: esc(longDate(B.next_payment.date)), month: esc(monthLabel(B.next_payment.for)), by: esc(longDate(B.cancel_by.date)) };
-        next = `<p class="dfb-p">${fill(K.next, V)}</p><p class="dfb-p">${fill(B.cancel_by.passed ? K.cancelPassed : K.cancel, V)}</p>`;
-      } else next = `<p class="dfb-p">${esc(K.noSub)}</p>`;
-      $("dfb").innerHTML = `
-        <div class="dfb-box"><p class="dfm-strap">${esc(K.paidH)}</p><ul class="dfb-rows">${row(B.this_month)}${row(B.next_month)}</ul></div>
-        <div class="dfb-box"><p class="dfm-strap">${esc(K.nextH)}</p>${next}${B.test ? `<p class="dfb-p">${esc(K.test)}</p>` : ""}
-          <div class="dfb-acts"><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=billing">${esc(K.billing)}</a><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=plan">${esc(K.manage)}</a></div></div>`;
+      const B = DATA.billing, K = COPY.bill, N = B.next_payment;
+      // Paid months, then the month after with when its payment is taken. A month they never paid for isn't listed.
+      const rows = (B.paid || []).map((k) => `<li class="is-paid"><span>${esc(monthLabel(k, true))}</span><span>${esc(K.paid)}</span></li>`);
+      let note = "";
+      if (B.status === "cancelling") note = `<p class="dfb-p">${fill(K.ending, { last: esc(B.ends_after ? monthLabel(B.ends_after, true) : "") })}</p>`;
+      else if (N) {
+        const V = { price: esc(B.price), date: esc(longDate(N.date)), month: esc(monthLabel(N.for)), by: esc(longDate(B.cancel_by.date)) };
+        rows.push(`<li><span>${esc(monthLabel(N.for, true))}</span><span>${B.status === "past_due" ? esc(K.failedRow) : fill(K.nextRow, V)}</span></li>`);
+        note = B.status === "past_due" ? `<p class="dfb-p">${esc(K.pastDue)}</p>` : `<p class="dfb-p">${fill(B.cancel_by.passed ? K.cancelPassed : K.cancel, V)}</p>`;
+      } else note = `<p class="dfb-p">${esc(K.noSub)}</p>`;
+      $("dfb").innerHTML = `<div class="dfb-box"><p class="dfm-strap">${esc(K.h)}</p>${rows.length ? `<ul class="dfb-rows">${rows.join("")}</ul>` : ""}${note}${B.test ? `<p class="dfb-p">${esc(K.test)}</p>` : ""}
+        <div class="dfb-acts"><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=billing">${esc(K.billing)}</a><a class="ws-btn ws-btn--ghost" href="/account/settings?tab=plan">${esc(K.manage)}</a></div></div>`;
       $("dfb-block").hidden = false;
     }
 
@@ -412,25 +434,30 @@ import "../../styles/account-sections.css";
         return;
       }
       paintAbout(); paintPosts(); paintBilling();
+      // Chapters count only the ones on the page, so nothing skips from 01 to 03.
+      [...document.querySelectorAll(".ws-left > .ws-block:not([hidden]) .ws-block-ch")].forEach((el, i) => { el.textContent = `Chapter ${String(i + 1).padStart(2, "0")}`; });
     }
 
-    // Local preview only: a made-up subscriber. ?state=new for someone who has only just joined.
+    // Local preview only: a made-up subscriber. ?state=new | going | send for the questionnaire not yet sent;
+    // ?paid=next for someone who joined this month for next month (Alex), ?paid=both once next month is paid too.
     function demo() {
-      const fresh = new URLSearchParams(location.search).get("state") === "new";
-      const now = new Date(), k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, nx = addMonths(k, 1);
+      const Q = new URLSearchParams(location.search), st = Q.get("state"), paid = Q.get("paid") || "now";
+      const fresh = !!st, ans = st === "new" ? [0, 0, 0] : st === "going" ? [5, 2, 0] : [5, 5, 5];
+      const now = new Date(), k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, nx = addMonths(k, 1), pv = addMonths(k, -1);
       const img = (n) => `/assets/dfy-waitlist/after-${String(n).padStart(2, "0")}.webp`;
       const post = (i, day, time, type, title, n) => ({ id: "p" + i, title, type, day: `${k}-${String(day).padStart(2, "0")}`, time, cover: img(i), slides: Array.from({ length: n || 1 }, (_, j) => img(((i + j - 1) % 10) + 1)), video: null,
         caption: "If we haven't met yet, I'm Alex, your local property expert in Cheshire.\n\nI help people buy and sell homes with one point of contact from start to finish.", hashtags: "#Cheshire #EstateAgent" });
+      const posts = fresh ? [] : [post(1, 4, "09:00", "single", "In Case We Haven't Met"), post(2, 6, "18:30", "carousel", "Is This the Year You Finally Buy a Home?", 3), post(3, 8, "12:00", "reel", "Come With Me to a Valuation"), post(4, 11, "09:00", "carousel", "A Local's Guide to Surviving January", 6), post(5, 13, "17:00", "carousel", "What I'd Tell Any Homeowner Thinking of Selling This Year", 6)];
+      const has = paid === "next" ? [nx] : paid === "both" ? [pv, k, nx] : [k];
+      const last = has[has.length - 1], due = addMonths(last, 1), before = last;
       return {
         ok: true, today: `${k}-15`,
         client: { name: "Alex Mercer", first: "Alex", photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true } },
-        questionnaire: { url: "/done-for-you/questionnaire?demo", answered: fresh ? 0 : 15, sent: !fresh, photos: fresh ? 0 : 12 },
-        billing: { this_month: { key: k, paid: true }, next_month: { key: nx, paid: false }, last_paid: k, status: "active", price: "£79 + VAT", test: false,
-          next_payment: { date: `${k}-21`, for: nx, due: false }, cancel_by: { date: `${k}-20`, for: nx, passed: false }, ends_after: null },
-        months: [
-          { key: k, current: true, paid: true, posts: fresh ? [] : [post(1, 4, "09:00", "single", "In Case We Haven't Met"), post(2, 6, "18:30", "carousel", "Is This the Year You Finally Buy a Home?", 3), post(3, 8, "12:00", "reel", "Come With Me to a Valuation"), post(4, 11, "09:00", "carousel", "A Local's Guide to Surviving January", 6), post(5, 13, "17:00", "carousel", "What I'd Tell Any Homeowner Thinking of Selling This Year", 6)] },
-          { key: nx, current: false, paid: false, posts: [] },
-        ],
+        questionnaire: { url: "/done-for-you/questionnaire?demo", answered: ans[0] + ans[1] + ans[2], sent: !fresh, photos: st === "new" || st === "going" ? 0 : 12,
+          parts: [{ key: "service", label: "Your service", answered: ans[0], of: 5 }, { key: "community", label: "Your community", answered: ans[1], of: 5 }, { key: "them", label: "About you", answered: ans[2], of: 5 }] },
+        billing: { paid: has, last_paid: last, status: "active", price: "£79 + VAT", test: false,
+          next_payment: { date: `${before}-21`, for: due, due: false }, cancel_by: { date: `${before}-20`, for: due, passed: false }, ends_after: null },
+        months: has.map((key) => ({ key, current: key === k, past: key < k, posts: key === k ? posts : key < k ? posts.slice(0, 3) : [] })),
       };
     }
 

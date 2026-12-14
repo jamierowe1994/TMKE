@@ -13,8 +13,8 @@
 // What shows and when is decided here, never in the browser: a post is sent
 // only once it is scheduled and its week's Friday has come (src/lib/dfy-portal.js).
 // Needs supabase/dfy_portal.sql. Everything said to the team is in COPY.
-import { dfyBilling, isReleased, postDay, releaseDay, londonYmd, londonTime, addMonths, monthKey, monthLabel } from "../../src/lib/dfy-portal.js";
-import { storyAnswered } from "../../src/lib/dfy-story.js";
+import { dfyBilling, dfyMonthsShown, isReleased, postDay, releaseDay, londonYmd, londonTime, monthKey, monthLabel } from "../../src/lib/dfy-portal.js";
+import { storyAnswered, STORY, STORY_ASK } from "../../src/lib/dfy-story.js";
 import { DFY_STORY_TO } from "../../src/lib/team-roles.js";
 import { PRICES } from "../../src/data/dfy-waitlist.js";
 import { storyUrl } from "./dfy-story.js";
@@ -155,16 +155,16 @@ export async function dfyPortalRoute(d, request, url, path) {
     const price = PRICES.subscription;
     billing.price = sub && sub.price_pence > 0 ? `£${(sub.price_pence / 100).toFixed(2).replace(/\.00$/, "")} + VAT` : `${price.price} ${price.per.replace(/\s*\/\s*month/i, "")}`.trim();
     billing.test = !!(sub && sub.mode === "test");
-    const now = monthKey(today), next = addMonths(now, 1);
-    const months = [];
-    for (const key of [now, next]) {
-      const m = await monthFor(d, c, key, today);
-      months.push({ ...m, paid: (c.months || []).includes(key), current: key === now });
-    }
+    // Only months they've paid for: last month, this month, and next month once it's paid.
+    const now = monthKey(today), months = [];
+    for (const key of dfyMonthsShown(c.months, today)) months.push({ ...(await monthFor(d, c, key, today)), current: key === now, past: key < now });
+    // The questionnaire a part at a time, in the order they're asked, for the "what's left" bar.
+    const parts = STORY_ASK.map((k) => { const g = STORY.find((x) => x.key === k), a = (c.story && Array.isArray(c.story[k]) ? c.story[k] : []).slice(0, g.qs.length);
+      return { key: k, label: g.you.title, answered: a.filter((x) => x && String(x).trim()).length, of: g.qs.length }; });
     return d.json({
       ok: true, today,
       client: { name: nameOf(c), first: nameOf(c).split(/\s+/)[0] || "", photo: photo || null, focus: photo ? await d.focus(photo) : null },
-      questionnaire: { url: await storyUrl(d, c.id), answered: storyAnswered(c.story), sent: !!c.story_submitted_at, sent_at: c.story_submitted_at || null,
+      questionnaire: { url: await storyUrl(d, c.id), answered: storyAnswered(c.story), parts, sent: !!c.story_submitted_at, sent_at: c.story_submitted_at || null,
         photos: pics.filter((p) => p.from === "questionnaire").length },
       billing, months,
     }, 200);
