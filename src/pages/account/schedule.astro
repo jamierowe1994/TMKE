@@ -2145,12 +2145,14 @@ import "../../styles/account-sections.css";
     let ccLayerChosen = null;
     try { const v = sessionStorage.getItem('tmke.cc.layer'); if (v === 'mine' || v === 'ours') ccLayerChosen = v; } catch (_) {}
     let ccLayer = ccLayerChosen || 'ours';
-    // The month's posts already planned on their own calendar, by post id.
+    /* The month's posts on their own calendar, by post id: only once they've
+       made their copy (Danielle, 14 Dec). A content plan's row for one of our
+       posts, not designed yet, isn't "On your calendar". */
     function ccPlanned() {
       const out = new Map();
       (items || []).forEach((it) => {
         const id = it && it.details && it.details.cc_post_id;
-        if (id && it.status !== 'cancelled' && !out.has(String(id))) out.set(String(id), it);
+        if (id && it.status !== 'cancelled' && postIsMade(it) && !out.has(String(id))) out.set(String(id), it);
       });
       return out;
     }
