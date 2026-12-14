@@ -1911,6 +1911,11 @@ import "../../styles/account-sections.css";
       } catch (_) {}
     }
     const isPostItem = (it) => !(it && it.activity && it.activity !== 'social_post');
+    /* A Done For You post (Danielle, 14 Dec): put here by the team once it
+       has come out to the client (worker/src/dfy-calendar.js). It is theirs
+       like any other post, but the team has already scheduled it, so it
+       reads Scheduled for you and can't be sent out again from here. */
+    const isDfy = (it) => !!(it && it.details && it.details.dfy_post_id);
     /* Each view its own (Dani, 18 Oct): the Marketing Planner is the
        marketing, the Content Calendar the posts. A day's posts show in the
        Marketing Planner as one quiet "3 posts", which opens the Content
@@ -2093,7 +2098,7 @@ import "../../styles/account-sections.css";
             return `<span class="cal-chip cal-chip--act cal-chip--${c.key}${p.__cont ? ' is-cont' : ''}${p.booking ? ' cal-chip--booking' : ''}" title="${escapeHtml(activityOf(p.activity).label + ' — ' + (p.title || ''))}">${p.__cont ? '' : escapeHtml(p.title || activityOf(p.activity).label)}</span>`;
           }
           const zs = (zernioOf(p) || {}).status;
-          const statusClass = (zs === 'scheduled' || zs === 'posting') ? 'is-zsched'
+          const statusClass = (zs === 'scheduled' || zs === 'posting' || (isDfy(p) && !zs)) ? 'is-zsched'
             : zs === 'posted' ? 'is-done'
             : (zs === 'failed' || zs === 'partial') ? 'is-failed'
             : p.status === 'done' ? 'is-done'
@@ -2669,13 +2674,13 @@ import "../../styles/account-sections.css";
             const thumbStyle = thumb ? `style="background-image:url('${escapeHtml(thumb)}')"` : '';
             const zst = (zernioOf(p) || {}).status;
             const zLabel = zst === 'scheduled' ? 'Scheduled' : zst === 'posting' ? 'Posting' : zst === 'posted' ? 'Posted' : zst === 'partial' ? 'Partly posted' : zst === 'failed' ? 'Failed' : '';
-            const statusLabel = zLabel ? zLabel : (p.status === 'scheduled' && !postIsMade(p)) ? 'To design' : ({
+            const statusLabel = zLabel ? zLabel : isDfy(p) ? 'Scheduled for you' : (p.status === 'scheduled' && !postIsMade(p)) ? 'To design' : ({
               scheduled:     'Planned',
               reminder_sent: 'Reminder sent',
               done:          'Posted',
               cancelled:     'Cancelled',
             })[p.status] || 'Planned';
-            const statusClass = (zst === 'scheduled' || zst === 'posting') ? 'is-zsched' : zst === 'posted' ? 'is-done' : (zst === 'failed' || zst === 'partial') ? 'is-failed' : ({
+            const statusClass = (zst === 'scheduled' || zst === 'posting' || (isDfy(p) && !zst)) ? 'is-zsched' : zst === 'posted' ? 'is-done' : (zst === 'failed' || zst === 'partial') ? 'is-failed' : ({
               scheduled:     'is-scheduled',
               reminder_sent: 'is-sent',
               done:          'is-done',
@@ -3010,6 +3015,10 @@ import "../../styles/account-sections.css";
       sec.hidden = false;
       const z = zernioOf(p);
       schState(z);
+      if (isDfy(p)) {
+        body.innerHTML = `<p class="sch-note">This is one of your Done For You posts. Our team has already scheduled it, so there's nothing for you to do. <a href="/account/done-for-you?post=${encodeURIComponent(p.details.dfy_post_id)}">See it in Done For You &rarr;</a></p>`;
+        return;
+      }
       const access = await memberAccess(supabase);
       if (openPostId !== p.id) return;
       // Nothing at all for a member without the calendar (TLE, TME and

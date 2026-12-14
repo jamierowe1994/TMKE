@@ -980,10 +980,10 @@ import "../../styles/money-os.css";
       const fields = `<input type="date" id="dfy-sch-d" aria-label="Day it goes out" value="${esc(day || '')}"><input type="time" id="dfy-sch-t" aria-label="Time it goes out" value="${esc(r.scheduled_at ? londonTime(r.scheduled_at) : '09:00')}">`;
       let body;
       if (r.scheduled_at && !editing) {
-        body = `<p><b class="dfy-sched-on">${esc(fmtLong(day))} at ${esc(clock(londonTime(r.scheduled_at)))}</b>${r.scheduled_by ? `, marked by ${esc(firstName(r.scheduled_by))}` : ''}${r.scheduled_via === 'hub' ? ' (scheduled in the hub)' : ''}. ${isReleased(r) ? `${esc(first)} can see this post in their portal now.` : `${esc(first)} sees it in their portal from ${esc(fmtLong(fri))}.`}</p>
+        body = `<p><b class="dfy-sched-on">${esc(fmtLong(day))} at ${esc(clock(londonTime(r.scheduled_at)))}</b>${r.scheduled_by ? `, marked by ${esc(firstName(r.scheduled_by))}` : ''}${r.scheduled_via === 'hub' ? ' (scheduled in the hub)' : ''}. ${isReleased(r) ? `${esc(first)} can see this post in their portal now, and it's on their own calendar.` : `${esc(first)} sees it in their portal, and on their own calendar, from ${esc(fmtLong(fri))}.`}</p>
           <div class="dfy-appr-row"><span class="dfy-appr-b"><button type="button" class="mbtn" data-act="sched-edit" data-id="${r.id}">Change</button><button type="button" class="mbtn" data-act="sched-clear" data-id="${r.id}">Not scheduled after all</button></span></div>`;
       } else {
-        body = `<p>${r.scheduled_at ? 'Change the day or time it goes out.' : `Not scheduled yet, so ${esc(first)} can't see this post. Once it's scheduled in SocialPilot or Meta, put in the day and time it goes out. Each week's posts appear in their portal on the Friday before.`}</p>
+        body = `<p>${r.scheduled_at ? 'Change the day or time it goes out.' : `Not scheduled yet, so ${esc(first)} can't see this post. Once it's scheduled in SocialPilot or Meta, put in the day and time it goes out. Each week's posts appear in their portal, and on their own calendar, on the Friday before.`}</p>
           <div class="dfy-appr-row"><span>Goes out</span>${fields}<span class="dfy-appr-b">${r.scheduled_at ? `<button type="button" class="mbtn" data-act="sched-keep" data-id="${r.id}">Cancel</button>` : ''}<button type="button" class="mbtn primary" data-act="sched-set" data-id="${r.id}">${r.scheduled_at ? 'Save' : 'Mark as scheduled'}</button></span></div>`;
       }
       const video = p.post_type !== 'reel' ? '' : `<div class="dfy-sched-v">${r.video_url

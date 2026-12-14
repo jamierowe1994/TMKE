@@ -33,6 +33,7 @@ import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
 import { dfyPortalRoute } from "./dfy-portal.js";
+import { syncDfyCalendar } from "./dfy-calendar.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
 import { shootChange } from "./shoot-change.js";
 import { submitHours } from "./brand-hours.js";
@@ -7296,6 +7297,21 @@ async function photoFocus(env, src) {
    two places its uploads go (photos beside the profile's others in Supabase's
    pack-images, videos in R2 under dfy-story/<profile>/, played back through
    /reel/file) and, when a request is there, who is asking. */
+/* Done For You posts onto the client's own calendar (dfy-calendar.js), on the
+   five-minute tick. A notification-free job that only writes rows the client
+   would have made themselves, so it isn't behind morning_jobs_on. */
+async function runDfyCalendar(env) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE) return;
+  const out = await syncDfyCalendar({
+    sbGet: (t, q) => sbGet(env, t, q),
+    sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
+    sbPatch: (t, q, b) => sbPatch(env, t, q, b),
+    sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
+    sbDelete: (t, q) => fetch(`${env.SUPABASE_URL}/rest/v1/${t}?${q}`, { method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` } }),
+  });
+  if (out.added || out.changed || out.removed) console.log("dfy calendar", JSON.stringify(out));
+}
+
 function dfyStoryDeps(env, request, url) {
   const sb = { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` };
   return {
@@ -9659,6 +9675,8 @@ export default {
     else {
       ctx.waitUntil(runAutomationsTick(env));
       ctx.waitUntil(runTimedReminders(env).catch((e) => console.error("timed reminders", e && e.message)));
+      // Done For You posts that have come out, onto the client's own calendar (Danielle, 14 Dec).
+      ctx.waitUntil(runDfyCalendar(env).catch((e) => console.error("dfy calendar", e && e.message)));
       ctx.waitUntil(runSetupReminders(env));
       ctx.waitUntil(runMemberBroadcasts(env));
       ctx.waitUntil(runContactReviewAlerts(env));
@@ -11368,6 +11386,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const rows = await sbGet(env, "calendar_items", `select=*&id=eq.${id}&user_id=eq.${user.id}`);
         const item = rows && rows[0];
         if (!item) return json({ error: "That post isn't on your calendar." }, 404, request, env);
+        // A Done For You post is already scheduled by the team (dfy-calendar.js): never sent out a second time from here.
+        if (item.details && item.details.dfy_post_id) return json({ error: "This is one of your Done For You posts. Our team has already scheduled it for you." }, 400, request, env);
         const reel = reelOf(item, user.id);
         if (!item.asset_url && !reel) return json({ error: "Add the design to this post first." }, 400, request, env);
         // Post now (Danielle, 11 Nov): { now: true } publishes straight away,
