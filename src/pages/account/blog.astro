@@ -230,7 +230,7 @@ try { built = await getMembersPosts(); } catch (_) {}
         const when = fmtDate(p.date);
         return `<a class="${cls}" href="/account/blog#${esc(p.slug)}">
           <span class="mb-card-art"${bg(p.hero)}>${tag(p)}</span>
-          <span class="mb-card-body">
+          <span class="mb-card-body">${cls.includes('mb-card--side') && p.audience === 'members' ? '<span class="edit-tag mb-card-tag">Members Only</span>' : ''}
             <span class="mb-card-eyebrow">${esc(p.category || 'Insights')}${when ? ' · ' + esc(when) : ''}${p.readTime ? ' · ' + p.readTime + ' min' : ''}</span>
             <span class="mb-card-title">${esc(p.title)}</span>
             ${p.standfirst ? `<span class="mb-card-desc">${esc(p.standfirst)}</span>` : ''}
@@ -366,6 +366,21 @@ try { built = await getMembersPosts(); } catch (_) {}
        picture only one track wide, so it doesn't turn into a banner. */
     .mb-card--whole { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
     .mb-card--whole .mb-card-desc { max-width: 70ch; }
+    /* A wide card's words start where the others' do, under their picture,
+       so the eye runs straight along the row; its Members Only tag sits at
+       the top of the words, at the height it has on a picture (Danielle,
+       14 Dec). A narrow card's picture is a quarter of the row, less the
+       gaps and its border, at 16:10. */
+    .mb-card-tag { display: none; }
+    @media (min-width: 1001px) {
+      .mb-cards { container-type: inline-size; }
+      .mb-card--side .mb-card-body {
+        position: relative; justify-content: flex-start;
+        padding: calc(((100cqw - 18px) / 4 - 2px) * 0.625 + 18px) 26px 20px;
+      }
+      .mb-card--side .mb-card-art .edit-tag { display: none; }
+      .mb-card--side .mb-card-tag { display: block; left: 26px; }
+    }
     @media (max-width: 1000px) {
       .mb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
       .mb-card--side, .mb-card--half { grid-column: 1 / -1; }
