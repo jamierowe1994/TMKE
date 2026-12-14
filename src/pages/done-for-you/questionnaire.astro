@@ -22,6 +22,16 @@ const HOW = [
   ["Photos and videos as you go", `Each part ends with a place to add your own. ${AIM} The more we have of you and your area, the more personal your posts.`],
   ["Saved as you type", "Stop whenever you need to and come back with the same link. Press Send at the end and we'll get started."],
 ];
+/* What happens next (Danielle, 14 Dec): the fourth item on the board, after the
+   three parts and before Check and send. How the service runs once we have
+   their answers. Hers to reword. */
+const NEXT = [
+  ["We get to know you", "Our team reads everything you've sent and looks through your photos and videos. If anything isn't clear, we'll be in touch."],
+  ["We make your posts", "Each month we design and write your posts around your business, your branding and your area, using what you've told us here."],
+  ["They appear in your account", "Every Friday, the posts going out the following week appear under Done For You in your account, each with its caption and the day and time it's scheduled for."],
+  ["Nothing for you to approve", "We schedule your posts for you. If you notice something wrong, tell us from the post in your account and we'll put it right."],
+  ["Keep us up to date", "This questionnaire stays open to you. Change an answer or add new photos whenever something changes, and our team is told."],
+];
 ---
 
 <BaseLayout title="Your Done For You Questionnaire — TMKE" description="Tell us about your service, your community and you, so we can make your Done For You posts yours." hideFooter noindex>
@@ -29,18 +39,24 @@ const HOW = [
     <div class="dq-home">
       <aside class="dq-board" id="dq-board">
         <span class="dq-eyebrow">Done For You</span>
-        <div class="dq-board-mid">
+        <div class="dq-board-mid" id="dq-mid">
           <h1 class="dq-h" id="dq-h">Tell Us About You.</h1>
           <p class="dq-lede">The more we know about you, your business and your area, the more your posts will sound like you.</p>
         </div>
+        <ol class="dq-parts" id="dq-parts">
+          {parts.map((g, i) => (
+            <li><button type="button" data-go={i + 1} disabled>
+              <span class="dq-num">{num(i)}</span><span class="dq-part-t">{g.you.title}</span><em data-count={g.key}>0 of {g.qs.length}</em>
+            </button></li>
+          ))}
+          <li><button type="button" data-go={parts.length + 1} data-next disabled>
+            <span class="dq-num">{num(parts.length)}</span><span class="dq-part-t">What happens next</span><em></em>
+          </button></li>
+        </ol>
+        <!-- How far through they are: the fifteen answers, then Send. -->
         <div class="dq-board-foot">
-          <ol class="dq-parts" id="dq-parts">
-            {parts.map((g, i) => (
-              <li><button type="button" data-go={i + 1} disabled>
-                <span class="dq-num">{num(i)}</span><span class="dq-part-t">{g.you.title}</span><em data-count={g.key}>0 of {g.qs.length}</em>
-              </button></li>
-            ))}
-          </ol>
+          <div class="dq-prog-row"><span class="dq-eyebrow">Your progress</span><span class="dq-prog-n" id="dq-prog-n"></span></div>
+          <div class="dq-prog" id="dq-prog" role="progressbar" aria-label="How far through your questionnaire you are" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="dq-prog-fill"></i></div>
           <span class="dq-saved" id="dq-saved" aria-live="polite"></span>
         </div>
       </aside>
@@ -105,13 +121,28 @@ const HOW = [
 
               <div class="dq-foot">
                 <button type="button" class="dq-btn dq-btn--line" data-go={i}><span aria-hidden="true">&larr;</span> Back</button>
-                <button type="button" class="dq-btn" data-go={i + 2}>{i < parts.length - 1 ? `Next: ${parts[i + 1].you.title}` : "Next: Check and send"} <span aria-hidden="true">&rarr;</span></button>
+                <button type="button" class="dq-btn" data-go={i + 2}>{i < parts.length - 1 ? `Next: ${parts[i + 1].you.title}` : "Next: What happens next"} <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
           ))}
 
-          <!-- Check and send -->
+          <!-- What happens next -->
           <div class="dq-step" data-step={parts.length + 1} hidden>
+            <h2 class="dq-title">What happens next</h2>
+            <p class="dq-p">How Done For You works once we have your answers.</p>
+            <ol class="dq-how">
+              {NEXT.map(([h, t], i) => (
+                <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p></li>
+              ))}
+            </ol>
+            <div class="dq-foot">
+              <button type="button" class="dq-btn dq-btn--line" data-go={parts.length}><span aria-hidden="true">&larr;</span> Back</button>
+              <button type="button" class="dq-btn" data-go={parts.length + 2}>Next: Check and send <span aria-hidden="true">&rarr;</span></button>
+            </div>
+          </div>
+
+          <!-- Check and send -->
+          <div class="dq-step" data-step={parts.length + 2} hidden>
             <h2 class="dq-title">Check and Send.</h2>
             <p class="dq-p" id="dq-check-p"></p>
             <ol class="dq-how" id="dq-check">
@@ -122,13 +153,13 @@ const HOW = [
             </ol>
             <p class="dq-err" id="dq-send-err" hidden></p>
             <div class="dq-foot">
-              <button type="button" class="dq-btn dq-btn--line" data-go={parts.length}><span aria-hidden="true">&larr;</span> Back</button>
+              <button type="button" class="dq-btn dq-btn--line" data-go={parts.length + 1}><span aria-hidden="true">&larr;</span> Back</button>
               <button type="button" class="dq-btn" id="dq-send"><span data-label>Send my answers</span> <span aria-hidden="true">&rarr;</span></button>
             </div>
           </div>
 
           <!-- Sent -->
-          <div class="dq-step" data-step={parts.length + 2} hidden>
+          <div class="dq-step" data-step={parts.length + 3} hidden>
             <h2 class="dq-title" id="dq-thanks">Thank you.</h2>
             <p class="dq-p">We have your answers, and our team has been told. We'll email you when your first posts are ready to look at.</p>
             <p class="dq-p">Thought of something else, or found more photos? This link stays yours: come back and add to it whenever you like, then send it again.</p>
@@ -168,16 +199,22 @@ const HOW = [
     /* ----- The board ----- */
     .dq-board {
       position: relative; overflow: hidden; min-width: 0;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+      display: flex; flex-direction: column; justify-content: flex-start; gap: 22px;
       background: var(--english-violet) url("/images/insights-board-blank.webp") center / cover;
       color: var(--paper); padding: 21px; border-radius: 2px;
     }
     .dq-board .dq-eyebrow { color: rgba(244,242,241,0.62); }
-    .dq-board-mid { display: flex; flex-direction: column; gap: 14px; }
+    /* The heading sits level with the first question beside it: the script sets the exact drop, this is the stand-in. */
+    .dq-board-mid { display: flex; flex-direction: column; gap: 14px; margin-top: clamp(60px, 11vh, 120px); }
     .dq-h { margin: 0; max-width: 14em; font-family: var(--subhead); font-weight: 700; font-size: clamp(26px, 2.5vw, 40px); line-height: 1.12; letter-spacing: -0.01em; color: var(--paper); }
     .dq-lede { margin: 0; max-width: 30em; font-family: var(--sans); font-size: clamp(14.5px, 1.1vw, 16.5px); line-height: 1.5; color: rgba(244,242,241,0.82); }
-    .dq-board-foot { display: flex; flex-direction: column; gap: 12px; }
-    .dq-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    .dq-board-foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+    .dq-prog-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .dq-prog-n { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper); }
+    .dq-prog { height: 6px; border-radius: 999px; background: rgba(244,242,241,0.2); overflow: hidden; }
+    .dq-prog i { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--paper); transition: width 0.4s ease; }
+    @media (prefers-reduced-motion: reduce) { .dq-prog i { transition: none; } }
+    .dq-parts { list-style: none; margin: clamp(4px, 1.6vh, 18px) 0 0; padding: 0; display: flex; flex-direction: column; }
     .dq-parts button {
       width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px;
       appearance: none; background: none; border: 0; border-top: 1px solid rgba(244,242,241,0.2); padding: 13px 0; cursor: pointer; text-align: left;
@@ -268,7 +305,9 @@ const HOW = [
     @media (max-width: 1000px) {
       .dq { height: auto; min-height: 100vh; overflow: visible; }
       .dq-home { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 28px; padding: 90px 24px 48px; }
-      .dq-board { gap: 26px; padding: 22px 20px; }
+      .dq-board { gap: 22px; padding: 22px 20px; }
+      .dq-board-mid { margin-top: 6px !important; }
+      .dq-parts { margin-top: 0; }
       .dq-band { overflow: visible; padding-right: 0; }
       .dq-step { max-width: 640px; }
     }
@@ -291,7 +330,8 @@ const HOW = [
     const $ = (id) => document.getElementById(id);
     const root = document.querySelector(".dq");
     const PARTS = STORY_ASK.map((k) => STORY.find((g) => g.key === k));
-    const LAST = PARTS.length + 2;                       // welcome, the parts, check, sent
+    const NEXT = PARTS.length + 1, CHECK = PARTS.length + 2, LAST = PARTS.length + 3;   // welcome, the parts, what happens next, check, sent
+    const ALL = PARTS.reduce((n, g) => n + g.qs.length, 0);
     const CHUNK = 8 * 1024 * 1024, MAX_VIDEO = 300 * 1024 * 1024;
     const api = (p, q) => `${WORKER}/dfy/story${p}?t=${encodeURIComponent(token)}${q ? "&" + q : ""}`;
     const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -340,6 +380,34 @@ const HOW = [
         b.classList.toggle("is-done", n === g.qs.length);
         b.classList.toggle("is-on", step === i + 1);
       });
+      root.querySelector("[data-next]").classList.toggle("is-on", step === NEXT);
+      // How far through: every answer is a step, and Send is the last one.
+      const done = PARTS.reduce((n, g) => n + answered(g.key), 0), pct = Math.round(((done + (sent ? 1 : 0)) / (ALL + 1)) * 100);
+      $("dq-prog-fill").style.width = pct + "%";
+      $("dq-prog").setAttribute("aria-valuenow", String(pct));
+      $("dq-prog-n").textContent = `${done} of ${ALL} answered · ${sent ? "sent" : "not sent yet"}`;
+    }
+    /* The board's heading sits level with the first question of the first part
+       (Danielle, 14 Dec), wherever that falls on this screen. Measured once the
+       page is open and again when the window changes; never so low that the
+       board's foot is pushed out of it. */
+    function align() {
+      const mid = $("dq-mid"), board = $("dq-board");
+      mid.style.marginTop = "";
+      if (window.matchMedia("(max-width: 1000px)").matches) return;
+      const steps = [...root.querySelectorAll(".dq-step")], was = steps.map((x) => x.hidden), at = band.scrollTop;
+      steps.forEach((x) => { x.hidden = x.dataset.step !== "1"; });
+      band.scrollTop = 0;
+      const q = root.querySelector('.dq-step[data-step="1"] .dq-qt');
+      const want = q ? q.getBoundingClientRect().top : 0;
+      steps.forEach((x, i) => { x.hidden = was[i]; });
+      band.scrollTop = at;
+      if (!want) return;
+      mid.style.marginTop = "0px";
+      let drop = Math.max(0, Math.round(want - $("dq-h").getBoundingClientRect().top));
+      mid.style.marginTop = drop + "px";
+      const over = board.scrollHeight - board.clientHeight;
+      if (over > 0) mid.style.marginTop = Math.max(0, drop - over) + "px";
     }
     function tile(part, item) {
       const el = document.createElement("div");
@@ -386,9 +454,9 @@ const HOW = [
       if (dirty) save();
       step = n;
       root.querySelectorAll(".dq-step").forEach((s) => { s.hidden = s.dataset.step !== String(n); });
-      $("dq-label").textContent = n === 0 ? "Your questionnaire" : n <= PARTS.length ? `Part ${n} of ${PARTS.length}` : n === LAST ? "Sent" : "Nearly there";
+      $("dq-label").textContent = n === 0 ? "Your questionnaire" : n <= PARTS.length ? `Part ${n} of ${PARTS.length}` : n === NEXT ? "How it works" : n === LAST ? "Sent" : "Nearly there";
       paintCounts();
-      if (n === PARTS.length + 1) paintCheck();
+      if (n === CHECK) paintCheck();
       root.querySelectorAll(`.dq-step[data-step="${n}"] textarea`).forEach(grow);
       band.scrollTop = 0;
       if (window.matchMedia("(max-width: 1000px)").matches && n > 0) $("dq-label").scrollIntoView({ block: "start", behavior: "smooth" });
@@ -548,7 +616,11 @@ const HOW = [
       PARTS.forEach((g) => paintMedia(g.key));
       $("dq-wait").hidden = true;
       go(0);
+      align();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(align);
     }
+    let alignT = 0;
+    window.addEventListener("resize", () => { clearTimeout(alignT); alignT = setTimeout(align, 120); });
     function shut(heading, line) { $("dq-wait-h").textContent = heading; $("dq-wait-p").textContent = line; }
     (async () => {
       if (DEMO) {
