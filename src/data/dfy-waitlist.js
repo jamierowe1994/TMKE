@@ -26,7 +26,7 @@ export const DFY = {
   showcase: {
     alt: "Ten January Content Calendar templates, each changing into the version personalised for an agent.",
     count: 10,
-    order: [0, 5, 2, 8, 3, 9, 1, 6, 4, 7],
+    order: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], // reading order: top row left to right, then down (Danielle, 14 Dec)
   },
 
   // Section 2: the offer under its photo (Danielle, 14 Dec).
