@@ -17,20 +17,23 @@ import { STORY, STORY_ASK, STORY_PHOTO_AIM } from "../../lib/dfy-story.js";
 const parts = STORY_ASK.map((k) => STORY.find((g) => g.key === k));
 const num = (i) => String(i + 1).padStart(2, "0") + ".";
 const AIM = `Aim for ${STORY_PHOTO_AIM[0]} to ${STORY_PHOTO_AIM[1]} photos.`;
+// The welcome, Danielle's wording (14 Dec).
 const HOW = [
-  ["Fifteen questions, three parts", "Your service, your community and you. Answer in your own words, as short or as long as you like."],
-  ["Photos and videos as you go", `Each part ends with a place to add your own. ${AIM} The more we have of you and your area, the more personal your posts.`],
-  ["Saved as you type", "Stop whenever you need to and come back with the same link. Press Send at the end and we'll get started."],
+  ["Fifteen Questions, Three Sections", "Tell us about your service, your local community and your journey as an agent. Answer in your own words and share as much detail as you feel comfortable with."],
+  ["Make It More Personal", `You'll have the opportunity to upload photos and videos throughout the questionnaire. We recommend sharing ${STORY_PHOTO_AIM[0]}–${STORY_PHOTO_AIM[1]} photos to help us make your content more personal and authentic.`],
+  ["Complete at Your Own Pace", "Your answers are automatically saved, so you can return to your questionnaire at any time. Once you're happy with your answers, simply submit them to our creative team."],
 ];
-/* What happens next (Danielle, 14 Dec): the fourth item on the board, after the
-   three parts and before Check and send. How the service runs once we have
-   their answers. Hers to reword. */
+/* What happens next (the fourth item on the board, after the three parts
+   and before Check and send). Danielle's wording, 14 Dec. The first step has
+   their Facebook and Instagram under it, to connect there and then. */
+const NEXT_INTRO = "Here's what you can expect from our team once you've submitted your questionnaire.";
 const NEXT = [
-  ["We get to know you", "Our team reads everything you've sent and looks through your photos and videos. If anything isn't clear, we'll be in touch."],
-  ["We make your posts", "Each month we design and write your posts around your business, your branding and your area, using what you've told us here."],
-  ["They appear in your account", "Every Friday, the posts going out the following week appear under Done For You in your account, each with its caption and the day and time it's scheduled for."],
-  ["Nothing for you to approve", "We schedule your posts for you. If you notice something wrong, tell us from the post in your account and we'll put it right."],
-  ["Keep us up to date", "This questionnaire stays open to you. Change an answer or add new photos whenever something changes, and our team is told."],
+  ["Connect your social accounts", "Connect your Facebook and Instagram accounts within the Studio, giving our team everything we need to schedule and publish your content on your behalf.", "social"],
+  ["Getting to know you", "Our creative team reviews your answers, photography and any additional content you've shared. If we need any further information, we'll be in touch."],
+  ["Making it yours", "Each month, we personalise ten posts from your Content Calendar, tailoring the artwork and captions to you, your business and your local area."],
+  ["Keeping you in the loop", "Every Friday, your posts for the following week will be available within Done For You, along with their personalised captions and scheduled publishing dates."],
+  ["Taking care of the posting", "We'll schedule and publish your content across Facebook and Instagram, with no approval required. If something needs changing, simply let us know directly from the post."],
+  ["Keeping your content relevant", "You can update your questionnaire and upload new photography at any time. Our team will be notified of any changes, helping us keep your content relevant as your business evolves."],
 ];
 ---
 
@@ -82,7 +85,7 @@ const NEXT = [
           <div class="dq-step" data-step="0" hidden>
             <div class="dq-head">
             <h2 class="dq-title" id="dq-hello">Welcome to Done For You.</h2>
-            <p class="dq-p">Before we start on your posts, we'd like to get to know you. This takes the place of a call, so you can do it when it suits you.</p>
+            <p class="dq-p">Before we start creating your content, we'd like to learn a little more about you. This is a one-time questionnaire that you can complete at your own pace.</p>
             </div>
             <div class="dq-body">
             <ol class="dq-how">
@@ -91,7 +94,7 @@ const NEXT = [
               ))}
             </ol>
             </div>
-            <div class="dq-foot"><button type="button" class="dq-btn" data-go="1" id="dq-start">Start <span aria-hidden="true">&rarr;</span></button></div>
+            <div class="dq-foot"><button type="button" class="dq-btn" data-go="1" id="dq-start">Continue <span aria-hidden="true">&rarr;</span></button></div>
           </div>
 
           <!-- The three parts -->
@@ -146,12 +149,13 @@ const NEXT = [
           <div class="dq-step" data-step={parts.length + 1} hidden>
             <div class="dq-head">
             <h2 class="dq-title">What happens next</h2>
-            <p class="dq-p">How Done For You works once we have your answers.</p>
+            <p class="dq-p">{NEXT_INTRO}</p>
             </div>
             <div class="dq-body">
             <ol class="dq-how">
-              {NEXT.map(([h, t], i) => (
-                <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p></li>
+              {NEXT.map(([h, t, extra], i) => (
+                <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p>
+                  {extra === "social" && <div class="dq-social" id="dq-social" aria-live="polite"></div>}</li>
               ))}
             </ol>
             </div>
@@ -230,8 +234,9 @@ const NEXT = [
        titles 20 to 27px, list headings 17 to 20px, labels 11px, numbers 10px,
        rules a hairline. The words are bigger than that page's (15 to 17px,
        Danielle, 14 Dec: its 13px read as too small here, where there is a lot
-       to read), and the top of each column has room: 20px under a heading. Words run to three quarters of
-       their box. Both columns hang the same way: label, heading level with
+       to read), and the top of each column has room: 20px under a heading. Words run to 85% of their box (three
+       quarters at first; Danielle asked for the right margin down by about
+       40%, 14 Dec). Both columns hang the same way: label, heading level with
        heading, a list that ends on a rule, and a foot under it. */
 
     /* ----- The board ----- */
@@ -244,8 +249,8 @@ const NEXT = [
     .dq-board .dq-eyebrow { color: rgba(244,242,241,0.62); }
     /* The heading sits level with the title beside it: the script sets the exact drop, this is the stand-in. */
     .dq-board-mid { display: flex; flex-direction: column; gap: 14px; margin-top: clamp(14px, 2.4vh, 26px); }
-    .dq-h { margin: 0 0 6px; max-width: 75%; font-family: var(--subhead); font-weight: 700; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; letter-spacing: -0.01em; color: var(--paper); }
-    .dq-lede { margin: 0; max-width: 75%; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(244,242,241,0.82); }
+    .dq-h { margin: 0 0 6px; max-width: 85%; font-family: var(--subhead); font-weight: 700; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; letter-spacing: -0.01em; color: var(--paper); }
+    .dq-lede { margin: 0; max-width: 85%; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(244,242,241,0.82); }
     /* The list sits low on the board, ending on a rule, with the progress bar as the board's foot. */
     .dq-parts { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; }
     .dq-parts button {
@@ -297,12 +302,30 @@ const NEXT = [
     }
     .dq-body > * { flex: none; }
     .dq-title { margin: 0 0 6px; font-family: var(--sans); font-weight: 400; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; color: var(--ink); }
-    .dq-p { margin: 0; max-width: 75%; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(28,29,34,0.72); }
+    .dq-p { margin: 0; max-width: 85%; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(28,29,34,0.72); }
     /* A list of steps ends on the foot's rule, as the board's list ends on its own. */
     .dq-how { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; }
     .dq-how li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; border-top: 1px solid var(--hairline); padding: clamp(8px, 1.4vh, 16px) 0; }
     .dq-how li > .dq-num { grid-row: span 2; padding-top: 4px; }
     .dq-how-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); }
+
+    /* Their Facebook and Instagram, under the first step of What happens next. */
+    .dq-social { grid-column: 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+    .dq-social:empty { display: none; }
+    .dq-acc { display: flex; flex-direction: column; gap: 6px; min-height: 118px; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 16px 18px; }
+    .dq-acc .dq-num { display: inline-flex; align-items: center; gap: 8px; }
+    .dq-acc svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    .dq-acc svg.is-fill { fill: currentColor; stroke: none; }
+    .dq-acc-v { margin: 0; display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); min-width: 0; }
+    .dq-acc-v img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
+    .dq-acc-v span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dq-acc-s { margin: auto 0 0; font-family: var(--sans); font-size: 12px; line-height: 1.45; color: rgba(28,29,34,0.6); }
+    .dq-acc-s.is-on { color: #2f6b4f; font-weight: 600; }
+    .dq-acc .dq-btn { align-self: flex-start; margin-top: auto; }
+    .dq-social-note { grid-column: 1 / -1; margin: 0; font-family: var(--sans); font-size: 12px; line-height: 1.5; color: rgba(28,29,34,0.6); }
+    .dq-social-note a { color: var(--english-violet); }
+    .dq-social-one { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 16px 18px; }
+    .dq-social-one p { margin: 0; font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: rgba(28,29,34,0.72); }
 
     .dq-qs { display: flex; flex-direction: column; }
     .dq-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 8px; border-top: 1px solid var(--hairline); padding: clamp(10px, 1.6vh, 16px) 0; cursor: text; }
@@ -310,10 +333,11 @@ const NEXT = [
     .dq-qt { font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); }
     /* Every answer box the same size, holding six lines comfortably; a longer answer scrolls inside its box (Danielle, 14 Dec). */
     .dq-q textarea {
-      display: block; width: 100%; box-sizing: border-box; height: calc(9em + 26px); resize: none; overflow-y: auto;   /* six lines and its padding */
+      display: block; width: 100%; box-sizing: border-box; height: calc(9.6em + 26px); resize: none; overflow-y: auto;   /* six lines and its padding */
       scrollbar-width: thin; scrollbar-color: rgba(28,29,34,0.25) transparent;
       border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 9px 12px;
-      font-family: var(--sans); font-size: var(--dq-words); line-height: 1.5; color: var(--ink);
+      /* The same size and leading as the words on the board (Danielle, 14 Dec). */
+      font-family: var(--sans); font-size: var(--dq-words); line-height: 1.6; color: var(--ink);
       transition: border-color 0.2s ease;
     }
     .dq-q textarea::placeholder { color: rgba(28,29,34,0.35); }
@@ -386,6 +410,7 @@ const NEXT = [
       .dq-home { padding: 84px 16px 40px; }
       .dq-p, .dq-lede { font-size: 15.5px; }
       .dq-q, .dq-how li { grid-template-columns: 28px minmax(0, 1fr); }
+      .dq-social { grid-template-columns: 1fr; }
       .dq-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .dq-foot .dq-btn { flex: 1 1 auto; justify-content: center; }
     }
@@ -393,6 +418,7 @@ const NEXT = [
 
   <script>
     import { STORY, STORY_ASK, cleanStory } from "../../lib/dfy-story.js";
+    import { supabase } from "../../lib/supabase.js";
 
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").trim().replace(/\/+$/, "");
     const params = new URLSearchParams(location.search);
@@ -464,6 +490,19 @@ const NEXT = [
        heading level with the title beside it, and the foot's rule level with
        the foot of the board's list. Measured once the page is open and again
        when the window changes; on a narrow screen, where they stack, neither. */
+    // Where the capitals of an element's first line start, from the font's own measurements.
+    function inkTop(el) {
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+      try {
+        const c = inkTop.c || (inkTop.c = document.createElement("canvas").getContext("2d"));
+        c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        const m = c.measureText("T"), size = parseFloat(cs.fontSize);
+        const lh = parseFloat(cs.lineHeight) || size * 1.2;
+        const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+        if (asc && m.actualBoundingBoxAscent) return r.top + (lh - (asc + desc)) / 2 + asc - m.actualBoundingBoxAscent;
+      } catch (_) {}
+      return r.top;
+    }
     function align() {
       const mid = $("dq-mid"), board = $("dq-board");
       mid.style.marginTop = ""; root.style.removeProperty("--dq-foot-h");
@@ -472,11 +511,15 @@ const NEXT = [
       const probe = document.createElement("div");
       probe.style.cssText = "position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:scroll;scrollbar-width:thin";
       root.appendChild(probe); root.style.setProperty("--dq-sb", (probe.offsetWidth - probe.clientWidth) + "px"); probe.remove();
-      const shown = root.querySelector(".dq-step:not([hidden]) .dq-title") || band;
-      const want = shown.getBoundingClientRect().top;
+      /* The top of the heading's letters sits level with the top of the letters
+         of the first line under the title beside it ("Before we start…";
+         Danielle, 14 Dec). inkTop finds where a line's capitals start. */
+      const head = root.querySelector(".dq-step:not([hidden]) .dq-head");
+      const line = head && [...head.querySelectorAll(".dq-p")].find((x) => x.textContent.trim());
+      const shown = line || (head && head.querySelector(".dq-title")) || band;
+      const want = inkTop(shown);
       mid.style.marginTop = "0px";
-      // Up as well as down: the board's own padding puts its label lower than the column's, so the heading may need to close up to it.
-      const drop = Math.max(0, Math.round(want - $("dq-h").getBoundingClientRect().top));
+      const drop = Math.max(0, Math.round(want - inkTop($("dq-h"))));
       mid.style.marginTop = drop + "px";
       const over = board.scrollHeight - board.clientHeight;
       if (over > 0) mid.style.marginTop = Math.max(0, drop - over) + "px";
@@ -548,6 +591,7 @@ const NEXT = [
       $("dq-label").textContent = n === 0 ? "Your questionnaire" : n <= PARTS.length ? `Part ${n} of ${PARTS.length}` : n === NEXT ? "How it works" : n === LAST ? "Sent" : "Nearly there";
       paintCounts();
       if (n === CHECK) paintCheck();
+      if (n === NEXT) paintSocial();
       const body = root.querySelector(`.dq-step[data-step="${n}"] .dq-body`);
       if (body) body.scrollTop = 0;
       alignUpsell();
@@ -690,6 +734,66 @@ const NEXT = [
       go(LAST);
     });
 
+    /* ----- Their social accounts (What happens next, step 1; Danielle, 14 Dec) -----
+       The same two boxes as Your Account: connected, or a button to connect.
+       Connecting needs them signed in to the hub, as the person this
+       questionnaire belongs to (the link alone isn't a sign-in). Anyone else,
+       or signed out, is pointed to sign in. Zernio sends them back through
+       /account/done-for-you, which brings them here again, so this link's
+       key is never passed to anyone. */
+    const SOC = [
+      ["facebook", "Facebook", '<svg class="is-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5z"/></svg>'],
+      ["instagram", "Instagram", '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.9" fill="currentColor"/></svg>'],
+    ];
+    const escH = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const GUIDE = '<a href="/account/guides/read?g=training-calendar-link-accounts" target="_blank" rel="noopener">How connecting works &rarr;</a>';
+    let socialAsked = false;
+    function socialOne(text, label, href) {
+      $("dq-social").innerHTML = `<div class="dq-social-one"><p>${escH(text)}</p>${label ? `<a class="dq-btn dq-btn--line" href="${escH(href)}">${escH(label)} <span aria-hidden="true">&rarr;</span></a>` : ""}</div>`;
+    }
+    function socialCards(accounts, token) {
+      const box = $("dq-social");
+      box.innerHTML = SOC.map(([k, name, ic]) => {
+        const a = accounts.find((x) => x.platform === k);
+        const who = a && a.username ? (k === "instagram" && !a.username.startsWith("@") ? "@" + a.username : a.username) : name;
+        return a
+          ? `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><p class="dq-acc-v">${a.picture ? `<img src="${escH(a.picture)}" alt="">` : ""}<span>${escH(who)}</span></p><p class="dq-acc-s is-on">Connected</p></div>`
+          : `<div class="dq-acc"><span class="dq-num">${ic}${name}</span><p class="dq-acc-v"><span>Not connected</span></p><button type="button" class="dq-btn" data-connect="${k}">Connect ${name} <span aria-hidden="true">&rarr;</span></button></div>`;
+      }).join("") + `<p class="dq-social-note">${accounts.length >= SOC.length ? "Both connected. You can manage them any time in Your Account." : "Facebook asks you to sign in with your personal account, then choose your business Page. Instagram needs a Business or Creator account."} ${GUIDE}</p>`;
+      box.querySelectorAll("[data-connect]").forEach((b) => b.addEventListener("click", async () => {
+        if (!token) return;   // the demo
+        const was = b.innerHTML; b.disabled = true; b.textContent = "Connecting…";
+        try {
+          if (dirty) await save();
+          const res = await fetch(`${WORKER}/schedule/connect`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ platform: b.dataset.connect, return_to: "/account/done-for-you" }) });
+          const out = await res.json().catch(() => null);
+          if (!res.ok || !out || !out.authUrl) throw new Error((out && out.error) || "");
+          location.href = out.authUrl;
+        } catch (_) { b.disabled = false; b.innerHTML = was; box.querySelector(".dq-social-note").textContent = "That didn't start. Try again in a moment, or connect from Your Account."; }
+      }));
+    }
+    async function paintSocial() {
+      if (socialAsked) return;
+      socialAsked = true;
+      if (DEMO) return socialCards([{ platform: "facebook", username: "Alex Mercer Estate Agent" }], "");
+      const SIGN_IN = ["Sign in to your account to connect Facebook and Instagram. We'll bring you straight back here.", "Sign in to connect", "/account/done-for-you?to=questionnaire"];
+      const LATER = ["We couldn't check your social accounts just now. You can connect them any time from Your Account.", "Go to Your Account", "/account/settings?tab=plan"];
+      $("dq-social").innerHTML = '<p class="dq-social-note">Checking your accounts&hellip;</p>';
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return socialOne(...SIGN_IN);
+        const auth = { Authorization: `Bearer ${session.access_token}` };
+        // Signed in as the person this questionnaire belongs to? Their own portal names the same link.
+        const mine = await fetch(`${WORKER}/dfy/portal`, { headers: auth }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const theirs = mine && mine.questionnaire && mine.questionnaire.url ? new URL(mine.questionnaire.url, location.origin).searchParams.get("t") : "";
+        if (!theirs || theirs !== token) return socialOne(...SIGN_IN);
+        const res = await fetch(`${WORKER}/schedule/status`, { headers: auth });
+        const out = await res.json().catch(() => null);
+        if (!res.ok || !out || !out.ok || !out.open || out.configured === false) return socialOne(...LATER);
+        socialCards((out.accounts || []).filter((a) => SOC.some(([k]) => k === a.platform)), session.access_token);
+      } catch (_) { socialOne(...LATER); }
+    }
+
     // ----- Open -----
     function open(data) {
       first = String(data.first || "").trim();
@@ -702,13 +806,13 @@ const NEXT = [
       $("dq-hello").textContent = name ? `Welcome to Done For You, ${name}.` : "Welcome to Done For You.";
       $("dq-thanks").textContent = name ? `Thank you, ${name}.` : "Thank you.";
       const started = PARTS.some((g) => answered(g.key));
-      $("dq-start").firstChild.textContent = started ? "Continue " : "Start ";
+
       if (sent) said("You've sent this once. Change anything you like, then send it again.");
       else if (started) said("Your answers so far are saved.");
       root.querySelectorAll("#dq-parts button").forEach((b) => { b.disabled = false; });
       PARTS.forEach((g) => paintMedia(g.key));
       $("dq-wait").hidden = true;
-      go(0);
+      go(params.get("step") === "next" ? NEXT : 0);
       align();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(align);
     }

@@ -11262,9 +11262,14 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         if (!prof) return json({ error: "Couldn't open your scheduling profile just now." }, 502, request, env);
         // Back to where they started: Your Account's Plan tab (Danielle, 11 Nov), or the calendar.
         const site = (env.SITE_URL || "https://tmke.co.uk").replace(/\/+$/, "");
+        // From the Done For You questionnaire's Connect buttons (Danielle, 14 Dec):
+        // back through their Done For You page, which takes them on to the
+        // questionnaire, so the questionnaire's own link is never handed to Zernio.
         const back = b.return_to === "/account/settings"
           ? `${site}/account/settings?tab=plan&connected=${platform}`
-          : `${site}/account/schedule?connected=${platform}`;
+          : b.return_to === "/account/done-for-you"
+            ? `${site}/account/done-for-you?to=questionnaire&connected=${platform}`
+            : `${site}/account/schedule?connected=${platform}`;
         const r = await zernio(env, `/connect/${platform}?profileId=${prof._id}&scopes=${ZERNIO_MEMBER_SCOPES}&redirect_url=${encodeURIComponent(back)}`);
         if (!r.ok || !r.data.authUrl) return json({ error: (r.data && r.data.error) || "Couldn't start the connection." }, 502, request, env);
         return json({ ok: true, authUrl: r.data.authUrl }, 200, request, env);

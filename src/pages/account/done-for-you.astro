@@ -433,6 +433,14 @@ import "../../styles/account-sections.css";
         $("dfp-top").hidden = true; $("dfp-block").hidden = false;
         return;
       }
+      /* From the questionnaire's Connect buttons (and its Sign in to connect):
+         Zernio sends them back here, and they go on to their questionnaire's
+         What happens next, where the accounts are. */
+      const Q = new URLSearchParams(location.search);
+      if (Q.get("to") === "questionnaire" && DATA.questionnaire && DATA.questionnaire.url && !/[?&]demo\b/.test(DATA.questionnaire.url)) {
+        location.replace(`${DATA.questionnaire.url}${DATA.questionnaire.url.includes("?") ? "&" : "?"}step=next`);
+        return;
+      }
       paintAbout(); paintPosts(); paintBilling();
       // From their calendar: "See it in Done For You" opens that post.
       const want = new URLSearchParams(location.search).get("post");
