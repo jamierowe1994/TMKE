@@ -246,12 +246,11 @@ import "../../styles/money-os.css";
     .dfy .dfy-appr { display: grid; gap: 8px; min-height: 112px; align-content: start; margin-top: 18px; padding: 14px 16px; border: 1px solid var(--stone); border-radius: 4px; }
     .dfy .dfy-appr p { margin: 0; }
     /* No floor of its own, but never squeezed shorter than what's in it: at min-height 0 the pop shrank the box and its words ran out underneath (Danielle, 14 Dec). */
-    .dfy .dfy-sched { min-height: auto; flex: none; }
+    .dfy .dfy-sched { min-height: auto; flex: none; height: auto; overflow: visible; padding-bottom: 16px; margin-bottom: 6px; }
     .dfy .dfy-sched input[type="date"], .dfy .dfy-sched input[type="time"] { font: inherit; padding: 7px 10px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; color: inherit; }
     .dfy .dfy-sched-on { color: var(--wine); }
-    .dfy .dfy-sched-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 10px; border-top: 1px solid var(--stone); }
+    .dfy .dfy-sched-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--stone); }
     .dfy .dfy-sched-v video { width: 96px; border-radius: 4px; background: #1c1418; }
-    .dfy .dfy-card-sch { position: absolute; left: 8px; bottom: 8px; z-index: 1; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.94); color: var(--wine); font-size: 11.5px; }
     .dfy .dfy-appr-q { display: grid; gap: 4px; max-height: 180px; overflow: auto; padding: 10px 14px; background: var(--linen); border-left: 3px solid var(--wine); border-radius: 4px; overflow-wrap: anywhere; }
     .dfy .dfy-appr-q span { color: var(--tx); }
     .dfy .dfy-appr-w { padding: 10px 14px; border: 1px solid var(--wine); border-radius: 4px; color: var(--wine); }
@@ -823,7 +822,13 @@ import "../../styles/money-os.css";
         ${((n) => n ? `<div class="dfy-more"><span>${n === 1 ? '1 more post has' : `${n} more posts have`} been picked for ${esc(monthName(mKey(m.month)).split(' ')[0])} since these were set up. The posts already here keep their designs and captions.</span><button type="button" class="mbtn primary" data-act="add-picks">${n === 1 ? 'Add it' : `Add the ${n}`}</button></div>` : '')(newPicks(c, m).length)}
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
-            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${((k) => APPR_BADGE[k] ? `<span class="dfy-card-ok${k === 'approved' || k === 'done' ? '' : ' dfy-card-wait-b'}">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '')(approvalOf(r).kind)}${p.post_type === 'reel' ? REEL_ICON : ''}${r.scheduled_at ? `<span class="dfy-card-sch" title="${esc(isReleased(r) ? 'In their portal now' : 'In their portal from ' + fmtDay(releaseDay(postDay(r))))}">Scheduled</span>` : ''}
+            <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${((k) => {
+              // One pill (Danielle, 14 Dec): once it's scheduled, Ready (or Approved, or Changes done) becomes Scheduled. Something still waiting on someone keeps its own pill.
+              const sched = r.scheduled_at ? `<span class="dfy-card-ok" title="${esc(isReleased(r) ? 'In their portal now' : 'In their portal from ' + fmtDay(releaseDay(postDay(r))))}">Scheduled</span>` : '';
+              if (k === 'waiting' || k === 'feedback') return `<span class="dfy-card-ok dfy-card-wait-b">${APPR_BADGE[k]}</span>`;
+              if (sched) return sched;
+              return APPR_BADGE[k] ? `<span class="dfy-card-ok">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '';
+            })(approvalOf(r).kind)}${p.post_type === 'reel' ? REEL_ICON : ''}
               <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
                 <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
