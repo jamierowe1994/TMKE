@@ -270,6 +270,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
           <button type="button" class="vp-ways-btn vp-ways-btn--line" data-ways-swap aria-pressed="false"><span data-swap-label>FAQs</span> <span aria-hidden="true">&rarr;</span></button>
         </div>
       </div>
+      <!-- Both lists share one spot, so the section is always the FAQs' height
+           and the last line of each sits on the same line (Danielle, 14 Dec). -->
+      <div class="vp-ways-stack">
       <div class="vp-ways-list" data-ways>
         {ways.map((w, i) => (
           <div class:list={["vp-way", { "is-open": i === 0 }]}>
@@ -286,7 +289,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         ))}
       </div>
       <!-- FAQs: swap in for the ways in, in the same rows (Danielle, 10 Dec). -->
-      <div class="vp-ways-list vp-ways-faq" data-ways hidden>
+      <div class="vp-ways-list vp-ways-faq is-off" data-ways>
         {faqs.map((f, i) => (
           <div class:list={["vp-way", { "is-open": i === 0 }]}>
             <button type="button" class="vp-way-head" aria-expanded={i === 0 ? "true" : "false"}>
@@ -299,6 +302,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
             </div></div>
           </div>
         ))}
+      </div>
       </div>
     </div>
   </section>
@@ -542,8 +546,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-ways-btn--line { background: transparent; color: #371e28; box-shadow: inset 0 0 0 1px #371e28; }
   .vp-ways-btn--line:hover { background: #371e28; color: #f4f2f1; }
   /* The list sits at the foot, its last line level with Book a shoot and FAQs (13 Dec). */
-  .vp-ways-list { transition: opacity .35s ease; align-self: end; }
+  .vp-ways-stack { display: grid; align-self: end; }
+  .vp-ways-list { grid-area: 1 / 1; align-self: end; transition: opacity .35s ease; }
   .vp-ways-list.is-fading { opacity: 0; }
+  .vp-ways-list.is-off { visibility: hidden; opacity: 0; pointer-events: none; }
   .vp-way-copy:last-child { margin-bottom: 24px; }
   .vp-way { border-bottom: 1px solid rgba(28,29,34,0.14); }
   .vp-way:first-child { border-top: 1px solid rgba(28,29,34,0.14); }
@@ -856,20 +862,27 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     const faqList = document.querySelector<HTMLElement>(".vp-ways-faq");
     swapBtn?.addEventListener("click", () => {
       if (!waysList || !faqList) return;
-      const toFaq = faqList.hidden;
+      const toFaq = faqList.classList.contains("is-off");
       const from = toFaq ? waysList : faqList, to = toFaq ? faqList : waysList;
-      // The section keeps its size: the questions take the options' height.
-      if (toFaq) faqList.style.minHeight = `${waysList.offsetHeight}px`;
+      // Both lists hold their place in .vp-ways-stack, so nothing moves.
       from.classList.add("is-fading");
       setTimeout(() => {
-        from.hidden = true; from.classList.remove("is-fading");
-        to.classList.add("is-fading"); to.hidden = false;
+        from.classList.add("is-off"); from.classList.remove("is-fading");
+        to.classList.add("is-fading"); to.classList.remove("is-off");
         requestAnimationFrame(() => requestAnimationFrame(() => to.classList.remove("is-fading")));
         const label = swapBtn.querySelector("[data-swap-label]");
         if (label) label.textContent = toFaq ? "Ways to start" : "FAQs";
         swapBtn.setAttribute("aria-pressed", String(toFaq));
       }, 300);
     });
+
+    // The stack never shrinks: it keeps the tallest height either list has
+    // reached, so a shorter answer doesn't pull the section up (Danielle, 14 Dec).
+    const waysStack = document.querySelector<HTMLElement>(".vp-ways-stack");
+    const hold = () => { if (waysStack) waysStack.style.minHeight = `${waysStack.offsetHeight}px`; };
+    const unhold = () => { if (waysStack) { waysStack.style.minHeight = ""; hold(); } };
+    hold(); addEventListener("resize", unhold);
+    waysStack?.addEventListener("transitionend", hold);
 
     document.querySelectorAll("[data-ways]").forEach((list) => {
       const rows = [...list.querySelectorAll(".vp-way")];
