@@ -1090,6 +1090,12 @@ import "../../styles/money-os.css";
        and kitBrandOf): Scotland shares The Letting Experts' kit. */
     const KIT_SHARED_WITH = { 'the letting experts scotland': 'The Letting Experts' };
     const kitBrandOf = (brand) => KIT_SHARED_WITH[String(brand || '').trim().toLowerCase()] || brand;
+    /* TEG agents' kits are locked to their brand's records (Danielle, 3 Dec;
+       KIT_LOCKED_BRANDS in the Worker, the same list). For them the contact
+       and brand are the truth, and their Studio kit is only a copy that
+       catches up when they next open the hub. */
+    const KIT_LOCKED = ['the property experts', 'prestige property experts', 'the letting experts', 'the letting experts scotland', 'the recruitment experts'];
+    const kitLocked = (brand) => KIT_LOCKED.includes(String(brand || '').trim().toLowerCase());
     async function buildKit(contact, edition) {
       const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim();
       const ap = brandRecord(contact, edition);
@@ -1122,10 +1128,20 @@ import "../../styles/money-os.css";
         if (data && data.kit && Object.keys(data.kit).length) {
           const k = normaliseKit(JSON.parse(JSON.stringify(data.kit)));
           const blank = (v) => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
-          Object.keys(made).forEach((key) => { if (key !== 'about' && blank(k[key])) k[key] = made[key]; });
+          /* A locked brand: what the contact and brand say now wins, so a
+             change made on their contact today is here today, not whenever
+             they next open the hub (Danielle, 14 Dec: a new photo, job title
+             and area on Alex's contact didn't come through). A blank on the
+             record never blanks theirs. Their own headshot stays theirs. */
+          const locked = kitLocked(brand);
+          const take = (mine, now) => blank(mine) || (locked && !blank(now));
+          Object.keys(made).forEach((key) => { if (key !== 'about' && key !== 'headshot' && take(k[key], made[key])) k[key] = made[key]; });
+          if (blank(k.headshot)) k.headshot = made.headshot;
+          // The brand's photograph of them follows the brand, always.
+          if (made.brandPhoto) k.brandPhoto = made.brandPhoto;
           const ka = k.about || {};
           k.about = {};
-          Object.keys(made.about).forEach((key) => { k.about[key] = blank(ka[key]) ? made.about[key] : ka[key]; });
+          Object.keys(made.about).forEach((key) => { k.about[key] = take(ka[key], made.about[key]) ? made.about[key] : ka[key]; });
           Object.keys(ka).forEach((key) => { if (!(key in k.about)) k.about[key] = ka[key]; });
           return { kit: k, source: 'member_kit' };
         }
@@ -1483,7 +1499,7 @@ import "../../styles/money-os.css";
         case 'upload': uploadFor = 'photos'; $('dfy-file').multiple = true; return $('dfy-file').click();
         case 'repull': {
           const c = client();
-          return pop(c.name, 'Pull their details again?', `<p style="margin:0">This copies their contact and brand kit in again, over the brand kit here. Their headshot, story and photos stay.</p>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="repull-go">Pull again</button>');
+          return pop(c.name, 'Pull their details again?', `<p style="margin:0">This copies their contact and brand kit in again, over the brand kit here. A headshot you changed here, their story and their photos stay.</p>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="repull-go">Pull again</button>');
         }
         case 'repull-go': {
           const c = client();
@@ -1491,11 +1507,18 @@ import "../../styles/money-os.css";
           if (!contact) return toast("Couldn't find their contact any more.", 6000);
           const { kit, source } = await buildKit(contact, c.edition);
           const old = kitOf(c);
-          // Their headshot stays, as Pull again promises; a pulled one only fills a gap.
-          if (old.headshot) kit.headshot = old.headshot;
+          /* A headshot changed here stays, as Pull again promises. One that
+             was only ever their brand photo, pulled in, follows the brand
+             photo: it was frozen at the first pull, so a new photo on their
+             contact never arrived (Danielle, 14 Dec). The old pulled picture
+             leaves their photos with it, so the new one isn't beside it. */
+          const wasPulled = !!old.headshot && !!old.brandPhoto && old.headshot === old.brandPhoto;
+          if (old.headshot && !wasPulled) kit.headshot = old.headshot;
           if (old.location && !kit.location) kit.location = old.location;
           if (old.about && old.about.role && !(kit.about || {}).role) kit.about = { ...(kit.about || {}), role: old.about.role };
-          if (await save(c, { kit, photos: withHeadshot(photos(c), kit), kit_source: source, kit_pulled_at: new Date().toISOString(), user_id: contact.user_id || null })) { closePop(); render(); }
+          let list = photos(c);
+          if (wasPulled && kit.headshot && kit.headshot !== old.headshot) list = list.filter((x) => !(x && x.from === 'kit' && x.src === old.headshot));
+          if (await save(c, { kit, photos: withHeadshot(list, kit), kit_source: source, kit_pulled_at: new Date().toISOString(), user_id: contact.user_id || null })) { closePop(); render(); }
           return;
         }
         case 'call': return callPop();
