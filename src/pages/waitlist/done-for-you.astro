@@ -493,6 +493,30 @@ const price = PRICES.subscription;
           grid.style.setProperty("--img-h", h.toFixed(2) + "px");
         }
       });
+      // The steps and the subscription card end on the board's foot too.
+      document.querySelectorAll(".sn-opt-band, .sn-step-band").forEach((band) => {
+        if (!board0) return;
+        if (!desktop.matches) band.style.removeProperty("height");
+        else band.style.height = (board0.getBoundingClientRect().bottom - band.getBoundingClientRect().top).toFixed(1) + "px";
+      });
+      // The steps spread out, evenly, until step 1's line is level with the line
+      // under the card's price (Danielle, 14 Dec). Never closer than 16px to the intro.
+      const stepEls = [...document.querySelectorAll(".sn-step")];
+      const priceLine = document.querySelector(".sn-options .sn-price");
+      stepEls.forEach((el) => { el.style.removeProperty("padding-top"); el.style.removeProperty("padding-bottom"); });
+      if (desktop.matches && stepEls.length && priceLine) {
+        const introEl = document.querySelector(".sn-steps .sn-opt-intro");
+        if (introEl) introEl.style.removeProperty("margin-top");
+        const firstTop = stepEls[0].getBoundingClientRect().top;
+        const target = Math.max(priceLine.getBoundingClientRect().bottom - 1, introEl ? introEl.getBoundingClientRect().bottom + 16 : 0);
+        const add = (firstTop - target) / (stepEls.length * 2);
+        if (add > 0) {
+          const cs = getComputedStyle(stepEls[0]);
+          const top = (parseFloat(cs.paddingTop) + add).toFixed(2) + "px";
+          const bottom = (parseFloat(cs.paddingBottom) + add).toFixed(2) + "px";
+          stepEls.forEach((el) => { el.style.paddingTop = top; el.style.paddingBottom = bottom; });
+        }
+      }
       // How It Works' heading starts level with the subscription card's first words.
       const stepsIntro = document.querySelector(".sn-steps .sn-opt-intro");
       const cardWords = document.querySelector(".sn-options .sn-card-p");
@@ -501,18 +525,13 @@ const price = PRICES.subscription;
         if (desktop.matches) {
           const h = stepsIntro.querySelector(".sn-more-h");
           const first = document.querySelector(".sn-step");
-          // Only as far as the room above the steps allows, so short screens never overlap.
-          const room = first ? first.getBoundingClientRect().top - stepsIntro.getBoundingClientRect().bottom - 16 : 0;
+          // Only as far as the room above the steps allows (the intro's own padding keeps
+          // a gap), so short screens never overlap.
+          const room = first ? first.getBoundingClientRect().top - stepsIntro.getBoundingClientRect().bottom : 0;
           const off = Math.min(cardWords.getBoundingClientRect().top - h.getBoundingClientRect().top, room);
           if (off > 0) stepsIntro.style.marginTop = off.toFixed(1) + "px";
         }
       }
-      // The steps and the subscription card end on the board's foot too.
-      document.querySelectorAll(".sn-opt-band, .sn-step-band").forEach((band) => {
-        if (!board0) return;
-        if (!desktop.matches) band.style.removeProperty("height");
-        else band.style.height = (board0.getBoundingClientRect().bottom - band.getBoundingClientRect().top).toFixed(1) + "px";
-      });
       measure();
     }
     fitToBoard();
