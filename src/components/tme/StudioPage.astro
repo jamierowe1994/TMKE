@@ -327,8 +327,10 @@ const inside = [
   .sp-open.is-on { clip-path: inset(0 0 0 0); }
   .sp-open-item { position: absolute; inset: 14px 4px; display: grid; grid-template-columns: 1.35fr 1fr; gap: clamp(32px, 4.5vw, 72px); }
   .sp-open-item[hidden] { display: none; }
-  .sp-open-media { min-height: 0; overflow: hidden; border-radius: 3px; background: #eae5e1; }
-  .sp-open-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* The picture grows out of its box's picture and back into it in one movement (Danielle, 14 Dec). */
+  .sp-open-media { min-height: 0; position: relative; }
+  .sp-open-media img { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; background: #eae5e1;
+    transition: left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
   .sp-open-media.is-contain { padding: 28px 0; box-sizing: border-box; }
   .sp-open-media.is-contain img { object-fit: contain; }
   .sp-open-copy { display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 4px; opacity: 0; transform: translateY(16px); transition: opacity .5s ease .25s, transform .7s cubic-bezier(.2,.8,.2,1) .25s; }
@@ -701,26 +703,60 @@ const inside = [
     // Click one of the six: it opens out of its box over the table.
     const open = show.querySelector<HTMLElement>(".sp-open");
     const items = [...show.querySelectorAll<HTMLElement>("[data-open]")];
-    let shownFrom = "0 0 0 0";
+    // It opens from the box's picture, not the whole box, and the picture
+    // itself grows from there to its place, so there is nothing to swap at
+    // either end (Danielle, 14 Dec).
+    let openIdx = -1, hideT = 0;
+    const pic = (i: number) => items[i]?.querySelector<HTMLImageElement>(".sp-open-media img") || null;
+    // Where box i's picture sits, from the open panel and from the open picture's own place.
+    const fromBox = (i: number) => {
+      const o = open!.getBoundingClientRect();
+      const bm = (boxes[i].querySelector(".sp-box-media") || boxes[i]).getBoundingClientRect();
+      const fm = pic(i)!.parentElement!.getBoundingClientRect();
+      return {
+        clip: `${bm.top - o.top}px ${o.right - bm.right}px ${o.bottom - bm.bottom}px ${bm.left - o.left}px`,
+        left: bm.left - fm.left, top: bm.top - fm.top, w: bm.width, h: bm.height,
+      };
+    };
+    const setPic = (img: HTMLImageElement, f: { left: number; top: number; w: number; h: number } | null) => {
+      img.style.left = f ? f.left + "px" : ""; img.style.top = f ? f.top + "px" : "";
+      img.style.width = f ? f.w + "px" : ""; img.style.height = f ? f.h + "px" : "";
+    };
     const openBox = (i: number) => {
       if (!open || !grid) return;
-      const g = grid.getBoundingClientRect(), b = boxes[i].getBoundingClientRect();
-      shownFrom = `${b.top - g.top}px ${g.right - b.right}px ${g.bottom - b.bottom}px ${b.left - g.left}px`;
-      open.style.transition = "none";
-      open.style.setProperty("--sp-from", shownFrom);
+      clearTimeout(hideT);
+      openIdx = i;
       items.forEach((it) => (it.hidden = Number(it.dataset.open) !== i));
       open.hidden = false;
+      const img = pic(i);
+      open.style.transition = "none";
+      if (img) img.style.transition = "none";
+      const f = fromBox(i);
+      open.style.setProperty("--sp-from", f.clip);
+      if (img && !mq.matches) setPic(img, f);
       void open.offsetWidth;
       open.style.transition = "";
-      requestAnimationFrame(() => open.classList.add("is-on"));
+      if (img) img.style.transition = "";
+      requestAnimationFrame(() => { open.classList.add("is-on"); if (img) setPic(img, null); });
     };
     const closeBox = () => {
       if (!open || open.hidden) return;
+      const img = pic(openIdx);
+      const f = fromBox(openIdx);
+      open.style.setProperty("--sp-from", f.clip);
       open.classList.remove("is-on");
-      setTimeout(() => { open.hidden = true; }, 700);
+      if (img && !mq.matches) setPic(img, f);
+      hideT = window.setTimeout(() => { open.hidden = true; if (img) { img.style.transition = "none"; setPic(img, null); void img.offsetWidth; img.style.transition = ""; } }, 720);
     };
     boxes.forEach((b, i) => b.addEventListener("click", () => openBox(i)));
     show.querySelectorAll("[data-open-close]").forEach((b) => b.addEventListener("click", closeBox));
+    // A click anywhere but the picture or its words puts it away (Danielle, 14 Dec).
+    document.addEventListener("click", (e) => {
+      if (!open || open.hidden || !open.classList.contains("is-on")) return;
+      const t = e.target as Element;
+      if (t.closest(".sp-box, .sp-open-media, .sp-open-copy")) return;
+      closeBox();
+    });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBox(); });
     // Scrolling on past the table puts an opened one away.
     addEventListener("scroll", () => { if (open && !open.hidden && !mq.matches && target() < 0.88) closeBox(); }, { passive: true });
