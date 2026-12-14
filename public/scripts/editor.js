@@ -3548,6 +3548,8 @@ import "./canvas-letter-spacing.js";
           pushHistory();
           fullRender();
           fitZoom();
+          // A client's copy kept in this browser from before its route was chosen still asks.
+          if (DFY_COPY) routeOnOpen(tpl.id);
           return;
         }
       } catch (e) {}
@@ -3587,8 +3589,7 @@ import "./canvas-letter-spacing.js";
     fullRender();
     fitZoom();
     // A template that goes two ways asks which (Two routes, 4 Dec).
-    announceRoute(isAdminMode() ? null : routePickedOf(state.pages));
-    if (!isAdminMode() && pagesHaveRoutes(state.pages)) askRoute(tpl.id);
+    routeOnOpen(tpl.id);
   }
 
   // ---------- Load a member's saved design (their own copy) ----------
@@ -3781,6 +3782,7 @@ import "./canvas-letter-spacing.js";
     picked: function (n) { return "This design is for: " + n; },
     otherCc: function (o) { return "For \u201c" + o + "\u201d instead, go back to the Content Calendar and open the post again."; },
     other: function (o) { return "For \u201c" + o + "\u201d instead, open this design again from where you found it."; },
+    dfySub: "Their copy keeps the pages for the one you choose, and the caption follows it. To switch later, use Change on the post in Done For You.",
   };
   function routePickedOf(pages) {
     const pg = (pages || []).find(function (p) { return p && p.canvas && p.canvas.routePicked && p.canvas.routePicked.n; });
@@ -3812,6 +3814,19 @@ import "./canvas-letter-spacing.js";
     fitZoom();
     if (typeof refreshPageThumbs === "function") refreshPageThumbs();
   }
+  /* Who is asked: a member, and the team on a Done For You client's copy
+     (Danielle, 14 Dec: "when I opened their copy, it didn't give me the
+     option to select which route to go down, and it should"). That copy
+     opens with the admin's tools, so it was treated as the template itself
+     and kept every page of both routes. It is one client's post, so it is
+     made for one route like a member's: the pages for it are kept, the
+     choice is saved on the copy (routePicked), and Done For You reads it
+     from there for the caption. The template itself is never asked. */
+  function routeOnOpen(tplId) {
+    const asks = !isAdminMode() || DFY_COPY;
+    announceRoute(asks ? routePickedOf(state.pages) : null);
+    if (asks && pagesHaveRoutes(state.pages)) askRoute(tplId);
+  }
   function askRoute(tplId) {
     const names = designRoutes(state.pages);
     if (!names) return;
@@ -3839,6 +3854,7 @@ import "./canvas-letter-spacing.js";
     });
     m.appendChild(card);
     document.body.appendChild(m);
+    if (DFY_COPY) card.querySelector(".ed-route-sub").textContent = ROUTE_COPY.dfySub;
     const first = card.querySelector(".ed-route-opt"); if (first) first.focus();
   }
   // Admin: name the two routes, or take them off.
@@ -4115,7 +4131,7 @@ import "./canvas-letter-spacing.js";
     strip.appendChild(add);
 
     // Two routes (admin, a design of more than one page).
-    if (isAdminMode() && multi) {
+    if (isAdminMode() && multi && !DFY_COPY) {   // a client's copy is one route's pages, not a template to set up
       const rb = document.createElement("button");
       rb.type = "button";
       rb.className = "ed-page-add ed-page-routes" + (designRoutes(state.pages) ? " is-on" : "");

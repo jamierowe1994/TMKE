@@ -13084,9 +13084,20 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     const q = new URLSearchParams(location.search), id = q.get("ccnote") || "";
     const TYPES = { single: "Single image", carousel: "Carousel", reel: "Reel" };
     if (q.get("mode") === "admin" && /^[0-9a-f-]{36}$/i.test(id)) (async () => {
-      const { data: p } = await supabase.from("content_month_posts").select("post_date, title, post_type, pillar, note, captions, how_to_edit").eq("id", id).maybeSingle();
-      // What the AI helper reads about the post, so the team can test it as members will.
-      if (p) (window as any).__TMKE_CC_CONTEXT__ = { title: p.title || "", caption: ((p.captions || []).find((c) => c && c.trim())) || "", how_to_edit: p.how_to_edit || "" };
+      const COLS = "post_date, title, post_type, pillar, note, captions, how_to_edit";
+      let { data: p, error } = await supabase.from("content_month_posts").select(COLS + ", route_words").eq("id", id).maybeSingle();
+      if (error) ({ data: p } = await supabase.from("content_month_posts").select(COLS).eq("id", id).maybeSingle());   // before content_calendar_routes.sql
+      /* What the AI helper reads about the post, so the team can test it as
+         members will. On a Done For You client's copy made for route 2
+         (Danielle, 14 Dec) that is route 2's caption and How to edit. */
+      const context = () => {
+        if (!p) return;
+        const n = (window as any).__TMKE_ROUTE__ && (window as any).__TMKE_ROUTE__.n, r2 = n === 2 && p.route_words && p.route_words["2"];
+        const caps = r2 && Array.isArray(r2.captions) && r2.captions.some((c) => c && c.trim()) ? r2.captions : p.captions || [];
+        (window as any).__TMKE_CC_CONTEXT__ = { title: p.title || "", caption: caps.find((c) => c && c.trim()) || "", how_to_edit: (r2 && r2.how_to_edit) || p.how_to_edit || "" };
+      };
+      context();
+      window.addEventListener("tmke:route", context);
       const pane = document.querySelector('.ed-panel-pane[data-pane="start"]');
       if (!p || !p.note || !pane) return;
       const when = p.post_date ? new Date(p.post_date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") : "";

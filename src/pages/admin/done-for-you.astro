@@ -258,6 +258,8 @@ import "../../styles/money-os.css";
     .dfy .dfy-fmt-h span:last-child { color: var(--tx); }
     .dfy .dfy-fmt-f { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--stone); }
     .dfy .dfy-fmt-f p { margin: 0; }
+    .dfy .dfy-inl { font: inherit; margin-left: 10px; padding: 0; border: 0; background: none; color: var(--wine); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .dfy .dfy-route-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
     .dfy .dfy-th { display: block; width: 56px; height: 70px; border-radius: 2px; background: var(--soft) center / cover; }
     .dfy td.dfy-capcell { white-space: normal; min-width: 280px; padding-block: 12px; line-height: 1.4; }
     .dfy tbody td:has(.dfy-th) { padding-block: 8px; }
@@ -346,7 +348,7 @@ import "../../styles/money-os.css";
       Object.assign(c, data);
       if (!quiet) toast('Saved.');
       // Their details changed with a month open: its untouched captions follow.
-      if (patch.kit && ROWS.length && c.id === cur) { const n = await refreshCaptions(c); if (n) toast(captionsSaid(n), 6000); }
+      if (patch.kit && ROWS.length && c.id === cur) { const f = await refreshCaptions(c); if (f.n || f.routed) toast(captionsSaid(f), 6000); }
       return true;
     }
 
@@ -632,26 +634,40 @@ import "../../styles/money-os.css";
        filled in, is filled in again from their profile as it is now. One
        that has been reworded, ticked as finished or sent for approval is
        left exactly as it is. Returns how many changed. */
-    const sourceCaption = (r) => ((srcOf(r).captions || []).find((x) => x && x.trim())) || '';
+    /* And the route (Danielle, 14 Dec): a design that goes two ways has a
+       caption for each. Once their copy has been made for one (chosen in the
+       Studio, kept on the copy), the caption is that route's: route 1's is
+       the post's own, route 2's is in route_words. One route without a
+       caption of its own shares the other's. */
+    const firstCap = (l) => ((Array.isArray(l) ? l : []).find((x) => x && x.trim())) || '';
+    const routeCaps = (r) => { const p = srcOf(r), r2 = p.route_words && p.route_words['2']; return [firstCap(p.captions), r2 ? firstCap(r2.captions) : '']; };
+    const sourceCaption = (r) => { const [c1, c2] = routeCaps(r), pk = routeOf(r).picked; return (pk && pk.n === 2 && c2) || c1; };
     function untouched(template, text) {
       const parts = String(template).split(/\{[a-z ]+\}/gi);
       if (parts.length < 2) return false;                       // no details in it to follow
       const rx = new RegExp('^' + parts.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\S]*?') + '$');
       return rx.test(String(text || ''));
     }
-    const captionsSaid = (n) => `${n} caption${n === 1 ? '' : 's'} updated to match their profile. Ones you've reworded or finished are as you left them.`;
+    const captionsSaid = ({ n, routed }) => [
+      routed ? `${routed === 1 ? 'The caption has' : `${routed} captions have`} changed to the one for the route chosen for the design.` : '',
+      n ? `${n} caption${n === 1 ? '' : 's'} updated to match their profile.` : '',
+      "Ones you've reworded or finished are as you left them."].filter(Boolean).join(' ');
+    // Returns how many followed the profile (n) and how many followed the route (routed).
     async function refreshCaptions(c) {
-      let n = 0;
+      const out = { n: 0, routed: 0 };
       for (const r of ROWS) {
         if (r.caption_done || r.signed_off_at || approvalOf(r).kind !== 'none') continue;
         const src = sourceCaption(r);
         if (!src) continue;
-        const fresh = fillTags(src, c);
-        if (fresh === (r.caption || '') || !untouched(src, r.caption)) continue;
+        const fresh = fillTags(src, c), now = r.caption || '';
+        if (fresh === now) continue;
+        // Still the other route's wording: the route was chosen since.
+        const other = routeCaps(r).filter((t) => t && t !== src).some((t) => now === t || now === fillTags(t, c) || untouched(t, now));
+        if (!other && !untouched(src, now)) continue;
         const { error } = await supabase.from('dfy_client_posts').update({ caption: fresh, updated_by: who }).eq('id', r.id);
-        if (!error) { r.caption = fresh; n++; }
+        if (!error) { r.caption = fresh; out[other ? 'routed' : 'n']++; }
       }
-      return n;
+      return out;
     }
 
     async function loadMonths(c) {
@@ -705,7 +721,7 @@ import "../../styles/money-os.css";
       await Promise.all([loadTemplates(), loadApprovals()]);
       const followed = await refreshCaptions(c);
       step = to; render(); window.scrollTo({ top: 0 });
-      if (followed) toast(captionsSaid(followed), 6000);
+      if (followed.n || followed.routed) toast(captionsSaid(followed), 7000);
     }
     /* Approvals (Danielle, 8 Dec). One row per person asked, per time it's sent;
        where a post is up to is read from its newest round. */
@@ -729,8 +745,32 @@ import "../../styles/money-os.css";
       for (let i = 0; i < ids.length; i += 60) {
         let { data, error } = await supabase.from('templates').select('id, thumb_url, render_url, pages, page_images, updated_at').in('id', ids.slice(i, i + 60));
         if (error) ({ data } = await supabase.from('templates').select('id, thumb_url, render_url, pages, updated_at').in('id', ids.slice(i, i + 60)));
-        (data || []).forEach((t) => TPL.set(t.id, { ...t, pages: Array.isArray(t.pages) ? t.pages.map(() => 1) : null }));
+        (data || []).forEach((t) => TPL.set(t.id, { ...t, pages: Array.isArray(t.pages) ? t.pages.map(() => 1) : null, route: routeOfPages(t.pages) }));
       }
+    }
+    /* Two routes (the Studio, 4 Dec): a design that goes two ways carries the
+       two names on its pages, and a copy made for one carries which
+       (routePicked). { picked } once chosen, { names } while it still goes
+       both ways, {} for a design with one way. */
+    function routeOfPages(pages) {
+      const ps = (Array.isArray(pages) ? pages : []).map((x) => (x && x.canvas) || {});
+      const pk = ps.find((cv) => cv.routePicked && cv.routePicked.n);
+      if (pk) return { picked: pk.routePicked };
+      const nm = ps.find((cv) => Array.isArray(cv.routes) && cv.routes.length === 2);
+      return nm && ps.some((cv) => cv.route === 1 || cv.route === 2) ? { names: nm.routes } : {};
+    }
+    // Their copy's route if it has been made, otherwise the month's design's.
+    const routeOf = (r) => (TPL.get(r.template_id || srcOf(r).template_id) || {}).route || {};
+    const ROUTE_COPY = {
+      two: (a, b) => `${a}, or ${b}. You're asked which when you open it in the Studio.`,
+      ask: (o) => `For “${o}” instead, their copy starts again from the month's design. Anything changed on this one is lost.`,
+    };
+    function routeLine(r, asking) {
+      const ro = routeOf(r);
+      if (ro.picked) return `<span class="mo-eye" style="margin:0">Made for</span>${asking
+        ? `<p>${esc(ROUTE_COPY.ask(ro.picked.other))}</p><div class="dfy-route-acts"><button type="button" class="mbtn" data-act="route-restart" data-id="${r.id}">Start again</button><button type="button" class="mbtn" data-act="route-keep" data-id="${r.id}">Keep this one</button></div>`
+        : `<p>${esc(ro.picked.name)}${ro.picked.other && r.template_id ? ` <button type="button" class="dfy-inl" data-act="route-change" data-id="${r.id}">Change</button>` : ''}</p>`}`;
+      return ro.names ? `<span class="mo-eye" style="margin:0">Goes two ways</span><p>${esc(ROUTE_COPY.two(ro.names[0], ro.names[1]))}</p>` : '';
     }
     /* Make the client's posts match `ids`: posts kept keep their edits; posts
        dropped go, with their copy of the design. */
@@ -835,7 +875,8 @@ import "../../styles/money-os.css";
           <div class="dfy-pg-art" style="${th ? `background-image:url('${esc(th)}')` : ''}"></div>
           <div class="dfy-pg-txt">
             <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div>
-              ${p.post_type === 'reel' && p.reel_prompt ? `<div class="dfy-fmt-f"><span class="mo-eye" style="margin:0">What to film</span><p>${esc(p.reel_prompt)}</p></div>` : ''}</div>
+              ${p.post_type === 'reel' && p.reel_prompt ? `<div class="dfy-fmt-f"><span class="mo-eye" style="margin:0">What to film</span><p>${esc(p.reel_prompt)}</p></div>` : ''}
+              ${routeLine(r) ? `<div class="dfy-fmt-f" id="dfy-route">${routeLine(r)}</div>` : ''}</div>
             <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap">${esc(fillTags(r.caption, c))}</textarea></label>
           </div>
           <button type="button" class="mbtn primary dfy-pg-btn" data-act="studio" data-id="${r.id}">${r.template_id ? 'Open their copy' : 'Open in the Studio'}</button>
@@ -945,6 +986,21 @@ import "../../styles/money-os.css";
       }
       const brand = EDITION_BRAND[c.edition];
       location.href = `/account/editor?id=${encodeURIComponent(tid)}&mode=admin&ccnote=${encodeURIComponent(p.id)}&dfy=${encodeURIComponent(id)}${brand ? `&ccbrand=${encodeURIComponent(brand)}` : ''}`;
+    }
+
+    /* The other route (Danielle, 14 Dec): their copy holds only the pages of
+       the route it was made for, so switching means a new copy from the
+       month's design, which the Studio then asks about. */
+    async function restartCopy(id) {
+      const r = ROWS.find((x) => x.id === id), tid = r.template_id;
+      if (!tid) return;
+      $('dfy-ddone').checked = false;
+      if (!(await savePost(id, true))) return;
+      const { error } = await supabase.from('dfy_client_posts').update({ template_id: null, updated_by: who }).eq('id', id);
+      if (error) return toast("Couldn't start their copy again: " + error.message, 7000);
+      await supabase.from('templates').delete().eq('id', tid).eq('collection', 'dfy');
+      r.template_id = null; TPL.delete(tid);
+      await openStudio(id);
     }
 
     function downloadStep(c) {
@@ -1535,6 +1591,8 @@ import "../../styles/money-os.css";
           return;
         }
         case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
+        case 'route-change': case 'route-keep': { const box = $('dfy-route'); if (box) { box.innerHTML = routeLine(ROWS.find((x) => x.id === d.id), d.act === 'route-change'); fitScrim(); } return; }
+        case 'route-restart': t.disabled = true; await restartCopy(d.id); t.disabled = false; return;
         case 'dl-png': return downloadImages(t);
         case 'dl-pdf': return downloadPdf(t);
         case 'progress': return progressPop();
