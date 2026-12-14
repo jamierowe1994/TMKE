@@ -38,7 +38,7 @@ import "../../styles/money-os.css";
             <button type="button" data-filter="evergreen" aria-pressed="false">Evergreen <i>0</i></button>
             <button type="button" data-filter="video" aria-pressed="false">Reels <i>0</i></button>
             <button type="button" class="pr-chip-warn" data-filter="incomplete" aria-pressed="false">Needs attention <i>0</i></button>
-            <button type="button" class="pr-chip-archive" data-filter="archive" aria-pressed="false" title="Dated prompts whose day has passed this year. They come back by themselves in January.">Archive <i>0</i></button>
+            <button type="button" class="pr-chip-archive" data-filter="archive" aria-pressed="false" title="Dated prompts whose day has passed. Each comes back to the list by itself three months before its next day.">Archive <i>0</i></button>
           </div>
           <label class="find">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -136,11 +136,24 @@ import "../../styles/money-os.css";
       return null;
     }
     const monthOf = (r) => { const d = dayOf(r); return d ? d.getMonth() + 1 : 0; };
+    // The next time a dated prompt comes round: this year's day, or next
+    // year's once this year's has gone.
+    function nextOf(r) {
+      const d = dayOf(r);
+      if (!d) return null;
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      return d < today ? dayOf(r, today.getFullYear() + 1) : d;
+    }
+    // Passed, and not back for more than three months. In December that keeps
+    // January to March on the list, after December, rather than in the
+    // Archive (Danielle, 14 Dec: January's prompts weren't showing).
     function isPast(r) {
       const d = dayOf(r);
       if (!d) return false;
       const today = new Date(); today.setHours(0, 0, 0, 0);
-      return d < today;
+      if (d >= today) return false;
+      const soon = new Date(today); soon.setMonth(soon.getMonth() + 3);
+      return nextOf(r) > soon;
     }
 
     function view() {
@@ -157,7 +170,7 @@ import "../../styles/money-os.css";
           [r.name, r.angle, r.brief, r.say, r.cover].some((v) => String(v || "").toLowerCase().includes(q)));
       }
       // Dated ones in the order they fall; evergreen after, as they were.
-      const t = (r) => { const d = dayOf(r); return d ? d.getTime() : Infinity; };
+      const t = (r) => { const d = nextOf(r); return d ? d.getTime() : Infinity; };
       return rows.slice().sort((a, b) => t(a) - t(b));
     }
 
@@ -208,7 +221,7 @@ import "../../styles/money-os.css";
                 <label class="pr-toggle"><input type="checkbox" data-f="is_video" ${r.is_video ? "checked" : ""} /> Reel</label>
                 <button type="button" class="pr-add-detail" data-add-detail>+ Make it yours</button>
               </div>
-              <textarea class="pr-in pr-ta pr-vid-f" data-f="say" rows="2" placeholder="What to say on camera">${esc(r.say)}</textarea>
+              <textarea class="pr-in pr-ta pr-vid-f" data-f="say" rows="2" placeholder="What to film and how to edit">${esc(r.say)}</textarea>
               <textarea class="pr-in pr-ta pr-vid-f" data-f="cover" rows="2" placeholder="What the cover needs to carry">${esc(r.cover)}</textarea>
               <textarea class="pr-in pr-ta pr-still-f" data-f="detail" rows="3" placeholder="Make it yours: a question on one line (ending with ?), its answer on the next, and so on.">${esc(r.detail)}</textarea>
             </div>
@@ -225,7 +238,7 @@ import "../../styles/money-os.css";
       }).join("");
       $("pr-status").textContent = `${rows.length} of ${ROWS.length} shown`
         + (month ? ` · ${["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]}` : "")
-        + (!month && filter === "archive" ? " · passed this year, back in January" : "");
+        + (!month && filter === "archive" ? " · passed, each back three months before its next day" : "");
     }
 
     function rowOf(el) {
