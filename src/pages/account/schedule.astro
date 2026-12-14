@@ -1204,6 +1204,18 @@ import "../../styles/account-sections.css";
     .act-cat--solo .act-pick { display: flex; align-items: center; gap: 8px; color: rgba(28,29,34,0.75); }
     .act-cat--solo .act-pick::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--cat); flex: none; }
     @media (max-width: 720px) { .act-choose, .act-rest { grid-template-columns: 1fr; } }
+    /* The choices fill the box's fixed height (Danielle, 14 Dec): every
+       column stretches to the foot, each group by its number of choices, so
+       the tiles share the room evenly and end level. */
+    @media (min-width: 721px) {
+      #act-modal .act-choose { align-items: stretch; }
+      #act-modal .act-rest { align-items: stretch; }
+      #act-modal .act-col { display: flex; flex-direction: column; }
+      #act-modal .act-cat { flex: var(--n, 1) 1 auto; display: flex; flex-direction: column; }
+      #act-modal .act-cat ol { flex: 1 1 auto; display: flex; flex-direction: column; }
+      #act-modal .act-cat li { flex: 1 1 0; display: flex; min-height: 40px; }
+      #act-modal .act-cat .act-pick { flex: 1; }
+    }
     .act-files-list { display: grid; gap: 6px; }
     .act-testi-tones { display: flex; flex-wrap: wrap; gap: 8px; }
     .act-testi-tones [aria-pressed="true"] { background: var(--violet-deep); border-color: var(--violet-deep); color: #fff; }
@@ -3865,7 +3877,7 @@ import "../../styles/account-sections.css";
       const cat = (c) => {
         // Posts are planned in the Content Calendar now (Dani, 18 Oct).
         const list = ACTIVITIES.filter((a) => a.category === c.key && (!a.teg || isTeg) && !a.social);
-        return `<section class="act-cat" style="--cat:${c.colour}"><h3>${escapeHtml(c.label)}</h3><ol>${
+        return `<section class="act-cat" style="--cat:${c.colour};--n:${list.length}"><h3>${escapeHtml(c.label)}</h3><ol>${
           list.map((a) => `<li><button type="button" class="act-pick" data-act="${a.key}">${escapeHtml(a.label)}</button></li>`).join('')
         }</ol></section>`;
       };
