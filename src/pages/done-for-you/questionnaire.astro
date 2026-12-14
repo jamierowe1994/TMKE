@@ -42,6 +42,8 @@ const NEXT = [
         <div class="dq-board-mid" id="dq-mid">
           <h1 class="dq-h" id="dq-h">Tell Us About You.</h1>
           <p class="dq-lede">The more we know about you, your business and your area, the more your posts will sound like you.</p>
+          <!-- Why we ask (Danielle, 14 Dec). Hers to reword. -->
+          <p class="dq-lede">Our team writes and designs every post for you, so we need the things only you can tell us: how you work, the area you cover and what you're like to deal with. Your answers shape your captions, your photos go into your designs, and the places you mention become your local posts.</p>
         </div>
         <ol class="dq-parts" id="dq-parts">
           {parts.map((g, i) => (
@@ -72,6 +74,7 @@ const NEXT = [
 
           <!-- Welcome -->
           <div class="dq-step" data-step="0" hidden>
+            <div class="dq-body">
             <h2 class="dq-title" id="dq-hello">Welcome to Done For You.</h2>
             <p class="dq-p">Before we start on your posts, we'd like to get to know you. This takes the place of a call, so you can do it when it suits you.</p>
             <ol class="dq-how">
@@ -79,12 +82,14 @@ const NEXT = [
                 <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p></li>
               ))}
             </ol>
-            <div class="dq-foot"><span></span><button type="button" class="dq-btn" data-go="1" id="dq-start">Start <span aria-hidden="true">&rarr;</span></button></div>
+            </div>
+            <div class="dq-foot"><button type="button" class="dq-btn" data-go="1" id="dq-start">Start <span aria-hidden="true">&rarr;</span></button></div>
           </div>
 
           <!-- The three parts -->
           {parts.map((g, i) => (
             <div class="dq-step" data-step={i + 1} data-part={g.key} hidden>
+              <div class="dq-body">
               <h2 class="dq-title">{g.you.title}</h2>
               <p class="dq-p">{g.you.intro}</p>
               <div class="dq-qs">
@@ -119,6 +124,7 @@ const NEXT = [
                 </div>
               )}
 
+              </div>
               <div class="dq-foot">
                 <button type="button" class="dq-btn dq-btn--line" data-go={i}><span aria-hidden="true">&larr;</span> Back</button>
                 <button type="button" class="dq-btn" data-go={i + 2}>{i < parts.length - 1 ? `Next: ${parts[i + 1].you.title}` : "Next: What happens next"} <span aria-hidden="true">&rarr;</span></button>
@@ -128,6 +134,7 @@ const NEXT = [
 
           <!-- What happens next -->
           <div class="dq-step" data-step={parts.length + 1} hidden>
+            <div class="dq-body">
             <h2 class="dq-title">What happens next</h2>
             <p class="dq-p">How Done For You works once we have your answers.</p>
             <ol class="dq-how">
@@ -135,6 +142,7 @@ const NEXT = [
                 <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p></li>
               ))}
             </ol>
+            </div>
             <div class="dq-foot">
               <button type="button" class="dq-btn dq-btn--line" data-go={parts.length}><span aria-hidden="true">&larr;</span> Back</button>
               <button type="button" class="dq-btn" data-go={parts.length + 2}>Next: Check and send <span aria-hidden="true">&rarr;</span></button>
@@ -143,6 +151,7 @@ const NEXT = [
 
           <!-- Check and send -->
           <div class="dq-step" data-step={parts.length + 2} hidden>
+            <div class="dq-body">
             <h2 class="dq-title">Check and Send.</h2>
             <p class="dq-p" id="dq-check-p"></p>
             <ol class="dq-how" id="dq-check">
@@ -152,6 +161,7 @@ const NEXT = [
               ))}
             </ol>
             <p class="dq-err" id="dq-send-err" hidden></p>
+            </div>
             <div class="dq-foot">
               <button type="button" class="dq-btn dq-btn--line" data-go={parts.length + 1}><span aria-hidden="true">&larr;</span> Back</button>
               <button type="button" class="dq-btn" id="dq-send"><span data-label>Send my answers</span> <span aria-hidden="true">&rarr;</span></button>
@@ -160,10 +170,12 @@ const NEXT = [
 
           <!-- Sent -->
           <div class="dq-step" data-step={parts.length + 3} hidden>
+            <div class="dq-body">
             <h2 class="dq-title" id="dq-thanks">Thank you.</h2>
             <p class="dq-p">We have your answers, and our team has been told. We'll email you when your first posts are ready to look at.</p>
             <p class="dq-p">Thought of something else, or found more photos? This link stays yours: come back and add to it whenever you like, then send it again.</p>
-            <div class="dq-foot"><button type="button" class="dq-btn dq-btn--line" data-go="1">Add something else</button><a class="dq-btn" href="/account/done-for-you">Go to your account <span aria-hidden="true">&rarr;</span></a></div>
+            </div>
+            <div class="dq-foot dq-foot--start"><button type="button" class="dq-btn dq-btn--line" data-go="1">Add something else</button><a class="dq-btn" href="/account/done-for-you">Go to your account <span aria-hidden="true">&rarr;</span></a></div>
           </div>
         </div>
       </div>
@@ -196,29 +208,30 @@ const NEXT = [
     }
     .dq-num { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--english-violet); }
 
+    /* Type and spacing are the Done For You waitlist page's, size for size
+       (Danielle, 14 Dec: one scale across the site): titles 20 to 27px, words
+       12.5 to 13.5px, list headings 17 to 20px, labels 11px, numbers 10px,
+       14px between things, rules a hairline. Words run to three quarters of
+       their box. Both columns hang the same way: label, heading level with
+       heading, a list that ends on a rule, and a foot under it. */
+
     /* ----- The board ----- */
     .dq-board {
       position: relative; overflow: hidden; min-width: 0;
-      display: flex; flex-direction: column; justify-content: flex-start; gap: 22px;
+      display: flex; flex-direction: column; justify-content: flex-start; gap: 14px;
       background: var(--english-violet) url("/images/insights-board-blank.webp") center / cover;
       color: var(--paper); padding: 21px; border-radius: 2px;
     }
     .dq-board .dq-eyebrow { color: rgba(244,242,241,0.62); }
-    /* The heading sits level with the first question beside it: the script sets the exact drop, this is the stand-in. */
-    .dq-board-mid { display: flex; flex-direction: column; gap: 14px; margin-top: clamp(60px, 11vh, 120px); }
-    .dq-h { margin: 0; max-width: 14em; font-family: var(--subhead); font-weight: 700; font-size: clamp(26px, 2.5vw, 40px); line-height: 1.12; letter-spacing: -0.01em; color: var(--paper); }
-    .dq-lede { margin: 0; max-width: 30em; font-family: var(--sans); font-size: clamp(14.5px, 1.1vw, 16.5px); line-height: 1.5; color: rgba(244,242,241,0.82); }
-    .dq-board-foot { display: flex; flex-direction: column; gap: 10px; margin-top: clamp(10px, 2.4vh, 26px); }
-    .dq-prog-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-    .dq-prog-n { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper); }
-    .dq-prog { height: 6px; border-radius: 999px; background: rgba(244,242,241,0.2); overflow: hidden; }
-    .dq-prog i { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--paper); transition: width 0.4s ease; }
-    @media (prefers-reduced-motion: reduce) { .dq-prog i { transition: none; } }
-    /* The list sits low on the board, just above the progress bar (Danielle, 14 Dec: under the heading was too high). */
+    /* The heading sits level with the title beside it: the script sets the exact drop, this is the stand-in. */
+    .dq-board-mid { display: flex; flex-direction: column; gap: 14px; margin-top: clamp(8px, 1.4vh, 14px); }
+    .dq-h { margin: 0; max-width: 75%; font-family: var(--subhead); font-weight: 700; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; letter-spacing: -0.01em; color: var(--paper); }
+    .dq-lede { margin: 0; max-width: 75%; font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(244,242,241,0.82); }
+    /* The list sits low on the board, ending on a rule, with the progress bar as the board's foot. */
     .dq-parts { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; }
     .dq-parts button {
       width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px;
-      appearance: none; background: none; border: 0; border-top: 1px solid rgba(244,242,241,0.2); padding: 13px 0; cursor: pointer; text-align: left;
+      appearance: none; background: none; border: 0; border-top: 1px solid rgba(244,242,241,0.2); padding: clamp(8px, 1.4vh, 16px) 0; cursor: pointer; text-align: left;
       color: rgba(244,242,241,0.6); transition: color 0.25s ease;
     }
     .dq-parts li:last-child button { border-bottom: 1px solid rgba(244,242,241,0.2); }
@@ -228,41 +241,56 @@ const NEXT = [
     .dq-parts button:hover:not([disabled]), .dq-parts button.is-on { color: var(--paper); }
     .dq-parts button.is-done em { color: var(--paper); }
     .dq-parts button[disabled] { cursor: default; }
+    .dq-board-foot { display: flex; flex-direction: column; gap: 10px; margin-top: clamp(14px, 1.8vh, 22px); }
+    .dq-prog-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .dq-prog-n { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--paper); }
+    .dq-prog { height: 6px; border-radius: 999px; background: rgba(244,242,241,0.2); overflow: hidden; }
+    .dq-prog i { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--paper); transition: width 0.4s ease; }
+    @media (prefers-reduced-motion: reduce) { .dq-prog i { transition: none; } }
     .dq-saved { min-height: 1.3em; font-family: var(--sans); font-size: 12px; line-height: 1.3; color: rgba(244,242,241,0.55); }
     .dq-saved.is-bad { color: #f2c6c6; }
 
-    /* ----- The ruled column: one part at a time, scrolling inside ----- */
+    /* ----- The ruled column: one part at a time. Its words scroll, its foot stays put ----- */
     .dq-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
-    .dq-band {
-      flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(28,29,34,0.2) transparent;
-      border-top: 1px solid var(--hairline); padding: clamp(14px, 1.8vh, 22px) 14px 0 0;
-    }
-    .dq-step { display: flex; flex-direction: column; gap: 14px; max-width: 720px; animation: dq-in 0.4s ease both; }
+    .dq-band { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--hairline); padding-top: clamp(14px, 1.8vh, 22px); }
+    .dq-step { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; animation: dq-in 0.4s ease both; }
+    #dq-wait { gap: 14px; }
     @keyframes dq-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { .dq-step { animation: none; } }
-    .dq-title { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.08; color: var(--ink); }
-    .dq-p { margin: 0; font-family: var(--sans); font-size: clamp(14.5px, 1.05vw, 16px); line-height: 1.5; color: rgba(28,29,34,0.72); }
-    .dq-how { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
-    .dq-how li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; border-top: 1px solid var(--hairline); padding: clamp(10px, 1.6vh, 16px) 0; }
-    .dq-how li:last-child { border-bottom: 1px solid var(--hairline); }
-    .dq-how li > .dq-num { grid-row: span 2; padding-top: 5px; }
-    .dq-how-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(18px, 1.4vw, 21px); line-height: 1.15; color: var(--ink); }
+    /* The scrollbar sits in the page's margin, so every rule runs the column's full width. */
+    .dq-body {
+      flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;
+      scrollbar-width: thin; scrollbar-color: rgba(28,29,34,0.2) transparent; scrollbar-gutter: stable;
+      margin-right: calc(-6px - var(--dq-sb, 0px)); padding-right: 6px;   /* --dq-sb: how wide this browser's scrollbar is, set by the script */
+    }
+    .dq-body > * { flex: none; }
+    .dq-title { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; color: var(--ink); }
+    .dq-p { margin: 0; max-width: 75%; font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(28,29,34,0.72); }
+    /* A list of steps ends on the foot's rule, as the board's list ends on its own. */
+    .dq-how { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-direction: column; }
+    .dq-how li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; border-top: 1px solid var(--hairline); padding: clamp(8px, 1.4vh, 16px) 0; }
+    .dq-how li > .dq-num { grid-row: span 2; padding-top: 4px; }
+    .dq-how-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); }
 
-    .dq-qs { display: flex; flex-direction: column; margin-top: 8px; }
-    .dq-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 9px; border-top: 1px solid var(--hairline); padding: clamp(12px, 1.8vh, 18px) 0; cursor: text; }
-    .dq-q > .dq-num { grid-row: span 2; padding-top: 5px; }
-    .dq-qt { font-family: var(--sans); font-weight: 400; font-size: clamp(18px, 1.4vw, 21px); line-height: 1.18; color: var(--ink); }
+    .dq-qs { display: flex; flex-direction: column; }
+    .dq-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 8px; border-top: 1px solid var(--hairline); padding: clamp(10px, 1.6vh, 16px) 0; cursor: text; }
+    .dq-q > .dq-num { grid-row: span 2; padding-top: 4px; }
+    .dq-qt { font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); }
+    /* Every answer box the same size, holding six lines comfortably; a longer answer scrolls inside its box (Danielle, 14 Dec). */
     .dq-q textarea {
-      width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical;
-      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 10px 12px;
-      font-family: var(--sans); font-size: 16px; line-height: 1.45; color: var(--ink);
+      display: block; width: 100%; box-sizing: border-box; height: 152px; resize: none; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: rgba(28,29,34,0.25) transparent;
+      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 9px 12px;
+      font-family: var(--sans); font-size: 14px; line-height: 1.5; color: var(--ink);
       transition: border-color 0.2s ease;
     }
     .dq-q textarea::placeholder { color: rgba(28,29,34,0.35); }
     .dq-q textarea:focus { outline: none; border-color: var(--english-violet); }
 
     /* Their photos and videos, at the end of each part. */
-    .dq-media { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--hairline); padding-top: clamp(14px, 2vh, 20px); }
+    /* A card of its own in the brand's light wash, so it stands out from the questions (Danielle, 14 Dec). */
+    .dq-media { display: flex; flex-direction: column; gap: 8px; background: var(--lilac, #eae5e1); border-radius: 3px; padding: clamp(18px, 2vh, 26px) 22px; margin-top: clamp(10px, 1.6vh, 16px); }
+    .dq-qs { border-bottom: 1px solid var(--hairline); }
     .dq-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 6px; }
     .dq-tile { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 3px; background: rgba(28,29,34,0.06) center / cover no-repeat; }
     .dq-tile.is-video { display: grid; place-items: center; background-color: var(--english-violet); color: var(--paper); padding: 8px; text-align: center; font-family: var(--sans); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -277,23 +305,30 @@ const NEXT = [
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center;
       font-family: var(--sans); transition: border-color 0.2s ease, background 0.2s ease;
     }
-    .dq-add b { font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+    .dq-add b { font-size: 13px; font-weight: 600; line-height: 1.2; }
     .dq-add span { font-size: 12px; line-height: 1.25; color: rgba(28,29,34,0.55); }
     .dq-add:hover, .dq-media.is-over .dq-add { border-color: var(--english-violet); background: rgba(55,30,40,0.04); }
-    .dq-note { margin: 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.45; color: rgba(28,29,34,0.55); }
-    .dq-err { margin: 0; font-family: var(--sans); font-size: 13.5px; line-height: 1.45; color: #9b2c2c; }
+    .dq-note { margin: 0; font-family: var(--sans); font-size: 12px; line-height: 1.45; color: rgba(28,29,34,0.55); }
+    .dq-err { margin: 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.45; color: #9b2c2c; }
 
     .dq-upsell {
       display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap;
-      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: clamp(16px, 2vh, 22px) 20px;
+      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: clamp(18px, 2vh, 26px) 22px; margin-bottom: clamp(10px, 1.6vh, 16px);
     }
     .dq-upsell > div { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; }
+    .dq-upsell .dq-p { max-width: none; }
 
-    .dq-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0 clamp(20px, 3vh, 34px); }
+    /* The foot: a rule level with the foot of the board's list, the buttons on the column's bottom edge. */
+    .dq-foot {
+      flex: none; box-sizing: border-box; min-height: var(--dq-foot-h, 0px);
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      border-top: 1px solid var(--hairline); padding-top: clamp(14px, 1.8vh, 22px);
+    }
+    .dq-foot--start { justify-content: flex-start; }
     .dq-btn {
       display: inline-flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none;
-      padding: 8px 18px; border-radius: 5px; background: var(--english-violet); color: var(--paper);
-      border: 1px solid var(--english-violet); font-family: var(--sans); font-size: 14px; font-weight: 600; letter-spacing: 0.01em;
+      box-sizing: border-box; height: 34px; padding: 0 16px; border-radius: 5px; background: var(--english-violet); color: var(--paper);
+      border: 1px solid var(--english-violet); font-family: var(--sans); font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; white-space: nowrap;
       transition: background 0.25s, color 0.25s, transform 0.25s;
     }
     .dq-btn:hover { background: transparent; color: var(--english-violet); transform: translateY(-2px); }
@@ -305,17 +340,19 @@ const NEXT = [
     /* ----- Narrower screens: the board above, the part below, the page scrolls ----- */
     @media (max-width: 1000px) {
       .dq { height: auto; min-height: 100vh; overflow: visible; }
-      .dq-home { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 28px; padding: 90px 24px 48px; }
-      .dq-board { gap: 22px; padding: 22px 20px; }
-      .dq-board-mid { margin-top: 6px !important; }
-      .dq-parts { margin-top: 0; }
-      .dq-board-foot { margin-top: 4px; }
-      .dq-band { overflow: visible; padding-right: 0; }
-      .dq-step { max-width: 640px; }
+      .dq-home { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 40px; padding: 90px 24px 48px; }
+      .dq-board-mid { margin-top: 8px !important; }
+      .dq-parts { margin-top: 14px; }
+      .dq-h, .dq-lede, .dq-p { max-width: none; }
+      .dq-band { display: block; }
+      .dq-body { overflow: visible; margin-right: 0; padding-right: 0; scrollbar-gutter: auto; }
+      .dq-how { margin-top: 8px; }
+      .dq-foot { min-height: 0; margin-top: 14px; }
+      .dq-q textarea { font-size: 16px; height: 170px; }   /* under 16px a phone zooms in on the box */
     }
     @media (max-width: 600px) {
       .dq-home { padding: 84px 16px 40px; }
-      .dq-p { font-size: 15.5px; }
+      .dq-p, .dq-lede { font-size: 15px; }
       .dq-q, .dq-how li { grid-template-columns: 28px minmax(0, 1fr); }
       .dq-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .dq-foot .dq-btn { flex: 1 1 auto; justify-content: center; }
@@ -373,7 +410,6 @@ const NEXT = [
     });
 
     // ----- What's on the page -----
-    const grow = (ta) => { ta.style.height = "auto"; ta.style.height = Math.max(84, ta.scrollHeight + 2) + "px"; };
     function paintCounts() {
       PARTS.forEach((g, i) => {
         const n = answered(g.key), el = root.querySelector(`[data-count="${g.key}"]`);
@@ -389,27 +425,43 @@ const NEXT = [
       $("dq-prog").setAttribute("aria-valuenow", String(pct));
       $("dq-prog-n").textContent = `${done} of ${ALL} answered · ${sent ? "sent" : "not sent yet"}`;
     }
-    /* The board's heading sits level with the first question of the first part
-       (Danielle, 14 Dec), wherever that falls on this screen. Measured once the
-       page is open and again when the window changes; never so low that the
-       board's foot is pushed out of it. */
+    /* The two columns hang the same way (Danielle, 14 Dec): the board's
+       heading level with the title beside it, and the foot's rule level with
+       the foot of the board's list. Measured once the page is open and again
+       when the window changes; on a narrow screen, where they stack, neither. */
     function align() {
       const mid = $("dq-mid"), board = $("dq-board");
-      mid.style.marginTop = "";
+      mid.style.marginTop = ""; root.style.removeProperty("--dq-foot-h");
       if (window.matchMedia("(max-width: 1000px)").matches) return;
-      const steps = [...root.querySelectorAll(".dq-step")], was = steps.map((x) => x.hidden), at = band.scrollTop;
-      steps.forEach((x) => { x.hidden = x.dataset.step !== "1"; });
-      band.scrollTop = 0;
-      const q = root.querySelector('.dq-step[data-step="1"] .dq-qt');
-      const want = q ? q.getBoundingClientRect().top : 0;
-      steps.forEach((x, i) => { x.hidden = was[i]; });
-      band.scrollTop = at;
-      if (!want) return;
+      // How wide a scrollbar is here (nothing where they float over the page), so it can sit outside the column.
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:60px;height:60px;overflow-y:scroll;scrollbar-width:thin";
+      root.appendChild(probe); root.style.setProperty("--dq-sb", (probe.offsetWidth - probe.clientWidth) + "px"); probe.remove();
+      const r = band.getBoundingClientRect(), want = r.top + parseFloat(getComputedStyle(band).paddingTop);
       mid.style.marginTop = "0px";
-      let drop = Math.max(0, Math.round(want - $("dq-h").getBoundingClientRect().top));
+      // Up as well as down: the board's own padding puts its label lower than the column's, so the heading may need to close up to it.
+      const drop = Math.max(-10, Math.round(want - $("dq-h").getBoundingClientRect().top));
       mid.style.marginTop = drop + "px";
       const over = board.scrollHeight - board.clientHeight;
-      if (over > 0) mid.style.marginTop = Math.max(0, drop - over) + "px";
+      if (over > 0) mid.style.marginTop = Math.max(-10, drop - over) + "px";
+      // One more than the gap, so the foot's rule lies on the same line as the rule under the board's list.
+      const foot = Math.round(board.getBoundingClientRect().bottom - $("dq-parts").getBoundingClientRect().bottom) + 1;
+      if (foot > 1) root.style.setProperty("--dq-foot-h", foot + "px");
+      alignUpsell();
+    }
+    /* "See the Agent Edit" starts where the Next button under it starts
+       (Danielle, 14 Dec). Only while its part is showing and the two sit side
+       by side; otherwise it keeps its own place. */
+    function alignUpsell() {
+      const a = root.querySelector(".dq-upsell .dq-btn");
+      if (!a) return;
+      a.style.marginRight = "";
+      const step = a.closest(".dq-step"), next = step.querySelector(".dq-foot .dq-btn:last-child");
+      if (step.hidden || !next || window.matchMedia("(max-width: 600px)").matches) return;
+      const by = Math.round(a.getBoundingClientRect().left - next.getBoundingClientRect().left);
+      // Never further than the card's own edge.
+      const room = Math.round(a.closest(".dq-upsell").getBoundingClientRect().right - a.getBoundingClientRect().right) - 8;
+      if (by !== 0) a.style.marginRight = Math.max(-room, by) + "px";
     }
     function tile(part, item) {
       const el = document.createElement("div");
@@ -459,8 +511,10 @@ const NEXT = [
       $("dq-label").textContent = n === 0 ? "Your questionnaire" : n <= PARTS.length ? `Part ${n} of ${PARTS.length}` : n === NEXT ? "How it works" : n === LAST ? "Sent" : "Nearly there";
       paintCounts();
       if (n === CHECK) paintCheck();
-      root.querySelectorAll(`.dq-step[data-step="${n}"] textarea`).forEach(grow);
-      band.scrollTop = 0;
+      const body = root.querySelector(`.dq-step[data-step="${n}"] .dq-body`);
+      if (body) body.scrollTop = 0;
+      alignUpsell();
+      root.querySelectorAll(`.dq-step[data-step="${n}"] textarea`).forEach((ta) => { ta.scrollTop = 0; });
       if (window.matchMedia("(max-width: 1000px)").matches && n > 0) $("dq-label").scrollIntoView({ block: "start", behavior: "smooth" });
     }
     root.addEventListener("click", (e) => {
@@ -473,7 +527,7 @@ const NEXT = [
       const ta = e.target.closest("textarea[data-part]");
       if (!ta) return;
       story[ta.dataset.part][Number(ta.dataset.i)] = ta.value;
-      grow(ta); paintCounts(); touch();
+      paintCounts(); touch();
     });
 
     // ----- Their photos and videos: one at a time, so nothing overtakes -----
