@@ -21,4 +21,11 @@ export const DFY_REVIEWERS = [
 ];
 
 // Who a brand shoot's hours and travel go to (Danielle, 8 Dec 2026).
+// Who hears about a Done For You client (Danielle, 14 Dec 2026). A new
+// sign-up goes to Danielle, Sam and Angel; a returned questionnaire to
+// Danielle and Angel. Each gets an email and a line in their bell.
+const dfyWho = (key) => DFY_REVIEWERS.find((r) => r.key === key).email;
+export const DFY_ANGEL = "angel@themarketingexperts.co.uk";
+export const DFY_SIGNUP_TO = [dfyWho("danielle"), dfyWho("sam"), DFY_ANGEL];
+export const DFY_STORY_TO = [dfyWho("danielle"), DFY_ANGEL];
 export const BRAND_HOURS_TO = DFY_REVIEWERS.find((r) => r.key === "sam").email;

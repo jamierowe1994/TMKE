@@ -1,0 +1,571 @@
+---
+/* A Done For You client's questionnaire (Danielle, 14 Dec 2026).
+   Instead of a discovery call: the fifteen questions of Admin › Done For You ›
+   Their story, put to the client directly, in three parts (their service,
+   their community, them), each ending with their own photos and videos. In
+   the look of the Done For You waitlist page: the dark board beside a ruled
+   column. One part at a time, saved as they type, so they can stop and come
+   back with the same link.
+
+   The link in their welcome email carries a signed id (?t=), which is all the
+   Worker needs (worker/src/dfy-story.js): no login, so it works on a phone.
+   The questions and what each part asks for are in src/lib/dfy-story.js.
+   In dev, ?demo shows it with made-up answers and keeps nothing. */
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { STORY, STORY_ASK, STORY_PHOTO_AIM } from "../../lib/dfy-story.js";
+
+const parts = STORY_ASK.map((k) => STORY.find((g) => g.key === k));
+const num = (i) => String(i + 1).padStart(2, "0") + ".";
+const AIM = `Aim for ${STORY_PHOTO_AIM[0]} to ${STORY_PHOTO_AIM[1]} photos.`;
+const HOW = [
+  ["Fifteen questions, three parts", "Your service, your community and you. Answer in your own words, as short or as long as you like."],
+  ["Photos and videos as you go", `Each part ends with a place to add your own. ${AIM} The more we have of you and your area, the more personal your posts.`],
+  ["Saved as you type", "Stop whenever you need to and come back with the same link. Press Send at the end and we'll get started."],
+];
+---
+
+<BaseLayout title="Your Done For You Questionnaire — TMKE" description="Tell us about your service, your community and you, so we can make your Done For You posts yours." hideFooter noindex>
+  <section class="dq" data-lenis-prevent data-aim={AIM}>
+    <div class="dq-home">
+      <aside class="dq-board" id="dq-board">
+        <span class="dq-eyebrow">Done For You</span>
+        <div class="dq-board-mid">
+          <h1 class="dq-h" id="dq-h">Tell Us About You.</h1>
+          <p class="dq-lede">The more we know about you, your business and your area, the more your posts will sound like you.</p>
+        </div>
+        <div class="dq-board-foot">
+          <ol class="dq-parts" id="dq-parts">
+            {parts.map((g, i) => (
+              <li><button type="button" data-go={i + 1} disabled>
+                <span class="dq-num">{num(i)}</span><span class="dq-part-t">{g.you.title}</span><em data-count={g.key}>0 of {g.qs.length}</em>
+              </button></li>
+            ))}
+          </ol>
+          <span class="dq-saved" id="dq-saved" aria-live="polite"></span>
+        </div>
+      </aside>
+
+      <div class="dq-main">
+        <span class="dq-label" id="dq-label">Your questionnaire</span>
+        <div class="dq-band" id="dq-band">
+
+          <div class="dq-step" id="dq-wait">
+            <h2 class="dq-title" id="dq-wait-h">Opening your questionnaire…</h2>
+            <p class="dq-p" id="dq-wait-p"></p>
+          </div>
+
+          <!-- Welcome -->
+          <div class="dq-step" data-step="0" hidden>
+            <h2 class="dq-title" id="dq-hello">Welcome to Done For You.</h2>
+            <p class="dq-p">Before we start on your posts, we'd like to get to know you. This takes the place of a call, so you can do it when it suits you.</p>
+            <ol class="dq-how">
+              {HOW.map(([h, t], i) => (
+                <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{h}</h3><p class="dq-p">{t}</p></li>
+              ))}
+            </ol>
+            <div class="dq-foot"><span></span><button type="button" class="dq-btn" data-go="1" id="dq-start">Start <span aria-hidden="true">&rarr;</span></button></div>
+          </div>
+
+          <!-- The three parts -->
+          {parts.map((g, i) => (
+            <div class="dq-step" data-step={i + 1} data-part={g.key} hidden>
+              <h2 class="dq-title">{g.you.title}</h2>
+              <p class="dq-p">{g.you.intro}</p>
+              <div class="dq-qs">
+                {g.you.qs.map((q, n) => (
+                  <label class="dq-q">
+                    <span class="dq-num">{num(n)}</span>
+                    <span class="dq-qt">{q}</span>
+                    <textarea rows="3" data-part={g.key} data-i={n} placeholder="Your answer" maxlength="4000"></textarea>
+                  </label>
+                ))}
+              </div>
+
+              <div class="dq-media" data-media={g.key}>
+                <span class="dq-num">Your photos and videos</span>
+                <h3 class="dq-how-h">{g.you.media.title}</h3>
+                <p class="dq-p">{g.you.media.ask} {AIM}</p>
+                <div class="dq-tiles" data-tiles={g.key}>
+                  <button type="button" class="dq-tile dq-add" data-add={g.key}><b>Add photos or videos</b><span>From your phone or computer</span></button>
+                </div>
+                <p class="dq-note" data-tally={g.key}>Photos: JPG or PNG. Videos: MP4 or MOV, up to 300 MB each.</p>
+                <p class="dq-err" data-err={g.key} hidden></p>
+              </div>
+
+              {g.key === "service" && (
+                <div class="dq-upsell">
+                  <div>
+                    <span class="dq-num">No professional photos yet?</span>
+                    <h3 class="dq-how-h">The Agent Edit</h3>
+                    <p class="dq-p">A photo and video shoot on location with our videographer: elevator pitch videos, lifestyle portraits and professional headshots, from £295 + VAT. Everything from it can go straight into your posts.</p>
+                  </div>
+                  <a class="dq-btn dq-btn--line" href="/videography#agent" target="_blank" rel="noopener">See the Agent Edit <span aria-hidden="true">&rarr;</span></a>
+                </div>
+              )}
+
+              <div class="dq-foot">
+                <button type="button" class="dq-btn dq-btn--line" data-go={i}><span aria-hidden="true">&larr;</span> Back</button>
+                <button type="button" class="dq-btn" data-go={i + 2}>{i < parts.length - 1 ? `Next: ${parts[i + 1].you.title}` : "Next: Check and send"} <span aria-hidden="true">&rarr;</span></button>
+              </div>
+            </div>
+          ))}
+
+          <!-- Check and send -->
+          <div class="dq-step" data-step={parts.length + 1} hidden>
+            <h2 class="dq-title">Check and Send.</h2>
+            <p class="dq-p" id="dq-check-p"></p>
+            <ol class="dq-how" id="dq-check">
+              {parts.map((g, i) => (
+                <li><span class="dq-num">{num(i)}</span><h3 class="dq-how-h">{g.you.title}</h3>
+                  <p class="dq-p"><span data-sum={g.key}></span> <button type="button" class="dq-link" data-go={i + 1}>Change</button></p></li>
+              ))}
+            </ol>
+            <p class="dq-err" id="dq-send-err" hidden></p>
+            <div class="dq-foot">
+              <button type="button" class="dq-btn dq-btn--line" data-go={parts.length}><span aria-hidden="true">&larr;</span> Back</button>
+              <button type="button" class="dq-btn" id="dq-send"><span data-label>Send my answers</span> <span aria-hidden="true">&rarr;</span></button>
+            </div>
+          </div>
+
+          <!-- Sent -->
+          <div class="dq-step" data-step={parts.length + 2} hidden>
+            <h2 class="dq-title" id="dq-thanks">Thank you.</h2>
+            <p class="dq-p">We have your answers, and our team has been told. We'll email you when your first posts are ready to look at.</p>
+            <p class="dq-p">Thought of something else, or found more photos? This link stays yours: come back and add to it whenever you like, then send it again.</p>
+            <div class="dq-foot"><button type="button" class="dq-btn dq-btn--line" data-go="1">Add something else</button><a class="dq-btn" href="/account/done-for-you">Go to your account <span aria-hidden="true">&rarr;</span></a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="dq-file" accept="image/*,video/mp4,video/quicktime,.mov,.mp4" multiple hidden />
+  </section>
+
+  <!-- Global, because the photo tiles are made by the script and would miss scoped styles. Every class starts dq-. -->
+  <style is:global>
+    /* The nav carries the mark and the menu only, as on the waitlist page. */
+    .nav-cta { display: none; }
+
+    .dq {
+      --inset: clamp(68px, 9vh, 100px);
+      --bottom: clamp(36px, 5.5vh, 80px);
+      --hairline: rgba(28,29,34,0.16);
+      position: relative; height: 100vh; overflow: hidden;
+      background: var(--paper); color: var(--ink);
+    }
+    .dq [hidden] { display: none !important; }
+    .dq-home {
+      height: 100%; box-sizing: border-box;
+      display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+      grid-template-rows: minmax(0, 1fr); gap: clamp(28px, 3.4vw, 60px);
+      padding: var(--inset) var(--page-gutter) var(--bottom);
+    }
+    .dq-label, .dq-eyebrow {
+      font-family: var(--sans); font-size: 11px; font-weight: 700;
+      letter-spacing: 0.22em; text-transform: uppercase; color: var(--english-violet);
+    }
+    .dq-num { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--english-violet); }
+
+    /* ----- The board ----- */
+    .dq-board {
+      position: relative; overflow: hidden; min-width: 0;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+      background: var(--english-violet) url("/images/insights-board-blank.webp") center / cover;
+      color: var(--paper); padding: 21px; border-radius: 2px;
+    }
+    .dq-board .dq-eyebrow { color: rgba(244,242,241,0.62); }
+    .dq-board-mid { display: flex; flex-direction: column; gap: 14px; }
+    .dq-h { margin: 0; max-width: 14em; font-family: var(--subhead); font-weight: 700; font-size: clamp(26px, 2.5vw, 40px); line-height: 1.12; letter-spacing: -0.01em; color: var(--paper); }
+    .dq-lede { margin: 0; max-width: 30em; font-family: var(--sans); font-size: clamp(14.5px, 1.1vw, 16.5px); line-height: 1.5; color: rgba(244,242,241,0.82); }
+    .dq-board-foot { display: flex; flex-direction: column; gap: 12px; }
+    .dq-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    .dq-parts button {
+      width: 100%; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px;
+      appearance: none; background: none; border: 0; border-top: 1px solid rgba(244,242,241,0.2); padding: 13px 0; cursor: pointer; text-align: left;
+      color: rgba(244,242,241,0.6); transition: color 0.25s ease;
+    }
+    .dq-parts li:last-child button { border-bottom: 1px solid rgba(244,242,241,0.2); }
+    .dq-parts button .dq-num { color: inherit; }
+    .dq-part-t { font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; }
+    .dq-parts em { font-style: normal; font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+    .dq-parts button:hover:not([disabled]), .dq-parts button.is-on { color: var(--paper); }
+    .dq-parts button.is-done em { color: var(--paper); }
+    .dq-parts button[disabled] { cursor: default; }
+    .dq-saved { min-height: 1.3em; font-family: var(--sans); font-size: 12px; line-height: 1.3; color: rgba(244,242,241,0.55); }
+    .dq-saved.is-bad { color: #f2c6c6; }
+
+    /* ----- The ruled column: one part at a time, scrolling inside ----- */
+    .dq-main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+    .dq-band {
+      flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(28,29,34,0.2) transparent;
+      border-top: 1px solid var(--hairline); padding: clamp(14px, 1.8vh, 22px) 14px 0 0;
+    }
+    .dq-step { display: flex; flex-direction: column; gap: 14px; max-width: 720px; animation: dq-in 0.4s ease both; }
+    @keyframes dq-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .dq-step { animation: none; } }
+    .dq-title { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(24px, 2.1vw, 32px); line-height: 1.08; color: var(--ink); }
+    .dq-p { margin: 0; font-family: var(--sans); font-size: clamp(14.5px, 1.05vw, 16px); line-height: 1.5; color: rgba(28,29,34,0.72); }
+    .dq-how { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
+    .dq-how li { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; border-top: 1px solid var(--hairline); padding: clamp(10px, 1.6vh, 16px) 0; }
+    .dq-how li:last-child { border-bottom: 1px solid var(--hairline); }
+    .dq-how li > .dq-num { grid-row: span 2; padding-top: 5px; }
+    .dq-how-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(18px, 1.4vw, 21px); line-height: 1.15; color: var(--ink); }
+
+    .dq-qs { display: flex; flex-direction: column; margin-top: 8px; }
+    .dq-q { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; row-gap: 9px; border-top: 1px solid var(--hairline); padding: clamp(12px, 1.8vh, 18px) 0; cursor: text; }
+    .dq-q > .dq-num { grid-row: span 2; padding-top: 5px; }
+    .dq-qt { font-family: var(--sans); font-weight: 400; font-size: clamp(18px, 1.4vw, 21px); line-height: 1.18; color: var(--ink); }
+    .dq-q textarea {
+      width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical;
+      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: 10px 12px;
+      font-family: var(--sans); font-size: 16px; line-height: 1.45; color: var(--ink);
+      transition: border-color 0.2s ease;
+    }
+    .dq-q textarea::placeholder { color: rgba(28,29,34,0.35); }
+    .dq-q textarea:focus { outline: none; border-color: var(--english-violet); }
+
+    /* Their photos and videos, at the end of each part. */
+    .dq-media { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--hairline); padding-top: clamp(14px, 2vh, 20px); }
+    .dq-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 6px; }
+    .dq-tile { position: relative; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 3px; background: rgba(28,29,34,0.06) center / cover no-repeat; }
+    .dq-tile.is-video { display: grid; place-items: center; background-color: var(--english-violet); color: var(--paper); padding: 8px; text-align: center; font-family: var(--sans); font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+    .dq-tile.is-busy::after { content: attr(data-busy); position: absolute; inset: 0; display: grid; place-items: center; background: rgba(28,29,34,0.55); color: #fff; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; }
+    .dq-tile .x {
+      position: absolute; top: 5px; right: 5px; z-index: 1; width: 24px; height: 24px; border-radius: 50%;
+      appearance: none; border: 0; background: rgba(28,29,34,0.6); color: #fff; font-size: 15px; line-height: 1; cursor: pointer; display: grid; place-items: center;
+    }
+    .dq-tile .x:hover { background: var(--ink); }
+    .dq-add {
+      appearance: none; cursor: pointer; border: 1px dashed rgba(28,29,34,0.3); background: #fff; color: var(--english-violet);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center;
+      font-family: var(--sans); transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .dq-add b { font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+    .dq-add span { font-size: 12px; line-height: 1.25; color: rgba(28,29,34,0.55); }
+    .dq-add:hover, .dq-media.is-over .dq-add { border-color: var(--english-violet); background: rgba(55,30,40,0.04); }
+    .dq-note { margin: 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.45; color: rgba(28,29,34,0.55); }
+    .dq-err { margin: 0; font-family: var(--sans); font-size: 13.5px; line-height: 1.45; color: #9b2c2c; }
+
+    .dq-upsell {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+      border: 1px solid var(--hairline); border-radius: 3px; background: #fff; padding: clamp(16px, 2vh, 22px) 20px;
+    }
+    .dq-upsell > div { flex: 1 1 300px; display: flex; flex-direction: column; gap: 6px; }
+
+    .dq-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0 clamp(20px, 3vh, 34px); }
+    .dq-btn {
+      display: inline-flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none;
+      padding: 8px 18px; border-radius: 5px; background: var(--english-violet); color: var(--paper);
+      border: 1px solid var(--english-violet); font-family: var(--sans); font-size: 14px; font-weight: 600; letter-spacing: 0.01em;
+      transition: background 0.25s, color 0.25s, transform 0.25s;
+    }
+    .dq-btn:hover { background: transparent; color: var(--english-violet); transform: translateY(-2px); }
+    .dq-btn--line { background: transparent; color: var(--english-violet); border-color: rgba(55,30,40,0.35); }
+    .dq-btn--line:hover { background: var(--english-violet); color: var(--paper); }
+    .dq-btn[disabled] { opacity: 0.55; cursor: default; transform: none; }
+    .dq-link { appearance: none; background: none; border: 0; padding: 0; margin-left: 6px; cursor: pointer; font: inherit; color: var(--english-violet); text-decoration: underline; text-underline-offset: 3px; }
+
+    /* ----- Narrower screens: the board above, the part below, the page scrolls ----- */
+    @media (max-width: 1000px) {
+      .dq { height: auto; min-height: 100vh; overflow: visible; }
+      .dq-home { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 28px; padding: 90px 24px 48px; }
+      .dq-board { gap: 26px; padding: 22px 20px; }
+      .dq-band { overflow: visible; padding-right: 0; }
+      .dq-step { max-width: 640px; }
+    }
+    @media (max-width: 600px) {
+      .dq-home { padding: 84px 16px 40px; }
+      .dq-p { font-size: 15.5px; }
+      .dq-q, .dq-how li { grid-template-columns: 28px minmax(0, 1fr); }
+      .dq-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .dq-foot .dq-btn { flex: 1 1 auto; justify-content: center; }
+    }
+  </style>
+
+  <script>
+    import { STORY, STORY_ASK, cleanStory } from "../../lib/dfy-story.js";
+
+    const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").trim().replace(/\/+$/, "");
+    const params = new URLSearchParams(location.search);
+    const token = params.get("t") || "";
+    const DEMO = import.meta.env.DEV && params.has("demo");
+    const $ = (id) => document.getElementById(id);
+    const root = document.querySelector(".dq");
+    const PARTS = STORY_ASK.map((k) => STORY.find((g) => g.key === k));
+    const LAST = PARTS.length + 2;                       // welcome, the parts, check, sent
+    const CHUNK = 8 * 1024 * 1024, MAX_VIDEO = 300 * 1024 * 1024;
+    const api = (p, q) => `${WORKER}/dfy/story${p}?t=${encodeURIComponent(token)}${q ? "&" + q : ""}`;
+    const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+    let story = cleanStory({}), media = {}, first = "", sent = false, step = 0;
+    PARTS.forEach((g) => { media[g.key] = { photos: [], videos: [] }; });
+    const answered = (key) => story[key].filter((a) => a && a.trim()).length;
+
+    // ----- Saved as they type -----
+    const savedEl = $("dq-saved");
+    let saveT = 0, dirty = false, saving = null;
+    function said(text, bad) { savedEl.textContent = text; savedEl.classList.toggle("is-bad", !!bad); }
+    async function save() {
+      clearTimeout(saveT);
+      if (!dirty) return saving || true;
+      if (saving) { await saving; return save(); }
+      dirty = false;
+      said("Saving…");
+      saving = (async () => {
+        if (DEMO) { await new Promise((r) => setTimeout(r, 300)); return true; }
+        try {
+          const res = await fetch(api("/save"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story }) });
+          return res.ok;
+        } catch (_) { return false; }
+      })();
+      const ok = await saving; saving = null;
+      if (ok) said("Saved. You can close this and come back to it.");
+      else { dirty = true; said("That didn't save. Check your connection: we'll keep trying.", true); saveT = setTimeout(save, 6000); }
+      return ok;
+    }
+    const touch = () => { dirty = true; clearTimeout(saveT); saveT = setTimeout(save, 900); };
+    // Leaving mid-sentence: one last save that outlives the page.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "hidden" || !dirty || DEMO) return;
+      dirty = false; clearTimeout(saveT);
+      try { fetch(api("/save"), { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story }) }); } catch (_) {}
+    });
+
+    // ----- What's on the page -----
+    const grow = (ta) => { ta.style.height = "auto"; ta.style.height = Math.max(84, ta.scrollHeight + 2) + "px"; };
+    function paintCounts() {
+      PARTS.forEach((g, i) => {
+        const n = answered(g.key), el = root.querySelector(`[data-count="${g.key}"]`);
+        el.textContent = `${n} of ${g.qs.length}`;
+        const b = el.closest("button");
+        b.classList.toggle("is-done", n === g.qs.length);
+        b.classList.toggle("is-on", step === i + 1);
+      });
+    }
+    function tile(part, item) {
+      const el = document.createElement("div");
+      el.className = "dq-tile" + (item.video ? " is-video" : "");
+      if (item.video) el.textContent = item.name || "Video";
+      else el.style.backgroundImage = `url("${String(item.src).replace(/"/g, "%22")}")`;
+      if (item.busy) { el.classList.add("is-busy"); el.dataset.busy = item.busy; }
+      else {
+        const x = document.createElement("button");
+        x.type = "button"; x.className = "x"; x.textContent = "×";
+        x.setAttribute("aria-label", item.video ? "Remove this video" : "Remove this photo");
+        x.addEventListener("click", () => remove(part, item, el));
+        el.appendChild(x);
+      }
+      return el;
+    }
+    function paintMedia(part) {
+      const box = root.querySelector(`[data-tiles="${part}"]`), add = box.querySelector(".dq-add");
+      box.querySelectorAll(".dq-tile:not(.dq-add)").forEach((t) => t.remove());
+      const m = media[part];
+      [...m.photos, ...m.videos.map((v) => ({ ...v, video: true })), ...pending.filter((p) => p.part === part)].forEach((it) => box.insertBefore(it.el || tile(part, it), add));
+      const n = m.photos.length, v = m.videos.length;
+      root.querySelector(`[data-tally="${part}"]`).textContent = n || v
+        ? `${[n ? plural(n, "photo") : "", v ? plural(v, "video") : ""].filter(Boolean).join(" and ")} added. ${n < 5 ? root.dataset.aim : "Add more whenever you like."}`
+        : "Photos: JPG or PNG. Videos: MP4 or MOV, up to 300 MB each.";
+    }
+    function paintCheck() {
+      let blank = 0;
+      PARTS.forEach((g) => {
+        const n = answered(g.key), m = media[g.key];
+        blank += g.qs.length - n;
+        root.querySelector(`[data-sum="${g.key}"]`).textContent = [`${n} of ${g.qs.length} answered`, plural(m.photos.length, "photo"), plural(m.videos.length, "video")].join(" · ") + ".";
+      });
+      $("dq-check-p").textContent = blank
+        ? `${plural(blank, "question")} still ${blank === 1 ? "has" : "have"} no answer. You can send now and fill the rest in later with the same link, but the more you tell us, the more personal your posts.`
+        : "Every question has an answer. Have a last look, then send it over.";
+      $("dq-send").querySelector("[data-label]").textContent = sent ? "Send my updates" : "Send my answers";
+    }
+
+    // ----- One part at a time -----
+    const band = $("dq-band");
+    function go(n) {
+      n = Math.max(0, Math.min(LAST, Number(n) || 0));
+      if (dirty) save();
+      step = n;
+      root.querySelectorAll(".dq-step").forEach((s) => { s.hidden = s.dataset.step !== String(n); });
+      $("dq-label").textContent = n === 0 ? "Your questionnaire" : n <= PARTS.length ? `Part ${n} of ${PARTS.length}` : n === LAST ? "Sent" : "Nearly there";
+      paintCounts();
+      if (n === PARTS.length + 1) paintCheck();
+      root.querySelectorAll(`.dq-step[data-step="${n}"] textarea`).forEach(grow);
+      band.scrollTop = 0;
+      if (window.matchMedia("(max-width: 1000px)").matches && n > 0) $("dq-label").scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-go]");
+      if (b && !b.disabled) go(b.dataset.go);
+      const a = e.target.closest("[data-add]");
+      if (a) { addTo = a.dataset.add; $("dq-file").value = ""; $("dq-file").click(); }
+    });
+    root.addEventListener("input", (e) => {
+      const ta = e.target.closest("textarea[data-part]");
+      if (!ta) return;
+      story[ta.dataset.part][Number(ta.dataset.i)] = ta.value;
+      grow(ta); paintCounts(); touch();
+    });
+
+    // ----- Their photos and videos: one at a time, so nothing overtakes -----
+    let addTo = "", line = Promise.resolve();
+    const pending = [];
+    const errFor = (part, text) => { const el = root.querySelector(`[data-err="${part}"]`); el.textContent = text || ""; el.hidden = !text; };
+    const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name);
+    async function shrink(file) {
+      try {
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+        const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+        if (s === 1 && file.size < 3e6 && /jpe?g|png|webp/.test(file.type)) return file;
+        const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+        cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+        return await new Promise((r) => cv.toBlob((b) => r(b || null), "image/jpeg", 0.88));
+      } catch (_) { return /^image\/(jpeg|png|webp)$/.test(file.type) ? file : null; }
+    }
+    async function sendPhoto(part, file, p) {
+      const blob = await shrink(file);
+      if (!blob) throw new Error(`We couldn't read ${file.name}. Try it as a JPG or PNG.`);
+      if (DEMO) { await new Promise((r) => setTimeout(r, 700)); return { photo: { src: URL.createObjectURL(blob), name: file.name } }; }
+      const res = await fetch(api("/photo", `part=${part}&name=${encodeURIComponent(file.name)}`), { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j || !j.ok) throw new Error((j && j.error) || "That didn't upload. Please try again.");
+      return j;
+    }
+    async function sendVideo(part, file, p) {
+      if (file.size > MAX_VIDEO) throw new Error(`${file.name} is over 300 MB. Send us a shorter one, or email us a link to it.`);
+      const busy = (t) => { p.el.dataset.busy = t; };
+      if (DEMO) { for (const t of ["30%", "70%"]) { busy(t); await new Promise((r) => setTimeout(r, 500)); } return { video: { key: "demo-" + Date.now(), url: "", name: file.name } }; }
+      const json = { "Content-Type": "application/json" };
+      const start = await fetch(api("/video-start"), { method: "POST", headers: json, body: JSON.stringify({ part, name: file.name, type: file.type, bytes: file.size }) });
+      const s = await start.json().catch(() => null);
+      if (!start.ok || !s || !s.ok) throw new Error((s && s.error) || "That didn't upload. Please try again.");
+      const q = `key=${encodeURIComponent(s.key)}&uploadId=${encodeURIComponent(s.uploadId)}`;
+      try {
+        const parts = [], total = Math.max(1, Math.ceil(file.size / CHUNK));
+        for (let i = 0; i < total; i++) {
+          busy(`${Math.round((i / total) * 100)}%`);
+          let done = null;
+          for (let go = 0; go < 3 && !done; go++) {          // a dropped connection: the same piece again
+            try {
+              const r = await fetch(api("/video-chunk", `${q}&partNumber=${i + 1}`), { method: "PUT", body: file.slice(i * CHUNK, (i + 1) * CHUNK) });
+              const j = await r.json().catch(() => null);
+              if (r.ok && j && j.ok) done = j;
+            } catch (_) {}
+            if (!done) await new Promise((r) => setTimeout(r, 1500 * (go + 1)));
+          }
+          if (!done) throw new Error(`${file.name} stopped part-way. Check your connection and add it again.`);
+          parts.push({ partNumber: done.partNumber, etag: done.etag });
+        }
+        busy("Finishing…");
+        const fin = await fetch(api("/video-finish"), { method: "POST", headers: json, body: JSON.stringify({ key: s.key, uploadId: s.uploadId, parts, part, name: file.name }) });
+        const f = await fin.json().catch(() => null);
+        if (!fin.ok || !f || !f.ok) throw new Error((f && f.error) || "That didn't upload. Please try again.");
+        return f;
+      } catch (e) {
+        try { fetch(api("/video-cancel"), { method: "POST", headers: json, body: JSON.stringify({ key: s.key, uploadId: s.uploadId }) }); } catch (_) {}
+        throw e;
+      }
+    }
+    function addFiles(part, files) {
+      errFor(part, "");
+      [...files].forEach((file) => {
+        const video = isVideo(file);
+        if (!video && !/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) { errFor(part, `${file.name} isn't a photo or a video we can take.`); return; }
+        const p = { part, video, name: file.name, src: video ? "" : URL.createObjectURL(file), busy: "Waiting…" };
+        p.el = tile(part, p);
+        pending.push(p);
+        line = line.then(async () => {
+          p.el.dataset.busy = video ? "0%" : "Uploading…";
+          try {
+            const out = video ? await sendVideo(part, file, p) : await sendPhoto(part, file, p);
+            if (out.photo) media[part].photos.push(out.photo); else media[part].videos.push(out.video);
+          } catch (e) { errFor(part, (e && e.message) || "That didn't upload. Please try again."); }
+          pending.splice(pending.indexOf(p), 1);
+          paintMedia(part);
+        });
+      });
+      paintMedia(part);
+    }
+    $("dq-file").addEventListener("change", (e) => { if (addTo && e.target.files.length) addFiles(addTo, e.target.files); });
+    root.querySelectorAll("[data-media]").forEach((box) => {
+      const part = box.dataset.media;
+      ["dragenter", "dragover"].forEach((t) => box.addEventListener(t, (e) => { e.preventDefault(); box.classList.add("is-over"); }));
+      ["dragleave", "drop"].forEach((t) => box.addEventListener(t, (e) => { e.preventDefault(); box.classList.remove("is-over"); }));
+      box.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(part, e.dataTransfer.files); });
+    });
+    async function remove(part, item, el) {
+      el.classList.add("is-busy"); el.dataset.busy = "Removing…";
+      let ok = DEMO;
+      if (!DEMO) {
+        try {
+          const res = await fetch(api("/remove"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item.video ? { key: item.key } : { src: item.src }) });
+          ok = res.ok;
+        } catch (_) { ok = false; }
+      }
+      if (ok) {
+        const m = media[part];
+        if (item.video) m.videos = m.videos.filter((v) => v.key !== item.key); else m.photos = m.photos.filter((x) => x.src !== item.src);
+      } else errFor(part, "That couldn't be removed. Please try again.");
+      paintMedia(part);
+    }
+    // Closing the tab with something still on its way up.
+    window.addEventListener("beforeunload", (e) => { if (pending.length) { e.preventDefault(); e.returnValue = ""; } });
+
+    // ----- Send -----
+    $("dq-send").addEventListener("click", async () => {
+      const btn = $("dq-send"), err = $("dq-send-err");
+      err.hidden = true;
+      if (pending.length) { err.textContent = "Something is still uploading. Give it a moment, then send."; err.hidden = false; return; }
+      btn.disabled = true;
+      const label = btn.querySelector("[data-label]"), was = label.textContent;
+      label.textContent = "Sending…";
+      dirty = true;
+      let ok = await save();
+      if (ok && !DEMO) {
+        try { const res = await fetch(api("/submit"), { method: "POST" }); ok = res.ok; } catch (_) { ok = false; }
+      }
+      btn.disabled = false; label.textContent = was;
+      if (!ok) { err.textContent = "That didn't send. Check your connection and try again: nothing you've written is lost."; err.hidden = false; return; }
+      sent = true; said("Sent. Thank you.");
+      go(LAST);
+    });
+
+    // ----- Open -----
+    function open(data) {
+      first = String(data.first || "").trim();
+      story = cleanStory(data.story);
+      sent = !!data.sent;
+      PARTS.forEach((g) => { const m = (data.media || {})[g.key] || {}; media[g.key] = { photos: m.photos || [], videos: m.videos || [] }; });
+      root.querySelectorAll("textarea[data-part]").forEach((ta) => { ta.value = story[ta.dataset.part][Number(ta.dataset.i)] || ""; });
+      const name = first && first !== "there" ? first : "";
+      $("dq-h").textContent = name ? `Tell Us About You, ${name}.` : "Tell Us About You.";
+      $("dq-hello").textContent = name ? `Welcome to Done For You, ${name}.` : "Welcome to Done For You.";
+      $("dq-thanks").textContent = name ? `Thank you, ${name}.` : "Thank you.";
+      const started = PARTS.some((g) => answered(g.key));
+      $("dq-start").firstChild.textContent = started ? "Carry on " : "Start ";
+      if (sent) said("You've sent this once. Change anything you like, then send it again.");
+      else if (started) said("Your answers so far are saved.");
+      root.querySelectorAll("#dq-parts button").forEach((b) => { b.disabled = false; });
+      PARTS.forEach((g) => paintMedia(g.key));
+      $("dq-wait").hidden = true;
+      go(0);
+    }
+    function shut(heading, line) { $("dq-wait-h").textContent = heading; $("dq-wait-p").textContent = line; }
+    (async () => {
+      if (DEMO) {
+        return open({ first: "Alex", sent: params.get("state") === "sent", story: params.get("state") === "new" ? {} : {
+          service: ["Sales and valuations across Chesham and the villages around it.", "", "", "", ""],
+          community: ["The Drawingroom for coffee, and the walk up through Lowndes Park.", "Families who want the Chilterns on the doorstep and London within reach.", "", "", ""],
+          them: ["", "", "", "", ""] },
+          media: { service: { photos: [{ src: "/images/demo-brand/alex-mercer-brand-photo.webp", name: "alex.webp" }], videos: [] } } });
+      }
+      if (!token) return shut("This link isn't right.", "Open the link in your welcome email again. If it still doesn't work, email hello@tmke.co.uk and we'll send you a new one.");
+      try {
+        const res = await fetch(api(""));
+        const j = await res.json().catch(() => null);
+        if (res.ok && j && j.ok) return open(j);
+        if (res.status === 404) return shut("This link isn't right.", "Open the link in your welcome email again. If it still doesn't work, email hello@tmke.co.uk and we'll send you a new one.");
+        shut("We couldn't open your questionnaire.", "Please try again in a few minutes. Nothing you've written before is lost.");
+      } catch (_) { shut("We couldn't open your questionnaire.", "Check your connection and refresh this page. Nothing you've written before is lost."); }
+    })();
+  </script>
+</BaseLayout>

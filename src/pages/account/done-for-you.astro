@@ -42,6 +42,16 @@ import "../../styles/account-sections.css";
             </div>
           </div>
         </section>
+        <!-- Their questionnaire (Danielle, 14 Dec 2026): the same link as in their welcome email. -->
+        <section class="ws-block" aria-labelledby="dfq-h" id="dfq-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dfq-h"><span class="ws-block-ch">Chapter 02</span>About you</h2></header>
+          <div class="dfm-body">
+            <p class="dfm-strap" id="dfq-strap">Your questionnaire</p>
+            <p class="dfm-name" id="dfq-name">Tell us about you.</p>
+            <p class="dfm-blurb" id="dfq-blurb">Fifteen questions about your service, your community and you, with a place to add your own photos and videos. It's what makes your posts yours.</p>
+            <p class="dfm-go"><a class="ws-btn ws-btn--primary" id="dfq-go" href="#">Start your questionnaire</a></p>
+          </div>
+        </section>
         <HubFootBar />
       </div>
     </main>
@@ -49,7 +59,8 @@ import "../../styles/account-sections.css";
 
   <style is:global>
     .dfm-back { color: inherit; text-decoration: none; }
-    #dfm-block[hidden] { display: none; }
+    #dfm-block[hidden], #dfq-block[hidden] { display: none; }
+    .dfm-go { margin: 16px 0 0; }
     .dfm-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
     .dfm-photo { min-height: 240px; border-radius: var(--ws-r); border: 1px solid var(--ws-line); background: var(--lilac, #eae5e1) center top / cover no-repeat; }
@@ -88,13 +99,29 @@ import "../../styles/account-sections.css";
         applyFocus(el, me.photo, me.focus);
       }
       $("dfm-block").hidden = false;
+      // Their questionnaire: how far through they are, and their own link to it.
+      const q = me && me.questionnaire;
+      if (q && q.url) {
+        const n = Number(q.answered) || 0;
+        $("dfq-go").href = q.url;
+        if (n >= 15) {
+          $("dfq-strap").textContent = "15 of 15 answered";
+          $("dfq-name").textContent = "We know you a little better now.";
+          $("dfq-blurb").textContent = "Thought of something else, or found more photos? Add to your answers whenever you like.";
+          $("dfq-go").textContent = "Update your answers";
+        } else if (n > 0) {
+          $("dfq-strap").textContent = `${n} of 15 answered`;
+          $("dfq-go").textContent = "Carry on with your questionnaire";
+        }
+        $("dfq-block").hidden = false;
+      }
     }
 
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         // Local preview only: the frame with a made-up client.
-        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true } }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
+        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true }, questionnaire: { url: "/done-for-you/questionnaire?demo", answered: 3 } }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
         location.replace("/login?next=" + encodeURIComponent(HERE));
         return;
       }

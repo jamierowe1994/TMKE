@@ -296,36 +296,15 @@ import "../../styles/money-os.css";
     import { fitScrim } from '../../lib/revenue.js';
     import { DFY_REVIEWERS } from '../../lib/team-roles.js';
     import { applyFocus } from '../../lib/photo-focus.js';
+    import { STORY } from '../../lib/dfy-story.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || '').replace(/\/+$/, '');
     const BUCKET = 'pack-images';
 
-    /* The fifteen questions for the discovery call (agreed on the mock-up). */
-    const STORY = [
-      { key: 'them', title: 'About them', intro: 'Who they are and why they do it. Their About you posts are built from this.', qs: [
-        'Why did they become a self-employed estate agent?',
-        'What did they do before property, and how does that make them a better agent?',
-        'What sets their service apart from other agents nearby?',
-        'What do they like doing in their spare time?',
-        "What would their clients say they're like to work with?",
-      ] },
-      { key: 'community', title: 'Their community', intro: 'Their patch, in their words. Local posts use these places and the people who live there.', qs: [
-        'Their favourite places in the area: cafés, pubs, walks, shops.',
-        'What is the area best for?',
-        'Who lives there: families, commuters, retirees, first-time buyers?',
-        "What's coming up locally: events, openings, new builds?",
-        'What do people love most about living there?',
-      ] },
-      { key: 'service', title: 'Their service', intro: 'What working with them is like. Service and proof posts come from here.', qs: [
-        'What do they offer: sales, lettings, valuations, new homes?',
-        'What happens after someone instructs them, step by step?',
-        'Which homes and price ranges do they know best?',
-        'Which recent sale or let are they proudest of, and why?',
-        "What's one thing they do that other agents don't?",
-      ] },
-    ];
+    /* The fifteen questions (agreed on the mock-up) are in src/lib/dfy-story.js,
+       shared with the questionnaire a client fills in themselves (14 Dec 2026). */
     const TAGS = [['agent', 'Agent photos'], ['lifestyle', 'Lifestyle'], ['local', 'Local area']];
     const tagName = (t) => (TAGS.find(([k]) => k === t) || TAGS[1])[1];
     const BRAND_EDITION = { 'The Property Experts': 'property', 'Prestige Property Experts': 'prestige', 'The Letting Experts': 'lettings', 'The Letting Experts Scotland': 'lettings' };
@@ -339,6 +318,7 @@ import "../../styles/money-os.css";
     const monthKey = (offset = 0) => { const [y, m] = ukToday().split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + offset, 1)); return d.toISOString().slice(0, 7); };
     const monthName = (k) => new Date(k + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const NOW = monthKey(0), NEXT = monthKey(1);
+    const shortDay = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : '';
     const fmtCall = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '';
 
     let CLIENTS = [], who = null;
@@ -374,6 +354,7 @@ import "../../styles/money-os.css";
     const colours = (c) => (Array.isArray(kitOf(c).colors) ? kitOf(c).colors : []).map((x) => (x && typeof x === 'object' ? x.hex : x)).filter(Boolean);
     const logoOf = (c) => { const l = (kitOf(c).logos || []).find((x) => x && x.primary) || (kitOf(c).logos || [])[0]; return l ? (l.src || l.url || '') : ''; };
     const fontsLine = (c) => { const f = kitOf(c).fonts || {}; return [f.heading, f.body].filter(Boolean).join(' / '); };
+    const vids = (c) => (Array.isArray(c.videos) ? c.videos : []).filter((v) => v && v.url);
     const answers = (c, key) => ((c.story || {})[key] || []);
     const answered = (c, key) => answers(c, key).filter((a) => a && String(a).trim()).length;
     const storyCount = (c) => STORY.reduce((n, g) => n + answered(c, g.key), 0);
@@ -387,7 +368,10 @@ import "../../styles/money-os.css";
     function checks(c) {
       return [
         ['Brand kit in', !!(logoOf(c) && colours(c).length)],
-        [c.discovery_call_at ? `Discovery call: ${c.discovery_done ? 'done, ' : ''}${fmtCall(c.discovery_call_at)}` : 'Discovery call booked', !!c.discovery_call_at],
+        // Their questionnaire, back, stands in for the discovery call (Danielle, 14 Dec 2026).
+        [c.story_submitted_at ? `Questionnaire back, ${shortDay(c.story_submitted_at)}`
+          : c.discovery_call_at ? `Discovery call: ${c.discovery_done ? 'done, ' : ''}${fmtCall(c.discovery_call_at)}`
+          : c.story_sent_at ? `Questionnaire sent ${shortDay(c.story_sent_at)}, not back yet` : 'Questionnaire back, or a discovery call booked', !!(c.story_submitted_at || c.discovery_call_at)],
         [`15 questions answered (${storyCount(c)} so far)`, storyCount(c) === 15],
         ['Headshot in the brand kit', !!kitOf(c).headshot],
         ['At least four photos', photos(c).length >= 4],
@@ -396,7 +380,7 @@ import "../../styles/money-os.css";
     function nextStep(c) {
       const k = checks(c);
       if (!k[0][1]) return 'Finish their brand kit';
-      if (!c.discovery_call_at) return 'Book the discovery call';
+      if (!c.discovery_call_at && !c.story_submitted_at) return c.story_sent_at ? 'Waiting for their questionnaire' : 'Send their questionnaire';
       if (!k[2][1]) return `Answer ${15 - storyCount(c)} more questions`;
       if (!k[3][1]) return 'Add their headshot';
       if (!k[4][1]) return 'Add their photos';
@@ -429,6 +413,16 @@ import "../../styles/money-os.css";
       const f = await focusKnown.get(src);
       const now = document.querySelector('.dfy-banner[data-focus-src]');
       if (f && now && now.dataset.focusSrc === src) applyFocus(now, src, f);
+    }
+    /* The Worker's questionnaire routes, as the signed-in admin. */
+    async function storyApi(path, body) {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const res = await fetch(WORKER + '/dfy/story' + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + data?.session?.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+        const j = await res.json().catch(() => null);
+        if (res.ok && j && j.ok) return j;
+        return { ok: false, error: (j && j.error) || "That didn't work. Please try again." };
+      } catch (_) { return { ok: false, error: "Couldn't reach the server. Check your connection." }; }
     }
     function render() {
       $('dfy-app').innerHTML = view === 'client' && client() ? clientView(client()) : listView();
@@ -565,6 +559,12 @@ import "../../styles/money-os.css";
 
       <section class="section">
         <div class="strip"><span class="strip-t">Their story</span><span class="aside">${storyCount(c)} of 15 answered</span></div>
+        <div class="dfy-folio" style="margin-bottom:14px">
+          <div class="dfy-folio-l"><b>Their questionnaire</b><span>${esc(c.story_submitted_at ? `They sent it back on ${shortDay(c.story_submitted_at)}. Their answers are below, and what they uploaded is under Photos.`
+            : c.story_sent_at ? `Emailed to them on ${shortDay(c.story_sent_at)}. Not back yet.`
+            : 'These fifteen questions, for them to answer themselves and add photos and videos to, instead of a call.')}</span></div>
+          <div class="mo-acts"><button type="button" class="mbtn" data-act="story-link">Copy their link</button><button type="button" class="mbtn${c.story_sent_at ? '' : ' primary'}" data-act="story-send">${c.story_sent_at ? 'Send it again' : 'Send it to them'}</button></div>
+        </div>
         <div class="dfy-story">
           <div class="dfy-story-tabs">${STORY.map((s, i) => `<button type="button" class="${i === storyAt ? 'on' : ''}" data-story="${i}"><span>${i + 1}</span>${s.title}<em>${answered(c, s.key)} of 5</em></button>`).join('')}</div>
           <div class="dfy-story-b">
@@ -592,6 +592,7 @@ import "../../styles/money-os.css";
             <button type="button" class="x" data-rmpic="${p.i}" aria-label="Remove this photo">×</button>
             <select data-pictag="${p.i}" aria-label="What this photo is">${TAGS.map(([t, l]) => `<option value="${t}"${p.tag === t ? ' selected' : ''}>${l}${p.from === 'portfolio' ? ' · portfolio' : ''}</option>`).join('')}</select></div>`).join('')}
           <button type="button" class="dfy-pic add" data-act="upload"><b>Add photos</b><span>Agent photos, lifestyle, local area</span></button></div>
+        ${vids(c).length ? `<div class="dfy-folio" style="margin-top:12px"><div class="dfy-folio-l"><b>Videos they sent</b>${vids(c).map((v) => `<a href="${esc(v.url)}" target="_blank" rel="noopener" style="color:var(--wine)">${esc(v.name || 'Video')}</a><span>${esc((STORY.find((g) => g.key === v.part) || {}).title || '')}</span>`).join('')}</div></div>` : ''}
       </section>
 
       <section class="section">
@@ -1546,6 +1547,29 @@ import "../../styles/money-os.css";
           return;
         }
         case 'call': return callPop();
+        // Their questionnaire (Danielle, 14 Dec 2026; worker/src/dfy-story.js).
+        case 'story-link': {
+          const out = await storyApi('/link?c=' + encodeURIComponent(client().id));
+          if (!out.ok) return toast(out.error, 7000);
+          try { await navigator.clipboard.writeText(out.url); toast('Their link is copied. It opens their own answers, so only send it to them.', 6000); }
+          catch (_) { pop(client().name, 'Their questionnaire link', `<p style="margin:0;overflow-wrap:anywhere">${esc(out.url)}</p>`, '<button type="button" class="mbtn primary" data-close>Done</button>'); }
+          return;
+        }
+        case 'story-send': {
+          const c = client();
+          const out = await storyApi('/link?c=' + encodeURIComponent(c.id));
+          if (!out.ok) return toast(out.error, 7000);
+          if (!out.to) return toast("They have no email address to send it to. Add one to their contact first.", 7000);
+          return pop(c.name, c.story_sent_at ? 'Send their questionnaire again?' : 'Send them their questionnaire?', `<p style="margin:0">An email goes to <b>${esc(out.to)}</b> now: a welcome to Done For You, what happens next, and the link to their fifteen questions. What they answer and upload comes straight into this profile, and you and Angel are told when they send it.</p>`, `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="story-send-go">${c.story_sent_at ? 'Send it again' : 'Send it'}</button>`);
+        }
+        case 'story-send-go': {
+          const c = client();
+          const out = await storyApi('/send', { client_id: c.id });
+          if (!out.ok) return toast(out.error, 7000);
+          c.story_sent_at = out.sent_at;
+          closePop(); render(); toast(`Sent to ${out.to}.`);
+          return;
+        }
         case 'call-save': {
           const c = client(), dd = $('dfy-call-d').value, tt = $('dfy-call-t').value || '10:00';
           if (!dd) return toast('Choose the date first.');

@@ -31,6 +31,8 @@ import { isVideographyInvoicer, BRAND_HOURS_TO } from "../../src/lib/team-roles.
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
+import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
+import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
 import { shootChange } from "./shoot-change.js";
 import { submitHours } from "./brand-hours.js";
 
@@ -7288,6 +7290,36 @@ async function photoFocus(env, src) {
   return found;
 }
 
+/* ---- A Done For You client's questionnaire (Danielle, 14 Dec 2026) ----
+   What dfy-story.js is handed: the database, the mailer, the signed link, the
+   two places its uploads go (photos beside the profile's others in Supabase's
+   pack-images, videos in R2 under dfy-story/<profile>/, played back through
+   /reel/file) and, when a request is there, who is asking. */
+function dfyStoryDeps(env, request, url) {
+  const sb = { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` };
+  return {
+    base: unsubBase(env), site: invSite(env),
+    styles: { WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN },
+    user: async () => { const u = request ? await getUser(request, env) : null; return u && isAdminEmail(u) ? u.email : null; },
+    json: (body, status) => json(body, status, request, env),
+    sign: (prefix, id) => invSignFor(env, prefix, id),
+    verify: (prefix, token) => invVerifyFor(env, prefix, token),
+    sendEmail: (m) => sendEmail(env, m),
+    wrap: (h) => wrapInBrandedBase(env, h),
+    sbGet: (t, q) => sbGet(env, t, q),
+    sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
+    sbPatch: (t, q, b) => sbPatch(env, t, q, b),
+    userEmail: (id) => sbAdminUserEmail(env, id),
+    bucket: env.BUCKET, maxVideo: REEL_MAX_BYTES,
+    fileUrl: (key) => reelFileUrl(env, url || { origin: unsubBase(env) }, key),
+    putPhoto: async (p, bytes, type) => {
+      const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/pack-images/${p}`, { method: "POST", headers: { ...sb, "Content-Type": type, "cache-control": "max-age=3600", "x-upsert": "false" }, body: bytes });
+      return r.ok ? `${env.SUPABASE_URL}/storage/v1/object/public/pack-images/${p}` : null;
+    },
+    dropPhoto: (p) => fetch(`${env.SUPABASE_URL}/storage/v1/object/pack-images/${p}`, { method: "DELETE", headers: sb }),
+  };
+}
+
 /* ---- The Done For You waitlist (Danielle, 11 Nov 2026; dfy_waitlist.sql) ----
    Done For You opens in January. In December the website's waitlist page
    takes sign-ups: 10 spaces, TEG agents only (dfy_audience "teg"); from
@@ -7684,6 +7716,11 @@ async function ccBillingEvent(env, event, mode) {
       await notifyAdmins(env, { area: "money", event: "cc_upgrade", title: `${mode === "test" ? "Test: " : ""}Upgraded to ${CC_LEVEL_NAME[row.level] || row.level}`,
         body: [row.email, `£${(row.price_pence / 100).toFixed(2)} a month + VAT`].filter(Boolean).join(" · "), href: "/admin/content-calendar", key: `cc_upgrade:${row.id}` });
     } catch (_) {}
+    // Done For You: their welcome and questionnaire, and Danielle, Sam and Angel
+    // are told (Danielle, 14 Dec 2026; dfy-story.js). Never holds the payment up.
+    if (row.level === "done_for_you") {
+      try { await dfySubscribed(dfyStoryDeps(env), row, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
+    }
     return true;
   }
 
@@ -10720,13 +10757,19 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       if (path.endsWith("/dfy/me") && request.method === "GET") {
         const user = await getUser(request, env);
         if (!user) return json({ error: "Not signed in." }, 401, request, env);
-        const c = ((await sbGet(env, "dfy_clients", `user_id=eq.${encodeURIComponent(user.id)}&ended_on=is.null&select=id,name,kit,photos,cover_url,months&limit=1`)) || [])[0];
+        const c = ((await sbGet(env, "dfy_clients", `user_id=eq.${encodeURIComponent(user.id)}&ended_on=is.null&select=id,name,kit,story,photos,cover_url,months&limit=1`)) || [])[0];
         if (!c) return json({ ok: true, client: null }, 200, request, env);
         const pics = Array.isArray(c.photos) ? c.photos.filter((p) => p && p.src) : [];
         const kit = c.kit || {};
         const photo = c.cover_url || (pics.find((p) => p.tag === "lifestyle") || pics[0] || {}).src || kit.headshot || kit.brandPhoto || "";
         const focus = photo ? await photoFocus(env, photo) : null;
-        return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, focus, months: Array.isArray(c.months) ? c.months : [] } }, 200, request, env);
+        // Their questionnaire: their own link to it, and how far through they are.
+        const questionnaire = { url: await dfyStoryUrl(dfyStoryDeps(env, request, url), c.id), answered: dfyStoryAnswered(c.story) };
+        return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, focus, months: Array.isArray(c.months) ? c.months : [], questionnaire } }, 200, request, env);
+      }
+      // Their questionnaire itself, and an admin sending it (dfy-story.js).
+      if (path.endsWith("/dfy/story") || path.includes("/dfy/story/")) {
+        return dfyStoryRoute(dfyStoryDeps(env, request, url), request, url, path);
       }
       // Where each of these pictures should sit when cropped: admins, a few at a time.
       if (path.endsWith("/photo-focus") && request.method === "POST") {
@@ -11265,9 +11308,10 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       // The video itself, open to anyone with the link: Zernio fetches it from
       // here to post it, and the planner plays it. Ranges answered so it plays
       // and scrubs without arriving whole.
-      if ((request.method === "GET" || request.method === "HEAD") && path.includes("/reel/file/member-reels/")) {
+      // A Done For You client's questionnaire videos (dfy-story/<profile>/) play from here too.
+      if ((request.method === "GET" || request.method === "HEAD") && (path.includes("/reel/file/member-reels/") || path.includes("/reel/file/dfy-story/"))) {
         const key = decodeURIComponent(path.slice(path.indexOf("/reel/file/") + "/reel/file/".length));
-        if (!/^member-reels\/[0-9a-f-]{36}\/[^/]+\.(mp4|mov)$/.test(key)) return json({ error: "Not found" }, 404, request, env);
+        if (!/^(member-reels|dfy-story)\/[0-9a-f-]{36}\/[^/]+\.(mp4|mov)$/.test(key)) return json({ error: "Not found" }, 404, request, env);
         if (request.method === "HEAD") {
           const h = await env.BUCKET.head(key);
           if (!h) return new Response(null, { status: 404 });
