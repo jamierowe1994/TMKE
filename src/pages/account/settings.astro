@@ -263,6 +263,18 @@ import "../../styles/account-sections.css";
     /* Manage your plan: two boxes side by side, one when there's no next step. */
     .ya-mp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
     .ya-mp--one { grid-template-columns: minmax(0, 1fr); }
+    /* Done For You: the photo takes a quarter, the plan the rest. */
+    .ya-mp--dfy { grid-template-columns: minmax(0, 1fr); }
+    .ya-mp--dfy:has(.ya-dfy-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+    .ya-dfy-photo { min-height: 260px; border-radius: var(--ws-r); border: 1px solid var(--ws-line); background: var(--lilac, #eae5e1) center top / cover no-repeat; }
+    .ya-dfy-photo[hidden] { display: none; }
+    .ya-dfy-idle { display: flex; flex-direction: column; flex: 1; }
+    .ya-dfy-idle[hidden] { display: none; }
+    .ya-dfy-idle .ya-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+    @media (max-width: 900px) { .ya-mp--dfy:has(.ya-dfy-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .ya-dfy-photo { min-height: 0; aspect-ratio: 4 / 3; } }
+    /* .ws-block is a flex box, which beat the hidden attribute: the waitlist
+       stayed on show for people it was hidden from (14 Dec 2026). */
+    .ya-panel .ws-block[hidden] { display: none; }
     .ya-mp > .ya-box { display: flex; flex-direction: column; }
     .ya-mp .ya-acts { margin-top: auto; padding-top: 18px; }
     .ya-mp .ya-confirm .ya-acts { padding-top: 0; }
@@ -452,6 +464,9 @@ import "../../styles/account-sections.css";
     }
 
     let bill = null, access = null;
+    /* What a card upgrade is called where the page talks about it: Scheduling,
+       or Done For You (Danielle, 14 Dec 2026). */
+    const upWord = (u) => (u && u.level === 'done_for_you' ? 'Done For You' : 'Scheduling');
     function paintPlan() {
       const up = bill && bill.upgrade;
       const vat = bill && bill.vat_rate != null ? Number(bill.vat_rate) : 20;
@@ -536,12 +551,15 @@ import "../../styles/account-sections.css";
     function paintUpgrade() {
       const block = $('ya-up-block'), box = $('ya-up'), up = bill && bill.upgrade, offer = bill && bill.offer;
       const dfyBlock = $('ya-dfy-block');
-      if (dfyBlock) dfyBlock.hidden = false;
+      // On Done For You already: no waitlist to join (Danielle, 14 Dec 2026).
+      const dfy = !!(up && up.level === 'done_for_you');
+      const PLAN = upWord(up);
+      if (dfyBlock) dfyBlock.hidden = dfy;
       if (!up && !offer) { block.hidden = true; return; }
       $('ya-up-title').textContent = 'Manage your plan';
       const brand = access ? payer(access).replace(/ \(test login\)$/, '') : '';
       const eyebrow = (t) => `<p class="ya-strap">${t}</p>`;
-      let left = '', right = '';
+      let left = '', right = '', lead = '', shape = '';
 
       if (!up) {
         // Their brand pays for the calendar: nothing to cancel.
@@ -568,9 +586,9 @@ import "../../styles/account-sections.css";
           </div>`;
       } else if (up.status === 'cancelling') {
         left = `<div class="ya-box">${eyebrow('Your current plan')}
-            <p class="ya-name">Scheduling ends on ${esc(lastDay(up.ends_on))}.</p>
+            <p class="ya-name">${PLAN} ends on ${esc(lastDay(up.ends_on))}.</p>
             <p class="ya-blurb">You won't be charged again. Changed your mind? You can keep it.</p>
-            <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-resume">Keep Scheduling</button></div>
+            <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-resume">Keep ${PLAN}</button></div>
             <p class="ya-small" id="ya-up-msg" hidden></p>
           </div>`;
       } else if (up.status === 'past_due') {
@@ -579,11 +597,41 @@ import "../../styles/account-sections.css";
         const retry = due.retry_on ? new Date(due.retry_on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }) : 'the next try';
         left = `<div class="ya-box">${eyebrow('Your current plan')}
             <div id="ya-cx-idle"><p class="ya-name">Your payment for ${esc(due.month || 'this month')} is still due.</p>
-              <p class="ya-blurb">Try your card again now, or update it and we'll take the payment with the new one straight away. Otherwise we try again on ${esc(retry)}. If you'd rather stop Scheduling, you can cancel it instead: it ends straight away and there's nothing to pay. Your designs and Content Calendar stay as they are.</p>
-              <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" data-card-retry>Try my card again</button><button type="button" class="ws-btn ws-btn--ghost" data-card-go>Update card</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-go">Cancel Scheduling</button></div>
+              <p class="ya-blurb">Try your card again now, or update it and we'll take the payment with the new one straight away. Otherwise we try again on ${esc(retry)}. If you'd rather stop ${PLAN}, you can cancel it instead: it ends straight away and there's nothing to pay. Your designs and Content Calendar stay as they are.</p>
+              <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" data-card-retry>Try my card again</button><button type="button" class="ws-btn ws-btn--ghost" data-card-go>Update card</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-go">Cancel ${PLAN}</button></div>
               <p class="ya-small" data-retry-msg hidden></p></div>
             <div class="ya-confirm" id="ya-cx-confirm" hidden>
-              <span><strong>Cancel Scheduling now?</strong> It ends straight away and your Instagram and Facebook are disconnected, so nothing scheduled will be published. There's nothing to pay for ${esc(due.month || 'this month')}.</span>
+              <span><strong>Cancel ${PLAN} now?</strong> It ends straight away and your Instagram and Facebook are disconnected, so nothing scheduled will be published. There's nothing to pay for ${esc(due.month || 'this month')}.</span>
+              <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-cx-yes">Confirm cancellation</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-no">Keep my plan</button></div>
+            </div>
+            <p class="ya-small" id="ya-up-msg" hidden></p>
+          </div>`;
+      } else if (dfy) {
+        /* On Done For You (Danielle, 14 Dec 2026): their photo on the left,
+           about a quarter of the row, and the plan beside it in the darker
+           card with the way into their Done For You page. The photo is the
+           one set on their profile in Admin › Done For You (Change header),
+           read through the Worker; with none, the card takes the whole row.
+           Nothing to step up to, and no waitlist. */
+        const end = lastDay(up.renews_on);
+        lead = '<div class="ya-dfy-photo" id="ya-dfy-photo" role="img" aria-label="Your photo" hidden></div>';
+        shape = ' ya-mp--dfy';
+        left = `<div class="ya-box ya-mp-next">${eyebrow('Your current plan')}
+            <div id="ya-cx-idle" class="ya-dfy-idle"><p class="ya-name">Done For You</p>
+              <p class="ya-blurb">Our team creates your social media posts around your business and branding, ready for you to review and approve.</p>
+              <p class="ya-blurb">Everything in Content Calendar Plus is included, so you can still publish and schedule posts directly from the Studio.</p>
+              <div class="ya-acts"><a class="ws-btn ws-btn--primary" href="/account/done-for-you">Open Done For You ${ARROW}</a><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-go">Cancel Done For You</button></div></div>
+            <div class="ya-confirm" id="ya-cx-confirm" hidden>
+              <span><strong>Cancel Done For You?</strong></span>
+              <span>Your Done For You subscription will end on ${esc(end)}. Until then, nothing changes.</span>
+              <span>After that:</span>
+              <ul class="ya-mp-list">
+                <li>Our team will no longer create your posts.</li>
+                <li>Your Instagram and Facebook accounts will be disconnected.</li>
+                <li>Any posts scheduled for after your end date won't be published.</li>
+                <li>Your existing designs and Content Calendar will remain available.</li>
+              </ul>
+              <span>You won't be charged again.</span>
               <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-cx-yes">Confirm cancellation</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-no">Keep my plan</button></div>
             </div>
             <p class="ya-small" id="ya-up-msg" hidden></p>
@@ -620,7 +668,8 @@ import "../../styles/account-sections.css";
           </div>`;
         if (dfyBlock) dfyBlock.hidden = true;   // the waitlist chapter would say it twice
       }
-      box.innerHTML = `<div class="ya-mp${right ? '' : ' ya-mp--one'}">${left}${right}</div>`;
+      box.innerHTML = `<div class="ya-mp${shape || (right ? '' : ' ya-mp--one')}">${lead}${left}${right}</div>`;
+      if (lead) paintDfyPhoto();
 
       // Wiring.
       $('ya-resume')?.addEventListener('click', () => change('resume'));
@@ -649,14 +698,34 @@ import "../../styles/account-sections.css";
       block.hidden = false;
     }
 
+    /* A Done For You subscriber's photo (Admin › Done For You › Change header).
+       Read once; the box stays away until there is one to show. */
+    let dfyMe;
+    async function paintDfyPhoto() {
+      if (dfyMe === undefined) {
+        dfyMe = null;
+        try {
+          await freshSession();
+          const res = await fetch(`${BASE}/dfy/me`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+          const out = res.ok ? await res.json().catch(() => null) : null;
+          dfyMe = (out && out.client) || null;
+        } catch (_) {}
+      }
+      const el = $('ya-dfy-photo');
+      if (!el || !dfyMe || !dfyMe.photo) return;
+      el.style.backgroundImage = `url("${String(dfyMe.photo).replace(/["\\\n]/g, '')}")`;
+      el.hidden = false;
+    }
+
     async function change(what) {
       const m = $('ya-up-msg');
       document.querySelectorAll('#ya-up button').forEach((b) => { b.disabled = true; });
       const wasDue = !!(bill && bill.upgrade && bill.upgrade.status === 'past_due');
+      const PLAN = upWord(bill && bill.upgrade);
       try {
         await api(what, { body: {} });
         await loadBilling(true);
-        flash(what === 'cancel' ? (wasDue ? 'Scheduling has ended. There\'s nothing to pay.' : 'Scheduling is cancelled. It runs to the end of the month you\'ve paid for.') : 'Scheduling is staying on your plan.');
+        flash(what === 'cancel' ? (wasDue ? `${PLAN} has ended. There's nothing to pay.` : `${PLAN} is cancelled. It runs to the end of the month you've paid for.`) : `${PLAN} is staying on your plan.`);
       } catch (e) {
         document.querySelectorAll('#ya-up button').forEach((b) => { b.disabled = false; });
         if (m) { m.textContent = e.message; m.classList.add('is-bad'); m.hidden = false; }
@@ -770,10 +839,10 @@ import "../../styles/account-sections.css";
         brief.pay = ['Payment failed', card ? `${BRAND[card.brand] || 'Card'} ending ${card.last4}` : 'no card on file'];
       } else if (up && up.renews_on) {
         const monthly = Math.round(up.price_pence * (1 + vat / 100));
-        cards.push(fact('Next payment', `${esc(gbp2(monthly))} on ${esc(day(up.renews_on))}`, `Scheduling ${esc(gbp2(up.price_pence))} + VAT ${esc(gbp2(monthly - up.price_pence))}`));
+        cards.push(fact('Next payment', `${esc(gbp2(monthly))} on ${esc(day(up.renews_on))}`, `${upWord(up)} ${esc(gbp2(up.price_pence))} + VAT ${esc(gbp2(monthly - up.price_pence))}`));
         brief.pay = [`${gbp2(monthly)} on ${new Date(up.renews_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' })}`, card ? `${BRAND[card.brand] || 'Card'} ending ${card.last4}` : 'by card'];
       } else {
-        cards.push(up && up.ends_on ? fact('Next payment', 'No further payments', `Scheduling ends ${esc(lastDay(up.ends_on))}`) : fact('Next payment', 'Nothing due'));
+        cards.push(up && up.ends_on ? fact('Next payment', 'No further payments', `${upWord(up)} ends ${esc(lastDay(up.ends_on))}`) : fact('Next payment', 'Nothing due'));
         brief.pay = up && up.status === 'cancelling' ? ['Cancelled', 'nothing to pay'] : ['Nothing to pay', card ? `${BRAND[card.brand] || 'Card'} ending ${card.last4}` : 'no card on file'];
       }
       cards.push(access && access.source === 'teg'
@@ -944,6 +1013,15 @@ import "../../styles/account-sections.css";
       const isDemo = import.meta.env.DEV || isTrainingDemo();
       ({ data: { session } } = await supabase.auth.getSession());
       if (!session && isTrainingDemo()) { paintTrainingPlan(); return; }
+      /* Local preview only: ?demo=dfy or ?demo=plus draws the Plan tab as a
+         paying member would see it, with made-up figures. Never on the site. */
+      if (!session && import.meta.env.DEV && params.get('demo')) {
+        const lvl = params.get('demo') === 'dfy' ? 'done_for_you' : 'scheduling';
+        access = { ok: true, level: lvl, calendar: true, scheduling: false, done_for_you: lvl === 'done_for_you', editions: ['property'], edition: 'property', source: 'test', test: true };
+        bill = { vat_rate: 20, upgrade: { level: lvl, status: params.get('state') || 'active', price_pence: 1200, renews_on: '2027-01-14T12:00:00Z', ends_on: params.get('state') === 'cancelling' ? '2027-01-14T12:00:00Z' : null }, offer: null, due: {} };
+        dfyMe = { name: 'Alex Mercer', photo: params.get('photo') === 'none' ? null : '/images/demo-brand/alex-mercer-brand-photo.webp' };
+        paintPlan(); show('plan'); return;
+      }
       if (!session) { if (!isDemo) location.replace('/login?next=' + encodeURIComponent(HERE + location.search)); return; }
       const { data: { user }, error } = await supabase.auth.getUser();
       if (!user || error) { if (!isDemo) location.replace('/login?next=' + encodeURIComponent(HERE + location.search)); return; }

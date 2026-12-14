@@ -1,0 +1,116 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import WorkspaceHeader from "../../components/account/WorkspaceHeader.astro";
+import HubFootBar from "../../components/account/HubFootBar.astro";
+import "../../styles/workspace.css";
+import "../../styles/ws-system.css";
+import "../../styles/account-sections.css";
+---
+<!-- A Done For You subscriber's own page (Danielle, 14 Dec 2026). Reached from
+     "Open Done For You" on Your plan. This is the frame only: who they are and
+     that their posts come to them by email to approve, which is how it works
+     today (Admin › Done For You › Send for approval). What goes in it is still
+     to be designed with Danielle. Anyone not on Done For You is sent back to
+     Your plan. -->
+
+<BaseLayout
+  dashboard
+  title="Done For You — TMKE workspace"
+  description="Your Done For You posts, made by our team around your business and branding."
+  hideNav
+  hideFooter
+>
+  <div class="ws">
+    <WorkspaceHeader active="account" />
+    <main class="ws-main">
+      <div class="ws-left">
+        <section class="ws-hero ws-hero--sub">
+          <div class="ws-hero-copy">
+            <p class="ws-hero-date"><a href="/account/settings?tab=plan" class="dfm-back">&larr; Your plan</a></p>
+            <h1 class="ws-greeting">Done For You</h1>
+            <p class="ws-hero-sub">Your social media posts, made by our team around your business and branding.</p>
+          </div>
+        </section>
+        <section class="ws-block" aria-labelledby="dfm-h" id="dfm-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dfm-h"><span class="ws-block-ch">Chapter 01</span>Your posts</h2></header>
+          <div class="dfm-card">
+            <div class="dfm-photo" id="dfm-photo" role="img" aria-label="Your photo" hidden></div>
+            <div class="dfm-body">
+              <p class="dfm-strap" id="dfm-strap">Your current month</p>
+              <p class="dfm-name" id="dfm-name">We're getting your posts ready.</p>
+              <p class="dfm-blurb">When they're ready to look at, we'll email you a link to review and approve them.</p>
+            </div>
+          </div>
+        </section>
+        <HubFootBar />
+      </div>
+    </main>
+  </div>
+
+  <style is:global>
+    .dfm-back { color: inherit; text-decoration: none; }
+    #dfm-block[hidden] { display: none; }
+    .dfm-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+    .dfm-photo { min-height: 240px; border-radius: var(--ws-r); border: 1px solid var(--ws-line); background: var(--lilac, #eae5e1) center top / cover no-repeat; }
+    .dfm-photo[hidden] { display: none; }
+    .dfm-body { background: var(--lilac, #eae5e1); border-radius: var(--ws-r); padding: 24px 26px 22px; min-width: 0; }
+    .dfm-strap { margin: 0; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--english-violet); }
+    .dfm-name { margin: 8px 0 4px; font-family: var(--serif); font-size: clamp(24px, 2.2vw, 28px); font-weight: 300; letter-spacing: -0.02em; line-height: 1.1; color: var(--ws-ink); }
+    .dfm-blurb { margin: 4px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 62ch; }
+    @media (max-width: 900px) { .dfm-card:has(.dfm-photo:not([hidden])) { grid-template-columns: minmax(0, 1fr); } .dfm-photo { min-height: 0; aspect-ratio: 4 / 3; } }
+  </style>
+
+  <script>
+    import { supabase, signOutEverywhere } from "../../lib/supabase.js";
+    import { memberAccess } from "../../lib/calendar-month.js";
+
+    const BASE = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
+    const HERE = "/account/done-for-you";
+    const $ = (id) => document.getElementById(id);
+
+    function paint(me) {
+      const months = (me && Array.isArray(me.months) ? me.months : []).slice().sort();
+      // The latest month they've paid for, by name: "January 2027".
+      const m = String(months[months.length - 1] || "").match(/^(\d{4})-(\d{2})$/);
+      if (m) {
+        const name = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+        $("dfm-strap").textContent = name;
+        $("dfm-name").textContent = `We're getting your ${name.split(" ")[0]} posts ready.`;
+      }
+      if (me && me.photo) {
+        const el = $("dfm-photo");
+        el.style.backgroundImage = `url("${String(me.photo).replace(/["\\\n]/g, "")}")`;
+        el.hidden = false;
+      }
+      $("dfm-block").hidden = false;
+    }
+
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        // Local preview only: the frame with a made-up client.
+        if (import.meta.env.DEV) { paint({ name: "Alex Mercer", months: ["2027-01"], photo: "/images/demo-brand/alex-mercer-brand-photo.webp" }); requestAnimationFrame(() => document.body.classList.add("is-loaded")); return; }
+        location.replace("/login?next=" + encodeURIComponent(HERE));
+        return;
+      }
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (!user || error) { location.replace("/login?next=" + encodeURIComponent(HERE)); return; }
+      document.getElementById("app-signout")?.addEventListener("click", async () => { await signOutEverywhere(); });
+
+      // Only for someone on Done For You (staff see it too, as they see everything).
+      let access = null;
+      try { access = await memberAccess(supabase); } catch (_) {}
+      if (!access || !access.done_for_you) { location.replace("/account/settings?tab=plan"); return; }
+
+      let me = null;
+      try {
+        const res = await fetch(`${BASE}/dfy/me`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        const out = res.ok ? await res.json().catch(() => null) : null;
+        me = (out && out.client) || null;
+      } catch (_) {}
+      paint(me);
+      requestAnimationFrame(() => document.body.classList.add("is-loaded"));
+    })();
+  </script>
+</BaseLayout>

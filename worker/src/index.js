@@ -10662,6 +10662,23 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         return json(await describe(), 200, request, env);
       }
 
+      // ---- Done For You: a subscriber's own client record, for their hub (Danielle, 14 Dec 2026) ----
+      // dfy_clients is admin-only in the database, so a subscriber reads the
+      // little their hub needs here: their name, the months they've paid for,
+      // and the photo set on their profile in Admin › Done For You (Change
+      // header; their first photo or headshot until one is chosen). Null
+      // unless a current client is linked to this login.
+      if (path.endsWith("/dfy/me") && request.method === "GET") {
+        const user = await getUser(request, env);
+        if (!user) return json({ error: "Not signed in." }, 401, request, env);
+        const c = ((await sbGet(env, "dfy_clients", `user_id=eq.${encodeURIComponent(user.id)}&ended_on=is.null&select=id,name,kit,photos,cover_url,months&limit=1`)) || [])[0];
+        if (!c) return json({ ok: true, client: null }, 200, request, env);
+        const pics = Array.isArray(c.photos) ? c.photos.filter((p) => p && p.src) : [];
+        const kit = c.kit || {};
+        const photo = c.cover_url || (pics.find((p) => p.tag === "lifestyle") || pics[0] || {}).src || kit.headshot || kit.brandPhoto || "";
+        return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, months: Array.isArray(c.months) ? c.months : [] } }, 200, request, env);
+      }
+
       // ---- Done For You waitlist: the website's page (public) ----
       if (path.endsWith("/dfy/waitlist/status") && request.method === "GET") {
         const S = await ccSettings(env);
