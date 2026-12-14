@@ -50,19 +50,28 @@ async function clientOf(d, user) {
   return rows === null ? { error: "notReady" } : rows[0] ? { c: rows[0] } : { error: "none" };
 }
 
-/* One month for the member: only the posts that have come out, each with its
-   pictures, its video if it's a reel, its caption and when it goes out. */
+/* One month for the member: the posts that have come out, each with its
+   pictures, its video if it's a reel, its caption and when it goes out; and,
+   as `soon`, the ones still to come, by day, title and kind only, so their
+   calendar can show a "coming soon" on the day (Danielle, 14 Dec). Nothing of
+   an unreleased post's design or caption ever leaves here. */
 async function monthFor(d, c, key, today) {
-  const out = { key, label: monthLabel(key, true), posts: [] };
+  const out = { key, label: monthLabel(key, true), posts: [], soon: [] };
   const cm = ((await d.sbGet("content_months", `edition=eq.${encodeURIComponent(EDITION[c.edition] || c.edition)}&month=eq.${key}-01&select=id&limit=1`)) || [])[0];
   if (!cm) return out;
   const rows = await d.sbGet("dfy_client_posts", `client_id=eq.${c.id}&month_id=eq.${cm.id}&select=id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url&order=post_date.asc`);
   // Before supabase/dfy_portal.sql has run nothing can be scheduled, so nothing shows: the rest of the page still opens.
   if (rows === null) return out;
   const shown = rows.filter((r) => isShown(r, c, today));
+  if (!rows.length) return out;
+  const srcIds = [...new Set(rows.map((r) => r.source_post_id).filter(Boolean))];
+  const src = srcIds.length ? ((await d.sbGet("content_month_posts", `id=${inList(srcIds)}&select=id,title,post_type,template_id`)) || []) : [];
+  out.soon = rows.filter((r) => !shown.includes(r) && postDay(r)).map((r) => {
+    const s = src.find((x) => x.id === r.source_post_id) || {};
+    return { day: postDay(r), title: s.title || "", type: s.post_type || "single" };
+  }).sort((a, b) => String(a.day).localeCompare(String(b.day)));
   if (!shown.length) return out;
-  const src = (await d.sbGet("content_month_posts", `id=${inList([...new Set(shown.map((r) => r.source_post_id).filter(Boolean))])}&select=id,title,post_type,template_id`)) || [];
-  const tids = [...new Set([...shown.map((r) => r.template_id), ...src.map((s) => s.template_id)].filter(Boolean))];
+  const tids = [...new Set([...shown.map((r) => r.template_id), ...shown.map((r) => (src.find((x) => x.id === r.source_post_id) || {}).template_id)].filter(Boolean))];
   const tpl = tids.length ? ((await d.sbGet("templates", `id=${inList(tids)}&select=id,thumb_url,render_url,page_images`)) || []) : [];
   const T = (id) => tpl.find((t) => t.id === id) || null;
   out.posts = shown.map((r) => {
