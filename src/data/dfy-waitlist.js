@@ -10,7 +10,7 @@ export const DFY = {
   title: "Done For You Waitlist — TMKE",
   description: "Done For You launches in January 2027 with only 6 spaces. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you. Join the waitlist now.",
   og: "/assets/signup/1.webp",
-  hero: { src: "/assets/signup/dfy-phone-grid.webp", alt: "A phone showing an agent's Instagram grid of personalised posts" },
+  hero: { src: "/assets/signup/dfy-hero-phone.webp", alt: "A phone showing an agent's Instagram grid of personalised posts" },
 
   eyebrow: "Coming in January",
   board: "Done For You",
@@ -107,12 +107,12 @@ export const DFY = {
     ],
     button: "Join the waitlist",
     tiles: [
-      { key: "Personalise", line: "Ten posts tailored to you and your area every month.", img: "/assets/signup/2.webp" },
-      { key: "Photography", line: "Your own images, incorporated into your content.", img: "/assets/signup/3.webp" },
-      { key: "Captions", line: "Written around you, your business and your area.", img: "/assets/signup/4.webp" },
-      { key: "Review", line: "See your content before it goes live.", img: "/assets/signup/5.webp" },
-      { key: "Plan", line: "Full visibility of your upcoming content.", img: "/assets/signup/6.webp" },
-      { key: "Publish", line: "Scheduling and posting taken care of.", img: "/assets/signup/7.webp" },
+      { key: "Personalise", line: "Ten posts tailored to you and your area every month.", img: "/assets/signup/dfy-tile-personalise.webp" },
+      { key: "Photography", line: "Your own images, incorporated into your content.", img: "/assets/signup/dfy-tile-photography.webp" },
+      { key: "Captions", line: "Written around you, your business and your area.", img: "/assets/signup/dfy-tile-captions.webp" },
+      { key: "Review", line: "See your content before it goes live.", img: "/assets/signup/dfy-tile-review.webp" },
+      { key: "Plan", line: "Full visibility of your upcoming content.", img: "/assets/signup/dfy-tile-plan.webp" },
+      { key: "Publish", line: "Scheduling and posting taken care of.", img: "/assets/signup/dfy-tile-publish.webp" },
     ],
   },
 };
