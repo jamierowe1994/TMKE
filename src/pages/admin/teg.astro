@@ -102,6 +102,9 @@ import "../../styles/admin.css";
     .ash-panel .teg-q { display: block; width: min(420px, 100%); height: 40px; box-sizing: border-box; padding: 0 12px; margin: 14px 0 0; border: 1px solid rgba(28,29,34,0.18); border-radius: 8px; font: 13px var(--sans); }
     .teg-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 6px; font-family: var(--sans); font-size: 13px; color: rgba(28,29,34,0.6); }
     .teg-pick button[data-pick] { appearance: none; background: none; border: 0; padding: 0; font: 700 13px var(--sans); color: var(--english-violet); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .teg-pick button[data-pick].is-on { text-decoration: none; color: var(--ink); }
+    .teg-only { margin: 4px 0 8px; }
+    .teg-only button { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--english-violet); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
     .teg-pick .admin-btn { margin-left: 12px; }
     .teg-thumb { display: block; width: 40px; height: 52px; border-radius: 4px; background-size: contain; background-repeat: no-repeat; background-position: center bottom; background-color: #f1eeee; }
     .teg-h { font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--ink); margin: 26px 0 4px; }
@@ -258,6 +261,11 @@ import "../../styles/admin.css";
          any one person whose photo has changed (Danielle, 1 Oct 2026). */
       const picked = new Set(fresh.map((r) => r.email));
       let q = '';
+      /* New also narrows the list to the new ones, so who's ticked can be
+         checked without scrolling past everyone else (Danielle, 14 Dec 2026).
+         All and None show everyone again; so does Show everyone, which
+         leaves the ticks as they are. */
+      let onlyNew = false;
       out.innerHTML = `
         <div class="teg-sum"><div class="teg-stat"><b>${go.length}</b><span>Ready to import</span></div><div class="teg-stat"><b>${fresh.length}</b><span>Of those, new</span></div>${Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([w, n]) => `<div class="teg-stat"><b>${n}</b><span>${esc(w)}</span></div>`).join('')}</div>
         <p class="teg-note">Only background-free pictures, for people in our CRM with a profile for that brand. A photo someone at TMKE set by hand is never replaced. Each one is copied into our own storage.</p>
@@ -267,12 +275,13 @@ import "../../styles/admin.css";
       const what = (r) => IMPORT_WHY[r.action] + ((r.also || []).length ? `, and on their ${r.also.join(' and ')} profile` : '') + (r.matched_by ? ` (matched by ${r.matched_by})` : '');
       const draw = () => {
         const m = (r) => !q || (r.name + ' ' + r.email).toLowerCase().includes(q);
-        const g = go.filter(m), sk = skipped.filter(m);
+        const g = go.filter(m).filter((r) => !onlyNew || r.action === 'import'), sk = skipped.filter(m);
         document.getElementById('teg-imp-lists').innerHTML = `
           ${go.length ? `<details open style="margin-top:14px"><summary class="teg-note" style="cursor:pointer"><strong>Ready to import · ${go.length}</strong></summary>
-            <div class="teg-pick">Select: <button type="button" data-pick="all">All</button> · <button type="button" data-pick="new">New</button> · <button type="button" data-pick="none">None</button>
+            <div class="teg-pick">Select: <button type="button" data-pick="all">All</button> · <button type="button" data-pick="new" ${onlyNew ? 'class="is-on" aria-pressed="true"' : ''}>New</button> · <button type="button" data-pick="none">None</button>
               <button type="button" class="admin-btn admin-btn-primary" id="teg-imp-go" ${picked.size ? '' : 'disabled'}>Import ${picked.size} selected</button> <span class="teg-status" id="teg-imp-st"></span></div>
-            <div class="teg-tablewrap"><table class="teg-table"><thead><tr><th></th><th></th><th>Name</th><th>Brand</th><th>Email</th><th>What happens</th></tr></thead><tbody>${g.map((r) => `<tr><td><input type="checkbox" data-tick="${esc(r.email)}" ${picked.has(r.email) ? 'checked' : ''} aria-label="Import ${esc(r.name)}"></td><td>${thumb(r)}</td><td>${esc(r.name)}</td><td>${esc(r.brand)}</td><td>${esc(r.email)}</td><td>${esc(what(r))}</td></tr>`).join('') || '<tr><td colspan="6">Nobody matches.</td></tr>'}</tbody></table></div></details>` : ''}
+            ${onlyNew ? `<p class="teg-note teg-only">Showing only the ${fresh.length} new, of ${go.length} ready. <button type="button" data-show="all">Show everyone</button></p>` : ''}
+            <div class="teg-tablewrap"><table class="teg-table"><thead><tr><th></th><th></th><th>Name</th><th>Brand</th><th>Email</th><th>What happens</th></tr></thead><tbody>${g.map((r) => `<tr><td><input type="checkbox" data-tick="${esc(r.email)}" ${picked.has(r.email) ? 'checked' : ''} aria-label="Import ${esc(r.name)}"></td><td>${thumb(r)}</td><td>${esc(r.name)}</td><td>${esc(r.brand)}</td><td>${esc(r.email)}</td><td>${esc(what(r))}</td></tr>`).join('') || `<tr><td colspan="6">${onlyNew && !fresh.length ? 'Nobody new this time.' : 'Nobody matches.'}</td></tr>`}</tbody></table></div></details>` : ''}
           ${skipped.length ? `<details ${q ? 'open' : ''} style="margin-top:14px"><summary class="teg-note" style="cursor:pointer"><strong>Not imported · ${skipped.length}</strong></summary>
             <div class="teg-tablewrap"><table class="teg-table"><thead><tr><th></th><th>Name</th><th>Brand</th><th>Email</th><th>Why</th></tr></thead><tbody>${sk.map((r) => `<tr><td>${thumb(r)}</td><td>${esc(r.name)}</td><td>${esc(r.brand)}</td><td>${esc(r.email)}</td><td>${esc(r.why)}</td></tr>`).join('') || '<tr><td colspan="5">Nobody matches.</td></tr>'}</tbody></table></div></details>` : ''}`;
         const host = document.getElementById('teg-imp-lists');
@@ -281,8 +290,10 @@ import "../../styles/admin.css";
           picked.clear();
           if (b.dataset.pick === 'all') go.forEach((r) => picked.add(r.email));
           if (b.dataset.pick === 'new') fresh.forEach((r) => picked.add(r.email));
+          onlyNew = b.dataset.pick === 'new';
           draw();
         }));
+        host.querySelector('[data-show="all"]')?.addEventListener('click', () => { onlyNew = false; draw(); });
         document.getElementById('teg-imp-go')?.addEventListener('click', runImport);
       };
       const runImport = async (e) => {
