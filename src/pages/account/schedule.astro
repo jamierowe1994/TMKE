@@ -1176,8 +1176,10 @@ import "../../styles/account-sections.css";
        the choices keep their size. */
     #act-modal .act-panel { width: min(876px, calc(100vw - 32px)); }
     #act-modal .act-panel > .day-head { padding: 56px 56px 18px; }
-    #act-modal .act-panel > .pick-body { padding: 22px 56px 52px; }
-    #act-modal .act-panel > .day-foot { padding: 18px 56px 48px; }
+    /* The same room above the content as below it, between the two lines (Danielle, 14 Dec). */
+    #act-modal .act-panel > .pick-body { padding: 40px 56px 40px; }
+    /* The foot 40% nearer the bottom edge (48px to 29px), its line and buttons in one place in every view. */
+    #act-modal .act-panel > .day-foot { padding: 18px 56px 29px; }
     /* One shape whatever it's showing (Danielle, 14 Dec): a fixed height, the
        date and title fixed at the top, what's between scrolls, and the foot's
        room kept even when it has no buttons, so the content always ends in
@@ -1185,8 +1187,11 @@ import "../../styles/account-sections.css";
     #act-modal .act-panel { height: min(760px, calc(100vh - 32px)); max-height: none; }
     #act-modal .act-panel > .day-head { flex: none; }
     #act-modal .act-panel > .pick-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
-    #act-modal .act-panel > .day-foot { flex: none; min-height: 96px; box-sizing: border-box; }
-    #act-modal #act-foot[hidden] { display: flex; visibility: hidden; }
+    #act-modal .act-panel > .day-foot { flex: none; min-height: 77px; box-sizing: border-box; }
+    #act-modal #act-foot[hidden] { display: flex; }
+    #act-modal #act-foot[hidden] > * { visibility: hidden; }
+    /* Every view has its one-line intro, so the header's line never moves. */
+    #act-modal .act-line { max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 720px) {
       #act-modal .act-panel > .day-head { padding: 28px 28px 18px; }
       #act-modal .act-panel > .pick-body { padding: 22px 28px 26px; }
@@ -3873,7 +3878,7 @@ import "../../styles/account-sections.css";
       actDate = dateStr; actKey = null; actEditing = null;
       $actEyebrow.textContent = fmtFullDate(new Date(dateStr + 'T00:00:00'));
       $actH.textContent = 'What are you planning?';
-      setActLine('');
+      setActLine("Pick the marketing you have in mind, and it'll go on this day in your Planner.");
       const cat = (c) => {
         // Posts are planned in the Content Calendar now (Dani, 18 Oct).
         const list = ACTIVITIES.filter((a) => a.category === c.key && (!a.teg || isTeg) && !a.social);
