@@ -1251,6 +1251,27 @@ import "../../styles/account-sections.css";
     .act-design.is-on { border-color: var(--violet-deep); box-shadow: 0 0 0 2px var(--violet-deep); }
     .act-none { font-family: var(--sans); font-size: var(--ws-t-meta); color: rgba(28,29,34,0.55); margin: 0; }
     .act-check { display: grid; gap: 6px; }
+    /* Steps as a recipe (Danielle, 14 Dec): Note, Link and Add one size, in one column on the right. */
+    #act-form .act-side-btn { width: 84px; height: 34px; flex: 0 0 84px; justify-content: center; padding: 0; }
+    #act-form .act-check-add button.act-side-btn { height: 34px; }
+    .act-stage { display: grid; gap: 6px; }
+    .act-stage + .act-stage { margin-top: 10px; }
+    .act-stage-head { margin: 0; font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--violet-deep); }
+    .act-stage-head span { font-weight: 400; letter-spacing: 0; text-transform: none; color: rgba(28,29,34,0.55); }
+    .act-check-line { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px 8px; align-items: stretch; }
+    .act-check-line > .act-check-item { min-height: 34px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px; }
+    #act-form .act-check-line > .act-side-btn { height: auto; min-height: 34px; }
+    .act-check-line > .act-check-item { min-width: 0; }
+    .act-check-line.is-open > .act-check-item { border-color: var(--violet-deep); }
+    .act-step-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+    .act-check-item.is-done .act-step-open > span:first-child { text-decoration: line-through; color: rgba(28,29,34,0.45); }
+    .act-step-sum { font-size: var(--ws-t-meta); color: rgba(28,29,34,0.6); }
+    #act-form .act-side-btn.has-note { background: var(--linen, #eae5e1); }
+    .act-step-note { grid-column: 1 / -1; margin: 0; padding: 8px 10px; background: var(--linen, #eae5e1); border-radius: 5px; font-family: var(--sans); font-size: var(--ws-t-body); white-space: pre-line; }
+    .act-step-panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 5px; }
+    .act-step-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .act-step-on { max-width: 220px; }
+    #act-form .act-step-save { background: var(--violet-deep); border-color: var(--violet-deep); color: #fff; }
     .act-check-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 5px; font-family: var(--sans); font-size: var(--ws-t-body); }
     .act-check-item label { flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
     .act-check-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--violet-deep); flex: 0 0 auto; }
@@ -1637,7 +1658,7 @@ import "../../styles/account-sections.css";
     import { supabase, signOutEverywhere} from '../../lib/supabase.js';
     import { designStore } from '../../lib/design-store.js';
     import { STUDIO_SIZES } from '../../data/studio-sizes.js';
-    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle } from '../../data/marketing-activities.js';
+    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf } from '../../data/marketing-activities.js';
     import { planUrl, postIsMade, monthKey, monthName as planMonthName, plannedMonths } from '../../lib/content-plan.js';
     import { undoToast } from '../../lib/undo-toast.js';
 
@@ -3698,6 +3719,9 @@ import "../../styles/account-sections.css";
     const $actBack   = document.getElementById('act-back');
     const $actDelete = document.getElementById('act-delete');
     let actDate = null, actKey = null, actEditing = null, actChecklist = [], actDesigns = null;
+    // A campaign's steps (Danielle, 14 Dec): the one open, its unsaved values, notes shown, and posts to link.
+    let actCcOk = false;
+    let actStepOpen = -1, actStepDraft = null, actStepNotes = new Set(), actFreePosts = [], actLinkedPosts = [];
     /* Content Studio sessions and agent filming days are for agents of The
        Experts Group only (the same test as the TEG guides). */
     let isTeg = false;
@@ -3877,6 +3901,14 @@ import "../../styles/account-sections.css";
       actShoot = (opts && opts.shoot) || d.shoot || null;
       actChecklist = item ? (Array.isArray(item.checklist) ? item.checklist.map((x) => ({ ...x })) : [])
                           : (a.checklist || []).map((text) => ({ text, done: false }));
+      // The portals step came off the Open House campaign (Danielle, 14 Dec).
+      if (a.key === 'open_house_campaign') actChecklist = actChecklist.filter((x) => x.text !== 'Open house added to the portals');
+      actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); actFreePosts = []; actLinkedPosts = [];
+      // Designs linked before they went into the steps: with the first post step.
+      if (a.phases && Array.isArray((item && item.details || {}).design_ids) && !actChecklist.some((x) => Array.isArray(x.design_ids) && x.design_ids.length)) {
+        const first = actChecklist.find((x) => stepOf(a.key, x.text).kind === 'posts');
+        if (first) first.design_ids = item.details.design_ids.map(String);
+      }
       actFiles = {};
       testiTone = null; testiCh = 'email';
       (a.fields || []).filter((f) => f.kind === 'files').forEach((f) => { actFiles[f.key] = (Array.isArray(d[f.key]) ? d[f.key] : []).map((x) => ({ ...x })); });
@@ -3943,7 +3975,7 @@ import "../../styles/account-sections.css";
       const fields = a.fields || [];
       const checklistHtml = `<div class="post-field"><span class="post-label">Checklist <span class="act-progress" data-progress></span></span>
           <div class="act-check" data-check></div>
-          <div class="act-check-add"><input type="text" class="post-input" data-check-new placeholder="Add an item" maxlength="160" /><button type="button" data-check-add>Add</button></div>
+          <div class="act-check-add"><input type="text" class="post-input" data-check-new placeholder="Add a step" maxlength="160" /><button type="button" class="act-files-btn act-side-btn" data-check-add>Add</button></div>
         </div>`;
       $actForm.style.setProperty('--cat', c.colour);
       $actForm.innerHTML = `
@@ -3959,15 +3991,15 @@ import "../../styles/account-sections.css";
         </div>
         ${fields.filter((f) => f.afterDates).map(field).join('')}
         ${a.buttons ? `<div class="act-btns">${a.buttons.map((b) => `<a class="act-files-btn" href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>` : ''}
-        ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${(a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
+        ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${!a.phases && (a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
           <a class="act-files-btn" href="/account/schedule?view=posts${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
           <a class="act-files-btn" href="/account/editor?new=1${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener">Start a new design</a>
           <a class="act-files-btn" href="/account/studio${item ? `?campaign=${encodeURIComponent(item.id)}` : ''}#packs" target="_blank" rel="noopener">From your packs</a></div>
           <p class="act-photo-note">${item ? 'Posts you put on your calendar from here are linked to this campaign.' : 'Save this campaign first and the posts you design from here will be linked to it.'}</p></div>` : ''}
         ${a.category === 'campaigns' && item ? `<div class="post-field" data-linked-events hidden></div>` : ''}
         ${a.checklistFirst ? checklistHtml : ''}
-        ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo'].includes(f.kind)).map(field).join('')}
-        ${a.category === 'campaigns' && item ? `<div class="post-field" data-link-posts hidden></div>` : ''}
+        ${fields.filter((f) => !f.afterDates && ['printDesign', 'printDesigns', 'linkedDesigns', 'area', 'files', 'photo'].includes(f.kind) && !(a.phases && f.kind === 'linkedDesigns')).map(field).join('')}
+        ${a.category === 'campaigns' && item && !a.phases ? `<div class="post-field" data-link-posts hidden></div>` : ''}
         ${a.link ? `<a class="act-link" href="${a.link.href}">${escapeHtml(a.link.label)} &rarr;</a>` : ''}
         ${a.key === 'content_planning' ? `<a class="act-link" data-plan-open href="${planUrl(planMonthOf(item || { scheduled_date: actDate }))}">Open your content plan &rarr;</a>` : ''}
         <label class="post-field"><span class="post-label">Notes <span class="pick-optional">— optional</span></span>
@@ -3978,6 +4010,7 @@ import "../../styles/account-sections.css";
           <span>Remind me on the day <span class="post-remind-note">&mdash; we'll email you at 8am that morning</span></span></label>
         <div class="post-error" data-act-error hidden></div>`;
       drawChecklist();
+      if (a.phases) loadActDesigns().then(() => drawChecklist()).catch(() => {});
       Object.keys(actFiles).forEach(drawFiles);
       $actChoose.hidden = true; $actForm.hidden = false; $actFoot.hidden = false;
       $actDelete.hidden = !item;
@@ -3995,6 +4028,7 @@ import "../../styles/account-sections.css";
       // From the Content Calendar only for those who have it.
       const ccOnly = $actForm.querySelector('[data-cc-only]');
       if (ccOnly) memberAccess(supabase).then((acc) => { if (acc && acc.calendar) ccOnly.hidden = false; }).catch(() => {});
+      if (a.phases && !actCcOk) memberAccess(supabase).then((acc) => { if (acc && acc.calendar) { actCcOk = true; drawChecklist(); } }).catch(() => {});
       // Designs, once they have loaded.
       const pickers = [...$actForm.querySelectorAll('[data-designs]')];
       if (pickers.length) {
@@ -4108,11 +4142,13 @@ import "../../styles/account-sections.css";
         const { data: cand } = await acct.db.from(acct.table).select('id, title, activity, scheduled_date, scheduled_time, status, details')
           .eq('user_id', acct.uid).gte('scheduled_date', since).order('scheduled_date', { ascending: true }).limit(120);
         const free = (cand || []).filter((e) => isPostItem(e) && e.status !== 'cancelled' && !(e.details && String(e.details.campaign_id || '') === String(item.id)));
-        const linkHtml = free.length ? `<span class="post-label">Link a post already on your calendar</span><div class="act-campaign"><select class="post-input" data-link-post-pick><option value="">Choose a post</option>${free.map((e) => `<option value="${escapeHtml(String(e.id))}">${escapeHtml(when(e))} · ${escapeHtml(e.title || 'Post')}</option>`).join('')}</select><button type="button" class="act-files-btn" data-link-post="${escapeHtml(String(item.id))}">Link</button></div>` : '';
+        const linkHtml = free.length ? `<span class="post-label">Link a post already on your calendar</span><div class="act-campaign"><select class="post-input" data-link-post-pick><option value="">Choose a post</option>${free.map((e) => `<option value="${escapeHtml(String(e.id))}">${escapeHtml(when(e))} · ${escapeHtml(e.title || 'Post')}</option>`).join('')}</select><button type="button" class="act-files-btn act-side-btn" data-link-post="${escapeHtml(String(item.id))}">Link</button></div>` : '';
         // Under Linked designs (Danielle, 14 Dec): a saved design links there, a planned post here.
         if (html) { back.innerHTML = html; back.hidden = false; }
         const lp = $actForm.querySelector('[data-link-posts]');
         if (lp) { lp.innerHTML = linkHtml; lp.hidden = !linkHtml; }
+        actFreePosts = free; actLinkedPosts = posts;
+        if (activityOf(actKey).phases) drawChecklist();
       }
     }
     $actForm?.addEventListener('click', async (e) => {
@@ -4124,6 +4160,8 @@ import "../../styles/account-sections.css";
       const { data: up, error } = await acct.db.from(acct.table).update({ details }).eq('id', id).eq('user_id', acct.uid).select('*').single();
       if (error || !up) return actError("That post couldn't be linked. Try again.");
       items = items.map((x) => (String(x.id) === String(id) ? up : x));
+      // Linked from a post step: the step keeps it too.
+      if (b.dataset.step != null && actStepDraft) { const l = actStepDraft.post_ids || (actStepDraft.post_ids = []); if (!l.includes(String(id))) l.push(String(id)); }
       linkCampaigns(actEditing); renderCalendar();
     });
     // Open a linked entry in place of this one.
@@ -4199,13 +4237,89 @@ import "../../styles/account-sections.css";
       }
     });
 
+    /* The checklist as a recipe (Danielle, 14 Dec). A campaign's steps sit in
+       their stages, in the order they're done. Opening a step asks for what it
+       needs (stepOf's kind); Save and tick keeps it on the step and ticks it,
+       and a short line under the step says what was saved. Every step has a
+       note; Note shows it. Steps not in the stages (added by hand, or put
+       there by a linked open house) follow under "Your own steps". */
+    const stepDay = (v) => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    function stepSummary(x, kind) {
+      if (kind === 'datetime' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}${x.end ? ` to ${x.end}` : ''}` : '');
+      if (kind === 'doneOn' && x.on) return 'Done on ' + stepDay(x.on);
+      const name = (id) => { const d = (actDesigns || []).find((y) => String(y.id) === String(id)); return d ? (d.name || 'Untitled design') : ''; };
+      if (kind === 'print' && x.print_id) return name(x.print_id);
+      if (kind === 'posts') {
+        const ds = (x.design_ids || []).map(name).filter(Boolean);
+        const ps = (x.post_ids || []).map((id) => (actLinkedPosts.find((e) => String(e.id) === String(id)) || {}).title).filter(Boolean);
+        return ds.concat(ps).join(' · ');
+      }
+      return '';
+    }
+    function stepPanel(x, i, kind) {
+      const v = (k) => escapeHtml(x[k] || '');
+      const tile = (d, on) => `<button type="button" class="act-design${on ? ' is-on' : ''}" data-step-design="${escapeHtml(String(d.id))}" aria-pressed="${on}"><img src="${escapeHtml(d.thumb_url || '')}" alt="" loading="lazy" /><span>${escapeHtml(d.name || 'Untitled design')}</span></button>`;
+      let body = '';
+      if (kind === 'datetime') body = `<div class="act-row act-step-row3">
+          <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="date" value="${v('date')}" /></label>
+          <label class="post-field"><span class="post-label">Starts</span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label>
+          <label class="post-field"><span class="post-label">Ends</span><input type="time" class="post-input" data-step-f="end" value="${v('end')}" /></label></div>`;
+      if (kind === 'doneOn') body = `<label class="post-field act-step-on"><span class="post-label">Done on</span><input type="date" class="post-input" data-step-f="on" value="${escapeHtml(x.on || ymd(new Date()))}" /></label>`;
+      if (kind === 'print' || kind === 'posts') {
+        if (!actDesigns) body = `<p class="act-none">Loading your designs…</p>`;
+        else {
+          const list = actDesigns.filter((d) => kind === 'print' ? isPrintDesign(d) : !isPrintDesign(d));
+          const on = new Set((kind === 'print' ? [x.print_id] : (x.design_ids || [])).filter(Boolean).map(String));
+          body = `<div class="post-field"><span class="post-label">${kind === 'print' ? 'Print design' : 'Linked designs'}</span>${list.length
+            ? `<div class="act-designs">${list.map((d) => tile(d, on.has(String(d.id)))).join('')}</div>`
+            : `<p class="act-none">${kind === 'print' ? 'No print designs yet. Make one from your print packs in the Studio.' : 'No saved designs yet.'}</p>`}</div>`;
+          if (kind === 'posts' && on.size) body += `<button type="button" class="act-files-btn act-plan-designs" data-step-plan>${on.size === 1 ? 'Plan this post' : `Plan these ${on.size} posts`}</button>`;
+        }
+        if (kind === 'posts' && actEditing) {
+          const mine = (x.post_ids || []).map((id) => actLinkedPosts.find((e) => String(e.id) === String(id))).filter(Boolean);
+          if (mine.length) body += `<div class="post-field"><span class="post-label">Linked posts</span><div class="act-linked">${mine.map((e) => `<button type="button" class="act-files-btn" data-open-post="${escapeHtml(String(e.id))}" data-date="${escapeHtml(e.scheduled_date)}">${escapeHtml(stepDay(e.scheduled_date))} · ${escapeHtml(e.title || 'Post')}</button>`).join('')}</div></div>`;
+          if (actFreePosts.length) body += `<div class="post-field"><span class="post-label">Link a post already on your calendar</span><div class="act-campaign"><select class="post-input" data-link-post-pick><option value="">Choose a post</option>${actFreePosts.map((e) => `<option value="${escapeHtml(String(e.id))}">${escapeHtml(stepDay(e.scheduled_date))} · ${escapeHtml(e.title || 'Post')}</option>`).join('')}</select><button type="button" class="act-files-btn act-side-btn" data-link-post="${escapeHtml(String(actEditing.id))}" data-step="${i}">Link</button></div></div>`;
+        }
+        const camp = actEditing ? encodeURIComponent(actEditing.id) : '';
+        if (kind === 'posts') body += `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
+          <a class="act-files-btn" href="/account/schedule?view=posts${camp ? `&campaign=${camp}` : ''}" target="_blank" rel="noopener" data-cc-only${actCcOk ? '' : ' hidden'}>From the Content Calendar</a>
+          <a class="act-files-btn" href="/account/editor?new=1${camp ? `&campaign=${camp}` : ''}" target="_blank" rel="noopener">Start a new design</a>
+          <a class="act-files-btn" href="/account/studio${camp ? `?campaign=${camp}` : ''}#packs" target="_blank" rel="noopener">From your packs</a></div>
+          <p class="act-photo-note">${camp ? 'Posts you put on your calendar from here are linked to this campaign.' : 'Save this campaign first and the posts you design from here will be linked to it.'}</p></div>`;
+        if (kind === 'print') body += `<div class="act-btns"><a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">Start a print design</a></div>`;
+      }
+      return `<div class="act-step-panel">${body}
+          <label class="post-field"><span class="post-label">Note <span class="pick-optional">— optional</span></span><textarea class="post-textarea" data-step-f="note" rows="2" maxlength="1000" placeholder="Anything to remember">${v('note')}</textarea></label>
+          <div class="act-btns"><button type="button" class="act-files-btn act-step-save" data-step-save>Save and tick</button><button type="button" class="act-files-btn" data-step-close>Close</button></div>
+        </div>`;
+    }
     function drawChecklist() {
       const box = $actForm.querySelector('[data-check]'); if (!box) return;
-      box.innerHTML = actChecklist.map((x, i) => `
-        <div class="act-check-item${x.done ? ' is-done' : ''}">
-          <label><input type="checkbox" data-check-i="${i}" ${x.done ? 'checked' : ''} /><span>${escapeHtml(x.text)}</span></label>
-          <button type="button" class="act-check-del" data-check-del="${i}" aria-label="Remove ${escapeHtml(x.text)}">&times;</button>
-        </div>`).join('');
+      const a = activityOf(actKey);
+      const row = (x, i) => {
+        const kind = stepOf(a.key, x.text).kind;
+        const open = actStepOpen === i;
+        const shown = open ? actStepDraft : x;
+        const sum = stepSummary(x, kind);
+        const note = String(x.note || '').trim();
+        return `<div class="act-check-line${open ? ' is-open' : ''}">
+          <div class="act-check-item${x.done ? ' is-done' : ''}">
+            <input type="checkbox" data-check-i="${i}" ${x.done ? 'checked' : ''} aria-label="Done: ${escapeHtml(x.text)}" />
+            <button type="button" class="act-step-open" data-step-open="${i}" aria-expanded="${open}"><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
+            ${x.auto ? '' : `<button type="button" class="act-check-del" data-check-del="${i}" aria-label="Remove ${escapeHtml(x.text)}">&times;</button>`}
+          </div>
+          <button type="button" class="act-files-btn act-side-btn${note ? ' has-note' : ''}" data-step-note="${i}" aria-expanded="${actStepNotes.has(i)}">Note</button>
+          ${note && actStepNotes.has(i) && !open ? `<p class="act-step-note">${escapeHtml(note)}</p>` : ''}
+          ${open ? stepPanel(shown, i, kind) : ''}
+        </div>`;
+      };
+      if (a.phases) {
+        const groups = a.phases.map((p) => ({ name: p.name, when: p.when, rows: [] }));
+        const own = { name: 'Your own steps', when: '', rows: [] };
+        actChecklist.forEach((x, i) => { const ph = stepOf(a.key, x.text).phase; (ph >= 0 ? groups[ph] : own).rows.push(row(x, i)); });
+        box.innerHTML = groups.concat(own).filter((g) => g.rows.length).map((g) =>
+          `<div class="act-stage"><p class="act-stage-head">${escapeHtml(g.name)}${g.when ? ` <span>· ${escapeHtml(g.when)}</span>` : ''}</p>${g.rows.join('')}</div>`).join('');
+      } else box.innerHTML = actChecklist.map(row).join('');
       const done = actChecklist.filter((x) => x.done).length;
       const pr = $actForm.querySelector('[data-progress]');
       if (pr) pr.textContent = actChecklist.length ? `${done} of ${actChecklist.length} done` : '— optional';
@@ -4364,6 +4478,18 @@ import "../../styles/account-sections.css";
         if (v) details[f.key] = f.kind === 'number' ? Number(v) : v;
       }
       if (actShoot) details.shoot = actShoot;
+      /* A recipe campaign's designs are on its steps (Danielle, 14 Dec): the
+         entry's design_ids are theirs, in step order, and the first one's
+         picture shows on the calendar. */
+      if (a.phases) {
+        const ids = [...new Set(actChecklist.flatMap((x) => [].concat(x.design_ids || [], x.print_id || [])).map(String))];
+        if (ids.length) {
+          details.design_ids = ids;
+          const first = ids.map((id) => (actDesigns || []).find((x) => String(x.id) === id)).find((x) => x && /^https:\/\//.test(x.thumb_url || ''));
+          if (first) details.design_thumb = first.thumb_url;
+          else if (actEditing && actEditing.details && actEditing.details.design_thumb) details.design_thumb = actEditing.details.design_thumb;
+        }
+      }
       const date = val('date');
       if (!date) return actError('Choose a date.');
       const endDate = (a.fields || []).some((f) => f.kind === 'endDate') ? val('end_date') : '';
@@ -4742,9 +4868,51 @@ import "../../styles/account-sections.css";
       const i = e.target.getAttribute && e.target.getAttribute('data-check-i');
       if (i != null) { actChecklist[+i].done = e.target.checked; drawChecklist(); }
     });
+    // A step's values while it's open: kept on the draft until Save and tick.
+    $actForm?.addEventListener('input', (e) => {
+      const k = e.target.getAttribute && e.target.getAttribute('data-step-f');
+      if (k && actStepDraft) actStepDraft[k] = e.target.value;
+    });
     $actForm?.addEventListener('click', (e) => {
       const del = e.target.closest('[data-check-del]');
-      if (del) { actChecklist.splice(+del.dataset.checkDel, 1); drawChecklist(); return; }
+      if (del) { actChecklist.splice(+del.dataset.checkDel, 1); actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); drawChecklist(); return; }
+      const op = e.target.closest('[data-step-open]');
+      if (op) {
+        const i = +op.dataset.stepOpen;
+        if (actStepOpen === i) { actStepOpen = -1; actStepDraft = null; }
+        else { actStepOpen = i; actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] }; }
+        drawChecklist(); return;
+      }
+      const nb = e.target.closest('[data-step-note]');
+      if (nb) {
+        const i = +nb.dataset.stepNote;
+        if (String(actChecklist[i].note || '').trim()) { actStepNotes.has(i) ? actStepNotes.delete(i) : actStepNotes.add(i); }
+        else { actStepOpen = i; actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] }; }
+        drawChecklist();
+        if (actStepOpen === i) $actForm.querySelector('[data-step-f="note"]')?.focus();
+        return;
+      }
+      const sd = e.target.closest('[data-step-design]');
+      if (sd && actStepDraft) {
+        const id = sd.dataset.stepDesign;
+        if (stepOf(actKey, actStepDraft.text).kind === 'print') actStepDraft.print_id = actStepDraft.print_id === id ? '' : id;
+        else { const l = actStepDraft.design_ids || (actStepDraft.design_ids = []); const at = l.indexOf(id); if (at < 0) l.push(id); else l.splice(at, 1); }
+        drawChecklist(); return;
+      }
+      if (e.target.closest('[data-step-plan]') && actStepDraft) {
+        const chosen = (actStepDraft.design_ids || []).map((id) => (actDesigns || []).find((x) => String(x.id) === id)).filter((x) => x && !isPrintDesign(x));
+        const start = ($actForm.querySelector('[data-f="date"]') || {}).value || actDate;
+        if (chosen.length) planSequence(chosen, start, actEditing && actEditing.id);
+        return;
+      }
+      if (e.target.closest('[data-step-save]') && actStepOpen >= 0) {
+        const d = { ...actStepDraft, done: true };
+        Object.keys(d).forEach((k) => { if (d[k] === '' || (Array.isArray(d[k]) && !d[k].length)) delete d[k]; });
+        actChecklist[actStepOpen] = d;
+        if (d.note) actStepNotes.add(actStepOpen);
+        actStepOpen = -1; actStepDraft = null; drawChecklist(); return;
+      }
+      if (e.target.closest('[data-step-close]')) { actStepOpen = -1; actStepDraft = null; drawChecklist(); return; }
       if (e.target.closest('[data-check-add]')) {
         const inp = $actForm.querySelector('[data-check-new]');
         const t = String(inp.value || '').trim();

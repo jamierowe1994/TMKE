@@ -173,14 +173,16 @@ export const ACTIVITIES = [
       { key: "end_date", kind: "endDate", label: "End date", optional: true },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
-    checklist: [
-      "Seller happy for the sale to be shared",
-      "Sale details gathered: days on the market, viewings and offers",
-      "Photos chosen, including the sold board",
-      "Testimonial from the seller",
-      "Story of the Sale post created and planned",
-      "Just Sold cards designed for the street",
-      "Just Sold cards ordered and delivered",
+    phases: [
+      { name: "Gather", when: "once the sale completes", steps: [
+        ["Seller happy for the sale to be shared"],
+        ["Sale details gathered: days on the market, viewings and offers"],
+        ["Photos chosen, including the sold board"],
+        ["Testimonial from the seller"] ] },
+      { name: "Share", when: "the week after", steps: [
+        ["Story of the Sale post created and planned", "posts"],
+        ["Just Sold cards designed for the street", "print"],
+        ["Just Sold cards ordered and delivered", "doneOn"] ] },
     ] },
   { key: "property_launch", category: "campaigns", label: "New Listing Campaign",
     checklistFirst: true,
@@ -193,16 +195,19 @@ export const ACTIVITIES = [
       { key: "photo", kind: "photo", label: "Photo of the property", optional: true },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
-    checklist: [
-      "Photos edited",
-      "Video and virtual tour ready",
-      "Floor plan ready",
-      "Property description written",
-      "Launch posts created and planned",
-      "Canvassing card designed",
-      "Canvassing cards ordered",
-      "Listing live on the portals",
-      "Email sent to your buyer list",
+    phases: [
+      { name: "Prepare", when: "before it goes live", steps: [
+        ["Photos edited"],
+        ["Video and virtual tour ready"],
+        ["Floor plan ready"],
+        ["Property description written"] ] },
+      { name: "Launch", when: "the day it goes live", steps: [
+        ["Listing live on the portals", "doneOn"],
+        ["Launch posts created and planned", "posts"],
+        ["Email sent to your buyer list", "doneOn"] ] },
+      { name: "Canvass", when: "the week after", steps: [
+        ["Canvassing card designed", "print"],
+        ["Canvassing cards ordered", "doneOn"] ] },
     ] },
   { key: "open_house_campaign", category: "campaigns", label: "Open House Campaign",
     checklistFirst: true,
@@ -214,15 +219,19 @@ export const ACTIVITIES = [
       { key: "campaign_id", kind: "campaignLink", label: "New Listing campaign", optional: true, only: ["property_launch"], none: "Not linked" },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
-    checklist: [
-      "Date and time agreed with the seller",
-      "Open house added to the portals",
-      "Announcement post created and planned",
-      "Invitation cards designed",
-      "Invitation cards delivered to the street",
-      "Email sent to your buyer list",
-      "Reminder post planned for the day before",
-      "Thank-you post and follow-up calls after the event",
+    // The portals step came out on 14 Dec (Danielle): Rightmove has no open house feature.
+    phases: [
+      { name: "Plan", when: "two weeks before", steps: [
+        ["Date and time agreed with the seller", "datetime"] ] },
+      { name: "Promote", when: "the week before", steps: [
+        ["Announcement post created and planned", "posts"],
+        ["Invitation cards designed", "print"],
+        ["Invitation cards delivered to the street", "doneOn"],
+        ["Email sent to your buyer list", "doneOn"] ] },
+      { name: "The day", when: "the day before and on the day", steps: [
+        ["Reminder post planned for the day before", "posts"] ] },
+      { name: "After", when: "the week after", steps: [
+        ["Thank-you post and follow-up calls after the event", "posts"] ] },
     ] },
   { key: "seasonal_campaign", category: "campaigns", label: "Seasonal Campaign",
     checklistFirst: true,
@@ -232,13 +241,16 @@ export const ACTIVITIES = [
       { key: "end_date", kind: "endDate", label: "End date", optional: true },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
-    checklist: [
-      "Seasonal message decided",
-      "Seasonal posts created and planned",
-      "Seasonal print design created",
-      "Print ordered and delivered",
-      "Email sent to your contacts",
-      "Profile and cover images updated for the season",
+    phases: [
+      { name: "Plan", when: "a month before", steps: [
+        ["Seasonal message decided"] ] },
+      { name: "Create", when: "three weeks before", steps: [
+        ["Seasonal posts created and planned", "posts"],
+        ["Seasonal print design created", "print"],
+        ["Profile and cover images updated for the season", "doneOn"] ] },
+      { name: "Send", when: "as the season starts", steps: [
+        ["Print ordered and delivered", "doneOn"],
+        ["Email sent to your contacts", "doneOn"] ] },
     ] },
 
   // Business & Community
@@ -272,6 +284,22 @@ export const ACTIVITIES = [
       { key: "files", kind: "files", label: "Files and links", optional: true },
     ] },
 ];
+
+/* Campaigns as a recipe (Danielle, 14 Dec): `phases` puts the steps in the
+   order they're done, each with what it asks for when it's opened:
+   datetime (date, start, end), posts (linked designs, a post on the
+   calendar, Design a post), print (a print design), doneOn (the date it was
+   done) or nothing (a note). Every step has a note. The checklist a new
+   entry starts with is the phases' steps, in order. */
+ACTIVITIES.forEach((a) => { if (a.phases) a.checklist = a.phases.flatMap((p) => p.steps.map((st) => st[0])); });
+export function stepOf(activityKey, text) {
+  const a = activityOf(activityKey);
+  for (let i = 0; i < (a.phases || []).length; i++) {
+    const st = a.phases[i].steps.find((x) => x[0] === text);
+    if (st) return { phase: i, kind: st[1] || "" };
+  }
+  return { phase: -1, kind: "" };
+}
 
 export const PLATFORMS = ["Instagram", "Facebook", "LinkedIn", "TikTok", "Google", "Rightmove", "Zoopla", "Other"];
 
