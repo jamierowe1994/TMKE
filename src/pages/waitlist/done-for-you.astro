@@ -306,7 +306,7 @@ const price = PRICES.subscription;
     .sn-feature-media { flex: 1; min-height: 0; margin-bottom: 0; display: block; overflow: hidden; border-radius: 3px; background: rgba(28,29,34,0.05); }
     .sn-feature-media img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; }
     .sn-feature-title { font-family: var(--sans); font-weight: 400; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; color: var(--ink); }
-    .sn-feature-foot { display: flex; flex-direction: column; gap: 12px; margin-top: calc(7px - clamp(10px, 1.4vh, 18px)); }
+    .sn-feature-foot { display: flex; flex-direction: column; gap: 12px; margin-top: calc(2px - clamp(10px, 1.4vh, 18px)); }
     .sn-feature-meta { display: flex; flex-wrap: wrap; gap: 0 10px; font-family: var(--sans); font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(28,29,34,0.45); }
     .sn-feature-meta #dfy-left:not(:empty)::before { content: "·"; margin-right: 10px; }
     .sn-feature-stand { display: flex; flex-direction: column; gap: 0.7em; font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(28,29,34,0.72); }
@@ -437,7 +437,7 @@ const price = PRICES.subscription;
       status = s;
       const el = document.getElementById("dfy-left");
       if (el && s && s.ready && typeof s.left === "number") {
-        el.textContent = s.left > 0 ? fillPlace(MSG.left, s.left).replace("{spaces}", s.spaces) : MSG.full;
+        el.textContent = s.left > 1 ? fillPlace(MSG.left, s.left) : s.left === 1 ? MSG.leftOne : MSG.full;
       }
     }).catch(() => {});
 
@@ -687,8 +687,8 @@ const price = PRICES.subscription;
       }
       track("dfy_waitlist_joined", { option: d.get("option"), reserve: !!body.reserve, already: !!body.already });
       const m = body.already ? MSG.already : body.reserve ? MSG.reserve : MSG.space;
-      document.getElementById("sn-done-h").textContent = fillPlace(m.heading, body.place);
-      document.getElementById("sn-done-p").textContent = fillPlace(m.line, body.place);
+      document.getElementById("sn-done-h").textContent = fillPlace(m.heading, body.place).replaceAll("{spaces}", String(body.spaces ?? ""));
+      document.getElementById("sn-done-p").textContent = fillPlace(m.line, body.place).replaceAll("{spaces}", String(body.spaces ?? ""));
       form.hidden = true; doneEl.hidden = false;
     });
   </script>

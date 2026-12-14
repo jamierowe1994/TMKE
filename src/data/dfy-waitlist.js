@@ -8,7 +8,7 @@ export const PRICES = {
 
 export const DFY = {
   title: "Done For You Waitlist — TMKE",
-  description: "Done For You launches in January 2027 with only 10 spaces. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you. Join the waitlist now.",
+  description: "Done For You launches in January 2027 with only 6 spaces. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you. Join the waitlist now.",
   og: "/assets/signup/1.webp",
   hero: { src: "/assets/signup/1.webp", alt: "The Marketing Experts bag" },
 
@@ -36,7 +36,7 @@ export const DFY = {
   featureBody: [
     "You already have access to your brand's monthly Content Calendar. With Done For You, we take it a step further, turning that content into something that's genuinely personal to you, your business and your local area.",
     "Every month, our creative team personalises ten posts from your Content Calendar, adapting the artwork, photography and captions before scheduling them across Facebook and Instagram. You'll retain full visibility of your content without having to spend time creating, editing or posting it yourself.",
-    "We're launching in January with just ten spaces, allowing our team to give each agent the time and attention their marketing deserves.",
+    "We're launching in January with just six spaces, allowing our team to give each agent the time and attention their marketing deserves.",
   ],
   button: "Join the waitlist",
 
@@ -51,14 +51,15 @@ export const DFY = {
   },
 
   messages: {
-    left: "{place} of {spaces} spaces available",
+    left: "{place} spaces left",
+    leftOne: "1 space left",
     full: "Reserve list open",
     chooseBrand: "Choose your brand.",
     sending: "Joining…",
     offline: "That didn't go through. Please try again.",
     closed: "The waitlist isn't open yet, so please check back soon.",
-    space: { heading: "You're in the First 10", line: "You're number {place} on the waitlist, and we've sent you a confirmation email from hello@tmke.co.uk." },
-    reserve: { heading: "You're on the Reserve List", line: "The first 10 spaces have gone, so you're number {place} on the reserve list, which we keep in order. We've sent you a confirmation email from hello@tmke.co.uk." },
+    space: { heading: "You're in the First {spaces}", line: "You're number {place} on the waitlist, and we've sent you a confirmation email from hello@tmke.co.uk." },
+    reserve: { heading: "You're on the Reserve List", line: "The first {spaces} spaces have gone, so you're number {place} on the reserve list, which we keep in order. We've sent you a confirmation email from hello@tmke.co.uk." },
     already: { heading: "You're Already on the List", line: "That email is already on the waitlist, at number {place}." },
   },
 
