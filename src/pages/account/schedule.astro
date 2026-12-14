@@ -5131,7 +5131,10 @@ import "../../styles/account-sections.css";
         $state.textContent = "Calendar table not found — run supabase/calendar.sql in the Supabase SQL editor to enable scheduling.";
         items = [];
       } else {
-        items = itemsRes.data || [];
+        /* One of our Content Calendar posts is theirs only once they've made
+           their copy (Danielle, 14 Dec): having the calendar, or a content
+           plan that lists the post, doesn't put it in their Planner. */
+        items = (itemsRes.data || []).filter((it) => !(it.details && it.details.cc_post_id && !postIsMade(it)));
         $state.hidden = true;
       }
       /* TMKE photography and filming you've booked with us appear as Property

@@ -1655,7 +1655,7 @@ const LEARN_SLIDES = learnSlides({ blogTitle: latestPost?.title, blogHref: lates
         monday.setHours(0, 0, 0, 0);
         const weekEnd = new Date(monday); weekEnd.setDate(monday.getDate() + 7); // Mon..Sun
 
-        const { data, error } = await acct.db
+        const { data: rawData, error } = await acct.db
           .from(acct.table)
           .select('*')
           .eq('user_id', acct.uid)
@@ -1664,6 +1664,10 @@ const LEARN_SLIDES = learnSlides({ blogTitle: latestPost?.title, blogHref: lates
           .in('status', ['scheduled', 'reminder_sent', 'done'])
           .order('scheduled_date', { ascending: true });
         if (error) return;
+        /* One of our Content Calendar posts counts only once they've made
+           their copy (Danielle, 14 Dec), as in the Planner. */
+        const made = (x) => { const d = x.details || {}; return !!(x.asset_url || x.thumbnail_url || (Array.isArray(d.files) && d.files.length) || (Array.isArray(d.links) && d.links.length)); };
+        const data = (rawData || []).filter((x) => !(x.details && x.details.cc_post_id && !made(x)));
 
         /* One entry per day: a post with its picture if the day has one,
            otherwise the first thing planned (the Planner is a marketing
