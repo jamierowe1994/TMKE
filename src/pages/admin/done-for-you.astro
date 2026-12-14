@@ -345,6 +345,8 @@ import "../../styles/money-os.css";
       if (error || !data) { toast("Couldn't save: " + ((error && /cover_url/.test(error.message)) ? 'the header needs supabase/dfy_clients_cover.sql run first.' : ((error && error.message) || 'nothing came back. Reload and try again.')), 7000); return false; }
       Object.assign(c, data);
       if (!quiet) toast('Saved.');
+      // Their details changed with a month open: its untouched captions follow.
+      if (patch.kit && ROWS.length && c.id === cur) { const n = await refreshCaptions(c); if (n) toast(captionsSaid(n), 6000); }
       return true;
     }
 
@@ -621,6 +623,37 @@ import "../../styles/money-os.css";
       return String(text || '').replace(/\{([a-z ]+)\}/gi, (m, t) => { const x = v[t.toLowerCase().trim()]; return x ? String(x) : m; });
     }
 
+    /* A caption nobody has touched follows their profile (Danielle, 14 Dec 2026:
+       Alex's area was changed from Devon to Cheshire and his captions still
+       said Devon). {area}, {agent name} and the rest are written into a
+       caption once, when the 10 are picked. So whenever a month is opened, or
+       their brand kit is saved or pulled again with one open, each caption
+       that is still the calendar's own wording, with only those details
+       filled in, is filled in again from their profile as it is now. One
+       that has been reworded, ticked as finished or sent for approval is
+       left exactly as it is. Returns how many changed. */
+    const sourceCaption = (r) => ((srcOf(r).captions || []).find((x) => x && x.trim())) || '';
+    function untouched(template, text) {
+      const parts = String(template).split(/\{[a-z ]+\}/gi);
+      if (parts.length < 2) return false;                       // no details in it to follow
+      const rx = new RegExp('^' + parts.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s\\S]*?') + '$');
+      return rx.test(String(text || ''));
+    }
+    const captionsSaid = (n) => `${n} caption${n === 1 ? '' : 's'} updated to match their profile. Ones you've reworded or finished are as you left them.`;
+    async function refreshCaptions(c) {
+      let n = 0;
+      for (const r of ROWS) {
+        if (r.caption_done || r.signed_off_at || approvalOf(r).kind !== 'none') continue;
+        const src = sourceCaption(r);
+        if (!src) continue;
+        const fresh = fillTags(src, c);
+        if (fresh === (r.caption || '') || !untouched(src, r.caption)) continue;
+        const { error } = await supabase.from('dfy_client_posts').update({ caption: fresh, updated_by: who }).eq('id', r.id);
+        if (!error) { r.caption = fresh; n++; }
+      }
+      return n;
+    }
+
     async function loadMonths(c) {
       let res = await supabase.from('content_months').select('id, month, edition, status, image_url, intro, goes_live_on, dfy_picks').eq('edition', c.edition).order('month', { ascending: false });
       if (res.error && /dfy_picks/.test(res.error.message)) { PART2 = false; return; }
@@ -670,7 +703,9 @@ import "../../styles/money-os.css";
       const picks = ((m && m.dfy_picks) || []).filter((id) => SRC.some((p) => p.id === id));
       if (!ROWS.length && picks.length) await setTen(c, picks.slice(0, postLimit(c)));
       await Promise.all([loadTemplates(), loadApprovals()]);
+      const followed = await refreshCaptions(c);
       step = to; render(); window.scrollTo({ top: 0 });
+      if (followed) toast(captionsSaid(followed), 6000);
     }
     /* Approvals (Danielle, 8 Dec). One row per person asked, per time it's sent;
        where a post is up to is read from its newest round. */
