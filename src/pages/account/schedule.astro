@@ -758,7 +758,10 @@ import "../../styles/account-sections.css";
 
     /* Empty-state hint on hover for blank days. We don't render a chip
        so the calendar reads clean; the prompt only shows on hover. */
-    .cal-day.is-empty:hover::after {
+    @media (hover: hover) { .cal-day.is-posts-only { padding-bottom: 32px; } }
+    .cal-day.is-posts-only:hover::after { right: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-day.is-empty:hover::after,
+    .cal-day.is-posts-only:hover::after {
       content: "+ Plan an activity";
       position: absolute;
       bottom: 8px; left: 11px;
@@ -2063,6 +2066,8 @@ import "../../styles/account-sections.css";
           isToday   ? 'is-today'       : '',
           isPast    ? 'is-past'        : '',
           isEmpty   ? 'is-empty'       : '',
+          // Only the "1 post" count: it sits higher so the hover hint fits under it (Danielle, 14 Dec).
+          (dayPosts && !dayItems.length && !dayHols.length && !dayPrompts.length) ? 'is-posts-only' : '',
         ].filter(Boolean).join(' ');
 
         const dowLabel = d.toLocaleDateString('en-GB', { weekday: 'short' });
