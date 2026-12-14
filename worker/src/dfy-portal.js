@@ -13,7 +13,7 @@
 // What shows and when is decided here, never in the browser: a post is sent
 // only once it is scheduled and its week's Friday has come (src/lib/dfy-portal.js).
 // Needs supabase/dfy_portal.sql. Everything said to the team is in COPY.
-import { dfyBilling, dfyMonthsShown, isReleased, postDay, releaseDay, londonYmd, londonTime, monthKey, monthLabel } from "../../src/lib/dfy-portal.js";
+import { dfyBilling, dfyMonthsShown, isShown, postDay, releaseDay, londonYmd, londonTime, monthKey, monthLabel } from "../../src/lib/dfy-portal.js";
 import { storyAnswered, STORY, STORY_ASK } from "../../src/lib/dfy-story.js";
 import { DFY_STORY_TO } from "../../src/lib/team-roles.js";
 import { PRICES } from "../../src/data/dfy-waitlist.js";
@@ -59,7 +59,7 @@ async function monthFor(d, c, key, today) {
   const rows = await d.sbGet("dfy_client_posts", `client_id=eq.${c.id}&month_id=eq.${cm.id}&select=id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url&order=post_date.asc`);
   // Before supabase/dfy_portal.sql has run nothing can be scheduled, so nothing shows: the rest of the page still opens.
   if (rows === null) return out;
-  const shown = rows.filter((r) => isReleased(r, today));
+  const shown = rows.filter((r) => isShown(r, c, today));
   if (!shown.length) return out;
   const src = (await d.sbGet("content_month_posts", `id=${inList([...new Set(shown.map((r) => r.source_post_id).filter(Boolean))])}&select=id,title,post_type,template_id`)) || [];
   const tids = [...new Set([...shown.map((r) => r.template_id), ...src.map((s) => s.template_id)].filter(Boolean))];
@@ -179,7 +179,7 @@ export async function dfyPortalRoute(d, request, url, path) {
     if (!UUID.test(id)) return fail("post", 404);
     const row = ((await d.sbGet("dfy_client_posts", `id=eq.${id}&client_id=eq.${c.id}&select=id,source_post_id,post_date,scheduled_at,concerns&limit=1`)) || [])[0];
     // Only a post they can see: nothing about one that hasn't come out yet.
-    if (!row || !isReleased(row, today)) return fail("post", 404);
+    if (!row || !isShown(row, c, today)) return fail("post", 404);
     const list = Array.isArray(row.concerns) ? row.concerns : [];
     if (list.length >= 10) return fail("full", 429);
     const at = new Date().toISOString();

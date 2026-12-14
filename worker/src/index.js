@@ -33,6 +33,7 @@ import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
 import { dfyPortalRoute } from "./dfy-portal.js";
+import { dfyScheduleRoute, dfyScheduleResult, dfyScheduleStuck } from "./dfy-schedule.js";
 import { syncDfyCalendar } from "./dfy-calendar.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
 import { shootChange } from "./shoot-change.js";
@@ -7330,6 +7331,13 @@ function dfyStoryDeps(env, request, url) {
     sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
     sbPatch: (t, q, b) => sbPatch(env, t, q, b),
     userEmail: (id) => sbAdminUserEmail(env, id),
+    // The team scheduling a client's post through the client's own linked accounts (dfy-schedule.js).
+    zernioOn: !!env.ZERNIO_API_KEY,
+    zernio: (p, init) => zernio(env, p, init),
+    zernioProfile: (u) => zernioProfile(env, u),
+    zernioRead: (post) => { const results = zernioResults(post); return { results, status: zernioOverall(post.status, results) }; },
+    picture: (src) => schedulePicture(src),
+    problems: (pic, caption, platforms) => scheduleProblems(pic, caption, platforms),
     bucket: env.BUCKET, maxVideo: REEL_MAX_BYTES,
     fileUrl: (key) => reelFileUrl(env, url || { origin: unsubBase(env) }, key),
     putPhoto: async (p, bytes, type) => {
@@ -8231,7 +8239,9 @@ async function zernioApplyResult(env, post, opts = {}) {
   if (!/^[0-9a-f]{24}$/.test(pid)) return { ok: false, why: "no post id" };
   const rows = (await sbGet(env, "calendar_items", `details->zernio->>post_id=eq.${pid}&select=id,user_id,title,details`)) || [];
   const row = rows[0];
-  if (!row) return { ok: true, why: "not on a calendar" };   // taken back, or a staff test
+  // Not on a calendar: one the team scheduled for a Done For You client
+  // (dfy-schedule.js keeps it on the client's post), else taken back or a staff test.
+  if (!row) return dfyScheduleResult(dfyStoryDeps(env), post).catch((e) => { console.error("dfy schedule result", e && e.message); return { ok: true, why: "not on a calendar" }; });
   const prev = (row.details && row.details.zernio) || {};
   // Try again after a partly posted one is a new Zernio post for the failed
   // accounts only; the account that already went out keeps its result and link.
@@ -9687,6 +9697,8 @@ export default {
       if (mins === 0) ctx.waitUntil(runGenderCheck(env));
       // Scheduled posts an hour past their time with no word from Zernio (Phase 4, step 5).
       if (mins === 0) ctx.waitUntil(runZernioStuckCheck(env).catch((e) => console.error("zernio stuck check", e && e.message)));
+      // The same for posts the team scheduled for a Done For You client (dfy-schedule.js).
+      if (mins === 0 && env.ZERNIO_API_KEY) ctx.waitUntil(dfyScheduleStuck(dfyStoryDeps(env)).catch((e) => console.error("dfy schedule stuck", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
       ctx.waitUntil(pinArchiveFolders(env).catch(() => {}).then(() => runStarterPortalAdds(env)).catch(() => {}).then(() => runSmmPortalFlags(env)).catch(() => {}).then(() => runPortalDeliveries(env)).catch(() => {}).then(() => runPortalFolderNotices(env)).catch(() => {}));
     }
@@ -10798,6 +10810,11 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       // reel's video to a post (dfy-portal.js).
       if (path.endsWith("/dfy/portal") || path.includes("/dfy/portal/") || path.includes("/dfy/post/video-")) {
         return dfyPortalRoute(dfyStoryDeps(env, request, url), request, url, path);
+      }
+      // The team scheduling a client's post to the client's linked Instagram
+      // and Facebook, from Admin › Done For You (dfy-schedule.js).
+      if (path.includes("/dfy/schedule/")) {
+        return dfyScheduleRoute(dfyStoryDeps(env, request, url), request, url, path);
       }
       // Where each of these pictures should sit when cropped: admins, a few at a time.
       if (path.endsWith("/photo-focus") && request.method === "POST") {

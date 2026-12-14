@@ -247,7 +247,25 @@ import "../../styles/money-os.css";
     .dfy .dfy-appr p { margin: 0; }
     /* No floor of its own, but never squeezed shorter than what's in it: at min-height 0 the pop shrank the box and its words ran out underneath (Danielle, 14 Dec). */
     .dfy .dfy-sched { min-height: auto; flex: none; height: auto; overflow: visible; padding-bottom: 16px; margin-bottom: 6px; }
-    .dfy .dfy-sched input[type="date"], .dfy .dfy-sched input[type="time"] { font: inherit; padding: 7px 10px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; color: inherit; }
+    .dfy .dfy-sched input[type="date"], .dfy .dfy-sched input[type="time"], .dfy .dfy-sbar input[type="date"], .dfy .dfy-sbar input[type="time"] { font: inherit; padding: 7px 10px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; color: inherit; }
+    /* Download or Schedule: each post is its row and, under it, its schedule (Danielle, 14 Dec). */
+    .dfy .dfy-snote { margin: 14px 0 6px; max-width: 75%; color: var(--tx); line-height: 1.5; }
+    .dfy .dfy-stable tr.dfy-prow td { border-bottom: 0; vertical-align: top; padding-block: 18px 12px; height: auto; }
+    .dfy .dfy-stable tr.dfy-prow td small { display: block; }
+    .dfy .dfy-stable tr.dfy-srow td { height: auto; padding: 0 12px 20px; white-space: normal; }
+    .dfy .dfy-capbox { max-height: 8.4em; overflow-y: auto; padding-right: 12px; }
+    .dfy .dfy-stable td.dfy-capcell { padding-block: 18px 12px; }
+    .dfy td.dfy-rowact { width: 1%; text-align: right; }
+    .dfy .dfy-sbar { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--stone); border-radius: 4px; line-height: 1.5; }
+    .dfy .dfy-sbar p { margin: 0; }
+    .dfy .dfy-sbar .dfy-appr-row { margin-top: 0; }
+    .dfy .dfy-sbar .dfy-appr-row > span:first-child { flex: 1 1 320px; }
+    .dfy .dfy-sbar .dfy-appr-row > input + input { margin-right: 6px; }
+    .dfy .dfy-sbar .dfy-appr-row:has(input) > span:first-child { flex: none; }
+    .dfy .dfy-sbar a { color: var(--wine); }
+    .dfy .dfy-sacc { display: inline-flex; flex-wrap: wrap; gap: 8px 18px; }
+    .dfy .dfy-sacc small { color: var(--tx); font-size: inherit; }
+    .dfy .dfy-sbar .dfy-sched-v { margin-top: 0; padding-top: 12px; }
     .dfy .dfy-sched-on { color: var(--wine); }
     .dfy .dfy-sched-v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--stone); }
     .dfy .dfy-sched-v video { width: 96px; border-radius: 4px; background: #1c1418; }
@@ -305,7 +323,7 @@ import "../../styles/money-os.css";
     import { DFY_REVIEWERS } from '../../lib/team-roles.js';
     import { applyFocus } from '../../lib/photo-focus.js';
     import { STORY } from '../../lib/dfy-story.js';
-    import { releaseDay, isReleased, postDay, londonIso, londonTime } from '../../lib/dfy-portal.js';
+    import { releaseDay, isShown, isTestClient, postDay, londonIso, londonTime } from '../../lib/dfy-portal.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
@@ -332,12 +350,14 @@ import "../../styles/money-os.css";
 
     let CLIENTS = [], who = null;
     let view = 'list', cur = null, listTab = 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
-    let step = 1;                 // 1 Profile, 2 Months, 3 The 10 (or 15), 4 Download
+    let step = 1;                 // 1 Profile, 2 Months, 3 The 10 (or 15), 4 Download or Schedule
     let MONTHS = [];              // the open client's edition: content_months rows
     let CMONTHS = [];             // dfy_client_months for the open client
     let OPEN_MONTH = null;        // the month The 10 and Download are on
     let SRC = [];                 // that month's posts (content_month_posts)
     let ROWS = [];                // the client's posts for it (dfy_client_posts)
+    let ACC = null;               // the open client's linked Instagram / Facebook, for Download or Schedule
+    const schedEdit = new Set();  // posts whose schedule is open to change
     let TPL = new Map();          // templates by id: thumbs, renders, pages
     let APPR = [];                // the open month's approvals, null until dfy_approvals.sql has run
     let PART2 = true;             // false until dfy_posts.sql has run
@@ -472,7 +492,7 @@ import "../../styles/money-os.css";
         await loadMonths(client());
       }
       // ?post= on its own: the link in an approval email or the bell, or back from the Studio.
-      if (postId && PART2 && !(mId && s2 === 3)) {
+      if (postId && PART2 && !(mId && s2 >= 3)) {
         const { data: pr } = await supabase.from('dfy_client_posts').select('id, month_id').eq('id', postId).eq('client_id', id).maybeSingle();
         if (pr && monthOf(pr.month_id)) { s2 = 3; mId = pr.month_id; } else gone = true;
       }
@@ -480,7 +500,7 @@ import "../../styles/money-os.css";
       if (s2 > 2 && OPEN_MONTH !== mId) await openMonth(client(), mId, s2);
       else if (step !== s2) { step = s2; render(); }
       if (again) return;
-      const there = postId && step === 3 && ROWS.some((x) => x.id === postId);
+      const there = postId && step >= 3 && ROWS.some((x) => x.id === postId);
       if (there) postPop(postId);
       else if (postId) gone = true;
       if (gone) toast("That post isn't there any more. It may have been swapped for another.", 7000);
@@ -527,7 +547,7 @@ import "../../styles/money-os.css";
     }
 
     function clientView(c) {
-      const steps = ['Profile', 'Months', `The ${postLimit(c)}`, 'Download'];
+      const steps = ['Profile', 'Months', `The ${postLimit(c)}`, 'Download or Schedule'];
       const pics = photos(c);
       const cover = c.cover_url || (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
       return `
@@ -824,7 +844,9 @@ import "../../styles/money-os.css";
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
             <span class="dfy-card-a" style="${th ? `background-image:url('${esc(th)}')` : ''}">${((k) => {
               // One pill (Danielle, 14 Dec): once it's scheduled, Ready (or Approved, or Changes done) becomes Scheduled. Something still waiting on someone keeps its own pill.
-              const sched = r.scheduled_at ? `<span class="dfy-card-ok" title="${esc(isReleased(r) ? 'In their portal now' : 'In their portal from ' + fmtDay(releaseDay(postDay(r))))}">Scheduled</span>` : '';
+              const zs = r.zernio && r.zernio.status;
+              if (zs === 'failed' || zs === 'partial') return `<span class="dfy-card-ok dfy-card-wait-b">Didn't go out</span>`;
+              const sched = r.scheduled_at ? `<span class="dfy-card-ok" title="${esc(shownNow(r) ? 'In their portal now' : 'In their portal from ' + fmtDay(releaseDay(postDay(r))))}">${zs === 'posted' ? 'Posted' : 'Scheduled'}</span>` : '';
               if (k === 'waiting' || k === 'feedback') return `<span class="dfy-card-ok dfy-card-wait-b">${APPR_BADGE[k]}</span>`;
               if (sched) return sched;
               return APPR_BADGE[k] ? `<span class="dfy-card-ok">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '';
@@ -835,7 +857,7 @@ import "../../styles/money-os.css";
             </button><span class="dfy-card-d">${dateField(r, p, m)}<i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></div>`; }).join('')}</div>`
         : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The posts for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose theirs here, or pick them there first.`}</p>`}
       </section>
-      ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download</button></div>' : ''}`;
+      ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download or Schedule</button></div>' : ''}`;
     }
 
     const REEL_ICON = '<b class="dfy-reel" title="Reel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg></b>';
@@ -898,7 +920,7 @@ import "../../styles/money-os.css";
           <label class="dfy-tick"><input type="checkbox" id="dfy-cdone" ${r.caption_done ? 'checked' : ''}><span>Caption finished</span></label>
         </div>
         <div class="dfy-appr" id="dfy-appr">${approvalBox(r)}</div>
-        <div class="dfy-appr dfy-sched" id="dfy-sched">${schedBox(r)}</div>`,
+        <div class="dfy-appr dfy-sched" id="dfy-sched">${schedNote(r)}</div>`,
         `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
       if (!restoring && postInAddress() !== id) history.pushState({ pop: true }, '', addressOf(id));
     }
@@ -970,49 +992,144 @@ import "../../styles/money-os.css";
 
     /* ---- Scheduled, and what the client sees (Danielle, 14 Dec) ----
        A client's portal shows a post only once it's scheduled, and from the
-       Friday before its week (src/lib/dfy-portal.js). Until the hub schedules
-       Done For You posts itself, "Mark as scheduled" is how the team says so
-       after scheduling it in SocialPilot or Meta; a hub schedule will write
-       the same three fields with scheduled_via 'hub'. The reel's video, for
-       the client to watch, and anything they sent from "Notice something
-       wrong?" sit here too. */
+       Friday before its week (src/lib/dfy-portal.js); a test client sees it
+       straight away. It's all done on Download or Schedule, under each post
+       (Danielle, 14 Dec: "After each post you have the option to share /
+       schedule to Instagram / FB. And then move the manual scheduled section
+       over to here too"):
+         Schedule          through the client's own linked Instagram and
+                           Facebook (worker/src/dfy-schedule.js); scheduled_via
+                           'hub', and how it went is kept as r.zernio
+         Mark as scheduled the team scheduled it in SocialPilot or Meta;
+                           scheduled_via 'manual'
+       The reel's video and anything the client sent from "Notice something
+       wrong?" sit there too. The post's own pop-out keeps one line. */
     const clock = (hm) => { const [h, m] = String(hm).split(':').map(Number); return `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${h < 12 ? 'am' : 'pm'}`; };
-    function schedBox(r, editing) {
+    const shownNow = (r) => isShown(r, client());
+    const firstOfClient = () => String(client().name || 'They').replace(/\s*\(test\)\s*$/i, '').split(/\s+/)[0];
+    const PLAT = { instagram: 'Instagram', facebook: 'Facebook' };
+    const andWords = (list) => { const n = [...new Set(list)]; return n.length <= 1 ? (n[0] || '') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+    const whenWords = (r) => `${fmtLong(postDay(r))} at ${clock(londonTime(r.scheduled_at))}`;
+    const seesWords = (r) => { const first = firstOfClient(); return shownNow(r) ? `${esc(first)} can see it in their portal now, and it's on their own calendar.` : `${esc(first)} sees it in their portal, and on their own calendar, from ${esc(fmtLong(releaseDay(postDay(r))))}.`; };
+    const concernsOf = (r) => (Array.isArray(r.concerns) ? r.concerns : []).map((x) => `<div class="dfy-appr-q"><span>${esc(firstOfClient())} noticed something, ${esc(fmtWhen(x.at))}:</span><p>${esc(x.message).replace(/\n/g, '<br>')}</p></div>`).join('');
+    /* In the post's pop-out: where it stands, and the way to Download or Schedule. */
+    function schedNote(r) {
       const head = '<span class="mo-eye" style="margin:0">Scheduled</span>';
-      if (r.scheduled_at === undefined) return `${head}<p>Marking a post as scheduled needs supabase/dfy_portal.sql to be run in the Supabase SQL editor first. It's on the SQL to run list.</p>`;
-      const c = client(), first = String(c.name || 'They').replace(/\s*\(test\)\s*$/i, '').split(/\s+/)[0], p = srcOf(r);
-      const day = postDay(r), fri = day ? releaseDay(day) : null;
-      const concerns = (Array.isArray(r.concerns) ? r.concerns : []).map((x) => `<div class="dfy-appr-q"><span>${esc(first)} noticed something, ${esc(fmtWhen(x.at))}:</span><p>${esc(x.message).replace(/\n/g, '<br>')}</p></div>`).join('');
-      const fields = `<input type="date" id="dfy-sch-d" aria-label="Day it goes out" value="${esc(day || '')}"><input type="time" id="dfy-sch-t" aria-label="Time it goes out" value="${esc(r.scheduled_at ? londonTime(r.scheduled_at) : '09:00')}">`;
+      const z = r.zernio || null;
+      const line = !r.scheduled_at ? `Not scheduled yet, so ${esc(firstOfClient())} can't see this post.`
+        : z && z.status === 'posted' ? `Went out ${esc(whenWords(r))}.`
+        : z && (z.status === 'failed' || z.status === 'partial') ? `Didn't go out ${z.status === 'partial' ? 'everywhere ' : ''}on ${esc(whenWords(r))}.`
+        : `<b class="dfy-sched-on">${esc(whenWords(r))}</b>. ${seesWords(r)}`;
+      return `${head}${concernsOf(r)}<div class="dfy-appr-row"><span>${line}</span><span class="dfy-appr-b"><button type="button" class="mbtn" data-act="to-sched">Download or Schedule</button></span></div>`;
+    }
+    /* Under each post on Download or Schedule. */
+    function schedBar(r) {
+      if (r.scheduled_at === undefined) return `<p>Scheduling a post needs supabase/dfy_portal.sql to be run in the Supabase SQL editor first. It's on the SQL to run list.</p>`;
+      const first = firstOfClient(), p = srcOf(r), z = r.zernio || null, day = postDay(r);
+      const accounts = (ACC && ACC.for === client().id && ACC.accounts) || [];
+      const hubReady = r.zernio !== undefined && accounts.length > 0;
+      const editing = schedEdit.has(r.id);
+      const where = z && Array.isArray(z.accounts) ? andWords(z.accounts.map((a) => PLAT[a.platform] || a.platform)) : '';
+      const results = (z && Array.isArray(z.results)) ? z.results : [];
+      const links = results.filter((x) => x.status === 'posted' && x.url).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">See it on ${esc(PLAT[x.platform] || x.platform)}</a>`).join(' · ');
+      const bad = results.filter((x) => x.status === 'failed');
+      const form = (buttons) => {
+        const ticks = hubReady && !(z && z.status === 'partial') ? accounts.map((a) => `<label class="dfy-tick"><input type="checkbox" data-schacc="${r.id}" value="${esc(a.id)}" ${!z || !Array.isArray(z.accounts) || z.accounts.some((x) => x.id === a.id) ? 'checked' : ''}><span>${esc(PLAT[a.platform] || a.platform)}${a.name ? ` <small>${esc(a.name)}</small>` : ''}</span></label>`).join('') : '';
+        return `<div class="dfy-appr-row"><span>Goes out</span><input type="date" data-schd="${r.id}" aria-label="Day it goes out" value="${esc(day || '')}"><input type="time" data-scht="${r.id}" aria-label="Time it goes out" value="${esc(r.scheduled_at ? londonTime(r.scheduled_at) : '09:00')}">${ticks ? `<span class="dfy-sacc">${ticks}</span>` : ''}<span class="dfy-appr-b">${buttons}</span></div>`;
+      };
+      const B = (act, label, primary, extra = '') => `<button type="button" class="mbtn${primary ? ' primary' : ''}" data-act="${act}" data-id="${r.id}" ${extra}>${label}</button>`;
+      const hubLabel = `Schedule to ${esc(andWords(accounts.map((a) => PLAT[a.platform] || a.platform)) || 'their accounts')}`;
       let body;
-      if (r.scheduled_at && !editing) {
-        body = `<p><b class="dfy-sched-on">${esc(fmtLong(day))} at ${esc(clock(londonTime(r.scheduled_at)))}</b>${r.scheduled_by ? `, marked by ${esc(firstName(r.scheduled_by))}` : ''}${r.scheduled_via === 'hub' ? ' (scheduled in the hub)' : ''}. ${isReleased(r) ? `${esc(first)} can see this post in their portal now, and it's on their own calendar.` : `${esc(first)} sees it in their portal, and on their own calendar, from ${esc(fmtLong(fri))}.`}</p>
-          <div class="dfy-appr-row"><span class="dfy-appr-b"><button type="button" class="mbtn" data-act="sched-edit" data-id="${r.id}">Change</button><button type="button" class="mbtn" data-act="sched-clear" data-id="${r.id}">Not scheduled after all</button></span></div>`;
+      if (z && z.status === 'posted') {
+        body = `<div class="dfy-appr-row"><span><b class="dfy-sched-on">Went out ${esc(whenWords(r))}</b>${where ? ` on ${esc(where)}` : ''}${z.by ? `, scheduled by ${esc(firstName(z.by))}` : ''}.${links ? ` ${links}` : ''}</span></div>`;
+      } else if (z && z.status === 'posting') {
+        body = `<div class="dfy-appr-row"><span><b class="dfy-sched-on">Going out now</b>${where ? ` on ${esc(where)}` : ''}. This updates when Instagram and Facebook answer.</span><span class="dfy-appr-b">${B('sched-refresh', 'Check again')}</span></div>`;
+      } else if (z && (z.status === 'failed' || z.status === 'partial')) {
+        const ok = results.filter((x) => x.status === 'posted').map((x) => PLAT[x.platform] || x.platform);
+        body = `<div class="dfy-appr-w"><b>Didn't go out on ${esc(andWords(bad.map((x) => PLAT[x.platform] || x.platform)) || 'their accounts')}.</b>${ok.length ? ` It did go out on ${esc(andWords(ok))}${links ? ` (${links})` : ''}, and trying again only sends it where it failed.` : ''}${bad.map((x) => ` ${esc([x.reason, x.what_to_do].filter(Boolean).join(' ') || x.error || '')}`).join('')}</div>
+          ${form(`${z.status === 'failed' ? B('sched-clear', 'Not scheduled after all') : ''}${hubReady ? B('sched-hub', 'Try again', true) : ''}`)}`;
+      } else if (r.scheduled_at && !editing) {
+        const hub = z && z.status === 'scheduled';
+        body = `<div class="dfy-appr-row"><span><b class="dfy-sched-on">${esc(whenWords(r))}</b>${hub ? `${where ? ` on ${esc(where)}` : ''}${r.scheduled_by ? `, scheduled by ${esc(firstName(r.scheduled_by))}` : ''}` : `${r.scheduled_by ? `, marked by ${esc(firstName(r.scheduled_by))}` : ''}`}. ${seesWords(r)}</span>
+          <span class="dfy-appr-b">${B('sched-edit', 'Change')}${hub ? B('sched-back', 'Take it back') : B('sched-clear', 'Not scheduled after all')}</span></div>`;
+      } else if (r.scheduled_at) {
+        const hub = z && z.status === 'scheduled';
+        body = form(`${B('sched-keep', 'Cancel')}${hub ? B('sched-hub', 'Save', true) : `${B('sched-set', 'Save', !hubReady)}${hubReady ? B('sched-hub', hubLabel, true) : ''}`}`);
       } else {
-        body = `<p>${r.scheduled_at ? 'Change the day or time it goes out.' : `Not scheduled yet, so ${esc(first)} can't see this post. Once it's scheduled in SocialPilot or Meta, put in the day and time it goes out. Each week's posts appear in their portal, and on their own calendar, on the Friday before.`}</p>
-          <div class="dfy-appr-row"><span>Goes out</span>${fields}<span class="dfy-appr-b">${r.scheduled_at ? `<button type="button" class="mbtn" data-act="sched-keep" data-id="${r.id}">Cancel</button>` : ''}<button type="button" class="mbtn primary" data-act="sched-set" data-id="${r.id}">${r.scheduled_at ? 'Save' : 'Mark as scheduled'}</button></span></div>`;
+        body = form(`${B('sched-set', 'Mark as scheduled', !hubReady)}${hubReady ? `${B('sched-now', 'Post now')}${B('sched-hub', hubLabel, true)}` : ''}`);
       }
       const video = p.post_type !== 'reel' ? '' : `<div class="dfy-sched-v">${r.video_url
-        ? `<video src="${esc(r.video_url)}" preload="metadata" controls playsinline></video><span>The reel's video, for ${esc(first)} to watch in their portal.</span><span class="dfy-appr-b"><label class="mbtn">Replace<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label><button type="button" class="mbtn" data-act="reel-remove" data-id="${r.id}">Remove</button></span>`
-        : `<span>No video added, so ${esc(first)} sees the reel's cover only.</span><span class="dfy-appr-b"><label class="mbtn">Add the reel's video<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label></span>`}</div>`;
-      return `${head}${concerns}${body}${video}`;
+        ? `<video src="${esc(r.video_url)}" preload="metadata" controls playsinline></video><span>The reel's video: what goes out, and what ${esc(first)} watches in their portal.</span><span class="dfy-appr-b"><label class="mbtn">Replace<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label><button type="button" class="mbtn" data-act="reel-remove" data-id="${r.id}">Remove</button></span>`
+        : `<span>No video added, so ${esc(first)} sees the reel's cover only, and it can't be scheduled from here yet.</span><span class="dfy-appr-b"><label class="mbtn">Add the reel's video<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label></span>`}</div>`;
+      return `${concernsOf(r)}${body}${video}`;
     }
-    const paintSched = (r, editing) => { const box = $('dfy-sched'); if (box) { box.innerHTML = schedBox(r, editing); fitScrim(); } };
+    const paintSched = (r) => { const bar = $('dfy-sbar-' + r.id); if (bar) bar.innerHTML = schedBar(r); const note = $('dfy-sched'); if (note) note.innerHTML = schedNote(r); };
+    const schedField = (id, k) => { const el = document.querySelector(`[data-sch${k}="${id}"]`); return el ? el.value : ''; };
+    /* The open client's linked accounts, asked for once each time their Download or Schedule opens. */
+    async function loadAccounts(c) {
+      ACC = { for: c.id, loading: true, accounts: [] };
+      try { ACC = { for: c.id, ...(await api('/dfy/schedule/accounts?client=' + encodeURIComponent(c.id))) }; }
+      catch (e) { ACC = { for: c.id, error: e.message, accounts: [] }; }
+      if (view === 'client' && cur === c.id && step === 4) render();
+    }
+    function accountsLine(c) {
+      const first = firstOfClient(), A = ACC && ACC.for === c.id ? ACC : null;
+      const seen = isTestClient(c) ? `${esc(first)} is a test client, so a post shows in their portal, and on their own calendar, as soon as it's scheduled.` : `A post shows in ${esc(first)}'s portal, and on their own calendar, once it's scheduled: each week's posts on the Friday before.`;
+      let how;
+      if (!A || A.loading) how = `Checking ${esc(first)}'s linked accounts…`;
+      else if (A.error) how = `Couldn't check ${esc(first)}'s linked accounts (${esc(A.error)}). Posts can still be marked as scheduled by hand.`;
+      else if (!A.login) how = `${esc(first)} has no member login linked to this profile, so there are no accounts to post through. Schedule in SocialPilot or Meta, then mark each post as scheduled.`;
+      else if (A.configured === false) how = 'Scheduling from the hub isn\'t switched on. Schedule in SocialPilot or Meta, then mark each post as scheduled.';
+      else if (!A.accounts.length) how = `${esc(first)} hasn't linked Instagram or Facebook yet (they do it on the last step of their questionnaire, or on Your plan). Until then, schedule in SocialPilot or Meta and mark each post as scheduled.`;
+      else if (!A.ready) how = `${esc(first)} has linked ${A.accounts.map((a) => `${esc(PLAT[a.platform] || a.platform)}${a.name ? ` (${esc(a.name)})` : ''}`).join(' and ')}. Scheduling to them from here needs supabase/dfy_schedule.sql to be run first; it's on the SQL to run list. Until then, mark each post as scheduled by hand.`;
+      else how = `Schedule sends a post to ${esc(first)}'s linked ${A.accounts.map((a) => `${esc(PLAT[a.platform] || a.platform)}${a.name ? ` (${esc(a.name)})` : ''}`).join(' and ')}. If it was scheduled in SocialPilot or Meta instead, mark it as scheduled.`;
+      return `<p class="dfy-snote">${seen} ${how}</p>`;
+    }
     async function setScheduled(id, clear) {
       const r = ROWS.find((x) => x.id === id);
       let patch;
-      if (clear) patch = { scheduled_at: null, scheduled_by: null, scheduled_via: null, updated_by: who };
+      if (clear) patch = { scheduled_at: null, scheduled_by: null, scheduled_via: null, updated_by: who, ...(r.zernio !== undefined ? { zernio: null } : {}) };
       else {
-        const day = $('dfy-sch-d').value, time = $('dfy-sch-t').value || '09:00';
+        const day = schedField(id, 'd'), time = schedField(id, 't') || '09:00';
         if (!day) return toast('Choose the day it goes out first.');
         patch = { scheduled_at: londonIso(day, time), scheduled_by: who, scheduled_via: 'manual', post_date: day, updated_by: who };
       }
       const { data, error } = await supabase.from('dfy_client_posts').update(patch).eq('id', id).select().maybeSingle();
       if (error || !data) return toast("Couldn't save that: " + ((error && error.message) || 'nothing came back.'), 7000);
-      Object.assign(r, data);
+      Object.assign(r, data); schedEdit.delete(id);
       ROWS.sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
-      render(); paintSched(r);
-      toast(clear ? 'No longer marked as scheduled. They can no longer see this post.' : `Marked as scheduled. ${isReleased(r) ? 'They can see it in their portal now.' : 'They see it from ' + fmtLong(releaseDay(postDay(r))) + '.'}`, 6000);
+      render();
+      toast(clear ? 'No longer marked as scheduled. They can no longer see this post.' : `Marked as scheduled. ${shownNow(r) ? 'They can see it in their portal now.' : 'They see it from ' + fmtLong(releaseDay(postDay(r))) + '.'}`, 6000);
+    }
+    /* Through the client's own linked accounts (worker/src/dfy-schedule.js). */
+    async function scheduleHub(id, now) {
+      const r = ROWS.find((x) => x.id === id);
+      const picked = [...document.querySelectorAll(`[data-schacc="${id}"]`)];
+      const accountIds = picked.length ? picked.filter((x) => x.checked).map((x) => x.value) : ((ACC && ACC.accounts) || []).map((a) => a.id);
+      if (!accountIds.length) return toast('Tick at least one account to post to.');
+      const day = schedField(id, 'd'), time = schedField(id, 't') || '09:00';
+      if (!now && !day) return toast('Choose the day it goes out first.');
+      let out;
+      try { out = await api('/dfy/schedule/send', now ? { post_id: id, now: true, accountIds } : { post_id: id, day, time, accountIds }); }
+      catch (e) { return toast(e.message, 9000); }
+      Object.assign(r, out.post); schedEdit.delete(id);
+      ROWS.sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
+      render();
+      const zs = r.zernio && r.zernio.status;
+      toast(zs === 'posted' ? 'Posted.' : zs === 'failed' || zs === 'partial' ? "It didn't go out everywhere. What happened is under the post." : now ? 'Going out now.' : `Scheduled for ${whenWords(r)}. ${shownNow(r) ? 'They can see it in their portal now.' : 'They see it from ' + fmtLong(releaseDay(postDay(r))) + '.'}`, 7000);
+    }
+    async function scheduleBack(id) {
+      const r = ROWS.find((x) => x.id === id);
+      let out;
+      try { out = await api('/dfy/schedule/back', { post_id: id }); } catch (e) { return toast(e.message, 8000); }
+      Object.assign(r, out.post); schedEdit.delete(id); render();
+      toast("Taken back. It won't go out, and they can no longer see this post.", 6000);
+    }
+    // How a post that was going out got on: read it again.
+    async function scheduleRefresh(id) {
+      const r = ROWS.find((x) => x.id === id);
+      const { data } = await supabase.from('dfy_client_posts').select('*').eq('id', id).maybeSingle();
+      if (data) { Object.assign(r, data); render(); }
     }
     // The reel's video goes up in parts, like a member's own reel.
     async function reelUpload(input) {
@@ -1099,13 +1216,16 @@ import "../../styles/money-os.css";
       const m = monthOf(OPEN_MONTH);
       if (!m || !ROWS.length) return `<p class="empty">Open a month and choose their posts first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
       const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, cm = CMONTHS.find((x) => x.month_id === OPEN_MONTH);
-      return `<div class="dfy-call"><div class="dfy-call-row"><h4>Ready for SocialPilot?</h4>
+      if (!ACC || ACC.for !== c.id) loadAccounts(c);
+      return `<div class="dfy-call"><div class="dfy-call-row"><h4>Download or schedule</h4>
           <div class="mo-acts"><button type="button" class="mbtn" data-act="dl-png">Download the images</button><button type="button" class="mbtn primary" data-act="dl-pdf">Download the PDF</button></div></div>
-        <ul class="dfy-checks"><li class="${d === ROWS.length ? 'ok' : ''}">${ROWS.length} designs finished (${d} so far)</li><li class="${k === ROWS.length ? 'ok' : ''}">${ROWS.length} captions finished (${k} so far)</li>${cm && cm.downloaded_at ? `<li class="ok">Downloaded ${esc(new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</li>` : ''}</ul>
+        <ul class="dfy-checks"><li class="${d === ROWS.length ? 'ok' : ''}">${ROWS.length} designs finished (${d} so far)</li><li class="${k === ROWS.length ? 'ok' : ''}">${ROWS.length} captions finished (${k} so far)</li><li class="${ROWS.every((r) => r.scheduled_at) ? 'ok' : ''}">${ROWS.length} scheduled (${ROWS.filter((r) => r.scheduled_at).length} so far)</li>${cm && cm.downloaded_at ? `<li class="ok">Downloaded ${esc(new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</li>` : ''}</ul>
         ${d === ROWS.length && k === ROWS.length ? '' : '<p style="margin:0;color:var(--tx)">You can still download. A design not opened yet goes out as the month\'s own version.</p>'}</div>
-      <section class="section"><div class="strip"><span class="strip-t">What the PDF holds</span><span class="aside">One row a post, in date order</span></div>
-        <div class="tablewrap"><table><thead><tr><th>Post on</th><th>Design</th><th>Caption and hashtags</th></tr></thead><tbody>
-        ${ROWS.map((r) => { const p = srcOf(r), th = thumbOf(r); return `<tr><td>${esc(fmtLong(r.post_date))}<small>${esc(p.title || '')}</small></td><td><span class="dfy-th" style="${th ? `background-image:url('${esc(th)}')` : ''}"></span></td><td class="dfy-capcell">${r.caption ? esc(r.caption).replace(/\n/g, '<br>') : '<span style="color:var(--tx)">No caption yet.</span>'}${r.hashtags ? `<br><br><span style="color:var(--tx)">${esc(r.hashtags)}</span>` : ''}</td></tr>`; }).join('')}
+      <section class="section"><div class="strip"><span class="strip-t">Their posts</span><span class="aside">One row a post, in date order</span></div>
+        ${accountsLine(c)}
+        <div class="tablewrap"><table class="dfy-stable"><thead><tr><th>Post on</th><th>Design</th><th>Caption and hashtags</th><th></th></tr></thead><tbody>
+        ${ROWS.map((r) => { const p = srcOf(r), th = thumbOf(r); return `<tr class="dfy-prow"><td>${esc(fmtLong(r.post_date))}<small>${esc(p.title || '')}</small></td><td><span class="dfy-th" style="${th ? `background-image:url('${esc(th)}')` : ''}"></span></td><td class="dfy-capcell"><div class="dfy-capbox">${r.caption ? esc(r.caption).replace(/\n/g, '<br>') : '<span style="color:var(--tx)">No caption yet.</span>'}${r.hashtags ? `<br><br><span style="color:var(--tx)">${esc(r.hashtags)}</span>` : ''}</div></td><td class="dfy-rowact"><button type="button" class="mbtn" data-post="${r.id}">Edit</button></td></tr>
+          <tr class="dfy-srow"><td colspan="4"><div class="dfy-sbar" id="dfy-sbar-${r.id}">${schedBar(r)}</div></td></tr>`; }).join('')}
         </tbody></table></div></section>`;
     }
     const safeName = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -1686,7 +1806,16 @@ import "../../styles/money-os.css";
         case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
         case 'route-change': case 'route-keep': { const box = $('dfy-route'); if (box) { box.innerHTML = routeLine(ROWS.find((x) => x.id === d.id), d.act === 'route-change'); fitScrim(); } return; }
         case 'route-restart': t.disabled = true; await restartCopy(d.id); t.disabled = false; return;
-        case 'sched-edit': case 'sched-keep': return paintSched(ROWS.find((x) => x.id === d.id), d.act === 'sched-edit');
+        case 'sched-edit': case 'sched-keep': { d.act === 'sched-edit' ? schedEdit.add(d.id) : schedEdit.delete(d.id); return paintSched(ROWS.find((x) => x.id === d.id)); }
+        case 'sched-hub': t.disabled = true; await scheduleHub(d.id); t.disabled = false; return;
+        case 'sched-now': {
+          // Twice, so a slip never publishes to a client's page.
+          if (t.dataset.sure !== '1') { t.dataset.sure = '1'; const was = t.textContent; t.textContent = 'Press again to post now'; setTimeout(() => { if (t.isConnected) { t.dataset.sure = ''; t.textContent = was; } }, 5000); return; }
+          t.disabled = true; await scheduleHub(d.id, true); t.disabled = false; return;
+        }
+        case 'sched-back': t.disabled = true; await scheduleBack(d.id); t.disabled = false; return;
+        case 'sched-refresh': t.disabled = true; await scheduleRefresh(d.id); t.disabled = false; return;
+        case 'to-sched': { $('dfy-pop').innerHTML = ''; step = 4; history.replaceState(null, '', addressOf(null)); render(); window.scrollTo({ top: 0 }); return; }
         case 'sched-set': t.disabled = true; await setScheduled(d.id); t.disabled = false; return;
         case 'sched-clear': t.disabled = true; await setScheduled(d.id, true); t.disabled = false; return;
         case 'reel-remove': t.disabled = true; await reelRemove(d.id); t.disabled = false; return;

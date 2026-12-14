@@ -20,7 +20,7 @@
 //
 // Needs supabase/dfy_calendar.sql (and dfy_portal.sql before it). Until both
 // have run the first read fails and nothing happens.
-import { dfyMonthsShown, isReleased, londonYmd, londonTime, monthKey } from "../../src/lib/dfy-portal.js";
+import { dfyMonthsShown, isShown, londonYmd, londonTime, monthKey } from "../../src/lib/dfy-portal.js";
 
 const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
 const uniq = (list) => [...new Set(list.filter(Boolean))];
@@ -65,20 +65,24 @@ export async function syncDfyCalendar(d, today) {
     + `&select=id,client_id,month_id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url,calendar_item_id,calendar_sig&limit=2000`);
   if (!posts || !posts.length) return out;   // null: the SQL hasn't run
 
+  // Whose they are comes first: a test client's posts are out the moment they're scheduled (isShown).
+  const clients = (await d.sbGet("dfy_clients", `id=${inList(uniq(posts.map((p) => p.client_id)))}&select=id,name,user_id,months,ended_on`)) || [];
+  const C = (p) => clients.find((x) => x.id === p.client_id) || null;
+  const out_ = (p) => isShown(p, C(p), t);
+
   // Posts to take off: not scheduled any more, or not out yet, but with a row.
-  const gone = posts.filter((p) => p.calendar_item_id && !isReleased(p, t));
+  const gone = posts.filter((p) => p.calendar_item_id && !out_(p));
   for (const p of gone) {
     await d.sbDelete("calendar_items", `id=eq.${p.calendar_item_id}&details->>dfy_post_id=eq.${p.id}`);
     await d.sbPatch("dfy_client_posts", `id=eq.${p.id}`, { calendar_item_id: null, calendar_sig: null });
     out.removed++;
   }
 
-  const live = posts.filter((p) => isReleased(p, t));
+  const live = posts.filter(out_);
   if (!live.length) return out;
-  const [src, cms, clients] = await Promise.all([
+  const [src, cms] = await Promise.all([
     d.sbGet("content_month_posts", `id=${inList(uniq(live.map((p) => p.source_post_id)))}&select=id,title,post_type,template_id`),
     d.sbGet("content_months", `id=${inList(uniq(live.map((p) => p.month_id)))}&select=id,month`),
-    d.sbGet("dfy_clients", `id=${inList(uniq(live.map((p) => p.client_id)))}&select=id,user_id,months,ended_on`),
   ]);
   const S = (id) => (src || []).find((x) => x.id === id) || null;
   const tids = uniq([...live.map((p) => p.template_id), ...(src || []).map((s) => s.template_id)]);
@@ -86,7 +90,7 @@ export async function syncDfyCalendar(d, today) {
   const T = (id) => tpl.find((x) => x.id === id) || null;
 
   for (const p of live) {
-    const c = (clients || []).find((x) => x.id === p.client_id);
+    const c = C(p);
     const cm = (cms || []).find((x) => x.id === p.month_id);
     // No login to put it on, a client who has left, or a month they haven't paid for: nothing of theirs is touched.
     if (!c || !c.user_id || c.ended_on || !cm || !dfyMonthsShown(c.months, t).includes(monthKey(String(cm.month)))) { out.skipped++; continue; }

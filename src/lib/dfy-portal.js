@@ -73,6 +73,12 @@ export function isReleased(p, today) {
   return !!(p && p.scheduled_at && day && releaseDay(day) <= (today || londonYmd()));
 }
 
+/* A test client (the name ends "(test)", as Alex Mercer's does) sees a post the
+   moment it's scheduled, with no wait for the Friday, so the team can check
+   how it looks to a client (Danielle, 14 Dec). Everyone else: isReleased. */
+export const isTestClient = (c) => /\(test\)\s*$/i.test(String((c && c.name) || ""));
+export const isShown = (p, c, today) => (isTestClient(c) ? !!(p && p.scheduled_at && postDay(p)) : isReleased(p, today));
+
 /* The months a subscriber sees, as tabs (Danielle, 14 Dec): only months they
    have paid for. Last month if it was theirs, this month if it is, and next
    month once its payment has gone through. Someone who joins in December for
