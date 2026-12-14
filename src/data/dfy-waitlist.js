@@ -10,7 +10,7 @@ export const DFY = {
   title: "Done For You Waitlist — TMKE",
   description: "Done For You launches in January 2027 with only 6 spaces. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you. Join the waitlist now.",
   og: "/assets/signup/1.webp",
-  hero: { src: "/assets/signup/1.webp", alt: "The Marketing Experts bag" },
+  hero: { src: "/assets/signup/dfy-phone-grid.webp", alt: "A phone showing an agent's Instagram grid of personalised posts" },
 
   eyebrow: "Coming in January",
   board: "Done For You",
