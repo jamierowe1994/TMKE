@@ -1,9 +1,9 @@
 ---
 /* The Done For You waitlist (Danielle, 11 Nov 2026): the Halloween seasonal
    page's layout (src/pages/seasonal/[slug].astro) for a waitlist instead of a
-   sign-up. One sideways scroll in four sections: the board, which turns over
-   to the waitlist form; the offer under its photo; the two ways to have it,
-   with RRP and TEG prices; and what the tier includes.
+   sign-up. One sideways scroll: the board, which turns over to the waitlist
+   form; the offer under its photo; how it works in five steps; the one
+   subscription; and more than just content, a 3 by 2 grid (14 Dec).
    Everything said on it, prices included, is in src/data/dfy-waitlist.js.
    The waitlist itself is the Worker's: GET /dfy/waitlist/status and
    POST /dfy/waitlist (Admin chat, 11 Nov). It stays closed until switched on
@@ -12,13 +12,8 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { DFY, PRICES } from "../../data/dfy-waitlist.js";
 
 const TURNSTILE_SITE = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "";
-const fill = (t) => String(t || "")
-  .replaceAll("{subRrp}", PRICES.subscription.rrp).replaceAll("{subTeg}", PRICES.subscription.teg)
-  .replaceAll("{addRrp}", PRICES.addOn.rrp).replaceAll("{addTeg}", PRICES.addOn.teg);
-const opts = [
-  { key: "subscription", d: DFY.subscription, p: PRICES.subscription },
-  { key: "add_on", d: DFY.addOn, p: PRICES.addOn },
-];
+const sub = DFY.subscription;
+const price = PRICES.subscription;
 ---
 
 <BaseLayout title={DFY.title} description={DFY.description} ogImage={DFY.og} hideFooter noindex>
@@ -46,15 +41,7 @@ const opts = [
                     <option value="" disabled selected>Choose your brand</option>
                     {DFY.brands.map((b) => <option value={b}>{b}</option>)}
                   </select></label>
-                <fieldset class="sn-field sn-opts">
-                  <legend>{DFY.panel.option}</legend>
-                  {opts.map((o, i) => (
-                    <label class="sn-opt">
-                      <input type="radio" name="option" value={o.key} checked={i === 0} />
-                      <span>{o.d.label}</span>
-                    </label>
-                  ))}
-                </fieldset>
+                <input type="hidden" name="option" value="subscription" />
                 <input type="text" name="hp" class="sn-hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
                 <div class="sn-turnstile"></div>
                 <button type="submit" class="sn-join-btn"><span data-label>{DFY.panel.submit}</span> <span aria-hidden="true">&rarr;</span></button>
@@ -78,47 +65,58 @@ const opts = [
             <span class="sn-feature-title">{DFY.heading}</span>
             <span class="sn-feature-foot">
               <span class="sn-feature-meta"><span>{DFY.meta}</span><span id="dfy-left"></span></span>
-              <span class="sn-feature-stand">{DFY.featureBody}</span>
+              <span class="sn-feature-stand">{DFY.featureBody.map((t) => <span class="sn-para">{t}</span>)}</span>
             </span>
             <button type="button" class="sn-btn" data-join>{DFY.button} <span aria-hidden="true">&rarr;</span></button>
           </div>
         </div>
       </div>
 
-      <!-- ===== 3: the two ways to have it, where Halloween had its templates ===== -->
-      <div class="sn-panel sn-options">
-        <span class="sn-label">{DFY.options.label}</span>
-        <div class="sn-band sn-opt-band">
+      <!-- ===== 3: how it works, five steps ===== -->
+      <div class="sn-panel sn-steps">
+        <span class="sn-label">{DFY.steps.label}</span>
+        <div class="sn-band sn-step-band">
           <div class="sn-opt-intro">
-            <h2 class="sn-more-h">{DFY.options.heading}</h2>
-            <p class="sn-more-p">{DFY.options.intro}</p>
+            <h2 class="sn-more-h">{DFY.steps.heading}</h2>
+            <p class="sn-more-p">{DFY.steps.intro}</p>
           </div>
-          <div class="sn-opt-cards">
-            {opts.map((o, i) => (
-              <article class="sn-card">
-                <span class="sn-cap-num">Option {String(i + 1).padStart(2, "0")}</span>
-                <h3 class="sn-card-h">{o.d.name}</h3>
-                <p class="sn-price">
-                  <span class="sn-rrp"><span class="sn-price-k">RRP</span> <s>{o.p.rrp}</s></span>
-                  <span class="sn-teg"><span class="sn-price-k">Your price</span> <b>{o.p.teg}</b><span class="sn-per">{o.p.per}</span></span>
-                </p>
-                <p class="sn-card-p">{fill(o.d.summary)}</p>
-                <ul class="sn-list">{o.d.includes.map((t) => <li>{t}</li>)}</ul>
-                {o.d.excludes && <p class="sn-card-note">{o.d.excludes}</p>}
-                <button type="button" class="sn-btn" data-join data-option={o.key}>{DFY.button} <span aria-hidden="true">&rarr;</span></button>
-              </article>
+          <ol class="sn-step-list">
+            {DFY.steps.items.map((t, i) => (
+              <li class="sn-step">
+                <span class="sn-cap-num">{String(i + 1).padStart(2, "0")}.</span>
+                <h3 class="sn-step-h">{t.title}</h3>
+                <p class="sn-card-p">{t.body}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </div>
 
-      <!-- ===== 4: what the tier includes, its tiles as Halloween's "And there's more" ===== -->
+      <!-- ===== 4: the one subscription ===== -->
+      <div class="sn-panel sn-options">
+        <span class="sn-label">{sub.label}</span>
+        <div class="sn-band sn-opt-band">
+          <article class="sn-card">
+            <h3 class="sn-card-h">{sub.name}</h3>
+            <p class="sn-card-p">{sub.summary}</p>
+            <p class="sn-price">
+              <span class="sn-teg"><b>{price.price}</b><span class="sn-per">{price.per}</span></span>
+              <span class="sn-term">{price.term}</span>
+            </p>
+            <span class="sn-cap-num">{sub.includesLabel}</span>
+            <ul class="sn-list">{sub.includes.map((t) => <li>{t}</li>)}</ul>
+            <button type="button" class="sn-btn" data-join>{DFY.button} <span aria-hidden="true">&rarr;</span></button>
+          </article>
+        </div>
+      </div>
+
+      <!-- ===== 5: more than just content, a 3 by 2 grid ===== -->
       <div class="sn-panel sn-more">
         <span class="sn-label">{DFY.more.label}</span>
         <div class="sn-band sn-more-band">
           <div class="sn-more-intro">
             <h2 class="sn-more-h">{DFY.more.heading}</h2>
-            <p class="sn-more-p">{DFY.more.intro}</p>
+            {DFY.more.intro.map((t) => <p class="sn-more-p">{t}</p>)}
             <button type="button" class="sn-btn" data-join>{DFY.more.button} <span aria-hidden="true">&rarr;</span></button>
           </div>
           <div class="sn-more-grid">
@@ -228,10 +226,6 @@ const opts = [
     .sn-field select option { color: var(--ink); }
     .sn-field input::placeholder { color: rgba(244,242,241,0.35); }
     .sn-field input:focus, .sn-field select:focus { outline: none; border-bottom-color: var(--paper); }
-    .sn-opts { gap: 7px; }
-    .sn-opts legend { margin-bottom: 5px; }
-    .sn-opt { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; font-family: var(--sans); font-size: 13.5px; line-height: 1.4; color: rgba(244,242,241,0.88); }
-    .sn-opt input { margin: 2px 0 0; accent-color: var(--paper); }
     .sn-hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
     .sn-turnstile:empty { display: none; }
     .sn-join-btn {
@@ -265,7 +259,7 @@ const opts = [
     .sn-feature-foot { display: flex; flex-direction: column; gap: 12px; margin-top: calc(7px - clamp(10px, 1.4vh, 18px)); }
     .sn-feature-meta { display: flex; flex-wrap: wrap; gap: 0 10px; font-family: var(--sans); font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(28,29,34,0.45); }
     .sn-feature-meta #dfy-left:not(:empty)::before { content: "·"; margin-right: 10px; }
-    .sn-feature-stand { font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(28,29,34,0.72); }
+    .sn-feature-stand { display: flex; flex-direction: column; gap: 0.7em; font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(28,29,34,0.72); }
 
     .sn-btn {
       align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none;
@@ -287,10 +281,16 @@ const opts = [
     .sn-cap-num { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--english-violet); }
     .sn-hub-line { font-family: var(--sans); font-weight: 500; font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.3; color: rgba(28,29,34,0.72); }
 
-    /* The two ways to have it: an intro on the foot, then two cards, all ending on the board's foot. */
-    .sn-opt-band { display: flex; align-items: stretch; gap: clamp(28px, 3vw, 48px); height: var(--band-h); }
+    /* How it works: the intro, then five steps across, ending on the board's foot. */
+    .sn-step-band, .sn-opt-band { display: flex; align-items: stretch; gap: clamp(28px, 3vw, 48px); height: var(--band-h); }
     .sn-opt-intro { flex: 0 0 clamp(240px, 20vw, 310px); display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; }
-    .sn-opt-cards { display: grid; grid-template-columns: repeat(2, clamp(280px, 22vw, 340px)); gap: 10px; }
+    .sn-step-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, clamp(190px, 14vw, 230px)); gap: 10px; }
+    .sn-step { display: flex; flex-direction: column; gap: 10px; border-top: 2px solid var(--english-violet); padding-top: 14px; }
+    .sn-step-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(17px, 1.3vw, 20px); line-height: 1.15; color: var(--ink); }
+
+    /* The one subscription, ending on the board's foot. */
+    .sn-opt-band .sn-card { width: clamp(300px, 24vw, 380px); box-sizing: border-box; }
+    .sn-term { font-family: var(--sans); font-size: 12.5px; color: rgba(28,29,34,0.55); }
     .sn-card {
       display: flex; flex-direction: column; gap: 12px; min-width: 0;
       border: 1px solid var(--hairline); border-radius: 3px; padding: clamp(18px, 2vh, 26px) 22px; background: #fff;
@@ -316,7 +316,7 @@ const opts = [
     .sn-more-h { margin: 0; font-family: var(--sans); font-weight: 400; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.08; letter-spacing: normal; color: var(--ink); }
     .sn-more-p { margin: 0; font-family: var(--sans); font-size: clamp(12.5px, 0.95vw, 13.5px); line-height: 1.5; color: rgba(28,29,34,0.72); }
     .sn-more-intro .sn-btn { margin-top: 26px; }
-    .sn-more-grid { display: grid; grid-template-columns: repeat(4, auto); grid-auto-rows: max-content; gap: 14px 10px; align-content: start; }
+    .sn-more-grid { display: grid; grid-template-columns: repeat(3, auto); grid-auto-rows: max-content; gap: 14px 10px; align-content: start; }
     .sn-hub { display: flex; flex-direction: column; gap: 8px; }
     .sn-hub-img { display: block; height: var(--img-h, calc((var(--band-h) - 14px) / 2 - 58px)); aspect-ratio: 3 / 4; overflow: hidden; border-radius: 2px; background: rgba(28,29,34,0.06); }
     .sn-hub-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -342,9 +342,10 @@ const opts = [
       .sn-board { min-height: 72vh; }
       .sn-feature-media { flex: none; aspect-ratio: 4 / 3; }
       .sn-panel, .sn-panel + .sn-panel { flex: none; width: 100%; height: auto; border-left: 0; padding: 8px 24px 48px; }
-      .sn-opt-band, .sn-more-band { height: auto; flex-direction: column; }
+      .sn-opt-band, .sn-step-band, .sn-more-band { height: auto; flex-direction: column; }
+      .sn-step-list { grid-template-columns: 1fr 1fr; gap: 24px 16px; }
+      .sn-opt-band .sn-card { width: 100%; max-width: 480px; }
       .sn-opt-intro, .sn-more-intro { flex: none; }
-      .sn-opt-cards { grid-template-columns: 1fr 1fr; }
       .sn-hub-img { height: auto !important; width: 100%; }
       .sn-more-grid { grid-template-columns: repeat(2, 1fr); gap: 18px 10px; }
       .sn-back { display: none; }
@@ -357,7 +358,7 @@ const opts = [
       .sn-home { padding: 84px 16px 40px; }
       .sn-panel, .sn-panel + .sn-panel { padding: 8px 16px 40px; }
       .sn-board { min-height: 64vh; }
-      .sn-opt-cards { grid-template-columns: 1fr; }
+      .sn-step-list { grid-template-columns: 1fr; }
     }
   </style>
 
@@ -433,12 +434,12 @@ const opts = [
           grid.style.setProperty("--img-h", h.toFixed(2) + "px");
         }
       });
-      // The two option cards end on the board's foot too.
-      const band = document.querySelector(".sn-opt-band");
-      if (band && board0) {
+      // The steps and the subscription card end on the board's foot too.
+      document.querySelectorAll(".sn-opt-band, .sn-step-band").forEach((band) => {
+        if (!board0) return;
         if (!desktop.matches) band.style.removeProperty("height");
         else band.style.height = (board0.getBoundingClientRect().bottom - band.getBoundingClientRect().top).toFixed(1) + "px";
-      }
+      });
       measure();
     }
     fitToBoard();

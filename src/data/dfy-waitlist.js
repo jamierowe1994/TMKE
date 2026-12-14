@@ -1,16 +1,14 @@
 /* The Done For You waitlist page (src/pages/waitlist/done-for-you.astro).
-   Everything it says lives here. Prices are in PRICES only: change them there
-   and every place on the page follows. Stand-ins until Danielle agrees prices
-   (12 Nov 2026). */
+   Everything it says lives here. The price is in PRICES only. One subscription at
+   £79 + VAT a month from 14 Dec 2026; the monthly add-on was dropped. */
 
 export const PRICES = {
-  subscription: { rrp: "£—", teg: "£—", per: "a month" },
-  addOn: { rrp: "£—", teg: "£—", per: "a month you add" },
+  subscription: { price: "£79", per: "+ VAT / month", term: "Rolling monthly subscription" },
 };
 
 export const DFY = {
   title: "Done For You Waitlist — TMKE",
-  description: "Done For You launches in January with only 10 spaces. Every month, our team brands ten of your Content Calendar posts for you. Join the waitlist now.",
+  description: "Done For You launches in January 2027 with only 10 spaces. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you. Join the waitlist now.",
   og: "/assets/signup/1.webp",
   hero: { src: "/assets/signup/1.webp", alt: "The Marketing Experts bag" },
 
@@ -18,25 +16,30 @@ export const DFY = {
   board: "Done For You",
   boardLink: "Join the waitlist",
 
-  featureLabel: "Only 10 Spaces",
-  heading: "Ten Posts a Month, Done For You",
-  meta: "Launching January",
-  featureBody: "You already have the Content Calendar through your brand. With Done For You, you don't have to brand the posts yourself. Every month, our team takes ten posts from that month's calendar, applies your branding, personalises them and puts them in your calendar. You can then approve them or ask for changes. It launches in January with only 10 spaces, because our team can only do so many, so we're opening a waitlist first.",
+  // Section 2: the offer under its photo (Danielle, 14 Dec).
+  featureLabel: "Done For You",
+  heading: "Your Content Calendar, Taken Care Of.",
+  meta: "Launching January 2027",
+  featureBody: [
+    "You already have access to your brand's monthly Content Calendar. With Done For You, we take it a step further, turning that content into something that's genuinely personal to you, your business and your local area.",
+    "Every month, our creative team personalises ten posts from your Content Calendar, adapting the artwork, photography and captions before scheduling them across your social media.",
+    "You retain full visibility of your content without having to spend your time creating, editing or posting it yourself.",
+    "We're launching in January with just ten spaces, allowing our team to give each agent the time and attention their marketing deserves.",
+  ],
   button: "Join the waitlist",
 
   brands: ["The Property Experts", "Prestige Property Experts"],
 
   panel: {
     heading: "Join the Done For You Waitlist",
-    sub: "Tell us who you are and which option you're interested in. We'll email you from hello@tmke.co.uk to confirm your place.",
+    sub: "Tell us who you are and which brand you're with. We'll email you from hello@tmke.co.uk to confirm your place.",
     brand: "Your brand",
-    option: "Which option are you interested in?",
     submit: "Join the waitlist",
     privacy: "We'll only use your details to manage the waitlist and contact you about Done For You.",
   },
 
   messages: {
-    left: "{place} of {spaces} spaces left",
+    left: "{place} of {spaces} spaces available",
     full: "Reserve list open",
     chooseBrand: "Choose your brand.",
     sending: "Joining…",
@@ -47,51 +50,55 @@ export const DFY = {
     already: { heading: "You're Already on the List", line: "That email is already on the waitlist, at number {place}." },
   },
 
-  options: {
-    label: "Your Options",
-    heading: "Two Ways to Have It",
-    intro: "You can have Done For You as part of a monthly subscription that also includes scheduling, training and more. Or you can add it to a month when that month's calendar is released. Each option shows the RRP and your price through your brand.",
+  // Section 3: how it works (Danielle, 14 Dec).
+  steps: {
+    label: "How It Works",
+    heading: "Getting to Know You. Then Getting to Work.",
+    intro: "Good marketing should feel like it comes from you. That's why we take the time to understand your business before we start creating your content.",
+    items: [
+      { title: "Getting Started", body: "Once you've subscribed, we'll guide you through a short, one-time onboarding process to collect everything we need to personalise your marketing." },
+      { title: "Getting to Know You", body: "Tell us about your business, your local area, your experience and your journey as an agent. You'll also have the opportunity to upload your own photography and visual content." },
+      { title: "Making It Yours", body: "Each month, our creative team selects ten posts from your brand's Content Calendar, covering educational, community, personal and service-led content. We personalise the designs and captions using the information you've shared with us." },
+      { title: "Keeping You in the Loop", body: "Your personalised posts and captions are added to your Marketing Planner, giving you full visibility of what's scheduled and the opportunity to review your content before it goes live." },
+      { title: "From Calendar to Social", body: "We take care of scheduling and publishing your content across your connected Instagram and Facebook accounts, keeping your social media moving consistently throughout the month." },
+    ],
   },
 
+  // Section 4: the one subscription (Danielle, 14 Dec).
   subscription: {
-    label: "Done For You subscription",
-    name: "Done For You subscription",
-    summary: "You get ten branded posts every month, plus everything in Content Calendar Plus. On top of that, you get advanced training, the full content library and a few extras.",
+    label: "Your Subscription",
+    name: "Done For You",
+    summary: "Professional, personalised social media content every month, with the creative work and scheduling taken care of by our team.",
+    includesLabel: "What's included",
     includes: [
-      "Ten branded, personalised posts every month",
-      "Schedule and publish to Instagram and Facebook",
-      "The full library of past content",
+      "Ten professionally personalised posts every month",
+      "Content tailored to you, your business and local area",
+      "Personalised artwork and social media captions",
+      "Integration of your own photography and content",
+      "Content review before publishing",
+      "Managed scheduling and publishing",
+      "Everything in Content Calendar Plus",
+      "Full access to our previous content library",
       "Advanced training courses and masterclasses",
-      "Free seasonal Edit packs",
-      "Discounted tickets to affiliated estate agency events",
     ],
   },
 
-  addOn: {
-    label: "Monthly add-on",
-    name: "Monthly add-on",
-    summary: "Add Done For You to a month when that month's calendar is released. Our team will brand and personalise that month's ten posts for you.",
-    includes: [
-      "Ten branded, personalised posts for that month",
-      "Placed in your calendar for you to approve",
-    ],
-    excludes: "Scheduling, the content library, advanced training and the other extras aren't included unless you're also on Content Calendar Plus.",
-  },
-
+  // Section 5: more than just content, with the 3 by 2 grid (Danielle, 14 Dec).
   more: {
-    label: "And There's More",
-    heading: "Your Posts, and Everything Around Them",
-    intro: "The Done For You subscription includes everything in Content Calendar Plus, so you can schedule and publish to Instagram and Facebook straight from the Hub. It also gives you the full library of past content, advanced training courses and masterclasses, free seasonal Edit packs and discounted tickets to affiliated estate agency events.",
+    label: "More Than Just Content",
+    heading: "Everything You Need to Keep Showing Up.",
+    intro: [
+      "Your Done For You subscription goes beyond ten personalised posts. With everything in Content Calendar Plus included, you'll have access to the tools, resources and training to manage the rest of your marketing alongside the content we create for you.",
+      "One subscription, one place to manage your content and a creative team supporting you every month.",
+    ],
     button: "Join the waitlist",
     tiles: [
-      { key: "Brand", line: "Ten posts branded for you.", img: "/assets/signup/2.webp" },
-      { key: "Review", line: "Approve them, or ask for changes.", img: "/assets/signup/3.webp" },
-      { key: "Schedule", line: "Publish to Instagram and Facebook.", img: "/assets/signup/4.webp" },
-      { key: "Library", line: "The full library of past content.", img: "/assets/signup/5.webp" },
-      { key: "Learn", line: "Advanced courses and masterclasses.", img: "/assets/signup/6.webp" },
-      { key: "Shop", line: "Free seasonal Edit packs.", img: "/assets/signup/7.webp" },
-      { key: "Events", line: "Discounted tickets to affiliated events.", img: "/assets/signup/8.webp" },
-      { key: "Hub", line: "All in the Member Hub you already use.", img: "/assets/signup/9.webp" },
+      { key: "Personalise", line: "Ten posts tailored to you every month.", img: "/assets/signup/2.webp" },
+      { key: "Photography", line: "Your own images, incorporated into your content.", img: "/assets/signup/3.webp" },
+      { key: "Captions", line: "Written around you, your business and your area.", img: "/assets/signup/4.webp" },
+      { key: "Review", line: "See your content before it goes live.", img: "/assets/signup/5.webp" },
+      { key: "Plan", line: "Full visibility of your upcoming content.", img: "/assets/signup/6.webp" },
+      { key: "Publish", line: "Scheduling and posting taken care of.", img: "/assets/signup/7.webp" },
     ],
   },
 };
