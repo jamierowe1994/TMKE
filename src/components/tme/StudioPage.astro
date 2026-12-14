@@ -65,11 +65,11 @@ const signInHref = memberHref("/login?next=" + encodeURIComponent("/account/stud
 const S = (n) => `/assets/tme-studio/${n}-dec26.webp`;
 // Pop-out titles and words in Danielle's wording (14 Dec); the boxes keep their short names.
 const inside = [
-  { name: "Design Studio", img: S("design-studio"), tall: S("design-studio-tall"), pos: "center top",
-    text: "Create, edit and personalise your digital and print marketing materials in one place. From your monthly social media content to your brand’s marketing assets, everything is set up with your brand kit and personal details, making professional marketing easier to create.", title: "The Design Studio" },
   { name: "Content Calendar", img: S("content-calendar"), tall: S("content-calendar-tall"), pos: "center top",
     text: "Access your brand’s monthly social media calendar, complete with editable templates, suggested captions and content prompts. Designed to take the guesswork out of what to post, helping you stay consistent, relevant and visible within your local market.", title: "Your Content Calendar",
     note: "Live now for The Property Experts, with other brands to follow." },
+  { name: "Design Studio", img: S("design-studio"), tall: S("design-studio-tall"), pos: "center top",
+    text: "Create, edit and personalise your digital and print marketing materials in one place. From your monthly social media content to your brand’s marketing assets, everything is set up with your brand kit and personal details, making professional marketing easier to create.", title: "The Design Studio" },
   { name: "Marketing Planner", img: S("marketing-planner"), pos: "center top",
     text: "Plan your marketing activity, from social media and new property listings to open houses, seasonal campaigns and email marketing. With guided checklists and prompts, you can plan ahead, stay organised and approach your marketing with a clear strategy.", title: "Your Marketing Planner" },
   { name: "Training Studio", img: S("training-studio"), tall: S("training-studio-tall"), pos: "center top",
@@ -116,7 +116,7 @@ const inside = [
         <div class="sp-open" hidden>
           {inside.map((c, i) => (
             <article class="sp-open-item" data-open={i} hidden>
-              <div class:list={["sp-open-media", c.contain && "is-contain"]}><img src={c.img} alt="" loading="lazy" style={`object-position:${c.pos}`} />{c.tall && <img class="sp-open-tall" src={c.tall} alt="" loading="lazy" style="object-position:center top" />}</div>
+              <div class:list={["sp-open-media", c.contain && "is-contain"]}><img src={c.img} alt="" loading="lazy" style={`object-position:${c.pos}`} />{c.tall && <img class="sp-open-tall" src={c.tall} alt="" loading="eager" decoding="async" style="object-position:center top" />}</div>
               <div class="sp-open-copy">
                 <span class="sp-open-num">{String(i + 1).padStart(2, "0")} / 06</span>
                 <h3 class="sp-open-name">{c.title || c.name}</h3>
@@ -273,7 +273,7 @@ const inside = [
 
   /* ===== What's Inside, played on the scroll ===== */
   /* 640vh of sequence, then a screen more with the six held still while the next section slides up over them (Danielle, 12 Dec). */
-  .sp-show { position: relative; height: 740vh; background: var(--paper); }
+  .sp-show { position: relative; height: 800vh; background: var(--paper); }   /* 60vh of it is a pause on the finished six (Danielle, 14 Dec) */
   .sp-show-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; clip-path: inset(0); }
   /* The Videography and Social Media pages' moving light (Danielle, 12 Dec).
      Fixed to the screen inside each layer, clipped to it, so the six and the
@@ -333,8 +333,8 @@ const inside = [
   .sp-open-media img { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; background: #eae5e1;
     transition: left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
   /* The portrait view fades in over the box's picture as it grows, and out again as it shrinks back (14 Dec). */
-  .sp-open-media img.sp-open-tall { opacity: 0;
-    transition: opacity .5s ease .1s, left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
+  .sp-open-media img.sp-open-tall { opacity: 0; background: none;
+    transition: opacity .35s ease, left .7s cubic-bezier(.2,.8,.2,1), top .7s cubic-bezier(.2,.8,.2,1), width .7s cubic-bezier(.2,.8,.2,1), height .7s cubic-bezier(.2,.8,.2,1); }
   .sp-open.is-on .sp-open-media img.sp-open-tall { opacity: 1; }
   .sp-open:not(.is-on) .sp-open-media img.sp-open-tall { transition-delay: 0s; }
   .sp-open-media.is-contain { padding: 28px 0; box-sizing: border-box; }
@@ -374,7 +374,7 @@ const inside = [
   /* A screen tall, the two halves framed inside it on the page's moving light,
      the same space round them as round the six (Danielle, 12 Dec). */
   .sp-plus { --sp-gap: clamp(48px, 7vh, 70px); position: relative; z-index: 2; height: 100vh; min-height: 560px; box-sizing: border-box;
-    padding: calc(84px + var(--sp-gap)) var(--page-gutter) var(--sp-gap); overflow: hidden; clip-path: inset(0); }
+    padding: 84px var(--page-gutter) 0; overflow: hidden; clip-path: inset(0); }   /* no band above or below the halves, only the nav's height (Danielle, 14 Dec) */
   .sp-plus-halves { position: relative; z-index: 1; }
   .sp-plus-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; }
   .sp-half { position: relative; overflow: hidden; min-width: 0; }
@@ -654,7 +654,9 @@ const inside = [
       // Held still for a screen while Done For You / Content Calendar Plus rises over the six.
       const tail = document.querySelector<HTMLElement>(".sp-tail");
       const hold = tail && parseFloat(getComputedStyle(tail).marginTop) < 0 ? -parseFloat(getComputedStyle(tail).marginTop) : 0;
-      const run = show.offsetHeight - innerHeight - hold;
+      // ...and before that, a pause on the finished six (Danielle, 14 Dec).
+      const pause = innerHeight * 0.6;
+      const run = show.offsetHeight - innerHeight - hold - pause;
       return run > 0 ? clamp(-show.getBoundingClientRect().top / run) : 0;
     };
     // Each frame moves a share of the way to where the scroll says, so the
@@ -769,7 +771,13 @@ const inside = [
       closeBox();
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeBox(); });
-    // Scrolling on past the table puts an opened one away.
-    addEventListener("scroll", () => { if (open && !open.hidden && !mq.matches && target() < 0.88) closeBox(); }, { passive: true });
+    // While one is open the page doesn't scroll: click out first (Danielle, 14 Dec).
+    const isOpen = () => !!open && !open.hidden && !mq.matches;
+    // Caught on the way in, before the smooth scroller sees it. (Stopping the
+    // smooth scroller instead clips the page and unpins the six.)
+    const block = (e: Event) => { if (isOpen()) { e.preventDefault(); e.stopImmediatePropagation(); } };
+    addEventListener("wheel", block, { passive: false, capture: true });
+    addEventListener("touchmove", block, { passive: false, capture: true });
+    addEventListener("keydown", (e) => { if (isOpen() && [" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) e.preventDefault(); });
   }
 </script>
