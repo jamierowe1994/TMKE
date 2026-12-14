@@ -16,6 +16,19 @@ export const DFY = {
   board: "Done For You",
   boardLink: "Join the waitlist",
 
+  /* The board's showcase (Danielle, 14 Dec): hovering the board swaps the
+     embossed name for January's ten posts as they come in the Content
+     Calendar, then each one turns into the version our team made for an
+     agent (Alex Mercer, a made-up agent). Pictures are
+     public/assets/dfy-waitlist/before-NN.webp and after-NN.webp, made from
+     the full-size PNGs in docs/done-for-you-waitlist. `order` is the order
+     the tiles change in. */
+  showcase: {
+    alt: "Ten January Content Calendar templates, each changing into the version personalised for an agent.",
+    count: 10,
+    order: [0, 5, 2, 8, 3, 9, 1, 6, 4, 7],
+  },
+
   // Section 2: the offer under its photo (Danielle, 14 Dec).
   featureLabel: "Done For You",
   heading: "Your Content Calendar, Taken Care Of.",
@@ -93,7 +106,7 @@ export const DFY = {
     ],
     button: "Join the waitlist",
     tiles: [
-      { key: "Personalise", line: "Ten posts tailored to you every month.", img: "/assets/signup/2.webp" },
+      { key: "Personalise", line: "Ten posts tailored to you and your area every month.", img: "/assets/signup/2.webp" },
       { key: "Photography", line: "Your own images, incorporated into your content.", img: "/assets/signup/3.webp" },
       { key: "Captions", line: "Written around you, your business and your area.", img: "/assets/signup/4.webp" },
       { key: "Review", line: "See your content before it goes live.", img: "/assets/signup/5.webp" },
