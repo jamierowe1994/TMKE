@@ -22,8 +22,7 @@ export const DFY = {
   meta: "Launching January 2027",
   featureBody: [
     "You already have access to your brand's monthly Content Calendar. With Done For You, we take it a step further, turning that content into something that's genuinely personal to you, your business and your local area.",
-    "Every month, our creative team personalises ten posts from your Content Calendar, adapting the artwork, photography and captions before scheduling them across your social media.",
-    "You retain full visibility of your content without having to spend your time creating, editing or posting it yourself.",
+    "Every month, our creative team personalises ten posts from your Content Calendar, adapting the artwork, photography and captions before scheduling them across Facebook and Instagram. You'll retain full visibility of your content without having to spend time creating, editing or posting it yourself.",
     "We're launching in January with just ten spaces, allowing our team to give each agent the time and attention their marketing deserves.",
   ],
   button: "Join the waitlist",
