@@ -210,6 +210,8 @@ export const ACTIVITIES = [
     title: "address", fields: [
       { key: "address", kind: "text", label: "Property address", required: true },
       { key: "end_date", kind: "endDate", label: "End date", optional: true },
+      // Linked to the listing's New Listing campaign, which then shows it (Danielle, 14 Dec).
+      { key: "campaign_id", kind: "campaignLink", label: "New Listing campaign", optional: true, only: ["property_launch"], none: "Not linked" },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
     checklist: [

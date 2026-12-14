@@ -3922,7 +3922,7 @@ import "../../styles/account-sections.css";
             <button type="button" class="act-files-btn" data-photo-del${v ? '' : ' hidden'}>Remove</button>
           </div>
           <p class="act-photo-note" data-photo-note>It fills the day on your calendar.</p></div>`;
-        if (f.kind === 'campaignLink') return `<div class="post-field">${lab}<div class="act-campaign"><select class="post-input" data-f="${f.key}" data-campaign-pick data-was="${escapeHtml(v)}"><option value="">No campaign</option></select><button type="button" class="act-files-btn" data-open-campaign hidden>Open it</button></div></div>`;
+        if (f.kind === 'campaignLink') return `<div class="post-field">${lab}<div class="act-campaign"><select class="post-input" data-f="${f.key}" data-campaign-pick data-was="${escapeHtml(v)}"${f.only ? ` data-only="${escapeHtml(f.only.join(','))}"` : ''}><option value="">${escapeHtml(f.none || 'No campaign')}</option></select><button type="button" class="act-files-btn" data-open-campaign hidden>Open it</button></div></div>`;
         return `<label class="post-field">${lab}<input type="text" class="post-input" data-f="${f.key}" value="${escapeHtml(v)}" placeholder="${escapeHtml(f.placeholder || '')}" maxlength="160" /></label>`;
       };
       const fields = a.fields || [];
@@ -4056,9 +4056,9 @@ import "../../styles/account-sections.css";
       if (!acct || acct.blocked) return;
       if (pick) {
         const { data } = await acct.db.from(acct.table).select('id, title, activity, scheduled_date')
-          .eq('user_id', acct.uid).in('activity', CAMPAIGN_KEYS).order('scheduled_date', { ascending: false }).limit(60);
+          .eq('user_id', acct.uid).in('activity', pick.dataset.only ? pick.dataset.only.split(',') : CAMPAIGN_KEYS).order('scheduled_date', { ascending: false }).limit(60);
         const was = pick.dataset.was || '';
-        (data || []).forEach((c) => {
+        (data || []).filter((c) => !item || String(c.id) !== String(item.id)).forEach((c) => {
           const o = document.createElement('option');
           o.value = c.id;
           const label = activityOf(c.activity).label;
