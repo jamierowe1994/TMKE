@@ -115,6 +115,15 @@ const DEFAULT_COVER = (await getImage({
     import { CONTENT_IDEAS_GUIDE } from "../../../data/content-ideas-guide.js";
     import { TRAINING_GUIDES, PRINT_GUIDES, CALENDAR_GUIDES } from "../../../data/training-guides.js";
     import { withBuiltIn } from "../../../lib/guide-merge.js";
+    import { account as guidesAccount } from "../../../lib/design-store.js";
+    /* The training account has no member login, and guides are only read by
+       someone signed in, so it saw none of the database copies: no pictures,
+       none of her edits (Danielle, 14 Dec). It reads them through her admin
+       login, as its saving does. Everyone else reads as before. */
+    async function guidesDb() {
+      try { const a = await guidesAccount(); if (a && a.training && !a.blocked && a.db) return a.db; } catch (_) {}
+      return supabase;
+    }
     import { guideViewer, guideVisibleTo } from "../../../lib/guide-audience.js";
     import { startWalk } from "../../../lib/tour.js";
     import { WALKS } from "../../../data/walkthroughs.js";
@@ -545,7 +554,7 @@ const DEFAULT_COVER = (await getImage({
       const builtIn = STATIC_GUIDES.find((g) => g.slug === slug) || null;
       if (!slug) { render(DEV ? SAMPLE_ARTICLE : null); return; }
       try {
-        const { data, error } = await supabase.from("guides").select("*").eq("slug", slug).eq("status","published").maybeSingle();
+        const { data, error } = await (await guidesDb()).from("guides").select("*").eq("slug", slug).eq("status","published").maybeSingle();
         if (error) throw error;
         // A database copy of a built-in keeps the built-in's picture and settings (src/lib/guide-merge.js).
         await renderFor((data ? withBuiltIn(data, builtIn) : builtIn) || (DEV ? devSample : null));

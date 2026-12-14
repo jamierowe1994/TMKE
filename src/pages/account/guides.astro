@@ -449,6 +449,15 @@ import "../../styles/reel.css";
     import { CONTENT_IDEAS_GUIDE } from "../../data/content-ideas-guide.js";
     import { TRAINING_GUIDES, PRINT_GUIDES, CALENDAR_GUIDES } from "../../data/training-guides.js";
     import { withBuiltIn } from "../../lib/guide-merge.js";
+    import { account as guidesAccount } from "../../lib/design-store.js";
+    /* The training account has no member login, and guides are only read by
+       someone signed in, so it saw none of the database copies: no pictures,
+       none of her edits (Danielle, 14 Dec). It reads them through her admin
+       login, as its saving does. Everyone else reads as before. */
+    async function guidesDb() {
+      try { const a = await guidesAccount(); if (a && a.training && !a.blocked && a.db) return a.db; } catch (_) {}
+      return supabase;
+    }
     import { memberCourseLevels, levelGate, LEVEL_NAME, LEVEL_WITH } from "../../lib/guide-level.js";
     import { TRENDING_SAMPLE as TRENDING_SAMPLE_JS } from "../../data/trending-sample.js";
     const TRENDING_SAMPLE_TOPICS = TRENDING_SAMPLE_JS.topics;
@@ -759,7 +768,8 @@ import "../../styles/reel.css";
         // level_lock arrives with supabase/guides_level_lock.sql; until then the
         // list is read without it and a levelled guide is hidden, never open.
         const COLS = 'slug,title,topic,kind,summary,cover_url,lessons,est_minutes,audience,created_at';
-        const read = (cols) => supabase.from('guides').select(cols)
+        const gdb = await guidesDb();
+        const read = (cols) => gdb.from('guides').select(cols)
           .eq('status', 'published').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
         if (data === undefined || data === null) {
           ({ data, error } = await read(COLS + ',level,level_lock'));
