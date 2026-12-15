@@ -2803,6 +2803,95 @@ function teaserKeys(deliverables, teaserCount) {
   return new Set(imgs.slice(0, Math.max(0, teaserCount || 0)).map((d) => d.r2_key));
 }
 
+/* One site's rebuild on Railway: change PUBLISH_REV on its service, then deploy
+   it. Answers null when it started, else { res, step }: what went wrong, where.
+   An account or workspace token goes as a Bearer; a project token has its own
+   header. Try the first, then the second, so either works. Used by /deploy
+   (which says why it isn't a plain redeploy) and runTmeMonthRollover. */
+async function railwayRebuild({ project, service, environment }, token, rev) {
+  const call = async (query, variables) => {
+    const send = (auth) => fetch("https://backboard.railway.com/graphql/v2", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth },
+      body: JSON.stringify({ query, variables }),
+    });
+    let r = await send({ Authorization: `Bearer ${token}` });
+    let out = await r.json().catch(() => ({}));
+    if (!r.ok || (out && out.errors && out.errors.length)) {
+      r = await send({ "Project-Access-Token": token });
+      out = await r.json().catch(() => ({}));
+    }
+    const failed = !r.ok || !!(out && out.errors && out.errors.length);
+    const msg = failed ? ((out && out.errors && out.errors[0] && out.errors[0].message) || ("Railway API returned " + r.status)) : "";
+    return { data: out && out.data, failed, msg, status: r.status };
+  };
+  let projectId = project || "";
+  if (!projectId) {
+    const p = await call("query($s: String!) { service(id: $s) { projectId } }", { s: service });
+    projectId = (p.data && p.data.service && p.data.service.projectId) || "";
+    if (!projectId) return { res: p.failed ? p : { msg: "couldn't find the Railway project for this service", status: 0 }, step: "Looking up the Railway project" };
+  }
+  const v = await call(
+    "mutation($i: VariableUpsertInput!) { variableUpsert(input: $i) }",
+    { i: { projectId, environmentId: environment, serviceId: service, name: "PUBLISH_REV", value: String(rev), skipDeploys: true } },
+  );
+  if (v.failed) return { res: v, step: "Couldn't change the setting that makes Railway rebuild" };
+  const d = await call(
+    "mutation($e: String!, $s: String!) { serviceInstanceDeploy(environmentId: $e, serviceId: $s, latestCommit: true) }",
+    { e: environment, s: service },
+  );
+  if (d.failed) return { res: d, step: "Couldn't start the rebuild" };
+  return null;
+}
+// The Marketing Experts site: its own Railway project, and its own token when it has one.
+const rebuildTme = (env, rev) => railwayRebuild(
+  { project: env.RAILWAY_TME_PROJECT_ID, service: env.RAILWAY_TME_SERVICE_ID, environment: env.RAILWAY_TME_ENVIRONMENT_ID },
+  env.RAILWAY_TME_API_TOKEN || env.RAILWAY_API_TOKEN, rev);
+
+/* The month on show on The Marketing Experts site: the live month's post
+   pictures, titles and types for one edition. /calendar/showcase answers with
+   this; the site reads it when it's built. */
+async function ccShowcase(env, ed) {
+  const today = londonParts(new Date()).ymd;
+  const months = (await sbGet(env, "content_months", `edition=eq.${ed}&status=eq.published&month=lte.${today.slice(0, 7)}-01&select=id,month,edition,intro,goes_live_on&order=month.desc&limit=3`)) || [];
+  const m = months.find((x) => !x.goes_live_on || String(x.goes_live_on).slice(0, 10) <= today) || null;
+  if (!m) return { month: null, posts: [] };
+  const rows = (await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&template_id=not.is.null&select=post_date,title,post_type,pillar,template_id&order=post_date.asc,sort_order.asc`)) || [];
+  const tpls = await ccTemplatesById(env, rows.map((p) => p.template_id));
+  const posts = rows.map((p) => ({ post_date: p.post_date, title: p.title || "", post_type: p.post_type, pillar: p.pillar || "", image: (tpls.get(p.template_id) || {}).thumb_url || null }))
+    .filter((p) => p.image);
+  const labels = await ccShowcaseLabels(env, posts.map((p) => p.title));
+  posts.forEach((p) => { p.label = labels[p.title] || null; });
+  return { month: { month: m.month, edition: m.edition, intro: m.intro || "" }, posts };
+}
+
+/* The Marketing Experts home page shows the month that was live when it was
+   built, so it needs a rebuild when the month turns (two-sites-plan.md;
+   Danielle, 15 Dec). Rather than a fixed job on the 1st, this compares the
+   month the site is showing (its calendar link carries focus=YYYY-MM) with the
+   month that is live, and rebuilds only when the site is behind. So a month
+   published late, or with a later go-live date, is picked up too, and a build
+   that failed is tried again at the next of these hours, not every hour. The
+   site's build stops on fewer than ten labelled posts, so neither do we ask
+   for one until there are ten. */
+const TME_ROLLOVER_HOURS = [0, 1, 6, 9, 12, 15];
+async function runTmeMonthRollover(env) {
+  if (!env.TME_SITE_URL || !env.RAILWAY_TME_SERVICE_ID || !env.RAILWAY_TME_ENVIRONMENT_ID || !(env.RAILWAY_TME_API_TOKEN || env.RAILWAY_API_TOKEN)) return "off";
+  if (!TME_ROLLOVER_HOURS.includes(ukHourNow())) return "not now";
+  const res = await fetch(`${env.TME_SITE_URL}/?month-check=${Date.now()}`, { headers: { "Cache-Control": "no-cache" } });
+  if (!res.ok) return "site unreachable";
+  const seen = /focus(?:=|%3D)(\d{4}-\d{2})/i.exec(await res.text());
+  if (!seen) return "no month on the page";
+  const live = await ccShowcase(env, "property");
+  const ym = live.month ? String(live.month.month).slice(0, 7) : "";
+  if (!ym || ym <= seen[1]) return "up to date";
+  if (live.posts.filter((p) => p.label).length < 10) { console.error("tme month rollover", `${ym} is live with fewer than ten labelled posts`); return "not enough posts"; }
+  const bad = await rebuildTme(env, Date.now());
+  if (bad) { console.error("tme month rollover", bad.step, bad.res.msg); return "failed"; }
+  console.log("tme month rollover", `${seen[1]} to ${ym}`);
+  return "rebuilding";
+}
+
 // Debounce site rebuilds so rapid publishes/saves don't queue many deploys.
 let _lastDeployAt = 0;
 // The PUBLISH_REV value of the rebuild most recently asked for. The site is
@@ -9709,6 +9798,8 @@ export default {
       ctx.waitUntil(pollSmmInbox(env));
       let mins = 0; try { mins = new Date(event.scheduledTime).getUTCMinutes(); } catch (_) {}
       if (mins === 0) ctx.waitUntil(runAiCreditCheck(env));
+      // The Marketing Experts home page onto the new month's Content Calendar (Danielle, 15 Dec).
+      if (mins === 0) ctx.waitUntil(runTmeMonthRollover(env).catch((e) => console.error("tme month rollover", e && e.message)));
       // New members' genders to check, on the 1st (not behind morning_jobs_on: a notification only).
       if (mins === 0) ctx.waitUntil(runGenderCheck(env));
       // Scheduled posts an hour past their time with no word from Zernio (Phase 4, step 5).
@@ -10651,17 +10742,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       // designs or drafts, and nothing before its go-live date.
       if (path.endsWith("/calendar/showcase") && request.method === "GET") {
         const ed = CC_EDITION_ORDER.includes(url.searchParams.get("edition")) ? url.searchParams.get("edition") : "property";
-        const today = londonParts(new Date()).ymd;
-        const months = (await sbGet(env, "content_months", `edition=eq.${ed}&status=eq.published&month=lte.${today.slice(0, 7)}-01&select=id,month,edition,intro,goes_live_on&order=month.desc&limit=3`)) || [];
-        const m = months.find((x) => !x.goes_live_on || String(x.goes_live_on).slice(0, 10) <= today) || null;
-        if (!m) return json({ ok: true, month: null, posts: [] }, 200, request, env);
-        const rows = (await sbGet(env, "content_month_posts", `month_id=eq.${m.id}&template_id=not.is.null&select=post_date,title,post_type,pillar,template_id&order=post_date.asc,sort_order.asc`)) || [];
-        const tpls = await ccTemplatesById(env, rows.map((p) => p.template_id));
-        const posts = rows.map((p) => ({ post_date: p.post_date, title: p.title || "", post_type: p.post_type, pillar: p.pillar || "", image: (tpls.get(p.template_id) || {}).thumb_url || null }))
-          .filter((p) => p.image);
-        const labels = await ccShowcaseLabels(env, posts.map((p) => p.title));
-        posts.forEach((p) => { p.label = labels[p.title] || null; });
-        return json({ ok: true, month: { month: m.month, edition: m.edition, intro: m.intro || "" }, posts }, 200, request, env);
+        return json({ ok: true, ...(await ccShowcase(env, ed)) }, 200, request, env);
       }
 
       // ---- The Content Calendar month, for members (Danielle, 11 Nov) ----
@@ -11622,28 +11703,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           // before every deploy, which makes it run the build for real.
           // Tested against the live service: with the value changed the site
           // build ran; deployed again with it unchanged, it was skipped.
-          //
-          // An account or workspace token goes as a Bearer; a project token
-          // has its own header. Try the first, then the second, so either works.
-          // Which token the calls below go out with: TMKE's, then (for the second
-          // site) that project's own, when it has one (RAILWAY_TME_API_TOKEN).
-          let railwayToken = env.RAILWAY_API_TOKEN;
-          const call = async (query, variables) => {
-            const send = (auth) => fetch("https://backboard.railway.com/graphql/v2", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", ...auth },
-              body: JSON.stringify({ query, variables }),
-            });
-            let r = await send({ Authorization: `Bearer ${railwayToken}` });
-            let out = await r.json().catch(() => ({}));
-            if (!r.ok || (out && out.errors && out.errors.length)) {
-              r = await send({ "Project-Access-Token": railwayToken });
-              out = await r.json().catch(() => ({}));
-            }
-            const failed = !r.ok || !!(out && out.errors && out.errors.length);
-            const msg = failed ? ((out && out.errors && out.errors[0] && out.errors[0].message) || ("Railway API returned " + r.status)) : "";
-            return { data: out && out.data, failed, msg, status: r.status };
-          };
+          // The calls themselves: railwayRebuild.
           const refuse = (res, step) => {
             _lastDeployAt = 0; // allow a retry
             const expired = /not authori[sz]ed|unauthori[sz]ed|invalid token/i.test(res.msg) || res.status === 401;
@@ -11651,28 +11711,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
               ? "the Railway token on the Worker has expired or been revoked - make a new one in Railway and set it with wrangler secret put RAILWAY_API_TOKEN."
               : `${step}: ${res.msg}` }, 502, request, env);
           };
-          // One site's rebuild: change PUBLISH_REV on its service, then deploy it.
-          // Answers nothing when it started, else what went wrong and at which step.
-          const rebuild = async (t) => {
-            let projectId = t.project || "";
-            if (!projectId) {
-              const p = await call("query($s: String!) { service(id: $s) { projectId } }", { s: t.service });
-              projectId = (p.data && p.data.service && p.data.service.projectId) || "";
-              if (!projectId) return { res: p.failed ? p : { msg: "couldn't find the Railway project for this service", status: 0 }, step: "Looking up the Railway project" };
-            }
-            const v = await call(
-              "mutation($i: VariableUpsertInput!) { variableUpsert(input: $i) }",
-              { i: { projectId, environmentId: t.environment, serviceId: t.service, name: "PUBLISH_REV", value: String(now), skipDeploys: true } },
-            );
-            if (v.failed) return { res: v, step: "Couldn't change the setting that makes Railway rebuild" };
-            const d = await call(
-              "mutation($e: String!, $s: String!) { serviceInstanceDeploy(environmentId: $e, serviceId: $s, latestCommit: true) }",
-              { e: t.environment, s: t.service },
-            );
-            if (d.failed) return { res: d, step: "Couldn't start the rebuild" };
-            return null;
-          };
-          const bad = await rebuild({ project: env.RAILWAY_PROJECT_ID, service: env.RAILWAY_SERVICE_ID, environment: env.RAILWAY_ENVIRONMENT_ID });
+          const bad = await railwayRebuild({ project: env.RAILWAY_PROJECT_ID, service: env.RAILWAY_SERVICE_ID, environment: env.RAILWAY_ENVIRONMENT_ID }, env.RAILWAY_API_TOKEN, now);
           if (bad) return refuse(bad.res, bad.step);
           _lastDeployRev = String(now);
           // The Marketing Experts site is built from the same database, in its own
@@ -11681,8 +11720,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           // one failing is said in the message, never undoes the first.
           if (env.RAILWAY_TME_SERVICE_ID && env.RAILWAY_TME_ENVIRONMENT_ID) {
             let bad2;
-            if (env.RAILWAY_TME_API_TOKEN) railwayToken = env.RAILWAY_TME_API_TOKEN;
-            try { bad2 = await rebuild({ project: env.RAILWAY_TME_PROJECT_ID, service: env.RAILWAY_TME_SERVICE_ID, environment: env.RAILWAY_TME_ENVIRONMENT_ID }); }
+            try { bad2 = await rebuildTme(env, now); }
             catch (e) { bad2 = { res: { msg: "couldn't reach the Railway API" }, step: "Starting it" }; }
             if (bad2) {
               const expired = /not authori[sz]ed|unauthori[sz]ed|invalid token/i.test(bad2.res.msg || "") || bad2.res.status === 401;

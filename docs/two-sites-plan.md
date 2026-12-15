@@ -49,9 +49,9 @@ To add the preview on Railway:
 
 It redeploys on every push to main.
 
-**Saving in the admin centre rebuilds both sites (15 Dec).** The Worker's `/deploy` rebuilds TMKE, then the Railway service named "The Marketing Experts" (amusing-victory-production-26525ced.up.railway.app), using that project's own token (`RAILWAY_TME_API_TOKEN`). Tested with a blog save: both sites came up on the same build number.
+**Saving in the admin centre rebuilds both sites (15 Dec).** The Worker's `/deploy` rebuilds TMKE, then the Railway service named "The Marketing Experts" (themarketingexperts.up.railway.app), using that project's own token (`RAILWAY_TME_API_TOKEN`). Tested with a blog save: both sites came up on the same build number.
 
-There are two copies of The Marketing Experts site on Railway: that service, and the older the-marketing-experts-preview-production.up.railway.app from 5 Dec. Only the first rebuilds on an admin save; the older one still rebuilds on code pushes. To decide: which one the domain is pointed at, and whether the other is removed.
+**The right copy is themarketingexperts.up.railway.app** (Danielle, 15 Dec). It was called amusing-victory-production-26525ced until that day, the name Railway gave it when the project was split off from TMKE's. The domain goes on this one. The older the-marketing-experts-preview-production.up.railway.app from 5 Dec is not used: it doesn't rebuild on an admin save, so don't review on it. It can be removed in Railway.
 
 ### 2. Build The Marketing Experts site
 
@@ -93,6 +93,8 @@ About page (10 Dec):
 
 ### 5. Go live (with Ian)
 
+- Change `TME_SITE_URL` in `worker/wrangler.toml` to https://themarketingexperts.co.uk and deploy the Worker, so the monthly check reads the real address.
+- Every old HighLevel address forwards to the new home page (docs/old-site-pages.md).
 - themarketingexperts.co.uk is pointed at the new site, and HighLevel is retired.
 - Old videography and social media pages on tmke.co.uk redirect to their new home, so links and Google rankings carry over.
 - The second domain is added to Google Search Console, the Meta Pixel domain check and cookie consent.
@@ -103,10 +105,11 @@ About page (10 Dec):
 
 - **Content Calendar on The Marketing Experts home page (5 Dec).** The Edit section there becomes the Content Calendar, showing the live month's Property Experts posts (the Property edition), read from the Worker when the site is built. Its buttons open the member's calendar on tmke.co.uk at that month, via sign-in if needed. TMKE's home page keeps The Edit until an external calendar is ready.
 
+- **The calendar section moves on by itself (15 Dec).** Six times a day, starting at midnight, the Worker compares the month the site shows with the Property month that is live, and rebuilds The Marketing Experts site if it is behind. A month with a later go-live date is picked up on that date. The month needs ten or more posts.
+
 ## Still to decide
 
 - **More brands on the calendar section.** When more TEG brands' calendars go live: a different brand on each visit, or swipe between them.
-- **A rebuild on the 1st.** The section shows the month that was live when the site was last built, so at go-live it needs a rebuild on the 1st of each month.
 
 - **What's on The Marketing Experts footer.** Its contact address and social accounts are TMKE's for now. The logo is the name set in type until the home pages are agreed.
 - **What each site's home page looks like.** We'll agree this on a clickable mock-up of both, side by side, before building.
