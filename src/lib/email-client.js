@@ -102,13 +102,13 @@ export function clientEmailBody(content) {
     return rows.every(Boolean) ? rowed(rows.map((r) => [r[1], r[2].trim()])) : x;
   });
 
-  // A line of nothing but buttons goes in the middle, as in the gallery emails.
+  // A line of nothing but buttons, to the left with the words (Danielle, 15 Dec).
   let label = meta.button;
   h = h.replace(/<p style="([^"]*)">([\s\S]*?)<\/p>/g, (x, st, inner) => {
     const links = [...inner.matchAll(/<a\s+href="[^"]*"\s+style="([^"]*)"\s*>[\s\S]*?<\/a>/g)];
     if (!links.length || !links.every((a) => a[1].startsWith(D.btn)) || words(inner.replace(/<a\b[\s\S]*?<\/a>/g, ""))) return x;
     if (label) { inner = inner.replace(/(<a\b[^>]*>)[\s\S]*?(<\/a>)/, `$1${label}$2`); label = ""; }
-    return `<p style="${D.p}text-align:center;margin-top:4px;margin-bottom:20px;">${inner}</p>`;
+    return `<p style="${D.p}text-align:left;margin-top:4px;margin-bottom:20px;">${inner}</p>`;
   });
 
   // The small print, wherever it was written, goes in one box at the end
@@ -131,9 +131,14 @@ export function clientEmailBody(content) {
 }
 
 // The website's buttons: slim, square, small spaced capitals, an arrow. On a
-// finished gallery-style email, where every button is a table cell.
+// finished gallery-style email, where every button is a table cell. To the left:
+// in the middle, over left-hand words, they read as a mistake (Danielle, 15 Dec).
 export function siteButtons(html) {
-  return html.replace(/(<td\b[^>]*\bbgcolor="[^"]*"[^>]*\bstyle=")([^"]*border-radius:[^"]*)("[^>]*>\s*<a\s+href="[^"]*"\s+style=")([^"]*)("[^>]*>)([\s\S]*?)(<\/a>)/g, (m, a, td, b, link, c, label, z) =>
+  return html.replace(/<td align="center"( style="padding:[^"]*;"><table role="presentation" border="0"[^>]*><tr><td bgcolor=)/g, '<td align="left"$1')
+    // The one across the grey box (new content in your portal), the same size as the rest.
+    .replace(/(<table role="presentation") width="100%"( border="0"[^>]*border-collapse:separate;"><tr><td height="12"[\s\S]*?<td )align="center"([\s\S]*?<\/a>)/g, (m, a, b, c) => `${a}${b}align="left"${c.replace(/text-align:center/g, "text-align:left")}`)
+    .replace(/text-align:center;(">Three of the templates in your pack\.)/, "text-align:left;$1")
+    .replace(/(<td\b[^>]*\bbgcolor="[^"]*"[^>]*\bstyle=")([^"]*border-radius:[^"]*)("[^>]*>\s*<a\s+href="[^"]*"\s+style=")([^"]*)("[^>]*>)([\s\S]*?)(<\/a>)/g, (m, a, td, b, link, c, label, z) =>
     a + td.replace(/border-radius:[^;]*/, "border-radius:0").replace(/padding:[^;]*/, "padding:8px 22px") + b
     + link.replace(/font-size:[^;]*/, "font-size:10px") + (link.endsWith(";") ? "" : ";") + "letter-spacing:1.6px;text-transform:uppercase;" + c
     + label.replace(/\s*(&[rd]arr;|\u2192|\u2193)\s*$/, "").trim() + " &rarr;" + z);
