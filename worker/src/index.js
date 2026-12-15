@@ -32,7 +32,7 @@ import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
-import { dfyPortalRoute } from "./dfy-portal.js";
+import { dfyPortalRoute, dfyWeekly } from "./dfy-portal.js";
 import { dfyScheduleRoute, dfyScheduleResult, dfyScheduleStuck } from "./dfy-schedule.js";
 import { syncDfyCalendar } from "./dfy-calendar.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
@@ -7331,6 +7331,8 @@ function dfyStoryDeps(env, request, url) {
     sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
     sbPatch: (t, q, b) => sbPatch(env, t, q, b),
     userEmail: (id) => sbAdminUserEmail(env, id),
+    // A reply from the team, in the client's bell (dfy-portal.js).
+    notifyMember: (userId, n) => notifyMember(env, userId, n),
     // The team scheduling a client's post through the client's own linked accounts (dfy-schedule.js).
     zernioOn: !!env.ZERNIO_API_KEY,
     zernio: (p, init) => zernio(env, p, init),
@@ -9713,6 +9715,8 @@ export default {
       if (mins === 0) ctx.waitUntil(runZernioStuckCheck(env).catch((e) => console.error("zernio stuck check", e && e.message)));
       // The same for posts the team scheduled for a Done For You client (dfy-schedule.js).
       if (mins === 0 && env.ZERNIO_API_KEY) ctx.waitUntil(dfyScheduleStuck(dfyStoryDeps(env)).catch((e) => console.error("dfy schedule stuck", e && e.message)));
+      // Done For You: "your next posts are ready to look at", once a week to each client, at 9am UK (Danielle, 15 Dec; dfy-portal.js).
+      if (mins === 0 && ukHourNow() === 9) ctx.waitUntil(dfyWeekly(dfyStoryDeps(env)).then((o) => { if (o.sent || o.failed) console.log("dfy weekly", JSON.stringify(o)); }).catch((e) => console.error("dfy weekly", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
       ctx.waitUntil(pinArchiveFolders(env).catch(() => {}).then(() => runStarterPortalAdds(env)).catch(() => {}).then(() => runSmmPortalFlags(env)).catch(() => {}).then(() => runPortalDeliveries(env)).catch(() => {}).then(() => runPortalFolderNotices(env)).catch(() => {}));
     }

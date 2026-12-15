@@ -24,21 +24,22 @@ const MAX_PHOTOS = 45, MAX_VIDEOS = 12, MAX_PHOTO_BYTES = 12_000_000;
 const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 export const COPY = {
+  // Danielle's own wording, 15 Dec 2026.
   welcome: {
     subject: "Welcome to Done For You: your first step",
     heading: "Welcome to Done For You",
     paras: [
-      "Thank you for subscribing. Every month, our creative team will personalise ten posts from your brand's Content Calendar, using your own photos, your area and your story, and schedule them across Facebook and Instagram for you. You'll see each one in your Marketing Planner before it goes live.",
-      "To make them yours, we need to get to know you. That's your first step.",
+      "Thanks for subscribing to Done For You! We're looking forward to getting to know you and making your social media a little easier to manage.",
+      "Each month, our creative team will personalise ten posts from your brand's Content Calendar, tailoring the artwork and captions to you, your business and your local area. We'll even take care of scheduling and publishing across Facebook and Instagram.",
     ],
-    nextHeading: "What happens next",
+    nextHeading: "Let's get to know you.",
     next: [
-      ["Tell us about you.", "Our questionnaire has 15 questions in three short parts: your service, your community and you. At the end of each part you can add photos and videos. It saves as you go, so you can stop and come back to it."],
-      ["We get to work.", "Once we have your answers, we start on your first month's posts."],
-      ["You review.", "We'll email you when your posts are ready to look at."],
+      "Before we get started, we'd love to learn a little more about you and your business. We've put together a questionnaire to help us create content that feels genuinely yours.",
+      "You can complete it in your own time, and your answers will automatically save as you go. Once you've submitted it, our creative team can get to work.",
     ],
-    button: "Start your questionnaire",
-    small: "This link is yours and opens your own answers, so please don't forward it.",
+    button: "Get Started",
+    small: "Your questionnaire link is personal to you, so please keep it to yourself.",
+    close: "We're looking forward to working with you!",
   },
   signup: {
     subject: "{test}New Done For You sign-up: {name}",
@@ -170,9 +171,10 @@ export async function dfyWelcome(d, c) {
     <p style="${S.P}">Hi ${esc(firstOf(c))},</p>
     ${W.paras.map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}
     <p style="${S.P}"><b>${esc(W.nextHeading)}</b></p>
-    ${W.next.map(([h, t], i) => `<p style="${S.P}"><b>${i + 1}. ${esc(h)}</b> ${esc(t)}</p>`).join("")}
+    ${W.next.map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}
     <p style="${S.P}"><a href="${esc(url)}" style="${S.BTN}">${esc(W.button)}</a></p>
     <p style="${S.P}">${esc(W.small)}</p>
+    <p style="${S.P}">${esc(W.close)}</p>
     <p style="${S.P}">The TMKE Team</p>
   </div>`;
   let out;

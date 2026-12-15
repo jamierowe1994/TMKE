@@ -271,6 +271,11 @@ import "../../styles/money-os.css";
     .dfy .dfy-sched-v video { width: 96px; border-radius: 4px; background: #1c1418; }
     .dfy .dfy-appr-q { display: grid; gap: 4px; max-height: 180px; overflow: auto; padding: 10px 14px; background: var(--linen); border-left: 3px solid var(--wine); border-radius: 4px; overflow-wrap: anywhere; }
     .dfy .dfy-appr-q span { color: var(--tx); }
+    .dfy .dfy-thread { display: grid; gap: 8px; }
+    .dfy .dfy-appr-a { background: #fff; border: 1px solid var(--stone); border-left: 3px solid var(--stone); }
+    .dfy .dfy-reply { display: grid; gap: 8px; }
+    .dfy .dfy-reply textarea { display: block; width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; font: inherit; color: inherit; resize: vertical; }
+    .dfy .dfy-reply-b { display: flex; flex-wrap: wrap; gap: 8px; }
     .dfy .dfy-appr-w { padding: 10px 14px; border: 1px solid var(--wine); border-radius: 4px; color: var(--wine); }
     .dfy .dfy-appr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 4px; }
     .dfy .dfy-appr-row > span:first-child { color: var(--tx); }
@@ -1011,7 +1016,33 @@ import "../../styles/money-os.css";
     const andWords = (list) => { const n = [...new Set(list)]; return n.length <= 1 ? (n[0] || '') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
     const whenWords = (r) => `${fmtLong(postDay(r))} at ${clock(londonTime(r.scheduled_at))}`;
     const seesWords = (r) => { const first = firstOfClient(); return shownNow(r) ? `${esc(first)} can see it in their portal now, and it's on their own calendar.` : `${esc(first)} sees it in their portal, and on their own calendar, from ${esc(fmtLong(releaseDay(postDay(r))))}.`; };
-    const concernsOf = (r) => (Array.isArray(r.concerns) ? r.concerns : []).map((x) => `<div class="dfy-appr-q"><span>${esc(firstOfClient())} noticed something, ${esc(fmtWhen(x.at))}:</span><p>${esc(x.message).replace(/\n/g, '<br>')}</p></div>`).join('');
+    /* What the client sent from "Notice something wrong?", and our replies,
+       oldest first. A reply shows under Your messages on their Done For You
+       page and in their bell (Danielle, 15 Dec: "a little reply button... we'd
+       want them to know that we've actually fixed whatever error or concern
+       they've got"). */
+    const replyOpen = new Set();
+    function concernsOf(r) {
+      const list = (Array.isArray(r.concerns) ? r.concerns : []).filter((x) => x && x.message);
+      if (!list.length) return '';
+      const first = firstOfClient();
+      const items = list.map((x) => x.from === 'team'
+        ? `<div class="dfy-appr-q dfy-appr-a"><span>${esc(firstName(x.by))} replied, ${esc(fmtWhen(x.at))}${x.seen_at ? `. Seen by ${esc(first)}` : ''}:</span><p>${esc(x.message).replace(/\n/g, '<br>')}</p></div>`
+        : `<div class="dfy-appr-q"><span>${esc(first)} noticed something, ${esc(fmtWhen(x.at))}:</span><p>${esc(x.message).replace(/\n/g, '<br>')}</p></div>`).join('');
+      const reply = replyOpen.has(r.id)
+        ? `<div class="dfy-reply"><textarea maxlength="1500" aria-label="Your reply" placeholder="Your reply shows under Your messages on ${esc(first)}'s Done For You page."></textarea>
+            <div class="dfy-reply-b"><button type="button" class="mbtn primary" data-act="reply-send" data-id="${r.id}">Send reply</button><button type="button" class="mbtn" data-act="reply-cancel" data-id="${r.id}">Cancel</button></div></div>`
+        : `<div class="dfy-reply-b"><button type="button" class="mbtn" data-act="reply-open" data-id="${r.id}">Reply</button></div>`;
+      return `<div class="dfy-thread">${items}${reply}</div>`;
+    }
+    async function sendReply(id, btn) {
+      const r = ROWS.find((x) => x.id === id), box = btn.closest('.dfy-thread').querySelector('textarea'), message = (box.value || '').trim();
+      if (!message) { box.focus(); return toast('Write your reply first.'); }
+      let out;
+      try { out = await api('/dfy/portal/reply', { post_id: id, message }); } catch (e) { return toast("Couldn't send that: " + e.message, 8000); }
+      r.concerns = out.concerns; replyOpen.delete(id); paintSched(r);
+      toast(`Sent. ${firstOfClient()} sees it under Your messages on their Done For You page.`, 6000);
+    }
     /* In the post's pop-out: where it stands, and the way to Download or Schedule. */
     function schedNote(r) {
       const head = '<span class="mo-eye" style="margin:0">Scheduled</span>';
@@ -1807,6 +1838,8 @@ import "../../styles/money-os.css";
         case 'route-change': case 'route-keep': { const box = $('dfy-route'); if (box) { box.innerHTML = routeLine(ROWS.find((x) => x.id === d.id), d.act === 'route-change'); fitScrim(); } return; }
         case 'route-restart': t.disabled = true; await restartCopy(d.id); t.disabled = false; return;
         case 'sched-edit': case 'sched-keep': { d.act === 'sched-edit' ? schedEdit.add(d.id) : schedEdit.delete(d.id); return paintSched(ROWS.find((x) => x.id === d.id)); }
+        case 'reply-open': case 'reply-cancel': { d.act === 'reply-open' ? replyOpen.add(d.id) : replyOpen.delete(d.id); const inPop = !!t.closest('#dfy-pop'), r = ROWS.find((x) => x.id === d.id); paintSched(r); if (d.act === 'reply-open') { const host = inPop ? $('dfy-sched') : $('dfy-sbar-' + d.id), ta = host && host.querySelector('.dfy-thread textarea'); if (ta) ta.focus(); } return; }
+        case 'reply-send': t.disabled = true; await sendReply(d.id, t); if (t.isConnected) t.disabled = false; return;
         case 'sched-hub': t.disabled = true; await scheduleHub(d.id); t.disabled = false; return;
         case 'sched-now': {
           // Twice, so a slip never publishes to a client's page.

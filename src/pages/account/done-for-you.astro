@@ -83,9 +83,25 @@ import "../../styles/account-sections.css";
           <header class="ws-block-head"><h2 class="ws-block-h" id="dfb-h"><span class="ws-block-ch">Chapter 03</span>Your subscription</h2></header>
           <div class="dfb" id="dfb"></div>
         </section>
+        <!-- Messages about their posts: what they noticed, and our replies. Only once there is one. -->
+        <section class="ws-block" aria-labelledby="dft-h" id="dft-block" hidden>
+          <header class="ws-block-head"><h2 class="ws-block-h" id="dft-h"><span class="ws-block-ch">Chapter 04</span>Your messages</h2></header>
+          <div class="dft-list" id="dft-list"></div>
+        </section>
         <HubFootBar />
       </div>
     </main>
+
+    <!-- A message thread, opened. -->
+    <div class="dfv" id="dft" role="dialog" aria-modal="true" aria-labelledby="dft-title" hidden>
+      <div class="dft-card">
+        <button type="button" class="dfv-x" id="dft-x" aria-label="Close">&times;</button>
+        <p class="dfm-strap" id="dft-when"></p>
+        <h3 class="dfv-title" id="dft-title"></h3>
+        <ul class="dft-thread" id="dft-thread"></ul>
+        <div class="dft-reply" id="dft-reply"></div>
+      </div>
+    </div>
 
     <!-- A post, opened large. -->
     <div class="dfv" id="dfv" role="dialog" aria-modal="true" aria-labelledby="dfv-title" hidden>
@@ -123,7 +139,7 @@ import "../../styles/account-sections.css";
     .dfm-blurb { margin: 4px 0 0; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); max-width: 75%; }
     /* What's left of the questionnaire: a bar a step. */
     .dfm-prog { max-width: 75%; margin-top: 20px; }
-    .dfm-prog-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+    .dfm-prog-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
     .dfm-prog-bar li { display: grid; gap: 8px; min-width: 0; font-family: var(--sans); font-size: var(--ws-t-body); color: rgba(244,242,241,0.86); }
     .dfm-prog-track { display: block; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
     .dfm-prog-track i { display: block; height: 100%; border-radius: 999px; background: #fff; }
@@ -185,6 +201,26 @@ import "../../styles/account-sections.css";
     .dfb-p b { color: var(--ws-ink); font-weight: 600; }
     .dfb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 22px; }
 
+    /* Your messages: a card a conversation, newest first; opened, the whole of it. */
+    .dft-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .dft-row { appearance: none; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px 20px; border: 1px solid var(--ws-line); border-radius: var(--ws-r); background: #fff; cursor: pointer; text-align: left; font-family: var(--sans); color: var(--ws-ink); transition: border-color 0.2s; }
+    .dft-row:hover, .dft-row:focus-visible { border-color: var(--english-violet); outline: none; }
+    .dft-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ws-tx); }
+    .dft-chip { padding: 3px 8px; border-radius: var(--ws-r); background: var(--english-violet); color: #fff; letter-spacing: 0.12em; }
+    .dft-sub { font-size: var(--ws-t-body); font-weight: 600; line-height: 1.3; color: var(--ws-ink); }
+    .dft-pre { font-size: var(--ws-t-body); line-height: 1.5; color: var(--ws-tx); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .dft-from { margin-top: auto; padding-top: 6px; font-size: var(--ws-t-body); color: var(--ws-tx); }
+    .dft-card { position: relative; display: flex; flex-direction: column; width: min(620px, 100%); max-height: min(760px, calc(100vh - 40px)); overflow-y: auto; box-sizing: border-box; padding: 30px 30px 26px; background: #fff; border-radius: var(--ws-r); }
+    .dft-thread { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+    .dft-msg { padding: 12px 14px; border: 1px solid var(--ws-line); border-left: 3px solid rgba(28,29,34,0.25); border-radius: var(--ws-r); background: rgba(28,29,34,0.02); font-family: var(--sans); }
+    .dft-msg.is-team { border-left-color: var(--english-violet); background: #fff; }
+    .dft-meta { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 5px; font-size: var(--ws-t-label); color: var(--ws-tx); }
+    .dft-meta b { font-weight: 700; color: var(--ws-ink); }
+    .dft-body { font-size: var(--ws-t-body); line-height: 1.55; color: var(--ws-ink); overflow-wrap: anywhere; }
+    .dft-reply { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ws-line); font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ws-tx); }
+    .dft-reply textarea { display: block; width: 100%; box-sizing: border-box; min-height: 96px; margin: 10px 0; padding: 10px 12px; border: 1px solid #e2d9d4; border-radius: 6px; font: inherit; color: var(--ws-ink); resize: vertical; }
+    .dft-reply textarea:focus { outline: none; border-color: var(--english-violet); }
+
     /* A post, opened large */
     .dfv { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgba(28,20,24,0.72); }
     .dfv-card { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); width: min(980px, 100%); max-height: min(760px, calc(100vh - 40px)); background: #fff; border-radius: var(--ws-r); overflow: hidden; }
@@ -214,6 +250,8 @@ import "../../styles/account-sections.css";
       .dfm-prog-bar { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     }
     @media (max-width: 760px) {
+      .dft-list { grid-template-columns: minmax(0, 1fr); }
+      .dft-card { width: 100%; max-height: 100vh; min-height: 100vh; border-radius: 0; padding: 26px 18px; }
       .dfc-head { display: none; }
       .dfc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
       .dfc-day.is-out, .dfc-day.is-empty { display: none; }
@@ -255,7 +293,7 @@ import "../../styles/account-sections.css";
         blurbSend: "You've answered all 15 questions. Open your questionnaire, check you're happy with it, and press Send so our team can start on your posts.",
         go: "Start your questionnaire", goGoing: "Continue your questionnaire", goSend: "Check it and send",
         steps: { photos: "Your photos", send: "Send it to us", of: "{n} of {of}", added: "{n} added", noPhotos: "None yet", todo: "To do", done: "Done" },
-        left: "Left to do: {list}.", leftQs: "{label} ({n} to answer)", leftPhotos: "add your photos", leftSend: "send it to us",
+        left: "Left to do: {list}.", leftQs: "{label} ({n} to answer)", leftBoth: "{label} ({n} to answer, photos to add)", leftMedia: "{label} (photos to add)", leftSend: "send it to us",
       },
       about: {
         strap: "{n} of 15 answered", strapPhotos: "{n} of 15 answered · {p} of your photos",
@@ -274,6 +312,12 @@ import "../../styles/account-sections.css";
         days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
         kinds: { single: "Post", carousel: "Carousel", reel: "Reel" },
         slides: "{n} slides",
+      },
+      messages: {
+        fresh: "New", you: "You", team: "The TMKE team", fromYou: "From you", fromTeam: "From {name}",
+        about: "About your post for {day}",
+        hint: "Reply to the team", send: "Send reply", sending: "Sending…", failed: "That didn't send. Please try again.",
+        viewPost: "View the post",
       },
       view: {
         when: "Scheduled for {day} at {time}",
@@ -300,7 +344,7 @@ import "../../styles/account-sections.css";
     const longDate = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
     const bg = (el, src) => { el.style.backgroundImage = `url("${String(src).replace(/["\\\n]/g, "")}")`; };
 
-    let DATA = null, TOKEN = "", OPEN_KEY = null, VIEW = null;
+    let DATA = null, TOKEN = "", OPEN_KEY = null, VIEW = null, THREAD = null;
 
     /* ---- About you, and the first-step banner ---- */
     function paintAbout() {
@@ -313,8 +357,12 @@ import "../../styles/account-sections.css";
         $("dfm-first-go").textContent = all ? F.goSend : n ? F.goGoing : F.go;
         $("dfm-first-go").href = q.url;
         // What's left: the three parts, their photos, and Send.
-        const steps = (q.parts || []).map((x) => ({ label: x.label, say: fill(S.of, { n: x.answered, of: x.of }), at: x.of ? x.answered / x.of : 0, left: x.answered < x.of ? fill(F.leftQs, { label: x.label, n: x.of - x.answered }) : "" }));
-        steps.push({ label: S.photos, say: q.photos ? fill(S.added, { n: q.photos }) : S.noPhotos, at: q.photos ? 1 : 0, left: q.photos ? "" : F.leftPhotos });
+        // Each part is its five questions and, as a sixth step, its photos or videos, as the questionnaire counts them (Danielle, 15 Dec).
+        const steps = (q.parts || []).map((x) => {
+          const of = x.steps || x.of + 1, n = x.done != null ? x.done : x.answered, qs = x.of - x.answered;
+          const left = qs > 0 && !x.media ? fill(F.leftBoth, { label: x.label, n: qs }) : qs > 0 ? fill(F.leftQs, { label: x.label, n: qs }) : !x.media ? fill(F.leftMedia, { label: x.label }) : "";
+          return { label: x.label, say: fill(S.of, { n, of }), at: of ? n / of : 0, left };
+        });
         steps.push({ label: S.send, say: S.todo, at: 0, left: F.leftSend });
         const left = steps.map((x) => x.left).filter(Boolean);
         $("dfm-first-prog").innerHTML = `<ol class="dfm-prog-bar">${steps.map((x) => `<li><span class="dfm-prog-track"><i style="width:${Math.round(x.at * 100)}%"></i></span><span><b>${esc(x.label)}</b>${esc(x.say)}</span></li>`).join("")}</ol>
@@ -455,22 +503,106 @@ import "../../styles/account-sections.css";
       const message = ($("dfv-msg").value || "").trim();
       if (!message) { $("dfv-msg").focus(); return; }
       btn.disabled = true; btn.textContent = COPY.view.sending;
-      let ok = false, why = "";
-      if (!TOKEN) ok = true;   // local preview
-      else {
-        try {
-          const res = await fetch(`${BASE}/dfy/portal/concern`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ post_id: VIEW.post.id, message }) });
-          const out = await res.json().catch(() => ({}));
-          ok = res.ok && out.ok; why = out.error || "";
-        } catch (_) {}
+      const id = VIEW.post.id, out = await sendToTeam(id, message);
+      if (out.ok) { wrongBox("sent"); noteSent(id, message); }
+      else { wrongBox("open", out.why || COPY.view.failed); $("dfv-msg").value = message; }
+    }
+
+    /* ---- Your messages (Danielle, 15 Dec): what they noticed on a post, and our replies ---- */
+    const stamp = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).replace(/\s(am|pm)$/i, "$1"); };
+    function paintMessages() {
+      const list = (DATA.messages || []).filter((t) => t.items && t.items.length), M = COPY.messages;
+      $("dft-block").hidden = !list.length;
+      $("dft-list").innerHTML = list.map((t) => {
+        const last = t.items[t.items.length - 1];
+        return `<button type="button" class="dft-row" data-thread="${esc(t.post_id)}">
+          <span class="dft-top"><span>${esc(stamp(last.at))}</span>${t.unread ? `<span class="dft-chip">${esc(M.fresh)}</span>` : ""}</span>
+          <span class="dft-sub">${esc(t.title)}</span>
+          <span class="dft-pre">${esc(last.message)}</span>
+          <span class="dft-from">${esc(last.from === "team" ? fill(M.fromTeam, { name: last.name || M.team }) : M.fromYou)}</span>
+        </button>`;
+      }).join("");
+      numberChapters();
+    }
+    // Chapters count only the ones on the page, so nothing skips from 01 to 03.
+    function numberChapters() {
+      [...document.querySelectorAll(".ws-left > .ws-block:not([hidden]) .ws-block-ch")].forEach((el, i) => { el.textContent = `Chapter ${String(i + 1).padStart(2, "0")}`; });
+    }
+    function threadBody(msg) {
+      const t = THREAD.thread, M = COPY.messages;
+      $("dft-thread").innerHTML = t.items.map((m) => `<li class="dft-msg${m.from === "team" ? " is-team" : ""}">
+        <div class="dft-meta"><b>${esc(m.from === "team" ? (m.name || M.team) : M.you)}</b><span>${esc(stamp(m.at))}</span></div>
+        <div class="dft-body">${esc(m.message).replace(/\n/g, "<br>")}</div></li>`).join("");
+      const canSee = (DATA.months || []).some((m) => m.posts.some((p) => p.id === t.post_id));
+      $("dft-reply").innerHTML = `<label for="dft-msg">${esc(M.hint)}</label><textarea id="dft-msg" maxlength="1500"></textarea>
+        <div class="dfv-wrong-acts"><button type="button" class="ws-btn ws-btn--primary" data-treply>${esc(M.send)}</button>${canSee ? `<button type="button" class="ws-btn ws-btn--ghost" data-tpost="${esc(t.post_id)}">${esc(M.viewPost)}</button>` : ""}${msg ? `<span class="dfv-err" role="alert">${esc(msg)}</span>` : ""}</div>`;
+    }
+    function openThread(id) {
+      const t = (DATA.messages || []).find((x) => x.post_id === id);
+      if (!t) return;
+      THREAD = { thread: t, from: document.activeElement };
+      $("dft-when").textContent = t.day ? fill(COPY.messages.about, { day: dayLabel(t.day, true) }) : "";
+      $("dft-title").textContent = t.title;
+      threadBody();
+      $("dft").hidden = false;
+      document.documentElement.style.overflow = "hidden";
+      $("dft-x").focus();
+      const box = $("dft").querySelector(".dft-card"); box.scrollTop = box.scrollHeight;
+      // Opened, so our replies in it are read.
+      if (t.unread) {
+        t.unread = 0; paintMessages();
+        if (TOKEN) fetch(`${BASE}/dfy/portal/seen`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ post_id: id }) }).catch(() => {});
       }
-      if (ok) wrongBox("sent");
-      else { const kept = message; wrongBox("open", why || COPY.view.failed); $("dfv-msg").value = kept; }
+    }
+    function closeThread() {
+      if (!THREAD) return;
+      $("dft").hidden = true;
+      document.documentElement.style.overflow = "";
+      const back = THREAD.from; THREAD = null;
+      if (back && back.focus && back.isConnected) back.focus();
+    }
+    // Their message goes onto the post, as "Notice something wrong?" does, and into the conversation here.
+    function noteSent(postId, message) {
+      DATA.messages = DATA.messages || [];
+      let t = DATA.messages.find((x) => x.post_id === postId);
+      if (!t) {
+        const p = (DATA.months || []).flatMap((m) => m.posts).find((x) => x.id === postId) || {};
+        t = { post_id: postId, title: p.title || "", day: p.day || null, items: [], unread: 0 };
+        DATA.messages.push(t);
+      }
+      const at = new Date().toISOString();
+      t.items.push({ from: "you", name: "", at, message }); t.last_at = at;
+      DATA.messages.sort((a, b) => String(b.last_at).localeCompare(String(a.last_at)));
+      paintMessages();
+    }
+    async function sendToTeam(postId, message) {
+      if (!TOKEN) return { ok: true };   // local preview
+      try {
+        const res = await fetch(`${BASE}/dfy/portal/concern`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ post_id: postId, message }) });
+        const out = await res.json().catch(() => ({}));
+        return { ok: res.ok && out.ok, why: out.error || "" };
+      } catch (_) { return { ok: false, why: "" }; }
+    }
+    async function sendThread(btn) {
+      const message = ($("dft-msg").value || "").trim();
+      if (!message) { $("dft-msg").focus(); return; }
+      btn.disabled = true; btn.textContent = COPY.messages.sending;
+      const id = THREAD.thread.post_id, out = await sendToTeam(id, message);
+      if (!THREAD) return;
+      if (out.ok) { noteSent(id, message); threadBody(); const box = $("dft").querySelector(".dft-card"); box.scrollTop = box.scrollHeight; }
+      else { threadBody(out.why || COPY.messages.failed); $("dft-msg").value = message; }
     }
 
     document.addEventListener("click", (e) => {
       const t = e.target.closest ? e.target : null;
       if (!t) return;
+      const row = t.closest("[data-thread]");
+      if (row) { openThread(row.dataset.thread); return; }
+      const tr = t.closest("[data-treply]");
+      if (tr) { sendThread(tr); return; }
+      const tp = t.closest("[data-tpost]");
+      if (tp) { const id = tp.dataset.tpost; closeThread(); openPost(id); return; }
+      if (t.id === "dft-x" || t.id === "dft") { closeThread(); return; }
       const tab = t.closest("[data-month]");
       if (tab) { OPEN_KEY = tab.dataset.month; paintPosts(); return; }
       const post = t.closest("[data-post]");
@@ -482,6 +614,7 @@ import "../../styles/account-sections.css";
       if (t.id === "dfv-x" || t.id === "dfv") closePost();
     });
     document.addEventListener("keydown", (e) => {
+      if (THREAD && e.key === "Escape") { closeThread(); return; }
       if (!VIEW) return;
       if (e.key === "Escape") closePost();
       if (e.target.closest && e.target.closest("textarea")) return;
@@ -504,12 +637,11 @@ import "../../styles/account-sections.css";
         location.replace(`${DATA.questionnaire.url}${DATA.questionnaire.url.includes("?") ? "&" : "?"}step=next`);
         return;
       }
-      paintAbout(); paintPosts(); paintBilling();
-      // From their calendar: "See it in Done For You" opens that post.
-      const want = new URLSearchParams(location.search).get("post");
-      if (want) openPost(want);
-      // Chapters count only the ones on the page, so nothing skips from 01 to 03.
-      [...document.querySelectorAll(".ws-left > .ws-block:not([hidden]) .ws-block-ch")].forEach((el, i) => { el.textContent = `Chapter ${String(i + 1).padStart(2, "0")}`; });
+      paintAbout(); paintPosts(); paintBilling(); paintMessages();
+      // From their calendar: "See it in Done For You" opens that post. From their bell: a reply opens its conversation.
+      const want = Q.get("post"), thread = Q.get("thread");
+      if (thread) openThread(thread); else if (want) openPost(want);
+      numberChapters();
     }
 
     // Local preview only: a made-up subscriber. ?state=new | going | send for the questionnaire not yet sent;
@@ -528,7 +660,13 @@ import "../../styles/account-sections.css";
         ok: true, today: `${k}-15`,
         client: { name: "Alex Mercer", first: "Alex", photo: "/images/demo-brand/alex-mercer-brand-photo.webp", focus: { x: 50, y: 30, face: true } },
         questionnaire: { url: "/done-for-you/questionnaire?demo", answered: ans[0] + ans[1] + ans[2], sent: !fresh, photos: st === "new" || st === "going" ? 0 : 12,
-          parts: [{ key: "service", label: "Your service", answered: ans[0], of: 5 }, { key: "community", label: "Your community", answered: ans[1], of: 5 }, { key: "them", label: "About you", answered: ans[2], of: 5 }] },
+          parts: [{ key: "service", label: "Your service", answered: ans[0], of: 5, media: st === "going", done: ans[0] + (st === "going" ? 1 : 0), steps: 6 }, { key: "community", label: "Your community", answered: ans[1], of: 5, media: false, done: ans[1], steps: 6 }, { key: "them", label: "About you", answered: ans[2], of: 5, media: false, done: ans[2], steps: 6 }] },
+        messages: fresh || Q.get("msgs") === "none" ? [] : [
+          { post_id: "p2", title: "Is This the Year You Finally Buy a Home?", day: `${k}-06`, unread: 1, last_at: `${k}-05T14:20:00Z`, items: [
+            { from: "you", name: "", at: `${k}-04T10:21:00Z`, message: "The second slide says 2026. Should that be 2027?" },
+            { from: "team", name: "Danielle", at: `${k}-05T14:20:00Z`, message: "Good spot, thank you. We've changed it to 2027 and the new version is on the post now." }] },
+          { post_id: "p4", title: "A Local's Guide to Surviving January", day: `${k}-11`, unread: 0, last_at: `${k}-09T09:05:00Z`, items: [
+            { from: "you", name: "", at: `${k}-09T09:05:00Z`, message: "Could the cafe on slide three be Merefield Mere Coffee instead? The other one has closed." }] }],
         billing: { paid: has, last_paid: last, status: "active", price: "£79 + VAT", test: false,
           next_payment: { date: `${before}-21`, for: due, due: false }, cancel_by: { date: `${before}-20`, for: due, passed: false }, ends_after: null },
         months: has.map((key) => ({ key, current: key === k, past: key < k, posts: key === k ? posts : key < k ? posts.slice(0, 3).map((p) => ({ ...p, day: key + p.day.slice(7) })) : [],
