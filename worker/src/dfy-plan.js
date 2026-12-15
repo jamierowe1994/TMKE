@@ -18,12 +18,12 @@ export const COPY = {
   subject: "Your {month} content plan.",
   heading: "Your {month} Content Plan.",
   sub: "Done For You · {monthYear}",
-  intro: "Here's your content for {month}. These are the {count} posts from your Content Calendar that we'll be personalising for you, shown as they appear in the calendar, with the day each one will go out.",
+  intro: "Here's your content for {month}. These are the {count} posts from your Content Calendar that we'll be personalising for you, shown as they appear in the calendar.",
   posts: "Posts",
-  postsLine: "{count}, from {first} to {last}",
   mix: "The mix",
-  coming: "Over the coming weeks, our creative team will make each one your own, with your photography, your local area and captions written around you. Every Friday we'll email you the following week's finished posts, ready to view in your Marketing Planner and Done For You area.",
-  ask: "There's nothing you need to do. If something doesn't look right once your posts are ready, simply open the post and select 'Notice something wrong?' to let our creative team know.",
+  // Danielle's own wording, 15 Dec 2026.
+  coming: "Over the coming weeks, our creative team will personalise your content using your photography, local knowledge and captions tailored to you and your business. Every Friday, we'll email you to let you know that your posts for the week ahead are ready to view in your Marketing Planner and Done For You area.",
+  ask: "We'll take care of scheduling and publishing, so there's nothing you need to do. If you'd like us to make a change, simply open the relevant post and select 'Notice something wrong?' to let our creative team know.",
   button: "View your Done For You area",
   sign: "The TMKE Team",
   errors: {
@@ -42,11 +42,8 @@ const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
 const nameOf = (c) => String((c.kit && c.kit.about && c.kit.about.name) || c.name || "").replace(/\s*\(test\)\s*$/i, "").trim();
 const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
-const dayLong = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const dayNum = (ymd) => String(+String(ymd).slice(8, 10));
 const monthOnly = (ymd) => new Date(String(ymd).slice(0, 7) + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 const monthYear = (ymd) => new Date(String(ymd).slice(0, 7) + "-15T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-const typeOf = (t) => (t === "reel" ? "Reel" : t === "carousel" ? "Carousel" : "Static post");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const andList = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " and " + l[l.length - 1]);
 
@@ -75,38 +72,64 @@ async function gather(d, clientId, monthId) {
   return { c, m, list, to };
 }
 
+/* The layout (Danielle, 15 Dec, agreed on docs/email-mockups/dfy-month-plan-grid-email.html):
+   the pictures only, no days or titles, as the days can still change. Two rows
+   of five across the width of the grey box on a computer; on a phone, rows of
+   three, three and four. Every picture is cut to the same 4:5 shape, a reel's
+   cover from its middle. The phone rows are hidden in the email itself and
+   shown by a screen-size rule, so an app that ignores the rule (Outlook on a
+   PC) shows two rows of five. Its own page, not the branded base, so the rule
+   can sit in the head: white, the logo in the middle, 48px down to the heading. */
+const LOGO = "https://tmke.co.uk/email/tme-logo-dark.png";
+const F = "font-family:Verdana,Geneva,sans-serif;";
+function pic(p, w, right, below) {
+  const h = Math.round(w * 1.25), lift = p.type === "reel" ? Math.round((w * 16 / 9 - h) / 2) : 0;
+  return `<td width="${w}" valign="top" style="width:${w}px;padding:0 ${right}px ${below}px 0;"><div style="width:${w}px;height:${h}px;overflow:hidden;background:#eae5e1;">${p.pic ? `<img src="${esc(p.pic)}" alt="${esc(p.title)}" width="${w}" style="display:block;border:0;width:${w}px;height:auto;margin-top:-${lift}px;">` : ""}</div></td>`;
+}
+function rows(list, sizes, gap) {
+  let out = "", i = 0;
+  for (const [n, w] of sizes) {
+    const r = list.slice(i, i + n); i += n;
+    if (!r.length) break;
+    out += `<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto;"><tr>${r.map((p, k) => pic(p, w, k === r.length - 1 ? 0 : gap, gap)).join("")}</tr></table>`;
+  }
+  return out;
+}
 function build(d, g) {
-  const S = d.styles, mk = String(g.m.month), V = { month: monthOnly(mk), monthYear: monthYear(mk), count: g.list.length };
+  const mk = String(g.m.month), V = { month: monthOnly(mk), monthYear: monthYear(mk), count: g.list.length };
   const first = nameOf(g.c).split(/\s+/)[0] || "";
   const n = (t) => g.list.filter((p) => (t === "static" ? p.type !== "reel" && p.type !== "carousel" : p.type === t)).length;
   const mix = andList([[n("reel"), "reel", "reels"], [n("carousel"), "carousel", "carousels"], [n("static"), "static post", "static posts"]].filter(([k]) => k).map(([k, a, b]) => plural(k, a, b)));
-  const days = g.list.map((p) => p.day).sort();
-  const F = "font-family:Verdana,Geneva,sans-serif;";
-  const row = (k, v) => `<tr><td width="30%" style="padding:3px 12px 3px 0;color:#7e6765;${F}font-size:12px;">${esc(k)}</td><td style="padding:3px 0;${F}font-size:12px;color:#371e28;">${esc(v)}</td></tr>`;
-  const cell = (p, i) => p ? `<td width="50%" valign="top" style="padding:0 ${i % 2 ? 0 : 6}px 22px ${i % 2 ? 6 : 0}px;">
-      ${p.pic ? `<img src="${esc(p.pic)}" alt="${esc(p.title)}" width="288" style="display:block;border:0;width:100%;max-width:288px;height:auto;background:#eae5e1;">` : `<div style="width:100%;height:200px;background:#eae5e1;"></div>`}
-      <p style="${F}font-size:10px;line-height:1.6;color:#7e6765;margin:10px 0 2px;letter-spacing:1.2px;text-transform:uppercase;">${esc(dayLong(p.day))}</p>
-      <p style="${F}font-size:12px;line-height:1.45;color:#371e28;margin:0 0 2px;">${esc(p.title)}</p>
-      <p style="${F}font-size:11px;line-height:1.5;color:#7e6765;margin:0;">${esc(typeOf(p.type))}</p></td>` : `<td width="50%"></td>`;
-  let grid = "";
-  for (let i = 0; i < g.list.length; i += 2) grid += `<tr>${cell(g.list[i], 0)}${cell(g.list[i + 1], 1)}</tr>`;
-  const html = `<div style="${S.WRAP}">
-    <h1 style="${S.H1}">${esc(fill(COPY.heading, V))}</h1>
-    <p style="${F}font-size:10px;line-height:1.6;color:#7e6765;margin:0 0 18px;">${esc(fill(COPY.sub, V))}</p>
-    <p style="${S.P}">Hi${first ? " " + esc(first) : ""},</p>
-    <p style="${S.P}">${esc(fill(COPY.intro, V))}</p>
-    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td bgcolor="#eae5e1" style="background:#eae5e1;padding:12px 16px;">
-      <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
-        ${row(COPY.posts, fill(COPY.postsLine, { count: g.list.length, first: dayNum(days[0]), last: `${dayNum(days[days.length - 1])} ${V.month}` }))}
-        ${mix ? row(COPY.mix, mix) : ""}
-      </table></td></tr></table>
-    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">${grid}</table>
-    <p style="${S.P}">${esc(COPY.coming)}</p>
-    <p style="${S.P}">${esc(COPY.ask)}</p>
-    <p style="${S.P}"><a href="${esc(d.site + "/account/done-for-you")}" style="${S.BTN}">${esc(COPY.button)}</a></p>
-    <p style="${S.P}">${esc(COPY.sign)}</p>
-  </div>`;
-  return { subject: fill(COPY.subject, V), html };
+  const P = (t, more) => `<p style="${F}font-size:12px;line-height:1.6;color:#371e28;margin:${more || "0 0 20px"};text-align:left;">${t}</p>`;
+  // The values start in line with the second picture: 115 + 6, less the box's 16.
+  const row = (k, v) => `<tr><td width="93" style="width:93px;padding:3px 12px 3px 0;color:#7e6765;${F}font-size:12px;">${esc(k)}</td><td style="padding:3px 0;${F}font-size:12px;color:#371e28;">${esc(v)}</td></tr>`;
+  // Computer: 5 a row at 115px with 6px gaps fills the 600px box. Phone: 109px in threes, 79px in fours.
+  const big = rows(g.list, [[5, 115], [5, 115], [5, 115]], 6);
+  const n10 = g.list.length, phone = n10 === 10 ? [[3, 109], [3, 109], [4, 79]] : [[3, 109], [3, 109], [3, 109], [3, 109], [3, 109]];
+  const small = rows(g.list, phone, 8);
+  const subject = fill(COPY.subject, V);
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>
+<style>@media (max-width:520px){.dfy-d{display:none!important;max-height:0!important;overflow:hidden!important}.dfy-m{display:block!important;max-height:none!important;overflow:visible!important}}</style></head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;"><tr><td align="center">
+<table role="presentation" width="632" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:632px;">
+<tr><td align="center" style="padding:28px 16px 40px;"><img src="${LOGO}" alt="The Marketing Experts" width="230" style="display:block;border:0;width:230px;max-width:100%;height:auto;"></td></tr>
+<tr><td align="left" style="padding:8px 16px;text-align:left;">
+<h1 style="${F}font-size:18px;line-height:1.3;font-weight:400;color:#371e28;margin:0 0 3px;text-align:left;">${esc(fill(COPY.heading, V))}</h1>
+<p style="${F}font-size:10px;line-height:1.6;color:#7e6765;margin:0 0 18px;text-align:left;">${esc(fill(COPY.sub, V))}</p>
+${P(`Hi${first ? " " + esc(first) : ""},`)}
+${P(esc(fill(COPY.intro, V)))}
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td bgcolor="#eae5e1" style="background:#eae5e1;padding:12px 16px;">
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">${row(COPY.posts, String(n10))}${mix ? row(COPY.mix, mix) : ""}</table></td></tr></table>
+<div class="dfy-d">${big}</div>
+<!--[if !mso]><!--><div class="dfy-m" style="display:none;max-height:0;overflow:hidden;">${small}</div><!--<![endif]-->
+${P(esc(COPY.coming), "14px 0 20px")}
+${P(esc(COPY.ask))}
+<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:4px 0 20px;"><table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td bgcolor="#371e28" style="background:#371e28;padding:8px 22px;border:1px solid #371e28;"><a href="${esc(d.site + "/account/done-for-you")}" style="color:#f4f2f1;${F}font-size:10px;line-height:1.6;text-decoration:none;letter-spacing:1.6px;text-transform:uppercase;white-space:nowrap">${esc(COPY.button)} &rarr;</a></td></tr></table></td></tr></table>
+${P(esc(COPY.sign))}</td></tr>
+<tr><td style="padding:0 16px;"><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:18px 0 24px;border-top:1px solid #eae5e1;${F}font-size:11px;line-height:1.6;color:#7e6765;">The Marketing Experts<br><a href="https://themarketingexperts.co.uk" style="color:#7e6765;">themarketingexperts.co.uk</a><br>Questions? Reply to this email.</td></tr></table></td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject, html };
 }
 
 export async function dfyPlanRoute(d, request, url, path) {
@@ -122,7 +145,7 @@ export async function dfyPlanRoute(d, request, url, path) {
   const mail = build(d, g);
 
   if (path.endsWith("/dfy/plan/preview")) {
-    return d.json({ ok: true, to: g.to, subject: mail.subject, html: await d.wrap(mail.html) }, 200);
+    return d.json({ ok: true, to: g.to, subject: mail.subject, html: mail.html }, 200);
   }
   if (path.endsWith("/dfy/plan/send")) {
     if (!g.to) return d.json({ error: E.to }, 400);
@@ -130,7 +153,7 @@ export async function dfyPlanRoute(d, request, url, path) {
     const has = await d.sbGet("dfy_client_months", `client_id=eq.${clientId}&month_id=eq.${monthId}&select=id,plan_sent_at`);
     if (!has) return d.json({ error: E.sql, code: "sql" }, 400);
     let res;
-    try { res = await d.sendEmail({ to: g.to, subject: mail.subject, html: await d.wrap(mail.html) }); } catch (e) { res = { ok: false, error: e && e.message }; }
+    try { res = await d.sendEmail({ to: g.to, subject: mail.subject, html: mail.html }); } catch (e) { res = { ok: false, error: e && e.message }; }
     if (!res || !res.ok) return d.json({ error: fill(E.send, { why: (res && res.error) || "unknown" }) }, 502);
     const rec = { plan_sent_at: new Date().toISOString(), plan_sent_by: me, plan_sent_to: g.to };
     if (has.length) await d.sbPatch("dfy_client_months", `client_id=eq.${clientId}&month_id=eq.${monthId}`, rec);
