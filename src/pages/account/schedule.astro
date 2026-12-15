@@ -1175,7 +1175,7 @@ import "../../styles/account-sections.css";
     /* Twice the room round the edge (Danielle, 14 Dec); wider by the same, so
        the choices keep their size. */
     #act-modal .act-panel { width: min(876px, calc(100vw - 32px)); }
-    #act-modal .act-panel > .day-head { padding: 56px 56px 18px; }
+    #act-modal .act-panel > .day-head { padding: 46px 56px 18px; }   /* 10px higher (Danielle, 15 Dec) */
     /* The same room above the content as below it, between the two lines (Danielle, 14 Dec). */
     #act-modal .act-panel > .pick-body { padding: 40px 56px 40px; }
     /* The foot 40% nearer the bottom edge (48px to 29px), its line and buttons in one place in every view. */
@@ -1232,6 +1232,11 @@ import "../../styles/account-sections.css";
     /* Each group in its own outlined card, the choices smaller inside it
        (Danielle, 15 Dec). */
     #act-modal .act-col { gap: 18px; }
+    /* Half the gap between the columns, so they're wider (Danielle, 15 Dec). */
+    @media (min-width: 721px) { #act-modal .act-choose, #act-modal .act-rest { column-gap: 11px; } }
+    /* Back at the bottom right, beside Save (Danielle, 15 Dec). */
+    #act-modal .act-foot #act-back { order: 1; margin-left: auto; }
+    #act-modal .act-foot #act-save { order: 2; margin-left: 0; }
     #act-modal .act-cat { padding: 16px 16px 16px; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px; min-width: 0; }
     #act-modal .act-cat h3 { margin: 0 0 12px; }
     #act-modal .act-cat ol { gap: 6px; }
@@ -1323,11 +1328,13 @@ import "../../styles/account-sections.css";
     .act-pick:hover { border-color: var(--cat); transform: translateY(-1px); }
     .act-pick:focus-visible { outline: 2px solid var(--cat); outline-offset: 2px; }
     .act-form { display: grid; gap: 14px; }
-    /* The form's three sections, each under the house's wine strip (Danielle, 14 Dec). */
+    /* The form's three sections, Summary, Details and Anything else (Danielle, 14 and 15 Dec). */
     .act-form .act-sec { display: grid; gap: 14px; min-width: 0; }
     .act-form .act-sec + .act-sec { margin-top: 18px; }
-    .act-sec-head { margin: 0; padding: 11px 18px; background: var(--english-violet); border-radius: 4px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #fff; }
-    .act-sec-body { display: grid; gap: 14px; min-width: 0; }
+    /* Outlined, not filled: less wine (Danielle, 15 Dec). */
+    .act-sec-head { margin: 0; padding: 10px 18px; background: transparent; border: 1px solid #c9bcb7; border-radius: 4px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--violet-deep); }
+    /* A little closer from one question to the next (Danielle, 15 Dec). */
+    .act-sec-body { display: grid; gap: 10px; min-width: 0; }
     .act-kind { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cat); }
     .act-kind::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--cat); }
     .act-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
@@ -4178,7 +4185,7 @@ import "../../styles/account-sections.css";
           <span>Remind me on the day <span class="post-remind-note">&mdash; we'll email you at 8am that morning</span></span></label>`;
       $actForm.innerHTML = `
         <p class="act-kind">${escapeHtml(c.label)} · ${escapeHtml(a.label)}</p>
-        ${sec('Start', startHtml)}
+        ${sec('Summary', startHtml)}
         ${sec('Details', detailsHtml)}
         ${sec('Anything else', restHtml)}
         <div class="post-error" data-act-error hidden></div>`;
