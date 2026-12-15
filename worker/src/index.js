@@ -7537,9 +7537,11 @@ function dfyStoryDeps(env, request, url) {
 
 /* ---- The Done For You waitlist (Danielle, 11 Nov 2026; dfy_waitlist.sql) ----
    Done For You opens in January. In December the website's waitlist page
-   takes sign-ups: 10 spaces, TEG agents only (dfy_audience "teg"); from
-   February the same list opens to independents ("all"). Past the spaces,
-   people join the reserve list in order. Closed (dfy_open false) until the
+   takes sign-ups: a set number of spaces (6 from 14 Dec), TEG agents only
+   (dfy_audience "teg"); from February the same list opens to independents
+   ("all"). Joining is an enquiry: only paid subscriptions take a space
+   (dfyPaidCount, Danielle 15 Dec). Joining once they're all paid for puts
+   people on the reserve list. Closed (dfy_open false) until the
    page goes out, except for test logins and staff, so it can be tried. */
 const DFY_TEG_BRANDS = ["The Property Experts", "Prestige Property Experts"];
 const DFY_OPTIONS = { subscription: "The Done For You subscription", add_on: "Done For You as a monthly add-on" };
@@ -7547,25 +7549,30 @@ async function dfyCounts(env) {
   const rows = (await sbGetAll(env, "dfy_waitlist", "status=neq.removed&select=id,created_at&order=created_at.asc")) || [];
   return rows;
 }
-// The confirmation (copy: tmke-copywriter, 11 Nov). A reserve place counts
-// from the end of the spaces, so the eleventh to join is reserve number 1.
+// Spaces taken: live card subscriptions at the Done For You level that are
+// still running (a failed payment's retry and a cancelled one's last paid
+// month count). Never the waitlist itself.
+async function dfyPaidCount(env) {
+  const rows = (await sbGetAll(env, "member_subscriptions", "mode=eq.live&level=eq.done_for_you&status=in.(active,past_due,cancelling)&select=user_id")) || [];
+  return new Set(rows.map((r) => r.user_id)).size;
+}
+// The confirmation (copy: tmke-copywriter, 11 Nov; 15 Dec: joining no longer
+// holds a space, only paying does, and there's one option now).
 function dfyWaitlistEmail(r, place, spaces, reserve) {
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const first = esc(String(r.name || "").split(" ")[0] || "there");
-  const opt = esc(DFY_OPTIONS[r.option] || "");
-  const what = `<p style="${EM_P}">Done For You is the top tier of the Content Calendar subscription in your Member Hub. Our team takes the month&rsquo;s Content Calendar posts and brands them for you, finalising ten posts a month.</p>
-    <p style="${EM_P}">${opt} is the option you chose when you signed up.</p>`;
-  const tail = `<p style="${EM_P}">If you&rsquo;d like to change your option or come off the list, just reply to this email.</p>
+  const what = `<p style="${EM_P}">Done For You is the top tier of the Content Calendar subscription in your Member Hub. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you.</p>`;
+  const tail = `<p style="${EM_P}">If you&rsquo;d like to come off the list, just reply to this email.</p>
     <p style="${EM_P}">The TMKE Team</p>`;
   if (!reserve) return {
     to: r.email,
     subject: "You're on the Done For You waitlist.",
     html: `<div style="${EM_WRAP}">
-      <h1 style="${EM_H1}">You&rsquo;ve Got One of the Spaces.</h1>
+      <h1 style="${EM_H1}">You&rsquo;re on the Waitlist.</h1>
       <p style="${EM_P}">Hi ${first},</p>
-      <p style="${EM_P}">Thanks for joining the Done For You waitlist. You&rsquo;re number ${place} of ${spaces}, so you&rsquo;ve got one of the spaces.</p>
+      <p style="${EM_P}">Thanks for joining the Done For You waitlist. You&rsquo;re number ${place} on the list.</p>
       ${what}
-      <p style="${EM_P}">Done For You launches in January 2027. We&rsquo;re inviting people in the order they joined, ahead of January, and we&rsquo;ll email you when it&rsquo;s your turn.</p>
+      <p style="${EM_P}">Done For You launches in January 2027 with ${spaces} spaces, and a space is yours once you&rsquo;ve signed up and paid. We&rsquo;ll email everyone on the list when it opens, in the order they joined.</p>
       <p style="${EM_P}">Joining the waitlist doesn&rsquo;t charge you anything. It isn&rsquo;t an account and doesn&rsquo;t commit you to anything.</p>
       ${tail}
     </div>`,
@@ -7576,8 +7583,8 @@ function dfyWaitlistEmail(r, place, spaces, reserve) {
     html: `<div style="${EM_WRAP}">
       <h1 style="${EM_H1}">You&rsquo;re on the Reserve List.</h1>
       <p style="${EM_P}">Hi ${first},</p>
-      <p style="${EM_P}">Thanks for joining the Done For You waitlist. All ${spaces} spaces have already been taken, so you&rsquo;re on the reserve list at number ${place - spaces}.</p>
-      <p style="${EM_P}">If a space opens up, we&rsquo;ll offer it to the reserve list in order, and we&rsquo;ll email you when it&rsquo;s your turn.</p>
+      <p style="${EM_P}">Thanks for joining the Done For You waitlist. All ${spaces} spaces have been taken, so you&rsquo;re on the reserve list.</p>
+      <p style="${EM_P}">If a space opens up, we&rsquo;ll offer it to the reserve list in the order people joined, and we&rsquo;ll email you when it&rsquo;s your turn.</p>
       ${what}
       <p style="${EM_P}">Done For You launches in January 2027. Being on the reserve list doesn&rsquo;t charge you anything. It isn&rsquo;t an account and doesn&rsquo;t commit you to anything.</p>
       ${tail}
@@ -11026,7 +11033,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       if (path.endsWith("/dfy/waitlist/status") && request.method === "GET") {
         const S = await ccSettings(env);
         if (!S.dfy_ready) return json({ ok: true, ready: false, open: false }, 200, request, env);
-        const taken = (await dfyCounts(env)).length;
+        const taken = await dfyPaidCount(env);
         return json({ ok: true, ready: true, open: S.dfy_open, audience: S.dfy_audience, spaces: S.dfy_spaces,
           taken, left: Math.max(0, S.dfy_spaces - taken),
           brands: S.dfy_audience === "teg" ? DFY_TEG_BRANDS : [...DFY_TEG_BRANDS, "Independent agent"],
@@ -11065,7 +11072,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const existing = ((await sbGet(env, "dfy_waitlist", `email=eq.${encodeURIComponent(email)}&status=neq.removed&select=id,created_at&limit=1`)) || [])[0];
         if (existing) {
           const place = rows.findIndex((r) => r.id === existing.id) + 1;
-          return json({ ok: true, already: true, place, spaces: S.dfy_spaces, reserve: place > S.dfy_spaces }, 200, request, env);
+          return json({ ok: true, already: true, place, spaces: S.dfy_spaces, reserve: false }, 200, request, env);
         }
         const ins = await sbPost(env, "dfy_waitlist", { name, email, brand, option, user_id: c ? c.user_id : null, contact_id: c ? c.id : null,
           matched, source: String(b.source || "").slice(0, 120) || null }, "return=representation");
@@ -11077,7 +11084,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const row = ((await ins.json().catch(() => [])) || [])[0] || {};
         rows = await dfyCounts(env);
         const place = Math.max(1, rows.findIndex((r) => r.id === row.id) + 1);
-        const reserve = place > S.dfy_spaces;
+        const reserve = (await dfyPaidCount(env)) >= S.dfy_spaces;
         try { await sendEmail(env, dfyWaitlistEmail({ name, email, option }, place, S.dfy_spaces, reserve)); }
         catch (e) { console.warn("dfy waitlist email", e && e.message); }
         return json({ ok: true, place, spaces: S.dfy_spaces, reserve }, 200, request, env);
@@ -11111,8 +11118,9 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const S = await ccSettings(env, true);
         const list = (await sbGetAll(env, "dfy_waitlist", "select=id,created_at,name,email,brand,option,matched,status,invited_at,note,source&order=created_at.asc")) || [];
         let n = 0;
-        list.forEach((r) => { if (r.status !== "removed") { n += 1; r.place = n; r.reserve = n > S.dfy_spaces; } else r.place = null; });
-        return json({ ok: true, ready: true, open: S.dfy_open, audience: S.dfy_audience, spaces: S.dfy_spaces, taken: n, list, options: DFY_OPTIONS }, 200, request, env);
+        list.forEach((r) => { if (r.status !== "removed") { n += 1; r.place = n; r.reserve = false; } else r.place = null; });
+        const paid = await dfyPaidCount(env);
+        return json({ ok: true, ready: true, open: S.dfy_open, audience: S.dfy_audience, spaces: S.dfy_spaces, taken: paid, joined: n, list, options: DFY_OPTIONS }, 200, request, env);
       }
 
       // ---- Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov) ----

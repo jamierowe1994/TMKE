@@ -58,8 +58,8 @@ export const DFY = {
     sending: "Joining…",
     offline: "That didn't go through. Please try again.",
     closed: "The waitlist isn't open yet, so please check back soon.",
-    space: { heading: "You're in the First {spaces}", line: "You're number {place} on the waitlist, and we've sent you a confirmation email from hello@tmke.co.uk." },
-    reserve: { heading: "You're on the Reserve List", line: "The first {spaces} spaces have gone, so you're number {place} on the reserve list, which we keep in order. We've sent you a confirmation email from hello@tmke.co.uk." },
+    space: { heading: "You're on the Waitlist", line: "You're number {place} on the waitlist. A space is yours once you've signed up and paid, and we'll email you when Done For You opens. We've sent you a confirmation email from hello@tmke.co.uk." },
+    reserve: { heading: "You're on the Reserve List", line: "All {spaces} spaces have been taken, so you're on the reserve list, which we keep in order. We've sent you a confirmation email from hello@tmke.co.uk." },
     already: { heading: "You're Already on the List", line: "That email is already on the waitlist, at number {place}." },
   },
 
