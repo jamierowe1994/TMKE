@@ -23748,6 +23748,8 @@ import "./canvas-letter-spacing.js";
     if (typeof window.__TMKE_AFTER_SAVE__ === "function") { try { window.__TMKE_AFTER_SAVE__(ok); } catch (_) {} }
     return ok;
   }
+  // The page saves before it leaves: Back to your campaign (Danielle, 15 Dec).
+  window.__TMKE_SAVE_NOW__ = guardedSave;
   $("ed-save").addEventListener("click", async function () {
     // Showing a size other than the saved one: ask before anything is saved.
     if (sizePreviewPending()) { syncSizeDecision(); $("ed-size-modal").hidden = false; return; }

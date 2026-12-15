@@ -1444,7 +1444,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     /* A campaign's social posts (Danielle, 15 Dec): its posts down the left,
        the one chosen on the right in three numbered parts. */
     #act-modal[hidden], .act-social[hidden] { display: none; }
-    .act-social .soc { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .act-social .soc { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .act-social .soc--one { grid-template-columns: minmax(0, 1fr); }
     .soc-list { display: grid; gap: 6px; position: sticky; top: 0; }
     .soc-item { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid #e2d9d4; border-radius: 6px; background: #fff; cursor: pointer; font-family: var(--sans); }
     .soc-item:hover { border-color: var(--violet-deep); }
@@ -1457,9 +1458,13 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .soc-add { display: grid; gap: 8px; margin-top: 14px; }
     button.act-chip { font-size: 12px; }
     button.act-chip:hover { border-color: var(--violet-deep); }
-    .soc-own { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-    .soc-detail { display: grid; gap: 14px; min-width: 0; }
-    .soc-head { display: flex; gap: 8px; }
+    /* Your own post (Danielle, 15 Dec): as wide as the posts above it, Add
+       underneath at the same height. Remove the height of the name. */
+    .soc-own { display: grid; grid-auto-rows: 1fr; gap: 6px; }
+    .soc-own .act-files-btn { width: 100%; height: auto; min-height: 0; padding-top: 0; padding-bottom: 0; justify-content: center; }
+    .soc-detail { display: grid; gap: 10px; min-width: 0; }
+    .soc-head { display: flex; gap: 8px; align-items: stretch; }
+    .soc-head .act-files-btn { height: auto; min-height: 0; padding-top: 0; padding-bottom: 0; }
     .soc-head .soc-name { flex: 1; font-weight: 600; }
     .soc-part { display: grid; gap: 10px; padding: 16px; border: 1px solid #e2d9d4; border-radius: 8px; background: #fff; }
     .soc-part-h { margin: 0; display: flex; align-items: center; gap: 9px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--violet-deep); }
@@ -1473,7 +1478,19 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .soc-design-t { display: grid; gap: 8px; }
     .soc-live { margin: 0; padding: 10px 12px; background: #eae5e1; border-radius: 6px; color: var(--violet-deep); font-family: var(--sans); font-weight: 600; font-size: var(--ws-t-body); }
     .soc-next { justify-content: flex-end; }
-    @media (max-width: 720px) { .act-social .soc { grid-template-columns: 1fr; } .soc-list { position: static; } }
+    .act-designs.soc-top4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: none; overflow: visible; }
+    .act-designs.soc-all { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 340px; }
+    .soc-make .act-files-btn.is-on { border-color: var(--violet-deep); background: #eae5e1; }
+    .soc-drop { display: grid; gap: 8px; padding: 12px; border: 1px solid #e2d9d4; border-radius: 6px; background: var(--paper-grad, #f4f2f1); }
+    .soc-packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .soc-pack { padding: 0; border: 1px solid rgba(28,29,34,0.12); border-radius: 4px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; }
+    .soc-pack:hover { border-color: var(--violet-deep); }
+    .soc-pack-img { display: block; aspect-ratio: 4 / 5; background: #e9e6e2 center / cover no-repeat; }
+    .soc-pack-t { display: block; padding: 4px 6px; font-family: var(--sans); font-size: 11px; color: rgba(28,29,34,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .act-step-open--row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+    .act-step-open--row .act-step-sum { flex: none; white-space: nowrap; }
+    @media (max-width: 720px) { .act-social .soc { grid-template-columns: 1fr; } .soc-list { position: static; }
+      .act-designs.soc-top4, .act-designs.soc-all, .soc-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     /* Several choices at once: platforms, where photos go (Danielle, 15 Dec). */
     .act-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .act-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e2d9d4; border-radius: 4px; background: #fff; cursor: pointer; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ink); }
@@ -1992,7 +2009,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     import { loadPrompts, upcomingFrom, keyForDay, canvasForPrompt } from '../../data/content-calendar.js';
     import { logUsage, logUsageOnce } from '../../lib/usage-log.js';
     import { needTotals, needLabel } from '../../lib/need-summary.js';
-    import { catchCampaign } from '../../lib/planner-campaign.js';
+    import { catchCampaign, clearCampaign } from '../../lib/planner-campaign.js';
     catchCampaign();   // a campaign's Design a post opened this tab (Danielle, 14 Dec)
     import { loadPublishedMonth, loadPost as loadCcPost, memberAccess, monthKey as ccMonthKey, monthPostsName, fmtPostDate, POST_TYPE_LABEL, EDITION_LABEL, setPreferredEdition } from '../../lib/calendar-month.js';
     import { zernioOf, isScheduled, schedulePost, checkPost, cancelPost, resendIfScheduled, cancelIfScheduled } from '../../lib/schedule-sync.js';
@@ -3602,6 +3619,15 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
 
     // A failure email links to /account/schedule?item=<id>: open that post.
     async function openItemFromUrl() {
+      { const q = new URLSearchParams(location.search), cid = q.get('camp');
+        if (cid && /^[0-9a-f-]{36}$/.test(cid)) {
+          const cs = q.get('cs') || '', cd = q.get('cd') || '';
+          const u = new URL(location.href); ['camp', 'cs', 'cd'].forEach((k) => u.searchParams.delete(k));
+          history.replaceState(null, '', u.pathname + u.search);
+          clearCampaign();
+          await backToCampaign(cid, cs, /^[0-9a-f-]{36}$/.test(cd) ? cd : '');
+          return;
+        } }
       // ?focus=YYYY-MM-DD&open=day (Danielle, 20 Nov): a hub notification or
       // What's New button can land on one day of the calendar with it open.
       { const q = new URLSearchParams(location.search);
@@ -4654,7 +4680,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       const st = actChecklist[i]; if (!st) return;
       if (!Array.isArray(st.posts)) st.posts = (activityOf(actKey).socialPosts || []).map(newSoc);
       actStepOpen = -1; actStepDraft = null;
-      actSocial = { i, sel: 0, live: null };
+      actSocial = { i, sel: 0, live: null, mode: 'social', view: '' };
       $actForm.hidden = true; $actSocial.hidden = false;
       $actH.textContent = 'Your social posts';
       setActLine("Plan each post: where it's going, when it goes out, and its design.");
@@ -4664,8 +4690,22 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       if (!actDesigns) loadActDesigns().then(drawSocial).catch(() => {});
       refreshSocial();
     }
+    /* A campaign's canvassing cards (Danielle, 15 Dec): the posts screen
+       with one design and no list of posts down the left. */
+    async function openPrint(i) {
+      const st = actChecklist[i]; if (!st) return;
+      actStepOpen = -1; actStepDraft = null;
+      actSocial = { i, sel: 0, live: null, mode: 'print', view: '' };
+      $actForm.hidden = true; $actSocial.hidden = false;
+      $actH.textContent = 'Your canvassing cards';
+      setActLine('Choose the design for the street, or create one.');
+      $actSave.hidden = true; $actDelete.hidden = true; $actMycal.hidden = true; syncSaveCal();
+      $actSocialDone.hidden = false; $actBack.textContent = 'Back';
+      drawSocial(); $actSocial.scrollTop = 0;
+      if (!actDesigns) loadActDesigns().then(drawSocial).catch(() => {});
+    }
     async function refreshSocial() {
-      if (!actSocial) return;
+      if (!actSocial || actSocial.mode === 'print') return;
       const live = await loadSocialLive().catch(() => null);
       if (!actSocial || !live) return;
       actSocial.live = live; applyLive(); drawSocial();
@@ -4673,7 +4713,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     function closeSocial(done) {
       if (!actSocial) return;
       const st = actChecklist[actSocial.i];
-      if (done && st) st.done = true;
+      if (done && st && (actSocial.mode !== 'print' || st.print_id)) st.done = true;
       actSocial = null;
       $actSocial.hidden = true; $actSocialDone.hidden = true; $actForm.hidden = false;
       $actH.textContent = actEditing ? entryTitle(actKey, actEditing.details || {}) : activityOf(actKey).label;
@@ -4684,8 +4724,139 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       $actBack.textContent = actEditing ? 'Cancel' : 'Back';
       drawChecklist();
     }
+    /* Its design (Danielle, 15 Dec): the four newest, then View all designs,
+       Create new design and Create design from template (their packs, here).
+       Creating saves the campaign and goes to the Studio in this tab; the
+       Studio's Back to your campaign comes back to this screen with it chosen. */
+    let actPacks = null;
+    async function loadActPacks() {
+      if (actPacks) return actPacks;
+      const out = { social: [], print: [], calendar: [], failed: false };
+      try {
+        const { fillPackCovers } = await import('../../lib/pack-cover.js');
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          // The demo: the pack made for it, as in the Studio.
+          if (demoOn() || isTrainingDemo()) {
+            const { data } = await supabase.from('packs').select('*').eq('demo', true).eq('status', 'active').limit(1);
+            await fillPackCovers(supabase, data || []);
+            out.social = data || [];
+          }
+          return (actPacks = out);
+        }
+        const email = session.user.email || '';
+        const pa = await import('../../lib/pack-access.js');
+        const [packsRes, ordersRes, brand] = await Promise.all([
+          supabase.from('packs').select('*').eq('status', 'active').order('sort_order', { ascending: true }),
+          supabase.from('orders').select('pack_id, status').or(`user_id.eq.${session.user.id},buyer_email.ilike.${email}`),
+          pa.memberBrandsFor(supabase).catch(() => undefined),
+        ]);
+        if (packsRes.error || ordersRes.error) throw new Error('packs');
+        const ownedIds = new Set((ordersRes.data || []).filter((o) => o.status === 'paid' && o.pack_id).map((o) => o.pack_id));
+        const owned = pa.ownedPacks(packsRes.data || [], ownedIds, brand)
+          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        await fillPackCovers(supabase, owned);
+        out.print = owned.filter((x) => x.kind === 'print');
+        out.social = owned.filter((x) => x.kind !== 'print');
+        // The Content Calendar's months their level opens, newest first (as the Studio).
+        const acc = await memberAccess(supabase).catch(() => null);
+        if (acc && acc.calendar) {
+          const cm = await import('../../lib/calendar-month.js');
+          const from = acc.library ? (acc.library.from || '2026-01-01') : ccMonthKey(new Date());
+          const months = await cm.loadPublishedMonths(supabase, from);
+          out.calendar = months.slice().sort((a, b) => String(b.month).localeCompare(String(a.month)))
+            .map((m) => ({ id: 'cc-' + m.id, title: monthPostsName(m.month), cover_image_url: m.cover || null }));
+        }
+      } catch (_) { out.failed = true; }
+      return (actPacks = out);
+    }
+    function designChooser(chosenId, print) {
+      const d = chosenId ? (actDesigns || []).find((y) => String(y.id) === String(chosenId)) : null;
+      if (d) return `<div class="soc-design"><img src="${escapeHtml(d.thumb_url || '')}" alt="" /><div class="soc-design-t"><b>${escapeHtml(d.name || 'Untitled design')}</b>
+          <div class="act-btns"><button type="button" class="act-files-btn" data-soc-go="design:${escapeHtml(String(d.id))}">Open it in the Studio</button><button type="button" class="act-files-btn" data-soc-design="">Choose another</button></div></div></div>`;
+      const all = actDesigns ? actDesigns.filter((y) => isPrintDesign(y) === print) : null;
+      const tile = (y) => `<button type="button" class="act-design" data-soc-design="${escapeHtml(String(y.id))}"><img src="${escapeHtml(y.thumb_url || '')}" alt="" loading="lazy" /><span>${escapeHtml(y.name || 'Untitled design')}</span></button>`;
+      const v = actSocial.view;
+      let packs = '';
+      if (v === 'packs') {
+        const pk = actPacks;
+        const ptile = (x) => `<button type="button" class="soc-pack" data-soc-go="pack:${escapeHtml(String(x.id))}"><span class="soc-pack-img"${x.cover_image_url ? ` style="background-image:url('${escapeHtml(x.cover_image_url)}')"` : ''}></span><span class="soc-pack-t">${escapeHtml(x.title || 'Pack')}</span></button>`;
+        const group = (h, list) => list.length ? `<span class="post-label">${h}</span><div class="soc-packs">${list.map(ptile).join('')}</div>` : '';
+        packs = !pk ? `<p class="act-none">Loading your packs…</p>`
+          : pk.failed ? `<p class="act-none">Your packs didn't load. Close this and try again.</p>`
+          : print ? (group('Your print packs', pk.print) || `<p class="act-none">You don't have any print packs yet.</p>`)
+          : (group('Your packs', pk.social) + group('Content Calendar', pk.calendar)) || `<p class="act-none">You don't have any packs yet.</p>`;
+        packs = `<div class="soc-drop">${packs}</div>`;
+      }
+      return `${all === null ? `<p class="act-none">Loading your designs…</p>`
+          : all.length ? `<span class="post-label">Choose one of your designs</span><div class="act-designs soc-top4">${all.slice(0, 4).map(tile).join('')}</div>`
+          : `<p class="act-none">${print ? "You haven't made a print design yet." : "You haven't made a design yet."}</p>`}
+        <div class="act-btns soc-make">
+          ${all && all.length > 4 ? `<button type="button" class="act-files-btn${v === 'all' ? ' is-on' : ''}" data-soc-view="all" aria-expanded="${v === 'all'}">View all designs</button>` : ''}
+          <button type="button" class="act-files-btn" data-soc-go="new">Create new design</button>
+          <button type="button" class="act-files-btn${v === 'packs' ? ' is-on' : ''}" data-soc-view="packs" aria-expanded="${v === 'packs'}">Create design from template</button>
+        </div>
+        ${v === 'all' && all ? `<div class="soc-drop"><div class="act-designs soc-all" data-lenis-prevent>${all.map(tile).join('')}</div></div>` : ''}
+        ${packs}`;
+    }
+    async function goStudio(target, btn) {
+      if (!actSocial) return;
+      const { mode, i, sel } = actSocial;
+      if (btn) { btn.disabled = true; btn.dataset.was = btn.textContent; btn.textContent = 'Saving…'; }
+      await saveAct({ stay: true });
+      if (!actSocial) return;
+      if (!actEditing) return closeSocial(false);   // something to fix on the campaign: its error shows there
+      const camp = String(actEditing.id);
+      let plan;
+      if (mode === 'print') plan = `campaign=${encodeURIComponent(camp)}&cslot=print-${i}`;
+      else { const p = (actChecklist[i].posts || [])[sel]; if (!p) return; plan = socPlan(p, camp); }
+      const base = target === 'new' ? '/account/editor?new=1'
+        : target.startsWith('pack:') ? `/account/editor?pack=${encodeURIComponent(target.slice(5))}`
+        : `/account/editor?design=${encodeURIComponent(target.slice(7))}`;
+      location.href = `${base}&${plan}`;
+    }
+    // Back from the Studio (?camp=&cs=&cd=): the campaign open on that screen, the design chosen.
+    async function backToCampaign(cid, cs, cd) {
+      let it = items.find((x) => String(x.id) === cid);
+      if (!it) {
+        const acct = await plannerStore();
+        if (!acct || acct.blocked) return;
+        const { data } = await acct.db.from(acct.table).select('*').eq('id', cid).maybeSingle();
+        if (!data) return;
+        items.push(data); it = data;
+      }
+      if (!isAct(it)) return;
+      actDate = it.scheduled_date;
+      await chooseAct(it.activity, it);
+      const a = activityOf(actKey);
+      let changed = false;
+      if (/^print-\d+$/.test(cs)) {
+        const i = +cs.slice(6), st = actChecklist[i];
+        if (!st || stepOf(a.key, st.text).kind !== 'print') return;
+        await openPrint(i);
+        if (cd && String(st.print_id || '') !== cd) { st.print_id = cd; changed = true; }
+      } else {
+        const i = actChecklist.findIndex((x) => stepOf(a.key, x.text).kind === 'social');
+        if (i < 0) return;
+        await openSocial(i);
+        const list = actChecklist[i].posts || [];
+        const k = list.findIndex((x) => String(x.id) === cs);
+        if (k >= 0) { actSocial.sel = k; if (cd && String(list[k].design_id || '') !== cd) { list[k].design_id = cd; changed = true; } }
+      }
+      actDesigns = null; await loadActDesigns().catch(() => {});
+      drawSocial();
+      if (changed) saveAct({ stay: true }).then(() => { if (actSocial) drawSocial(); });
+    }
+    function drawPrint() {
+      const st = actChecklist[actSocial.i];
+      $actSocial.innerHTML = `<div class="soc soc--one"><div class="soc-detail">
+          <section class="soc-part"><p class="soc-part-h">Its design</p>${designChooser(st.print_id, true)}</section>
+          <section class="soc-part"><label class="post-field"><span class="post-label">Note <span class="pick-optional">— optional</span></span><textarea class="post-textarea" data-print-note rows="2" maxlength="1000" placeholder="Anything to remember">${escapeHtml(st.note || '')}</textarea></label></section>
+        </div></div>`;
+    }
     function drawSocial() {
       if (!actSocial) return;
+      if (actSocial.mode === 'print') return drawPrint();
       const st = actChecklist[actSocial.i];
       const list = st.posts || (st.posts = []);
       if (actSocial.sel >= list.length) actSocial.sel = Math.max(0, list.length - 1);
@@ -4696,7 +4867,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       const listHtml = list.map((x, k) => `<button type="button" class="soc-item${k === actSocial.sel ? ' is-on' : ''}" data-soc-sel="${k}"><span class="soc-num">${k + 1}</span><span class="soc-item-t"><b>${escapeHtml(x.name || 'Post')}</b><i>${escapeHtml(socStatus(x))}</i></span></button>`).join('');
       const addHtml = `<div class="soc-add"><span class="post-label">Add a post</span>
           ${sugg.length ? `<div class="act-chips">${sugg.map((n) => `<button type="button" class="act-chip" data-soc-add="${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join('')}</div>` : ''}
-          <div class="act-check-add soc-own"><input type="text" class="post-input" data-soc-new placeholder="Your own" maxlength="60" /><button type="button" class="act-files-btn" data-soc-add-own>Add</button></div></div>`;
+          <div class="soc-own"><input type="text" class="post-input" data-soc-new placeholder="Your own" maxlength="60" /><button type="button" class="act-files-btn" data-soc-add-own>Add</button></div></div>`;
       let detail;
       if (!p) detail = `<p class="act-none">Add the posts this campaign needs, then plan each one.</p>`;
       else {
@@ -4709,9 +4880,6 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
             <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-soc-k="date"${pt} value="${escapeHtml(t.date || '')}" /></label>
             <label class="post-field"><span class="post-label">Time</span><input type="time" class="post-input" data-soc-k="time"${pt} value="${escapeHtml(t.time || '')}" /></label></div>`;
         };
-        const d = p.design_id ? (actDesigns || []).find((y) => String(y.id) === String(p.design_id)) : null;
-        const designs = actDesigns ? actDesigns.filter((y) => !isPrintDesign(y)) : null;
-        const plan = camp ? socPlan(p, camp) : '';
         detail = `
           <div class="soc-head"><input type="text" class="post-input soc-name" data-soc-k="name" value="${escapeHtml(p.name || '')}" maxlength="60" aria-label="The post's name" /><button type="button" class="act-files-btn" data-soc-del>Remove</button></div>
           ${p.status ? `<p class="soc-live">${escapeHtml(socLiveLine(p))}</p>` : ''}
@@ -4726,12 +4894,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
             ${!multi || same ? whenRow('', '') : plats.map((o) => whenRow(o, o)).join('')}
           </section>
           <section class="soc-part"><p class="soc-part-h"><span>3</span>Its design</p>
-            ${d ? `<div class="soc-design"><img src="${escapeHtml(d.thumb_url || '')}" alt="" /><div class="soc-design-t"><b>${escapeHtml(d.name || 'Untitled design')}</b>
-                <div class="act-btns">${camp ? `<a class="act-files-btn" href="/account/editor?design=${encodeURIComponent(d.id)}&${plan}" target="_blank" rel="noopener">Open it in the Studio</a>` : ''}<button type="button" class="act-files-btn" data-soc-design="">Choose another</button></div></div></div>`
-              : `${designs === null ? `<p class="act-none">Loading your designs…</p>` : designs.length ? `<span class="post-label">Choose one of your designs</span><div class="act-designs">${designs.map((y) => `<button type="button" class="act-design" data-soc-design="${escapeHtml(String(y.id))}"><img src="${escapeHtml(y.thumb_url || '')}" alt="" loading="lazy" /><span>${escapeHtml(y.name || 'Untitled design')}</span></button>`).join('')}</div>` : ''}
-                ${camp ? `<div class="act-btns"><a class="act-files-btn" href="/account/editor?new=1&${plan}" target="_blank" rel="noopener">Start a new design</a><a class="act-files-btn" href="/account/studio?${plan}#packs" target="_blank" rel="noopener">From your packs</a></div>` : ''}`}
-            ${!camp ? `<div class="act-btns"><button type="button" class="act-files-btn" data-soc-save>Save the campaign now</button></div>` : ''}
-            <p class="act-photo-note">${!camp ? 'Save the campaign, then open its posts in the Studio from here.'
+            ${designChooser(p.design_id, false)}
+            <p class="act-photo-note">${!camp ? "Creating a design saves the campaign first. When it's ready, Back to your campaign in the Studio brings you here."
               : p.status ? 'Change it in the Studio or your Planner and it shows here.'
               : "In the Studio, schedule it or add it to your Planner. The day, time and platforms you've chosen here go with it."}</p>
           </section>
@@ -4750,7 +4914,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       if (!actSocial) return;
       const t = e.target.closest ? e.target : null; if (!t) return;
       const sel = t.closest('[data-soc-sel]');
-      if (sel) { actSocial.sel = +sel.dataset.socSel; drawSocial(); return; }
+      if (sel) { actSocial.sel = +sel.dataset.socSel; actSocial.view = ''; drawSocial(); return; }
       const add = t.closest('[data-soc-add]');
       if (add) return socAdd(add.dataset.socAdd);
       if (t.closest('[data-soc-save]')) {
@@ -4763,16 +4927,33 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
         return;
       }
       if (t.closest('[data-soc-add-own]')) { const inp = $actSocial.querySelector('[data-soc-new]'); socAdd(inp && inp.value); return; }
+      const vw = t.closest('[data-soc-view]');
+      if (vw) {
+        actSocial.view = actSocial.view === vw.dataset.socView ? '' : vw.dataset.socView;
+        if (actSocial.view === 'packs' && !actPacks) loadActPacks().then(() => drawSocial());
+        drawSocial(); return;
+      }
+      const go = t.closest('[data-soc-go]');
+      if (go) { goStudio(go.dataset.socGo, go); return; }
+      if (actSocial.mode === 'print') {
+        const dz = t.closest('[data-soc-design]');
+        if (dz) { actChecklist[actSocial.i].print_id = dz.dataset.socDesign || ''; actSocial.view = ''; drawSocial(); }
+        return;
+      }
       const p = socNow(); if (!p) return;
       if (t.closest('[data-soc-del]')) { actChecklist[actSocial.i].posts.splice(actSocial.sel, 1); drawSocial(); return; }
-      if (t.closest('[data-soc-next]')) { actSocial.sel++; drawSocial(); $actSocial.scrollTop = 0; return; }
+      if (t.closest('[data-soc-next]')) { actSocial.sel++; actSocial.view = ''; drawSocial(); $actSocial.scrollTop = 0; return; }
       const dz = t.closest('[data-soc-design]');
-      if (dz) { p.design_id = dz.dataset.socDesign || ''; drawSocial(); }
+      if (dz) { p.design_id = dz.dataset.socDesign || ''; actSocial.view = ''; drawSocial(); }
     });
     $actSocial?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-soc-new]')) { e.preventDefault(); socAdd(e.target.value); }
     });
     $actSocial?.addEventListener('input', (e) => {
+      if (actSocial && actSocial.mode === 'print') {
+        if (e.target.matches && e.target.matches('[data-print-note]')) actChecklist[actSocial.i].note = e.target.value;
+        return;
+      }
       const p = socNow(); const k = e.target.getAttribute && e.target.getAttribute('data-soc-k');
       if (!p || !k || e.target.type === 'checkbox') return;
       const pt = e.target.getAttribute('data-soc-pt');
@@ -4954,11 +5135,13 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
         return `<div class="act-check-line${open ? ' is-open' : ''}">
           <div class="act-check-item${x.done ? ' is-done' : ''}">
             <input type="checkbox" data-check-i="${i}" ${x.done ? 'checked' : ''} aria-label="Done: ${escapeHtml(x.text)}" />
-            <button type="button" class="act-step-open" ${kind === 'social' ? `data-social-open="${i}"` : `data-step-open="${i}" aria-expanded="${open}"`}><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
+            <button type="button" class="act-step-open${kind === 'social' || kind === 'print' ? ' act-step-open--row' : ''}" ${kind === 'social' ? `data-social-open="${i}"` : kind === 'print' ? `data-print-open="${i}"` : `data-step-open="${i}" aria-expanded="${open}"`}><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
             ${x.auto ? '' : `<button type="button" class="act-check-del" data-check-del="${i}" aria-label="Remove ${escapeHtml(x.text)}">&times;</button>`}
           </div>
-          ${/* The social posts open their own screen: Next (Danielle, 15 Dec). */ kind === 'social'
-            ? `<button type="button" class="act-files-btn act-side-btn" data-social-open="${i}">Next</button>`
+          ${/* The social posts and the canvassing cards open their own screen: Create (Danielle, 15 Dec). */ kind === 'social'
+            ? `<button type="button" class="act-files-btn act-side-btn" data-social-open="${i}">Create</button>`
+            : kind === 'print'
+            ? `<button type="button" class="act-files-btn act-side-btn" data-print-open="${i}">Create</button>`
             : /* A step with files says what it does (Danielle, 15 Dec). */ kind === 'files'
             ? `<button type="button" class="act-files-btn act-side-btn${(x.files || []).length ? ' has-note' : ''}" data-step-open="${i}" aria-expanded="${open}">Add or upload</button>`
             : `<button type="button" class="act-files-btn act-side-btn${note ? ' has-note' : ''}" data-step-note="${i}" aria-expanded="${actStepNotes.has(i)}">Note</button>`}
@@ -5666,6 +5849,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       if (del) { actChecklist.splice(+del.dataset.checkDel, 1); actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); drawChecklist(); return; }
       const so = e.target.closest('[data-social-open]');
       if (so) { openSocial(+so.dataset.socialOpen); return; }
+      const po = e.target.closest('[data-print-open]');
+      if (po) { openPrint(+po.dataset.printOpen); return; }
       const op = e.target.closest('[data-step-open]');
       if (op) {
         const i = +op.dataset.stepOpen;

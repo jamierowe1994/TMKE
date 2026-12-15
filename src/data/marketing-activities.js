@@ -179,7 +179,7 @@ export const ACTIVITIES = [
     ],
     phases: [
       { name: "Gather", when: "once the sale completes", steps: [
-        ["Seller happy for the sale to be shared", "doneOn"],
+        ["Seller happy for the story of their sale to be shared", "doneOn"],
         ["Sale details gathered: days on the market, viewings and offers"],
         ["Photos chosen, including the sold board", "files"],
         ["Testimonial from the seller", "files"] ] },
@@ -337,6 +337,7 @@ export const STEP_RENAMES = {
   "Seasonal print design created": "Seasonal canvassing cards designed",
   "Print ordered and delivered": "Seasonal canvassing cards ordered and delivered",
   "Thank-you post and follow-up calls after the event": "Follow-up calls after the event",
+  "Seller happy for the sale to be shared": "Seller happy for the story of their sale to be shared",
 };
 /* The post steps before every post went into one step (Danielle, 15 Dec):
    an entry that has one becomes a post on the social step, with its name. */

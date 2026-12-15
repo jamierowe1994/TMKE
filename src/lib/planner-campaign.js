@@ -42,3 +42,9 @@ export function plannerCampaign() {
     return String(v.id);
   } catch (_) { return null; }
 }
+
+// Back in the Planner from the campaign (Danielle, 15 Dec): this tab is done
+// designing for it, so nothing made here later is tied to the campaign.
+export function clearCampaign() {
+  try { sessionStorage.removeItem(KEY); } catch (_) {}
+}

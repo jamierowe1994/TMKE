@@ -292,6 +292,9 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
         </a>
         <a href="/account" class="ed-logo">TMKE<em>Studio</em></a>
+        <!-- A campaign's post or canvassing card, made from the Planner: back to
+             that screen with this design chosen (Danielle, 15 Dec). -->
+        <a href="/account/schedule" class="ed-btn-ghost ed-camp-back" id="ed-camp-back" hidden>Back to your campaign</a>
         <span class="ed-divider"></span>
         <input id="ed-filename" class="ed-filename" value="Untitled design" />
         <!-- Only for someone who works for more than one brand
@@ -2292,6 +2295,8 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       display: inline-flex; align-items: center; gap: 7px;
     }
     .ed-btn-ghost svg { display: block; flex: 0 0 auto; }
+    .ed-camp-back { white-space: nowrap; border: 1px solid #e2d9d4; }
+    .ed-camp-back:hover { border-color: var(--violet-deep, #371e28); }
     /* The flex display above (and on solid buttons) would otherwise override the
        [hidden] attribute — keep hidden meaning hidden. */
     .ed-btn-ghost[hidden], .ed-btn-solid[hidden] { display: none !important; }
@@ -10481,6 +10486,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
        Publish writes each page as a template, optionally linked to a pack. -->
   <script>
     import { supabase } from "../../lib/supabase.js";
+    import { plannerCampaign, plannerCampaignPlan } from "../../lib/planner-campaign.js";
 
     // Self-contained image externaliser for Publish (doesn't rely on the admin
     // bootstrap module, which loads separately). Uploads any embedded base64
@@ -10589,9 +10595,34 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         if (w.__TMKE_IS_PRINT__ && w.__TMKE_IS_PRINT__()) return "/admin/templates?view=print";
         return "/admin/templates";
       };
+      /* Made from a campaign in the Planner (Danielle, 15 Dec): the back
+         arrow and a button go back to that campaign's posts or canvassing
+         cards, with this design chosen. Saved first, so the design is there. */
+      const campBack = () => {
+        let from = null;
+        try { from = sessionStorage.getItem(FROM_KEY); } catch (_) {}
+        const c = plannerCampaign(), pl = plannerCampaignPlan();
+        if (isAdmin || !c || !pl || !from || !/^\/account\/schedule(\?|$)/.test(from)) return null;
+        const d = new URLSearchParams(location.search).get("design");
+        return `/account/schedule?camp=${encodeURIComponent(c)}&cs=${encodeURIComponent(pl.slot)}${d ? `&cd=${encodeURIComponent(d)}` : ""}`;
+      };
+      const goCamp = async (e) => {
+        if (!campBack()) return;
+        e.preventDefault();
+        const w = window as any;
+        if (typeof w.__TMKE_SAVE_NOW__ === "function") {
+          const ok = await w.__TMKE_SAVE_NOW__();
+          if (ok === null) return;
+          if (ok === false && !window.confirm("This design didn't save. Go back to your campaign anyway?")) return;
+        }
+        location.href = campBack() || "/account/schedule";
+      };
+      const campBtn = document.getElementById("ed-camp-back");
+      if (campBtn && campBack()) { campBtn.hidden = false; campBtn.addEventListener("click", goCamp); }
       const back = document.querySelector(".ed-back");
+      if (back && campBack()) { back.setAttribute("title", "Back to your campaign"); back.addEventListener("click", goCamp); }
       if (back) {
-        const point = () => back.setAttribute("href", backTo());
+        const point = () => back.setAttribute("href", campBack() || backTo());
         point();
         back.addEventListener("pointerdown", point);
         back.addEventListener("focus", point);
