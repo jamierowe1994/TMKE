@@ -87,6 +87,17 @@ About page (10 Dec):
 
 ### 4. Email from two domains
 
+**Changed 15 Dec (Danielle): every email moves to The Marketing Experts**, not just the ones to TEG clients. The TMKE name ends over the next few months and something else replaces it. So there's no TMKE or The Marketing Experts choice to build, and the points below are out of date where they say otherwise.
+
+Found the same day from the public DNS records:
+- The two domains are in different Microsoft 365 accounts: themarketingexperts.co.uk in the "newmanps" one, tmke.co.uk in its own. The admin centre's access is to TMKE's, so it needs its own access to the other before it can send from there.
+- themarketingexperts.co.uk has no Resend records yet (campaign emails).
+- Its DNS is at GoDaddy; tmke.co.uk's is at Cloudflare.
+- tmke.co.uk has to stay registered and working after the name goes: it holds the member area and sign-ins, and the pictures and links in every email already sent (assets.tmke.co.uk, api.tmke.co.uk).
+
+To decide: the new name and address for the member area.
+
+
 - The admin Email studio gets a From choice: TMKE or The Marketing Experts.
 - Booking, delivery and portal emails to TEG clients come from The Marketing Experts.
 - Ian needs to add the sending records to themarketingexperts.co.uk, so Resend can send from it.
