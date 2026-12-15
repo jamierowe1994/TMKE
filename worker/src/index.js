@@ -11625,16 +11625,19 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           //
           // An account or workspace token goes as a Bearer; a project token
           // has its own header. Try the first, then the second, so either works.
+          // Which token the calls below go out with: TMKE's, then (for the second
+          // site) that project's own, when it has one (RAILWAY_TME_API_TOKEN).
+          let railwayToken = env.RAILWAY_API_TOKEN;
           const call = async (query, variables) => {
             const send = (auth) => fetch("https://backboard.railway.com/graphql/v2", {
               method: "POST",
               headers: { "Content-Type": "application/json", ...auth },
               body: JSON.stringify({ query, variables }),
             });
-            let r = await send({ Authorization: `Bearer ${env.RAILWAY_API_TOKEN}` });
+            let r = await send({ Authorization: `Bearer ${railwayToken}` });
             let out = await r.json().catch(() => ({}));
             if (!r.ok || (out && out.errors && out.errors.length)) {
-              r = await send({ "Project-Access-Token": env.RAILWAY_API_TOKEN });
+              r = await send({ "Project-Access-Token": railwayToken });
               out = await r.json().catch(() => ({}));
             }
             const failed = !r.ok || !!(out && out.errors && out.errors.length);
@@ -11678,6 +11681,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           // one failing is said in the message, never undoes the first.
           if (env.RAILWAY_TME_SERVICE_ID && env.RAILWAY_TME_ENVIRONMENT_ID) {
             let bad2;
+            if (env.RAILWAY_TME_API_TOKEN) railwayToken = env.RAILWAY_TME_API_TOKEN;
             try { bad2 = await rebuild({ project: env.RAILWAY_TME_PROJECT_ID, service: env.RAILWAY_TME_SERVICE_ID, environment: env.RAILWAY_TME_ENVIRONMENT_ID }); }
             catch (e) { bad2 = { res: { msg: "couldn't reach the Railway API" }, step: "Starting it" }; }
             if (bad2) {
