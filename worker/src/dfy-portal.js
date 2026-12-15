@@ -36,8 +36,8 @@ export const COPY = {
   weekly: {   // Danielle's own wording, 15 Dec 2026.
     subject: "Your Content for the Week Ahead",
     heading: "Your Content for the Week Ahead",
-    intro: "Your personalised posts for the week commencing {week} are ready to view in your calendar and Done For You area.",
-    introMany: "Your personalised posts for the weeks ahead are ready to view in your calendar and Done For You area.",
+    intro: "Your personalised posts for the week commencing {week} are ready to view in your Calendar and Done For You.",
+    introMany: "Your personalised posts for the weeks ahead are ready to view in your Calendar and Done For You.",
     coming: "Here's what's coming up:",
     line: "{day} · {time} · {title}",
     ask: "Your posts are already scheduled, so there's nothing you need to do. However, if you'd like to request a change, simply open the relevant post and select 'Notice something wrong?' to let our creative team know.",
