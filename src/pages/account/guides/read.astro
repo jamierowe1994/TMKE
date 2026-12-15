@@ -111,18 +111,26 @@ const DEFAULT_COVER = (await getImage({
       try { if (on) localStorage.setItem(ckKey(root.dataset.ck, li), "1"); else localStorage.removeItem(ckKey(root.dataset.ck, li)); } catch (_) {}
     });
     /* Worksheets (.ss-sheet, Danielle, 15 Dec): the boxes and ticks in a
-       strategy course keep what's typed, per course, on this device. A
-       course's summary (data-ss-summary) gathers every answer from all its
-       parts onto one page, to print. */
-    const ssKey = (slug) => `tmke-sheet:${slug}`;
-    const ssLoad = (slug) => { try { return JSON.parse(localStorage.getItem(ssKey(slug)) || "{}") || {}; } catch (_) { return {}; } };
-    const ssStore = (slug, a) => { try { localStorage.setItem(ssKey(slug), JSON.stringify(a)); } catch (_) {} };
+       strategy course keep what's typed on the member's account
+       (src/lib/guide-answers.js), so it follows them to any device and the
+       Planner shows it. A course's summary (data-ss-summary) gathers every
+       answer from all its parts onto one page, to print. */
+    import { localAnswers, loadAnswers, saveAnswers, answersSummaryHtml } from "../../../lib/guide-answers.js";
+    const SS = new Map();      // slug -> the answers as they stand on this page
+    const SS_LOADING = new Set();
+    const ssGet = (slug) => { if (!SS.has(slug)) SS.set(slug, localAnswers(slug)); return SS.get(slug); };
     const ssHas = (v) => Array.isArray(v) ? v.length > 0 : !!String(v || "").trim();
     let ssLessons = [], ssTitle = "";   // the open course's lessons and title, for its summary
     function ssRestore(root, slug) {
       if (!root || !root.querySelector("[data-ss], [data-ss-summary]")) return;
-      const a = ssLoad(slug);
+      // The account's copy, once, then this part drawn again with it.
+      if (!SS_LOADING.has(slug)) {
+        SS_LOADING.add(slug);
+        loadAnswers(slug).then((a) => { SS.set(slug, { ...a, ...ssTyped(slug) }); if (root.isConnected) ssRestore(root, slug); }).catch(() => {});
+      }
+      const a = ssGet(slug);
       root.querySelectorAll("[data-ss]").forEach((el) => {
+        if (el.contains(document.activeElement)) return;   // never under the caret
         const v = a[el.dataset.ss];
         if (el.dataset.ssKind === "ticks") el.querySelectorAll(".ss-tick").forEach((b) => b.setAttribute("aria-pressed", Array.isArray(v) && v.includes(b.dataset.v) ? "true" : "false"));
         else el.value = v || "";
@@ -133,26 +141,19 @@ const DEFAULT_COVER = (await getImage({
         aims.forEach((s, i) => { if (i === 0 || Object.keys(a).some((k) => k.startsWith(`aim${s.dataset.ssAim}`) && ssHas(a[k]))) s.hidden = false; });
         box.querySelector(".ss-add-row").hidden = aims.every((s) => !s.hidden);
       });
-      root.querySelectorAll("[data-ss-summary]").forEach((box) => { box.innerHTML = ssSummaryHtml(a); });
+      root.querySelectorAll("[data-ss-summary]").forEach((box) => { box.innerHTML = answersSummaryHtml(ssLessons, a); });
     }
-    function ssSummaryHtml(a) {
-      const esc2 = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-      const t = document.createElement("template");
-      const parts = ssLessons.map((l) => {
-        t.innerHTML = l.body_html || "";
-        const secs = [...t.content.querySelectorAll(".ss-sec")].filter((s) => !s.matches("[data-ss-aim]") || s.dataset.ssAim === "1" || [...s.querySelectorAll("[data-ss]")].some((f) => ssHas(a[f.dataset.ss])));
-        if (!secs.length) return "";
-        return `<div class="ss-sum-part"><h3 class="ss-sum-t">${esc2(l.title)}</h3>${secs.map((s) => `<section class="ss-sum-sec"><p class="ss-head">${esc2(s.querySelector(".ss-head")?.textContent)}</p><dl>${[...s.querySelectorAll("[data-ss]")].map((f) => {
-          const v = a[f.dataset.ss];
-          const shown = Array.isArray(v) ? v.join(", ") : String(v || "").trim();
-          return `<div class="ss-sum-row"><dt>${esc2(f.dataset.ssLabel)}</dt><dd${shown ? "" : ' class="is-empty"'}>${shown ? esc2(shown).replace(/\n/g, "<br>") : "You haven't answered this one yet."}</dd></div>`;
-        }).join("")}</dl></section>`).join("")}</div>`;
-      }).join("");
-      return parts || `<p class="ss-sum-none">Your answers will appear here as you fill in the worksheets.</p>`;
+    // What's been typed on this page while the account's copy was loading wins.
+    const SS_TYPED = new Map();
+    const ssTyped = (slug) => SS_TYPED.get(slug) || {};
+    function ssSet(slug, key, v) {
+      const a = ssGet(slug); a[key] = v;
+      SS_TYPED.set(slug, { ...ssTyped(slug), [key]: v });
+      saveAnswers(slug, a);
     }
     document.addEventListener("input", (e) => {
       const el = (e.target as any).closest?.("[data-ss]"); const root = el && el.closest("[data-ck]"); if (!el || !root || el.dataset.ssKind) return;
-      const a = ssLoad(root.dataset.ck); a[el.dataset.ss] = el.value; ssStore(root.dataset.ck, a);
+      ssSet(root.dataset.ck, el.dataset.ss, el.value);
     });
     document.addEventListener("click", (e) => {
       const t = e.target as any;
@@ -166,9 +167,7 @@ const DEFAULT_COVER = (await getImage({
           return;
         }
         b.setAttribute("aria-pressed", on ? "true" : "false");
-        const a = ssLoad(root.dataset.ck);
-        a[box.dataset.ss] = [...box.querySelectorAll('.ss-tick[aria-pressed="true"]')].map((x) => x.dataset.v);
-        ssStore(root.dataset.ck, a);
+        ssSet(root.dataset.ck, box.dataset.ss, [...box.querySelectorAll('.ss-tick[aria-pressed="true"]')].map((x) => x.dataset.v));
         return;
       }
       const add = t.closest?.("[data-ss-add-aim]");

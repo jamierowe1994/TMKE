@@ -42,6 +42,8 @@ export function copyRowFor(g) {
     audience: g.audience || 'members',
     sort_order: g.sort_order || 0,
     level: g.level || 'free',
+    // Shown with a padlock to those without the level, as the built-in is (15 Dec).
+    level_lock: g.level_lock === 'locked' ? 'locked' : 'hide',
     status: 'published',
   };
 }

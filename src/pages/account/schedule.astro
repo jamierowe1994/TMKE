@@ -8,6 +8,7 @@ import "../../styles/ws-system.css";
 import NewDesignModal from "../../components/account/NewDesignModal.astro";
 import VideographyBooking from "../../components/VideographyBooking.astro";
 import "../../styles/account-sections.css";
+import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
 ---
 
 <BaseLayout
@@ -31,6 +32,8 @@ import "../../styles/account-sections.css";
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </button>
           <button type="button" class="ws-btn ws-btn--ghost" id="cal-sync">Sync to my calendar</button>
+          <!-- Their strategy course's answers, to look back on as they plan (Danielle, 15 Dec). -->
+          <button type="button" class="ws-btn ws-btn--ghost" id="cal-strategy" hidden>Your 2027 strategy</button>
         </div>
         <!-- The dashboard's three boxes, following the view (Dani, 18 Oct).
              Marketing Planner: activities coming up, posts coming up (to the
@@ -371,6 +374,28 @@ import "../../styles/account-sections.css";
           <p class="sync-note">This link is private to you: anyone who has it can see your calendar. <button type="button" class="sync-reset" id="sync-reset">Reset the link</button> if it&rsquo;s been shared by mistake.</p>
         </div>
       </div>
+    </aside>
+  </div>
+
+  <!-- Your 2027 strategy (Danielle, 15 Dec): everything the member wrote in
+       the strategy course (src/lib/guide-answers.js), read-only, with the
+       way back into the course to add to it. One size, the middle scrolls. -->
+  <div class="day-backdrop" id="strat-modal" hidden role="dialog" aria-modal="true" aria-labelledby="strat-h">
+    <aside class="pick-panel act-panel strat-panel" aria-label="Your 2027 strategy">
+      <header class="day-head">
+        <div>
+          <p class="day-eyebrow">Your strategy</p>
+          <h2 id="strat-h" class="day-h">Your 2027 Marketing Strategy</h2>
+          <p class="act-line">Everything you've written in the course, to look back on as you plan.</p>
+        </div>
+        <button type="button" class="day-close" id="strat-close" aria-label="Close">&times;</button>
+      </header>
+      <div class="pick-body strat-body" data-lenis-prevent>
+        <div class="ss-summary" id="strat-sum"><p class="ss-sum-none">Loading your strategy&hellip;</p></div>
+      </div>
+      <footer class="day-foot strat-foot">
+        <a class="post-btn post-btn--primary" id="strat-open" href="/account/guides/read?g=strategy-social-media">Open the course</a>
+      </footer>
     </aside>
   </div>
 
@@ -1177,6 +1202,22 @@ import "../../styles/account-sections.css";
     .act-panel { width: min(820px, calc(100vw - 32px)); }
     /* Twice the room round the edge (Danielle, 14 Dec); wider by the same, so
        the choices keep their size. */
+    /* Your 2027 strategy: the same shape and wine head as What are you planning? */
+    #strat-modal .strat-panel { width: min(876px, calc(100vw - 32px)); height: min(760px, calc(100vh - 32px)); max-height: none; }
+    #strat-modal .strat-panel > .day-head { flex: none; padding: 56px 56px 18px; background: var(--violet-deep); border-bottom-color: var(--violet-deep); }
+    #strat-modal .strat-panel > .day-head .day-eyebrow { color: #eae5e1; }
+    #strat-modal .strat-panel > .day-head .day-h { color: #fff; margin-top: 0; }
+    #strat-modal .strat-panel > .day-head .act-line { color: rgba(234,229,225,0.8); }
+    #strat-modal .strat-panel > .day-head .day-close { color: #eae5e1; border-color: rgba(234,229,225,0.45); }
+    #strat-modal .strat-panel > .day-head .day-close:hover { background: #eae5e1; color: var(--violet-deep); border-color: #eae5e1; }
+    #strat-modal .strat-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 40px 56px; }
+    #strat-modal .strat-foot { flex: none; display: flex; justify-content: flex-end; padding: 18px 56px 29px; }
+    #strat-modal .strat-foot .post-btn { text-decoration: none; }
+    @media (max-width: 720px) {
+      #strat-modal .strat-panel > .day-head { padding: 28px 28px 18px; }
+      #strat-modal .strat-body { padding: 22px 28px 26px; }
+      #strat-modal .strat-foot { padding: 18px 28px 24px; }
+    }
     #act-modal .act-panel { width: min(876px, calc(100vw - 32px)); }
     #act-modal .act-panel > .day-head { padding: 46px 56px 18px; }   /* 10px higher (Danielle, 15 Dec) */
     /* The same room above the content as below it, between the two lines (Danielle, 14 Dec). */
@@ -1802,6 +1843,8 @@ import "../../styles/account-sections.css";
     import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES, EMAIL_PLATFORMS, OLD_POST_STEPS, SOCIAL_STEP } from '../../data/marketing-activities.js';
     import { planUrl, postIsMade, monthKey, monthName as planMonthName, plannedMonths } from '../../lib/content-plan.js';
     import { undoToast } from '../../lib/undo-toast.js';
+    import { localAnswers, loadAnswers, hasAnswers, answersSummaryHtml } from '../../lib/guide-answers.js';
+    import { memberCourseLevels, levelGate } from '../../lib/guide-level.js';
 
     /* The planned post's buttons end where its cards end (Danielle, 23 Nov).
        The cards sit in a body that scrolls, so on a screen that shows scroll
@@ -5442,6 +5485,51 @@ import "../../styles/account-sections.css";
       if ($dayModal.hidden) document.body.style.overflow = '';
     }
     document.getElementById('cal-sync')?.addEventListener('click', openSync);
+
+    /* Your 2027 strategy (Danielle, 15 Dec): the strategy course's answers,
+       from the member's account. The button shows to those whose level opens
+       the course (the Content Calendar, tier 1), and to anyone who has
+       answers already. The course's words are her database copy when there
+       is one, so the labels match what she has edited. */
+    let STRAT = null;   // the course, fetched with the code only when the Planner opens
+    const $stratModal = document.getElementById('strat-modal');
+    const $stratBtn = document.getElementById('cal-strategy');
+    (async () => {
+      if (!$stratBtn) return;
+      try { STRAT = (await import('../../data/training-guides.js')).STRATEGY_GUIDES[0]; } catch (_) {}
+      if (!STRAT) return;
+      let open = false;
+      try { const { levels } = await memberCourseLevels(supabase); open = levelGate(STRAT, levels) === 'open'; } catch (_) {}
+      if (!open) open = hasAnswers(localAnswers(STRAT.slug));
+      $stratBtn.hidden = !open;
+    })();
+    async function stratLessons() {
+      try {
+        const { data } = await supabase.from('guides').select('lessons').eq('slug', STRAT.slug).eq('status', 'published').maybeSingle();
+        if (data && Array.isArray(data.lessons) && data.lessons.length) return data.lessons;
+      } catch (_) {}
+      return STRAT.lessons;
+    }
+    async function openStrategy() {
+      const $sum = document.getElementById('strat-sum');
+      $sum.innerHTML = '<p class="ss-sum-none">Loading your strategy…</p>';
+      $stratModal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      requestAnimationFrame(() => $stratModal.classList.add('is-open'));
+      const [lessons, a] = await Promise.all([stratLessons(), loadAnswers(STRAT.slug)]);
+      const started = hasAnswers(a);
+      $sum.innerHTML = started ? answersSummaryHtml(lessons, a)
+        : `<p class="ss-sum-none">You haven't started your strategy yet. The course takes you through it one worksheet at a time, and your answers will appear here as you go.</p>`;
+      document.getElementById('strat-open').textContent = started ? 'Open the course' : 'Start the course';
+    }
+    function closeStrategy() {
+      $stratModal.classList.remove('is-open'); $stratModal.hidden = true;
+      if ($dayModal.hidden) document.body.style.overflow = '';
+    }
+    $stratBtn?.addEventListener('click', openStrategy);
+    document.getElementById('strat-close')?.addEventListener('click', closeStrategy);
+    $stratModal?.addEventListener('click', (e) => { if (e.target === $stratModal) closeStrategy(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$stratModal.hidden) closeStrategy(); });
     document.getElementById('sync-close')?.addEventListener('click', closeSync);
     $syncModal?.addEventListener('click', (e) => { if (e.target === $syncModal) closeSync(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$syncModal.hidden) closeSync(); });

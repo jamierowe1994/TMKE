@@ -878,7 +878,9 @@ export const STRATEGY_GUIDES = [
      courses that go past how to use the hub. Each topic is a part on why,
      then a worksheet to fill in on the page (sheet / ssAims above); the last
      part gathers every answer onto one page to print. Copy by the
-     copywriter from her pack. Live from 15 Dec, on her go-ahead. */
+     copywriter from her pack. Live from 15 Dec, on her go-ahead. Answers
+     save to the member's account (src/lib/guide-answers.js) and the Planner
+     shows them (Your 2027 strategy). */
   guide({
     slug: "strategy-social-media",
     title: "Your 2027 Marketing Strategy",
@@ -888,6 +890,9 @@ export const STRATEGY_GUIDES = [
       "This course takes you from your business objectives through your audience, your social media, your content pillars and your brand story, with a worksheet for each, so you finish with a strategy written in your own words.",
     ],
     est_minutes: 50, sort_order: 8, training: false, topic: "content-strategy",
+    // Tier 1, the Content Calendar level: every agent of The Experts Group
+    // has it. Shown with a padlock to everyone else (Danielle, 15 Dec).
+    level: "calendar", level_lock: "locked",
     lessons: [
       /* Planning for 2027, from her session with agents on the Planner (15 Dec). */
       { title: "Planning Your Marketing for 2027",
@@ -915,7 +920,7 @@ export const STRATEGY_GUIDES = [
 
       { title: "Your 2027 Business Objectives",
         body_html:
-          p("Your business objectives are the starting point for everything else in this course, so note them here before you go any further. If you've already set your objectives for 2027, copy them in. Your answers save as you type and are kept in this browser, on this device, so use the same one each time you come back to the course.") +
+          p("Your business objectives are the starting point for everything else in this course, so note them here before you go any further. If you've already set your objectives for 2027, copy them in. Your answers save to your account as you type, so you can come back to them on any device, and you'll find them in your Planner whenever you need them.") +
           sheet(1, ssSec("The Year Ahead", [
             { k: "bo_achieve", label: "What do you want to achieve in 2027?", hint: "e.g. Build a steady flow of instructions, so I'm not relying on one good month, and take on my first lettings clients", rows: 3 },
             { k: "bo_numbers", label: "What numbers are you aiming for?", hint: "e.g. 40 instructions, 30 sales agreed, 10 new landlords and 25 tenancies", rows: 3 },
@@ -956,7 +961,6 @@ export const STRATEGY_GUIDES = [
               { k: "av_profession", label: "Profession", hint: "e.g. One works in healthcare, the other is self-employed" },
               { k: "av_income", label: "Income", hint: "e.g. A joint household income of around £80,000" },
               { k: "av_politics", label: "Political views", hint: "e.g. Cares most about local issues, such as schools and planning" },
-              { k: "av_religion", label: "Religious beliefs", hint: "e.g. Not something that affects their move" },
               { k: "av_platforms", label: "Social platforms", hint: "e.g. Instagram most evenings, Facebook for local groups", rows: 2 },
               { k: "av_news", label: "News sources", hint: "e.g. BBC News, the local paper's Facebook page, Rightmove alerts", rows: 2 },
             ]),
@@ -1085,11 +1089,11 @@ export const STRATEGY_GUIDES = [
 
       { title: "Your Strategy on One Page",
         body_html:
-          p("You've set your business objectives for 2027, described your ideal client, decided what you want social media to do for your business, chosen your content pillars and written your brand story. Together, that's your marketing strategy, the second of the four stages. Everything you've entered is brought together below, so you can read it as one document. Your answers are kept in this browser, on this device, so we'd recommend printing the page or saving it as a PDF to keep a copy.") +
+          p("You've set your business objectives for 2027, described your ideal client, decided what you want social media to do for your business, chosen your content pillars and written your brand story. Together, that's your marketing strategy, the second of the four stages. Everything you've entered is brought together below, so you can read it as one document. Your answers are saved to your account, and you can open them from your Planner at any time. You can also print the page or save it as a PDF.") +
           ssSummary("Your 2027 Marketing Strategy", "Print or save as PDF") +
           toneCard("stone", "What Next",
             p("Your strategy is in place. The next stage is your marketing plan, which sets out what you'll do and when, month by month. Here's how we'd suggest putting your strategy to work in 2027:") +
-            ul("<strong>Planning each month in the Planner:</strong> Open the Planner in your Member Hub and set out the month's marketing, including posts, print, campaigns and events. Check each activity against one of your aims. If something doesn't support any of them, ask whether it's worth your time.",
+            ul("<strong>Planning each month in the Planner:</strong> Open the Planner in your Member Hub and set out the month's marketing, including posts, print, campaigns and events. Check each activity against one of your aims. If something doesn't support any of them, ask whether it's worth your time. Your strategy is there too, under <strong>Your 2027 strategy</strong>, so you can look back at it as you plan.",
                "<strong>Booking your planning session:</strong> Add a <strong>Content Planning</strong> activity to a day each month, so you have time set aside to plan your social media content. Protect it as you would a valuation or a viewing, so it isn't the first thing to move when your diary fills up.",
                "<strong>Choosing your Content Calendar posts:</strong> If you have the Content Calendar, each post shows its content pillar. Use your aims and pillars to decide which posts to use, particularly if you're only choosing a few each week.",
                "<strong>Personalising your captions:</strong> Before you edit a caption, look back at your avatar's problems and your brand story. A line that speaks to what your ideal client is worried about, in the way you'd say it, makes a ready-written caption yours.",
