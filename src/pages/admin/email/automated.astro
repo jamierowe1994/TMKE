@@ -245,7 +245,9 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
     document.getElementById("ae-modal-scrim").addEventListener("click", closeModal);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
 
+    let loadNo = 0; // only the latest load is shown, however slow an earlier one is
     async function loadPreview() {
+      const mine = ++loadNo;
       togCurrent.classList.toggle("is-active", !branded && !tme);
       togBranded.classList.toggle("is-active", branded && !tme);
       togTme.classList.toggle("is-active", tme);
@@ -256,11 +258,12 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
         if (!WORKER || !token) { mLoading.textContent = "Please sign in (or set the Worker URL)."; return; }
         const res = await fetch(`${WORKER}/email/preview?id=${encodeURIComponent(curId)}${tme ? "&look=tme" : branded ? "&branded=1" : ""}`, { headers: { Authorization: "Bearer " + token } });
         const j = await res.json().catch(() => ({}));
+        if (mine !== loadNo) return;
         if (!j.ok || !j.supported) { mLoading.textContent = j.error || "No live preview for this one yet."; return; }
         mSubj.textContent = "Subject: " + (j.subject || "");
         frame.srcdoc = j.html || "";
         mLoading.hidden = true; frame.hidden = false;
-      } catch (_) { mLoading.textContent = "Couldn't load the preview."; }
+      } catch (_) { if (mine === loadNo) mLoading.textContent = "Couldn't load the preview."; }
     }
     togCurrent.addEventListener("click", () => { if (branded || tme) { branded = false; tme = false; loadPreview(); } });
     togBranded.addEventListener("click", () => { if (!branded || tme) { branded = true; tme = false; loadPreview(); } });

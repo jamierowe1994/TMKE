@@ -59,6 +59,8 @@ export function tmeEmail({ subject, html }) {
   let h = out.html;
 
   // The small TMKE mark on the gallery emails.
+  // One line of capitals needs more room above the photo than the mark did.
+  h = h.replace(/padding:20px 16px 12px;(?="><img\b[^>]*\balt="TMKE")/, "padding:28px 16px 24px;");
   let logos = 0;
   h = h.replace(/<img\b[^>]*\balt="TMKE"[^>]*>/g, () => (logos++ ? "" : logoImg("dark", true)));
   // TMKE standing alone as the heading: the branded band, or one written into
