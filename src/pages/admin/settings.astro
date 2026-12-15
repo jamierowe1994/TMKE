@@ -87,6 +87,16 @@ import AdminShell from "../../components/admin/AdminShell.astro";
       </div>
     </section>
 
+    <!-- Sending from The Marketing Experts mailbox (Danielle, 15 Dec 2026): whether
+         Ian's Microsoft 365 values are in and work, and a test to yourself.
+         docs/two-sites-plan.md, step 4. -->
+    <section class="set-team" id="set-tme-mail">
+      <h2 class="set-team-h">The Marketing Experts email</h2>
+      <p class="set-team-intro" id="tme-mail-say">Checking…</p>
+      <button type="button" class="set-save" id="tme-mail-test" style="margin:0 0 14px" disabled>Send me a test</button>
+      <p class="set-msg" id="tme-mail-msg" hidden></p>
+    </section>
+
     <!-- Brand designers (Danielle, 24 Nov 2026): a brand's own marketing
          person who makes that brand's designs. Not an admin: the Catalogue
          and the Design studio only, for the brands ticked, and nothing they
@@ -569,6 +579,35 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         return (s && s.access_token) || "";
       } catch (_) { return ""; }
     }
+
+    // ---------- The Marketing Experts email ----------
+    async function tmeMail(method) {
+      const token = await authToken();
+      const res = await fetch(`${WORKER}/admin/tme-mail`, { method, headers: { Authorization: `Bearer ${token}` } });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error(d.error || "Couldn't check that just now.");
+      return d;
+    }
+    async function loadTmeMail() {
+      const say = $("tme-mail-say"), btn = $("tme-mail-test");
+      if (!say || !WORKER) return;
+      try {
+        const d = await tmeMail("GET");
+        btn.disabled = !d.ready;
+        say.innerHTML = d.ready ? `Set up, and Microsoft accepts it. Send yourself a test from <strong>${esc(d.sender)}</strong>. Everything else still sends from TMKE until we move it over.`
+          : d.problem ? `The values are in, but there's a problem: ${esc(d.problem)}`
+          : `Not set up yet. Waiting for ${d.missing.length === 3 ? "Ian's three values" : esc(d.missing.join(" and "))} in Cloudflare.`;
+      } catch (err) { say.textContent = err.message; btn.disabled = true; }
+    }
+    $("tme-mail-test")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget, m = $("tme-mail-msg");
+      const show = (text, ok) => { m.textContent = text; m.className = "set-msg " + (ok ? "is-ok" : "is-err"); m.hidden = false; };
+      btn.disabled = true; btn.textContent = "Sending…";
+      try { const d = await tmeMail("POST"); show(`Sent to ${d.sent_to}. Check it arrives, and your junk folder if not.`, true); }
+      catch (err) { show(err.message, false); }
+      finally { btn.disabled = false; btn.textContent = "Send me a test"; }
+    });
+    loadTmeMail();
 
     let teamAdmins = [], editingId = null;
 

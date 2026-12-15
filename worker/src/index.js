@@ -2919,8 +2919,42 @@ async function msToken(env) {
   _msToken = { token: j.access_token, exp: Date.now() + j.expires_in * 1000 };
   return _msToken.token;
 }
+/* The Marketing Experts mailbox is in a different Microsoft 365 account from
+   TMKE's, so sending from it needs that account's own app registration (Mail.Send
+   on that one mailbox): the secrets TME_MS_TENANT_ID, TME_MS_CLIENT_ID and
+   TME_MS_CLIENT_SECRET. Only sending from TME_MAIL_SENDER uses them; calendars,
+   inbox reading and every other mailbox stay on TMKE's (Danielle, 15 Dec;
+   docs/two-sites-plan.md). Errors carry Microsoft's own code (AADSTS…). */
+const TME_MS_SECRETS = ["TME_MS_TENANT_ID", "TME_MS_CLIENT_ID", "TME_MS_CLIENT_SECRET"];
+const tmeSendPath = (env) => (env.TME_MAIL_SENDER ? `/users/${encodeURIComponent(env.TME_MAIL_SENDER)}/sendMail` : "");
+let _tmeMsToken = null;
+async function tmeMsToken(env) {
+  if (_tmeMsToken && _tmeMsToken.exp > Date.now() + 60000) return _tmeMsToken.token;
+  const val = (k) => String(env[k] || "").trim();
+  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(val("TME_MS_TENANT_ID"))}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: val("TME_MS_CLIENT_ID"), client_secret: val("TME_MS_CLIENT_SECRET"), scope: "https://graph.microsoft.com/.default", grant_type: "client_credentials" }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.access_token) throw new Error(`Microsoft token request failed (${res.status}) ${(/AADSTS\d+/.exec(String(j.error_description || "")) || [""])[0]}`.trim());
+  _tmeMsToken = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return _tmeMsToken.token;
+}
+// What went wrong, in words someone setting it up can act on.
+function tmeMailProblem(err) {
+  const m = String(err || "");
+  if (/AADSTS(90002|900023|900021)/.test(m)) return "Microsoft doesn't recognise the tenant ID. Check TME_MS_TENANT_ID.";
+  if (/AADSTS(700016|90013)/.test(m)) return "Microsoft doesn't recognise the client ID in that account. Check TME_MS_CLIENT_ID.";
+  if (/AADSTS7000222/.test(m)) return "The client secret has expired. A new one is needed for TME_MS_CLIENT_SECRET.";
+  if (/AADSTS7000215/.test(m)) return "The client secret is wrong. Check that TME_MS_CLIENT_SECRET is the secret's Value, not its Secret ID.";
+  if (/Graph 403/.test(m)) return "Signed in, but not allowed to send from this mailbox. Check the app has Mail.Send as an application permission, with admin consent, and covers this mailbox.";
+  if (/Graph 404/.test(m)) return "Signed in, but Microsoft can't find this mailbox in that account.";
+  return m.slice(0, 240) || "Something went wrong.";
+}
 async function graph(env, method, path, body) {
-  const token = await msToken(env);
+  const viaTme = path === tmeSendPath(env) && TME_MS_SECRETS.every((k) => env[k]);
+  const token = viaTme ? await tmeMsToken(env) : await msToken(env);
   const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -11738,6 +11772,29 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       // ---- Admin image upload → R2 (assets.tmke.co.uk), returns the URL -------
       // The email builder (and any admin tool) POSTs a file here; we store it in
       // the public ASSETS bucket and hand back its URL to drop into an image field.
+      // ---- Sending from The Marketing Experts mailbox: is it set up, and a test ----
+      // GET says which of the three values are in place and whether Microsoft
+      // accepts them; POST sends a test to the admin who asked, nobody else.
+      // Never answers with a value, only whether it's there.
+      if (path.endsWith("/admin/tme-mail") && (request.method === "GET" || request.method === "POST")) {
+        const user = await getUser(request, env);
+        if (!user) return json({ error: "Sign in again." }, 401, request, env);
+        if (!isAdminEmail(user)) return json({ error: "Not authorised." }, 403, request, env);
+        const sender = env.TME_MAIL_SENDER || "";
+        const missing = TME_MS_SECRETS.filter((k) => !env[k]);
+        if (!sender || missing.length) return json({ ok: true, ready: false, sender, missing, problem: null }, 200, request, env);
+        if (request.method === "GET") {
+          try { await tmeMsToken(env); } catch (e) { return json({ ok: true, ready: false, sender, missing: [], problem: tmeMailProblem(e && e.message) }, 200, request, env); }
+          return json({ ok: true, ready: true, sender, missing: [], problem: null }, 200, request, env);
+        }
+        const out = await sendEmail(env, {
+          to: user.email, from: sender, fromName: "The Marketing Experts", subject: "Test from The Marketing Experts",
+          html: "<p>This is a test from the admin centre. If you can read it, sending from The Marketing Experts mailbox is working.</p>",
+        });
+        if (!out.ok) return json({ ok: false, error: tmeMailProblem(out.error) }, 502, request, env);
+        return json({ ok: true, sent_to: user.email }, 200, request, env);
+      }
+
       if (path.endsWith("/admin/upload") && request.method === "POST") {
         const user = await getUser(request, env);
         if (!user) return json({ error: "Sign in to upload." }, 401, request, env);
