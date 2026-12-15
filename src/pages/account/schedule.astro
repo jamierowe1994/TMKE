@@ -1229,6 +1229,23 @@ import "../../styles/account-sections.css";
       #act-modal .act-cat li { flex: 1 1 0; display: flex; min-height: 40px; }
       #act-modal .act-cat .act-pick { flex: 1; }
     }
+    /* Each group in its own outlined card, the choices smaller inside it
+       (Danielle, 15 Dec). */
+    #act-modal .act-col { gap: 18px; }
+    #act-modal .act-cat { padding: 16px 16px 16px; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px; min-width: 0; }
+    #act-modal .act-cat h3 { margin: 0 0 12px; }
+    #act-modal .act-cat ol { gap: 6px; }
+    #act-modal .act-cat li { min-height: 34px; }
+    #act-modal .act-pick { padding: 7px 12px; background: #f4f2f1; border-color: transparent; border-radius: 5px; }
+    #act-modal .act-pick:hover { background: #fff; border-color: var(--cat); }
+    /* The foot is wine too (Danielle, 15 Dec), and the way out is in it: Back,
+       not a cross at the top. Buttons outlined in linen, Save filled linen. */
+    #act-modal .act-panel > .day-head .day-close { display: none; }
+    #act-modal .act-panel > .day-foot { background: var(--violet-deep); border-top-color: var(--violet-deep); }
+    #act-modal .act-foot .post-btn { background: transparent; border-color: rgba(234,229,225,0.45); color: #eae5e1; }
+    #act-modal .act-foot .post-btn:hover:not(:disabled) { background: #eae5e1; border-color: #eae5e1; color: var(--violet-deep); }
+    #act-modal .act-foot .post-btn--primary { background: #eae5e1; border-color: #eae5e1; color: var(--violet-deep); }
+    #act-modal .act-foot .post-btn--primary:hover:not(:disabled) { background: #fff; border-color: #fff; color: var(--violet-deep); }
     .act-files-list { display: grid; gap: 6px; }
     .act-testi-tones { display: flex; flex-wrap: wrap; gap: 8px; }
     .act-testi-tones [aria-pressed="true"] { background: var(--violet-deep); border-color: var(--violet-deep); color: #fff; }
@@ -3907,7 +3924,10 @@ import "../../styles/account-sections.css";
       // Calendar, so the columns still end level (Dani, 18 Oct).
       $actChoose.innerHTML = `<div class="act-col">${cat(categoryOf('content'))}${cat(categoryOf('other'))}</div>`
         + `<div class="act-rest">${col(['property', 'campaigns'])}${col(['print', 'business'])}</div>`;
-      $actChoose.hidden = false; $actForm.hidden = true; $actFoot.hidden = true;
+      // The foot shows Back alone, which closes it (Danielle, 15 Dec).
+      $actChoose.hidden = false; $actForm.hidden = true; $actFoot.hidden = false;
+      $actDelete.hidden = true; $actSave.hidden = true; $actMycal.hidden = true; $actBack.textContent = 'Back';
+      document.getElementById('act-save-cal').hidden = true;
       showActModal();
     }
     function showActModal() {
@@ -5005,7 +5025,8 @@ import "../../styles/account-sections.css";
       if (r.dataset.postRoute === 'upload') openPickUpload(date); else openPick(date);
     });
     $actBack?.addEventListener('click', () => {
-      if (actEditing) closeAct();
+      if (!$actChoose.hidden) closeAct();   // the list: back to the day
+      else if (actEditing) closeAct();
       else if (actKey === 'social_post') closeAct();   // opened from Plan a post, not the list
       else if (actKey && (activityOf(actKey).book || actKey === 'content_planning') && !$actSave.hidden) chooseAct(actKey);   // the log form: back to book or log
       else openAct(actDate);
