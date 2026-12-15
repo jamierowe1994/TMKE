@@ -782,7 +782,10 @@ import "../../styles/account-sections.css";
           <p class="ya-s"><button type="button" class="ws-btn ws-btn--primary" data-link="${k}">Connect ${name}</button></p></div></div>`;
       });
       cards.push(linked
-        ? fact('How it works', 'Publish posts immediately or schedule them for later, straight from the Studio.', "If you don't publish or schedule anything for 30 days, we'll automatically disconnect your accounts. You can reconnect at any time.")
+        // On Done For You the 30-day rule doesn't apply: their accounts stay linked while they're with us (Danielle, 15 Dec).
+        ? (bill && bill.upgrade && bill.upgrade.level === 'done_for_you'
+          ? fact('How it works', 'Our team schedules your Done For You posts for you, and you can publish or schedule your own from the Studio too.', "Your accounts stay connected for as long as you're on Done For You.")
+          : fact('How it works', 'Publish posts immediately or schedule them for later, straight from the Studio.', "If you don't publish or schedule anything for 30 days, we'll automatically disconnect your accounts. You can reconnect at any time."))
         : `<div class="ya-fc ya-fc--todo"><span class="ya-k">Next step</span><div class="ya-fb"><p class="ya-v">Connect your social accounts</p><p class="ya-s">Connect Instagram or Facebook to publish posts immediately or schedule them for later.</p></div></div>`);
       box.innerHTML = cards.join('');
       box.lastElementChild.classList.add('ya-fc--wide');

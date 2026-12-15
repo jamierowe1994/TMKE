@@ -8060,6 +8060,15 @@ async function zernioMemberMayPost(env, userId) {
     return !!(u && (u._isAdmin || (await memberAccess(env, u)).scheduling));
   } catch (_) { return true; }   // can't tell: never disconnect on a guess
 }
+// On a live Done For You subscription (not staff, whose level only reads as it).
+async function zernioIdleExempt(env, userId) {
+  try {
+    const u = await ccUserById(env, userId);
+    if (!u || u._isAdmin) return false;
+    const a = await memberAccess(env, u);
+    return !a.staff && a.level === "done_for_you";
+  } catch (_) { return true; }   // can't tell: never disconnect on a guess
+}
 async function runZernioIdleCheck(env) {
   if (!env.ZERNIO_API_KEY) return;
   const DAY = 86400000, now = Date.now(), cutoff = now - 30 * DAY;
@@ -8074,6 +8083,11 @@ async function runZernioIdleCheck(env) {
         await zernioDisconnectAccounts(env, prof, (all.ok && all.data.accounts) || [], "ended");
         continue;
       }
+      // A Done For You client is never disconnected for being quiet: their
+      // posts may go out through SocialPilot or Meta, and we don't want them
+      // signing in again. Once their Done For You ends they're back on the
+      // rules above and below (Danielle, 15 Dec).
+      if (await zernioIdleExempt(env, prof.externalId)) continue;
       const posts = await zernio(env, `/posts?profileId=${prof._id}&limit=100`);
       if (!posts.ok) continue;
       const list = posts.data.posts || [];
