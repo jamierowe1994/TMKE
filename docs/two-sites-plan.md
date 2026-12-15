@@ -95,6 +95,8 @@ Found the same day from the public DNS records:
 - Its DNS is at GoDaddy; tmke.co.uk's is at Cloudflare.
 - tmke.co.uk has to stay registered and working after the name goes: it holds the member area and sign-ins, and the pictures and links in every email already sent (assets.tmke.co.uk, api.tmke.co.uk).
 
+- Some emails still go out from Mailchimp on themarketingexperts.co.uk (Danielle, 15 Dec). Keep its two DNS records, `k2._domainkey` and `k3._domainkey`, when the DNS moves to Cloudflare. If those emails move into the admin centre later, bring Mailchimp's unsubscribed list across first.
+
 To decide: the new name and address for the member area.
 
 
