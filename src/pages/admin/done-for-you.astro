@@ -1838,7 +1838,10 @@ import "../../styles/money-os.css";
         return loadWait({ open: !WAIT.open });
       }
       if (d.ltype) { listType = d.ltype; return render(); }
-      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client()); go('client', d.open); return; }
+      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client());
+        // Onboarded (questionnaire back, or the call done) and a month started: open on Months (Danielle, 15 Dec).
+        { const c0 = client(); if (c0 && PART2 && (c0.story_submitted_at || c0.discovery_done) && CMONTHS.length) step = 2; }
+        go('client', d.open); return; }
       if (d.step) {
         const s2 = +d.step, c = client();
         if (s2 >= 3 && !OPEN_MONTH && PART2) {
