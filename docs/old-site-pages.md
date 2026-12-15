@@ -77,9 +77,12 @@ None of the four posts is on the new blog yet (checked by title against tmke.co.
 - **The four blog posts.**
 - Links out to the TMKE Instagram, Sam's LinkedIn and a Linktree.
 
-## To decide
+## Decided (Danielle, 15 Dec)
 
-- [ ] Where each group forwards to (the suggestions above).
-- [ ] Whether the four blog posts are copied to the new blog.
-- [ ] Whether the Canva links are copied out, and where they should live.
-- [ ] What `/content-calendar` ("Monthly Content Packs") was for.
+- Nothing is carried over from the old site. Once it is retired, its content goes with it.
+- The four blog posts are not copied across. Danielle may repurpose them herself.
+- The Canva links are not copied anywhere.
+- Training is being redone by hand in the new training format, separately.
+- HighLevel stays open for a month after the switch, then is cancelled.
+
+So the "Suggested new home" column above is not a page-by-page job. The only open point is what someone sees if they open an old address after the switch (an old bookmark, a link in an old email, a Google result).
