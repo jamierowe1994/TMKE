@@ -1754,7 +1754,7 @@ import "../../styles/account-sections.css";
     import { supabase, signOutEverywhere} from '../../lib/supabase.js';
     import { designStore } from '../../lib/design-store.js';
     import { STUDIO_SIZES } from '../../data/studio-sizes.js';
-    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf } from '../../data/marketing-activities.js';
+    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES } from '../../data/marketing-activities.js';
     import { planUrl, postIsMade, monthKey, monthName as planMonthName, plannedMonths } from '../../lib/content-plan.js';
     import { undoToast } from '../../lib/undo-toast.js';
 
@@ -4070,6 +4070,13 @@ import "../../styles/account-sections.css";
                           : (a.checklist || []).map((text) => ({ text, done: false }));
       // The portals step came off the Open House campaign (Danielle, 14 Dec).
       if (a.key === 'open_house_campaign') actChecklist = actChecklist.filter((x) => x.text !== 'Open house added to the portals');
+      // Saved before the steps were renamed (Danielle, 15 Dec): the new wording, and the drop step after the order.
+      let renamed = false;
+      actChecklist.forEach((x) => { if (STEP_RENAMES[x.text]) { x.text = STEP_RENAMES[x.text]; renamed = true; } });
+      if (renamed && a.key === 'story_of_sale' && !actChecklist.some((x) => stepOf(a.key, x.text).kind === 'canvass')) {
+        const at = actChecklist.findIndex((x) => stepOf(a.key, x.text).kind === 'order');
+        actChecklist.splice(at >= 0 ? at + 1 : actChecklist.length, 0, { text: 'Canvassing or leaflet drop', done: false });
+      }
       actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); actFreePosts = []; actLinkedPosts = [];
       // Designs linked before they went into the steps: with the first post step.
       if (a.phases && Array.isArray((item && item.details || {}).design_ids) && !actChecklist.some((x) => Array.isArray(x.design_ids) && x.design_ids.length)) {
@@ -4431,6 +4438,11 @@ import "../../styles/account-sections.css";
       actStepOpen = i;
       actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] };
       actFiles.__step = (actChecklist[i].files || []).map((x) => ({ ...x }));
+      // The drop starts with the number of cards ordered.
+      if (stepOf(actKey, actStepDraft.text).kind === 'canvass' && !actStepDraft.leaflets) {
+        const ord = actChecklist.find((x) => stepOf(actKey, x.text).kind === 'order' && x.quantity);
+        if (ord) actStepDraft.leaflets = ord.quantity;
+      }
     }
     // Files uploaded to a step that's closed without saving come off storage.
     function dropStepUploads() {
@@ -4444,6 +4456,8 @@ import "../../styles/account-sections.css";
     function stepSummary(x, kind) {
       if (kind === 'datetime' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}${x.end ? ` to ${x.end}` : ''}` : '');
       if (kind === 'doneOn' && x.on) return 'Done on ' + stepDay(x.on);
+      if (kind === 'order') return [x.ordered_on && 'Ordered ' + stepDay(x.ordered_on), x.due_on && 'due ' + stepDay(x.due_on), x.quantity && `${x.quantity}${x.supplier ? ' from ' + x.supplier : ''}`, !x.quantity && x.supplier].filter(Boolean).join(' · ');
+      if (kind === 'canvass' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}` : '') + (x.area ? ` · ${x.area}` : '');
       if (kind === 'files' && (x.files || []).length) return x.files.length === 1 ? (x.files[0].kind === 'link' ? String(x.files[0].url).replace(/^https?:\/\//, '').replace(/\/$/, '') : x.files[0].name) : `${x.files.length} files and links`;
       const name = (id) => { const d = (actDesigns || []).find((y) => String(y.id) === String(id)); return d ? (d.name || 'Untitled design') : ''; };
       if (kind === 'print' && x.print_id) return name(x.print_id);
@@ -4469,6 +4483,19 @@ import "../../styles/account-sections.css";
             <input type="text" inputmode="url" spellcheck="false" class="post-input" data-files-url placeholder="Or paste a link" />
             <button type="button" class="act-files-btn" data-files-link>Add link</button>
           </div></div>`;
+      if (kind === 'order') body = `<div class="act-row">
+          <label class="post-field"><span class="post-label">Ordered on</span><input type="date" class="post-input" data-step-f="ordered_on" value="${v('ordered_on')}" /></label>
+          <label class="post-field"><span class="post-label">Delivery due</span><input type="date" class="post-input" data-step-f="due_on" value="${v('due_on')}" /></label></div>
+        <div class="act-row">
+          <label class="post-field"><span class="post-label">Supplier</span><input type="text" class="post-input" data-step-f="supplier" value="${v('supplier')}" placeholder="e.g. Vistaprint" maxlength="120" /></label>
+          <label class="post-field"><span class="post-label">How many</span><input type="number" min="0" class="post-input" data-step-f="quantity" value="${v('quantity')}" /></label></div>`;
+      if (kind === 'canvass') body = `<div class="act-row">
+          <label class="post-field"><span class="post-label">Area</span><input type="text" class="post-input" data-step-f="area" value="${v('area')}" placeholder="e.g. Bilton, Rugby" maxlength="160" /></label>
+          <label class="post-field"><span class="post-label">How many leaflets</span><input type="number" min="0" class="post-input" data-step-f="leaflets" value="${v('leaflets')}" /></label></div>
+        <div class="act-row">
+          <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="date" value="${v('date')}" /></label>
+          <label class="post-field"><span class="post-label">Time <span class="pick-optional">— optional</span></span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label></div>
+        <p class="act-photo-note">${x.event_id ? 'It\'s on your calendar as a Canvassing / Leaflet Drop, and changes here update it when you save the campaign.' : 'When you save the campaign, it goes on your calendar as a Canvassing / Leaflet Drop on this day.'}</p>`;
       if (kind === 'doneOn') body = `<label class="post-field act-step-on"><span class="post-label">Done on</span><input type="date" class="post-input" data-step-f="on" value="${escapeHtml(x.on || ymd(new Date()))}" /></label>`;
       if (kind === 'print' || kind === 'posts') {
         if (!actDesigns) body = `<p class="act-none">Loading your designs…</p>`;
@@ -4491,7 +4518,8 @@ import "../../styles/account-sections.css";
           <a class="act-files-btn" href="/account/editor?new=1${camp ? `&campaign=${camp}` : ''}" target="_blank" rel="noopener">Start a new design</a>
           <a class="act-files-btn" href="/account/studio${camp ? `?campaign=${camp}` : ''}#packs" target="_blank" rel="noopener">From your packs</a></div>
           <p class="act-photo-note">${camp ? 'Posts you put on your calendar from here are linked to this campaign.' : 'Save this campaign first and the posts you design from here will be linked to it.'}</p></div>`;
-        if (kind === 'print') body += `<div class="act-btns"><a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">Start a print design</a></div>`;
+        // The packs too: every brand has a Just Sold design (Danielle, 15 Dec).
+        if (kind === 'print') body += `<div class="act-btns"><a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">Open your print packs</a><a class="act-files-btn" href="/account/editor?new=1" target="_blank" rel="noopener">Start a print design</a></div>`;
       }
       return `<div class="act-step-panel">${body}
           <label class="post-field"><span class="post-label">Note <span class="pick-optional">— optional</span></span><textarea class="post-textarea" data-step-f="note" rows="2" maxlength="1000" placeholder="Anything to remember">${v('note')}</textarea></label>
@@ -4513,7 +4541,9 @@ import "../../styles/account-sections.css";
             <button type="button" class="act-step-open" data-step-open="${i}" aria-expanded="${open}"><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
             ${x.auto ? '' : `<button type="button" class="act-check-del" data-check-del="${i}" aria-label="Remove ${escapeHtml(x.text)}">&times;</button>`}
           </div>
-          <button type="button" class="act-files-btn act-side-btn${note ? ' has-note' : ''}" data-step-note="${i}" aria-expanded="${actStepNotes.has(i)}">Note</button>
+          ${/* A step with files says what it does (Danielle, 15 Dec). */ kind === 'files'
+            ? `<button type="button" class="act-files-btn act-side-btn${(x.files || []).length ? ' has-note' : ''}" data-step-open="${i}" aria-expanded="${open}">Add or upload</button>`
+            : `<button type="button" class="act-files-btn act-side-btn${note ? ' has-note' : ''}" data-step-note="${i}" aria-expanded="${actStepNotes.has(i)}">Note</button>`}
           ${note && actStepNotes.has(i) && !open ? `<p class="act-step-note">${escapeHtml(note)}</p>` : ''}
           ${open ? stepPanel(shown, i, kind) : ''}
         </div>`;
@@ -4735,6 +4765,7 @@ import "../../styles/account-sections.css";
       if (dropped.length) acct.db.storage.from(CAL_FILES).remove(dropped).catch(() => {});
       actFreshPaths.clear();
       items = items.filter((x) => !actEditing || String(x.id) !== String(actEditing.id)).concat(res.data);
+      if (a.phases) await syncDropSteps(acct, res.data).catch(() => {});
       if (a.key === 'open_house_campaign') await syncListingSteps(acct, res.data, actEditing).catch(() => {});
       renderCalendar();
       $actSave.textContent = 'Saved ✓';
@@ -4748,6 +4779,41 @@ import "../../styles/account-sections.css";
        the open house's own checklist is all done. They carry `auto` so they
        can be found again, kept up to date on every save of the open house,
        and taken off when it's unlinked or removed. */
+    /* A campaign's Canvassing or leaflet drop step (Danielle, 15 Dec): once it
+       has a date and an area, the drop goes on the calendar as its own
+       Canvassing / Leaflet Drop, linked to the campaign, with the cards from
+       the print step. Saved again, the step updates that entry. */
+    async function syncDropSteps(acct, camp) {
+      const list = Array.isArray(camp.checklist) ? camp.checklist.map((x) => ({ ...x })) : [];
+      const card = list.find((x) => stepOf(camp.activity, x.text).kind === 'print' && x.print_id);
+      let changed = false;
+      for (const x of list) {
+        if (stepOf(camp.activity, x.text).kind !== 'canvass' || !x.date || !String(x.area || '').trim()) continue;
+        const dropDetails = { area: String(x.area).trim(), campaign_id: String(camp.id) };
+        if (x.leaflets) dropDetails.leaflets = Number(x.leaflets);
+        if (card) dropDetails.design_ids = [String(card.print_id)];
+        const fields = { scheduled_date: x.date, scheduled_time: x.start || '09:00', has_time: !!x.start, title: entryTitle('canvassing', dropDetails) };
+        let saved = null;
+        if (x.event_id) {
+          const { data: was } = await acct.db.from(acct.table).select('details').eq('id', x.event_id).eq('user_id', acct.uid).maybeSingle();
+          if (was) {
+            const { data } = await acct.db.from(acct.table).update({ ...fields, details: { ...(was.details || {}), ...dropDetails } }).eq('id', x.event_id).eq('user_id', acct.uid).select('*').single();
+            saved = data;
+          }
+        }
+        if (!saved) {
+          const { data } = await acct.db.from(acct.table).insert({ ...fields, activity: 'canvassing', details: dropDetails, end_date: null, notes: null,
+            checklist: (activityOf('canvassing').checklist || []).map((text) => ({ text, done: false })), reminder: false, platform_hint: 'other', user_id: acct.uid, status: 'scheduled' }).select('*').single();
+          saved = data;
+          if (saved) { x.event_id = String(saved.id); changed = true; }
+        }
+        if (saved) items = items.filter((y) => String(y.id) !== String(saved.id)).concat(saved);
+      }
+      if (changed) {
+        const { data: up } = await acct.db.from(acct.table).update({ checklist: list }).eq('id', camp.id).eq('user_id', acct.uid).select('*').single();
+        if (up) items = items.map((y) => (String(y.id) === String(camp.id) ? up : y));
+      }
+    }
     async function syncListingSteps(acct, oh, before) {
       const tag = 'open_house:' + oh.id;
       const newId = oh && oh.details && oh.details.campaign_id ? String(oh.details.campaign_id) : '';

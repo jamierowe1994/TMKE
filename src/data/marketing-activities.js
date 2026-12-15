@@ -185,8 +185,11 @@ export const ACTIVITIES = [
         ["Testimonial from the seller", "files"] ] },
       { name: "Share", when: "the week after", steps: [
         ["Story of the Sale post created and planned", "posts"],
-        ["Just Sold cards designed for the street", "print"],
-        ["Just Sold cards ordered and delivered", "doneOn"] ] },
+        // Canvassing cards, ordered with their dates, then the drop itself,
+        // which goes on the calendar as its own entry (Danielle, 15 Dec).
+        ["Just Sold canvassing cards designed for the street", "print"],
+        ["Just Sold canvassing cards ordered and delivered", "order"],
+        ["Canvassing or leaflet drop", "canvass"] ] },
     ] },
   { key: "property_launch", category: "campaigns", label: "New Listing Campaign",
     checklistFirst: true,
@@ -293,12 +296,22 @@ export const ACTIVITIES = [
    order they're done, each with what it asks for when it's opened:
    datetime (date, start, end), posts (linked designs, a post on the
    calendar, Design a post), print (a print design), doneOn (the date it was
-   done), files (uploads and links, Danielle, 14 Dec) or nothing (a note).
+   done), files (uploads and links, Danielle, 14 Dec), order (ordered on,
+   delivery due, supplier, how many), canvass (area, leaflets, date and time,
+   which puts a Canvassing / Leaflet Drop on the calendar; both 15 Dec) or
+   nothing (a note).
    Every step has a note. The checklist a new
    entry starts with is the phases' steps, in order. */
 ACTIVITIES.forEach((a) => { if (a.phases) a.checklist = a.phases.flatMap((p) => p.steps.map((st) => st[0])); });
+/* Steps renamed since entries were saved with them: an entry's old wording
+   still finds its step, and takes the new wording when it's opened. */
+export const STEP_RENAMES = {
+  "Just Sold cards designed for the street": "Just Sold canvassing cards designed for the street",
+  "Just Sold cards ordered and delivered": "Just Sold canvassing cards ordered and delivered",
+};
 export function stepOf(activityKey, text) {
   const a = activityOf(activityKey);
+  text = STEP_RENAMES[text] || text;
   for (let i = 0; i < (a.phases || []).length; i++) {
     const st = a.phases[i].steps.find((x) => x[0] === text);
     if (st) return { phase: i, kind: st[1] || "" };
