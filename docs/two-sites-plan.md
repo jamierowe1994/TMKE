@@ -126,6 +126,8 @@ To decide: the new name and address for the member area.
 
 - **The calendar section moves on by itself (15 Dec).** Six times a day, starting at midnight, the Worker compares the month the site shows with the Property month that is live, and rebuilds The Marketing Experts site if it is behind. A month with a later go-live date is picked up on that date. The month needs ten or more posts.
 
+- **The logo (15 Dec).** The name in spaced capitals, Darker Grotesque semi-bold, on one line, with a stacked version (the footer and square spaces). On the site it's `src/components/tme/Mark.astro`; as files, light and dark, it's in `public/images/tme-logo/`. The browser tab has an M on burgundy.
+
 ## Still to decide
 
 - **More brands on the calendar section.** When more TEG brands' calendars go live: a different brand on each visit, or swipe between them.
