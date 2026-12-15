@@ -470,3 +470,99 @@ body.gr-fixed .gr-main { padding-bottom: 0; }
   color: var(--ws-accent); text-decoration: none; }
 .bk-check-go:hover { text-decoration: underline; }
 @media (max-width: 620px) { .gr-body .bk-check > li { padding: 16px; column-gap: 12px; } }
+
+/* Worksheets (Danielle, 15 Dec): the strategy pack's templates to fill in.
+   Each section sits under the house wine strip; boxes are white with the
+   pack's stone outline. Built by sheet / ssSec / ssAims / ssSummary in
+   src/data/training-guides.js, kept by the reader (read.astro). */
+.ss-sheet { display: grid; gap: 14px; margin: 20px 0 22px; grid-template-columns: repeat(var(--c, 1), minmax(0, 1fr)); align-items: stretch; }
+.ss-sec { background: var(--ws-card, #fff); border: 1px solid var(--ws-line); border-radius: var(--ws-r); overflow: hidden; min-width: 0; }
+.ss-head { margin: 0 !important; padding: 11px 18px; background: var(--english-violet, #371e28); color: #fff;
+  font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; line-height: 1.3; }
+.ss-fields { display: grid; gap: 14px; padding: 18px 20px 20px; grid-template-columns: repeat(var(--c, 1), minmax(0, 1fr)); }
+.ss-f { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+.ss-l { font-family: var(--sans); font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ws-ink); }
+.ss-note { margin-top: -2px; font-size: 13px; line-height: 1.45; color: var(--ws-tx); }
+.ss-in { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #c9bcb7; border-radius: 4px; background: #fff;
+  font: 400 14px/1.5 var(--sans); color: var(--ws-ink); resize: vertical; transition: border-color .15s; }
+.ss-in::placeholder { color: rgba(28, 29, 34, 0.38); }
+.ss-in:focus { outline: none; border-color: var(--english-violet, #371e28); box-shadow: 0 0 0 3px rgba(55, 30, 40, 0.08); }
+/* Ticks in equal columns, so every box is one size and the rows line up (Danielle, 15 Dec). */
+.ss-ticks { display: grid; gap: 8px; grid-template-columns: repeat(var(--tc, 2), minmax(0, 1fr)); }
+.ss-tick { display: flex; width: 100%; box-sizing: border-box; min-width: 0; text-align: left; align-items: center; gap: 9px; padding: 8px 12px 8px 9px; border: 1px solid #c9bcb7; border-radius: 4px; background: #fff;
+  font: 400 14px/1.2 var(--sans); color: var(--ws-ink); cursor: pointer; transition: border-color .15s, background .15s; }
+.ss-tick:hover { border-color: var(--english-violet, #371e28); }
+.ss-box { flex: none; width: 16px; height: 16px; border: 1px solid #c9bcb7; border-radius: 3px; background: #fff; display: grid; place-items: center; }
+.ss-tick[aria-pressed="true"] { background: #eae5e1; border-color: var(--english-violet, #371e28); }
+.ss-tick[aria-pressed="true"] .ss-box { background: var(--english-violet, #371e28); border-color: var(--english-violet, #371e28); }
+.ss-tick[aria-pressed="true"] .ss-box::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border: solid #fff; border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg); }
+.ss-ticks.is-full { animation: ss-nudge .35s; }
+@keyframes ss-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.ss-aims { display: grid; gap: 14px; margin: 20px 0 22px; }
+.ss-add { justify-self: start; padding: 10px 16px; border: 1px dashed #c9bcb7; border-radius: 4px; background: transparent;
+  font: 700 11px/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--english-violet, #371e28); cursor: pointer; }
+.ss-add:hover { border-style: solid; border-color: var(--english-violet, #371e28); }
+.ss-add[hidden] { display: none; }
+/* The summary: every answer, read-only. */
+.ss-summary-wrap { margin: 20px 0 22px; }
+.ss-summary-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.ss-summary-h { margin: 0 !important; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--ws-ink); }
+.ss-summary { display: grid; gap: 22px; }
+/* Each part's name in a taupe card, so it isn't lost above the wine strips (Danielle, 15 Dec). */
+.ss-sum-t { margin: 0 0 10px; padding: 14px 18px; background: #7e6765; border-radius: var(--ws-r); font-family: var(--sans); font-weight: 700; font-size: 15px; line-height: 1.3; letter-spacing: 0.14em; text-transform: uppercase; color: #fff; }
+.ss-sum-sec { background: var(--ws-card, #fff); border: 1px solid var(--ws-line); border-radius: var(--ws-r); overflow: hidden; }
+.ss-sum-sec + .ss-sum-sec { margin-top: 10px; }
+.ss-sum-sec dl { margin: 0; padding: 6px 20px 8px; }
+.ss-sum-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; padding: 10px 0; border-top: 1px solid var(--ws-line); }
+.ss-sum-row:first-child { border-top: 0; }
+.ss-sum-row dt { font-size: 14px; font-weight: 700; color: var(--ws-ink); }
+.ss-sum-row dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ws-ink); }
+.ss-sum-row dd.is-empty { color: var(--ws-faint); }
+.ss-sum-none { color: var(--ws-tx); }
+@media (max-width: 760px) {
+  .ss-sheet, .ss-fields { grid-template-columns: minmax(0, 1fr); }
+  .ss-sum-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+.ss-sec--wide { grid-column: 1 / -1; }
+.ss-add-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ss-add-row[hidden] { display: none; }
+
+/* The aim, its pillars and their topics as a tree (Danielle, 15 Dec):
+   three columns joined by stone lines, each branch from the middle of the
+   box it comes from. The 28px column gap is crossed by two 14px lines and a
+   vertical joining them. */
+.ss-tree { --ln: #c9bcb7; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 28px; row-gap: 14px; padding: 18px 20px 22px; }
+.ss-th { grid-row: 1; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #7e6765; margin-bottom: -4px; }
+.ss-ta { grid-column: 1; grid-row: 2 / span 3; position: relative; display: flex; }
+.ss-ta .ss-in { flex: 1; min-height: 100%; border-color: var(--english-violet, #371e28); border-width: 1.5px; }
+.ss-ta::after { content: ""; position: absolute; top: 50%; right: -14px; width: 14px; border-top: 1px solid var(--ln); }
+.ss-tp { grid-column: 2; position: relative; display: flex; align-items: center; }
+.ss-tp::before { content: ""; position: absolute; left: -14px; top: -7px; bottom: -7px; border-left: 1px solid var(--ln); }
+.ss-tp[style*="grid-row:2"]::before { top: 50%; }
+.ss-tp[style*="grid-row:4"]::before { bottom: 50%; }
+.ss-tp::after { content: ""; position: absolute; left: -14px; top: 50%; width: 14px; border-top: 1px solid var(--ln); }
+.ss-tp-box { position: relative; display: block; width: 100%; }
+.ss-tp-box .ss-in { border-color: #7e6765; font-weight: 700; }
+.ss-tp-box::after { content: ""; position: absolute; right: -14px; top: 50%; width: 14px; border-top: 1px solid var(--ln); }
+.ss-tt { grid-column: 3; display: grid; gap: 10px; align-content: center; }
+.ss-tt-i { position: relative; display: block; }
+.ss-tt-i::before { content: ""; position: absolute; left: -14px; border-left: 1px solid var(--ln); }
+.ss-tt-i:first-child::before { top: 50%; bottom: -5px; }
+.ss-tt-i:last-child::before { top: -5px; bottom: 50%; }
+.ss-tt-i::after { content: ""; position: absolute; left: -14px; top: 50%; width: 14px; border-top: 1px solid var(--ln); }
+@media (max-width: 760px) {
+  .ss-tree { grid-template-columns: minmax(0, 1fr); }
+  .ss-th { display: none; }
+  .ss-ta, .ss-tp, .ss-tt { grid-column: 1; grid-row: auto !important; }
+  .ss-tree :is(.ss-ta, .ss-tp, .ss-tp-box, .ss-tt-i)::before, .ss-tree :is(.ss-ta, .ss-tp, .ss-tp-box, .ss-tt-i)::after { content: none; }
+  .ss-tt { padding-left: 18px; }
+}
+/* The worked example as a profile card, and a card in a house colour. */
+.ss-profile { margin: 22px 0; padding: 22px 24px 14px; background: #eae5e1; border-radius: var(--ws-r); }
+.ss-profile-h { margin: 8px 0 6px !important; font-family: var(--serif); font-weight: 500; font-size: 22px; line-height: 1.15; letter-spacing: -0.03em; color: var(--ws-ink); }
+.ss-profile dl { margin: 0; }
+.ss-profile .ss-sum-row { grid-template-columns: 170px minmax(0, 1fr); border-top-color: rgba(55, 30, 40, 0.1); }
+.ss-card { margin: 22px 0; padding: 22px 24px; border-radius: var(--ws-r); }
+.ss-card-h { margin: 0 0 10px !important; font-family: var(--sans); font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ws-ink); }
+.ss-card > :last-child { margin-bottom: 0; }
+.gr-body .ss-card.bk-tone--stone :is(li, p) { color: var(--ws-ink); }

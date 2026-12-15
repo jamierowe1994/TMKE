@@ -110,10 +110,89 @@ const DEFAULT_COVER = (await getImage({
       const on = !li.classList.contains("is-done"); ckSet(li, on);
       try { if (on) localStorage.setItem(ckKey(root.dataset.ck, li), "1"); else localStorage.removeItem(ckKey(root.dataset.ck, li)); } catch (_) {}
     });
+    /* Worksheets (.ss-sheet, Danielle, 15 Dec): the boxes and ticks in a
+       strategy course keep what's typed, per course, on this device. A
+       course's summary (data-ss-summary) gathers every answer from all its
+       parts onto one page, to print. */
+    const ssKey = (slug) => `tmke-sheet:${slug}`;
+    const ssLoad = (slug) => { try { return JSON.parse(localStorage.getItem(ssKey(slug)) || "{}") || {}; } catch (_) { return {}; } };
+    const ssStore = (slug, a) => { try { localStorage.setItem(ssKey(slug), JSON.stringify(a)); } catch (_) {} };
+    const ssHas = (v) => Array.isArray(v) ? v.length > 0 : !!String(v || "").trim();
+    let ssLessons = [], ssTitle = "";   // the open course's lessons and title, for its summary
+    function ssRestore(root, slug) {
+      if (!root || !root.querySelector("[data-ss], [data-ss-summary]")) return;
+      const a = ssLoad(slug);
+      root.querySelectorAll("[data-ss]").forEach((el) => {
+        const v = a[el.dataset.ss];
+        if (el.dataset.ssKind === "ticks") el.querySelectorAll(".ss-tick").forEach((b) => b.setAttribute("aria-pressed", Array.isArray(v) && v.includes(b.dataset.v) ? "true" : "false"));
+        else el.value = v || "";
+      });
+      // Aims after the first show once they have something in them.
+      root.querySelectorAll("[data-ss-aims]").forEach((box) => {
+        const aims = [...box.querySelectorAll("[data-ss-aim]")];
+        aims.forEach((s, i) => { if (i === 0 || Object.keys(a).some((k) => k.startsWith(`aim${s.dataset.ssAim}`) && ssHas(a[k]))) s.hidden = false; });
+        box.querySelector(".ss-add-row").hidden = aims.every((s) => !s.hidden);
+      });
+      root.querySelectorAll("[data-ss-summary]").forEach((box) => { box.innerHTML = ssSummaryHtml(a); });
+    }
+    function ssSummaryHtml(a) {
+      const esc2 = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const t = document.createElement("template");
+      const parts = ssLessons.map((l) => {
+        t.innerHTML = l.body_html || "";
+        const secs = [...t.content.querySelectorAll(".ss-sec")].filter((s) => !s.matches("[data-ss-aim]") || s.dataset.ssAim === "1" || [...s.querySelectorAll("[data-ss]")].some((f) => ssHas(a[f.dataset.ss])));
+        if (!secs.length) return "";
+        return `<div class="ss-sum-part"><h3 class="ss-sum-t">${esc2(l.title)}</h3>${secs.map((s) => `<section class="ss-sum-sec"><p class="ss-head">${esc2(s.querySelector(".ss-head")?.textContent)}</p><dl>${[...s.querySelectorAll("[data-ss]")].map((f) => {
+          const v = a[f.dataset.ss];
+          const shown = Array.isArray(v) ? v.join(", ") : String(v || "").trim();
+          return `<div class="ss-sum-row"><dt>${esc2(f.dataset.ssLabel)}</dt><dd${shown ? "" : ' class="is-empty"'}>${shown ? esc2(shown).replace(/\n/g, "<br>") : "You haven't answered this one yet."}</dd></div>`;
+        }).join("")}</dl></section>`).join("")}</div>`;
+      }).join("");
+      return parts || `<p class="ss-sum-none">Your answers will appear here as you fill in the worksheets.</p>`;
+    }
+    document.addEventListener("input", (e) => {
+      const el = (e.target as any).closest?.("[data-ss]"); const root = el && el.closest("[data-ck]"); if (!el || !root || el.dataset.ssKind) return;
+      const a = ssLoad(root.dataset.ck); a[el.dataset.ss] = el.value; ssStore(root.dataset.ck, a);
+    });
+    document.addEventListener("click", (e) => {
+      const t = e.target as any;
+      const b = t.closest?.(".ss-tick");
+      if (b) {
+        const box = b.closest("[data-ss]"), root = b.closest("[data-ck]"); if (!box || !root) return;
+        const on = b.getAttribute("aria-pressed") !== "true";
+        const max = +box.dataset.ssMax || 0;
+        if (on && max && box.querySelectorAll('.ss-tick[aria-pressed="true"]').length >= max) {
+          box.classList.remove("is-full"); void box.offsetWidth; box.classList.add("is-full");   // a nudge: that's the most
+          return;
+        }
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        const a = ssLoad(root.dataset.ck);
+        a[box.dataset.ss] = [...box.querySelectorAll('.ss-tick[aria-pressed="true"]')].map((x) => x.dataset.v);
+        ssStore(root.dataset.ck, a);
+        return;
+      }
+      const add = t.closest?.("[data-ss-add-aim]");
+      if (add) {
+        const next = add.closest("[data-ss-aims]").querySelector("[data-ss-aim][hidden]");
+        if (next) { next.hidden = false; next.querySelector("[data-ss]")?.focus(); }
+        add.closest(".ss-add-row").hidden = !add.closest("[data-ss-aims]").querySelector("[data-ss-aim][hidden]");
+        return;
+      }
+      if (t.closest?.("[data-ss-print]")) {
+        const sum = document.querySelector("[data-ss-summary]"); if (!sum) return;
+        const w = window.open("", "_blank"); if (!w) return;
+        const css = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((n) => n.outerHTML).join("");
+        const title = String(ssTitle || "Your answers").replace(/[&<>"]/g, "");
+        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${css}<style>body{background:#fff!important;margin:0;padding:32px 40px;font-family:var(--sans)}.ss-print-h{font-family:var(--serif);font-weight:500;font-size:34px;letter-spacing:-0.04em;margin:0 0 24px;color:#1c1d22}@media print{body{padding:0}.ss-sum-sec{break-inside:avoid}}</style></head><body><h1 class="ss-print-h">${title}</h1><div class="ss-summary">${sum.innerHTML}</div></body></html>`);
+        w.document.close();
+        const go = () => { try { w.focus(); w.print(); } catch (_) {} };
+        (w.document.fonts ? w.document.fonts.ready : Promise.resolve()).then(() => setTimeout(go, 300));
+      }
+    });
     import { logUsage } from "../../../lib/usage-log.js";
     import { GUIDE_TOPIC_MAP } from "../../../data/guide-topics.js";
     import { CONTENT_IDEAS_GUIDE } from "../../../data/content-ideas-guide.js";
-    import { TRAINING_GUIDES, PRINT_GUIDES, CALENDAR_GUIDES } from "../../../data/training-guides.js";
+    import { TRAINING_GUIDES, PRINT_GUIDES, CALENDAR_GUIDES, STRATEGY_GUIDES } from "../../../data/training-guides.js";
     import { withBuiltIn } from "../../../lib/guide-merge.js";
     import { account as guidesAccount } from "../../../lib/design-store.js";
     /* The training account has no member login, and guides are only read by
@@ -127,7 +206,7 @@ const DEFAULT_COVER = (await getImage({
     import { guideViewer, guideVisibleTo } from "../../../lib/guide-audience.js";
     import { startWalk } from "../../../lib/tour.js";
     import { WALKS } from "../../../data/walkthroughs.js";
-    const STATIC_GUIDES = [CONTENT_IDEAS_GUIDE, ...TRAINING_GUIDES, ...PRINT_GUIDES, ...CALENDAR_GUIDES];
+    const STATIC_GUIDES = [CONTENT_IDEAS_GUIDE, ...TRAINING_GUIDES, ...PRINT_GUIDES, ...CALENDAR_GUIDES, ...STRATEGY_GUIDES];
 
     const $ = (s) => document.querySelector(s);
     const DEV = import.meta.env.DEV;
@@ -229,6 +308,7 @@ const DEFAULT_COVER = (await getImage({
       $("#ar-body").innerHTML = html;
       markSubheads($("#ar-body"), READER_TIDY);
       ckRestore($("#ar-body"), guide.slug);
+      ssLessons = lessons; ssTitle = guide.title || ""; ssRestore($("#ar-body"), guide.slug);
 
       /* A Show me box in a guide's copy (Linking Your Accounts, Danielle,
          23 Nov): the same walkthrough a course part opens, back here after. */
@@ -395,6 +475,7 @@ const DEFAULT_COVER = (await getImage({
         else if (pos === LAST) stage.innerHTML = doneHtml();
         else                stage.innerHTML = partHtml(pos);
         ckRestore(stage, guide.slug);
+        ssLessons = lessons; ssTitle = guide.title || ""; ssRestore(stage, guide.slug);
 
         // Vertically centre content parts + the completion slide (deck feel);
         // keep the overview top-aligned.

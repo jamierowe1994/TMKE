@@ -84,6 +84,53 @@ const shotOpen = (id, title, line, src, extra = "") => `<button type="button" cl
 // One picture, given room, at the end of a lesson.
 const bigShot = (src, caption) => `<figure class="bk-figure"><img src="${src}" alt="" loading="lazy">${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
 
+/* Worksheets (Danielle, 15 Dec): the strategy pack's templates as boxes to
+   fill in on the page. Every answer is kept as it's typed (the reader,
+   read.astro, keeps them per course on this device), and the course's last
+   part can gather them onto one page to print (ssSummary).
+     sheet(cols, ...sections)   the sections side by side, `cols` across
+     ssSec(title, items, cols)  one section under the wine strip, its own
+                                boxes `cols` across
+     items: { k, label, hint, rows }            a line (no rows) or a box
+            { k, label, ticks: [...], max, note } choices to tick, up to `max` */
+const ssAttr = (s) => String(s || "").replace(/"/g, "&quot;");
+const ssItem = (f) => f.ticks
+  ? `<div class="ss-f ss-f--ticks"><span class="ss-l">${f.label}</span>${f.note ? `<span class="ss-note">${f.note}</span>` : ""}
+      <div class="ss-ticks" data-ss="${f.k}" data-ss-kind="ticks" data-ss-label="${ssAttr(f.label)}"${f.max ? ` data-ss-max="${f.max}"` : ""}>${f.ticks.map((t) =>
+        `<button type="button" class="ss-tick" data-v="${ssAttr(t)}" aria-pressed="false"><span class="ss-box" aria-hidden="true"></span>${t}</button>`).join("")}</div></div>`
+  : `<label class="ss-f${f.rows ? " ss-f--area" : ""}"><span class="ss-l">${f.label}</span>${f.rows
+      ? `<textarea class="ss-in" data-ss="${f.k}" data-ss-label="${ssAttr(f.label)}" rows="${f.rows}" placeholder="${ssAttr(f.hint)}"></textarea>`
+      : `<input type="text" class="ss-in" data-ss="${f.k}" data-ss-label="${ssAttr(f.label)}" placeholder="${ssAttr(f.hint)}" />`}</label>`;
+const ssSec = (title, items, cols = 1, wide) => `<section class="ss-sec${wide ? " ss-sec--wide" : ""}"><p class="ss-head">${title}</p><div class="ss-fields" style="--c:${cols}">${items.map(ssItem).join("")}</div></section>`;
+const sheet = (cols, ...secs) => `<div class="ss-sheet" style="--c:${cols}">${secs.join("")}</div>`;
+// One aim, its three pillars and two topics under each (the pack's page,
+// which it gave four times): one to start, Add another aim for up to four.
+// Drawn as a tree (Danielle, 15 Dec): the aim on the left, branching to its
+// pillars, each branching to its topics; the column heads say which is which,
+// so the boxes carry their names as placeholders only.
+const ssBox = (k, label, hint, rows) => rows
+  ? `<textarea class="ss-in" data-ss="${k}" data-ss-label="${ssAttr(label)}" aria-label="${ssAttr(label)}" rows="${rows}" placeholder="${ssAttr(hint || label)}"></textarea>`
+  : `<input type="text" class="ss-in" data-ss="${k}" data-ss-label="${ssAttr(label)}" aria-label="${ssAttr(label)}" placeholder="${ssAttr(hint || label)}" />`;
+const ssAims = (o) => `<div class="ss-aims" data-ss-aims>${[1, 2, 3, 4].map((a) =>
+  `<section class="ss-sec ss-aim" data-ss-aim="${a}"${a > 1 ? " hidden" : ""}><p class="ss-head">${o.aimHead} ${a}</p>
+    <div class="ss-tree">
+      <span class="ss-th">${o.aim}</span><span class="ss-th">${o.pillars}</span><span class="ss-th">${o.topics}</span>
+      <div class="ss-ta">${ssBox(`aim${a}`, o.aim, (o.aimHints || [])[a - 1], 4)}</div>
+      ${[1, 2, 3].map((p) => `<div class="ss-tp" style="grid-row:${p + 1}"><span class="ss-tp-box">${ssBox(`aim${a}_p${p}`, `${o.pillar} ${p}`, (o.pillarHints || [])[p - 1])}</span></div>
+      <div class="ss-tt" style="grid-row:${p + 1}">${[1, 2].map((t) => `<span class="ss-tt-i">${ssBox(`aim${a}_p${p}_t${t}`, `${o.pillar} ${p}, ${o.topic.toLowerCase()} ${t}`, ((o.topicHints || [])[p - 1] || [])[t - 1])}</span>`).join("")}</div>`).join("")}
+    </div></section>`).join("")}
+  <div class="ss-add-row"><button type="button" class="ss-add" data-ss-add-aim>${o.add}</button>${o.addNote ? `<span class="ss-note">${o.addNote}</span>` : ""}</div></div>`;
+// A worked example as a profile card: label and answer side by side
+// (Danielle, 15 Dec, in place of an italic list).
+const profile = (name, rows) => `<div class="ss-profile"><span class="bk-eg-l">For example</span><p class="ss-profile-h">${name}</p>
+  <dl>${rows.map(([l, v]) => `<div class="ss-sum-row"><dt>${l}</dt><dd>${v}</dd></div>`).join("")}</dl></div>`;
+// A card in the house's second or third colour, for what to do next.
+const toneCard = (tone, h, body) => `<div class="ss-card bk-tone--${tone}">${h ? `<p class="ss-card-h">${h}</p>` : ""}${body}</div>`;
+// Every answer in the course on one page, with a button to print it.
+const ssSummary = (head, print) => `<div class="ss-summary-wrap"><div class="ss-summary-top"><p class="ss-summary-h">${head}</p>
+  <button type="button" class="ws-btn ws-btn--primary ws-btn--sm" data-ss-print>${print}</button></div>
+  <div class="ss-summary" data-ss-summary></div></div>`;
+
 const guide = (o) => ({
   kind: "course", topic: "getting-started", status: "published", audience: "members",
   training: true, cover_url: null, ...o,
@@ -817,6 +864,237 @@ export const PRINT_GUIDES = [
           p("<strong>Your first print design is ready.</strong>") +
           p("You've chosen a template, checked your details, personalised your design and prepared your canvassing card for printing.") +
           p("Next time, you'll know exactly where to start.") },
+    ],
+  }),
+];
+
+/* ---- Strategy -------------------------------------------------------------
+   Strategy courses (Danielle, 15 Dec): past how to use the hub, into the
+   marketing itself, with worksheets to fill in. Their own list, so they stay
+   out of Getting Started (which lists every TRAINING_GUIDES course). */
+export const STRATEGY_GUIDES = [
+  /* Your 2027 Marketing Strategy (Danielle, 15 Dec; was Building Your Social Media Strategy): the Social Media
+     Strategy Pack (2026/27 PDF) as a course, the first of the strategy
+     courses that go past how to use the hub. Each topic is a part on why,
+     then a worksheet to fill in on the page (sheet / ssAims above); the last
+     part gathers every answer onto one page to print. Copy by the
+     copywriter from her pack. Live from 15 Dec, on her go-ahead. */
+  guide({
+    slug: "strategy-social-media",
+    title: "Your 2027 Marketing Strategy",
+    summary: "Set your business objectives for 2027, then work out who you're marketing to, what you want social media to do and what you'll post, and bring it all together on one page.",
+    intro: [
+      "Planning your marketing for 2027 starts with knowing what you want your business to achieve and who you need to reach.",
+      "This course takes you from your business objectives through your audience, your social media, your content pillars and your brand story, with a worksheet for each, so you finish with a strategy written in your own words.",
+    ],
+    est_minutes: 50, sort_order: 8, training: false, topic: "content-strategy",
+    lessons: [
+      /* Planning for 2027, from her session with agents on the Planner (15 Dec). */
+      { title: "Planning Your Marketing for 2027",
+        body_html:
+          p("Most agents fit their marketing in around everything else. There are WhatsApp messages to answer, valuation requests, viewings, photos, reviews, compliance, HMRC and family life, so without a plan marketing is usually the first thing to be dropped. This course helps you plan 2027 differently, and this first part explains why it's worth the time.") +
+          p("<strong>How people choose an agent is changing</strong>") +
+          p("AI tools such as ChatGPT are extending the buyer journey. People can ask their questions long before they speak to an agent, so they arrive more informed from the outset. We expect the traditional marketing funnel to become much less relevant by the end of 2027, and the \"messy middle\" to matter more. That's the stretch between someone first thinking about a move and deciding who to call.") +
+          p("<strong>Market to people who don't need you yet</strong>") +
+          p("Most agents' marketing targets people who want to sell, buy or rent right now. If people are doing their research earlier, that's worth rethinking. We'd encourage you to market your business to people who don't need it yet, building know, like and trust without expecting an immediate return, so you're the agent of choice when they're ready.") +
+          p("<strong>Considered, not reactive</strong>") +
+          p("Reactive marketing is waking up on a Monday wondering what to post this week, knocking on a few doors or looking for an event to go to. Planning puts you in control of how you show up. It also keeps your marketing going at every stage, as much when your pipeline is quiet as when your diary is full. The goal is a return on the time and money you invest, which means listings, sales, landlord clients and tenants.") +
+          p("<strong>The four stages of planning</strong>") +
+          p("These four stages are often confused with one another, so it helps to see them in order:") +
+          steps([
+            ["Business Objectives", "What you want to achieve in 2027, set once a year. They're your starting point, because without them you can't know how to market your business."],
+            ["Marketing Strategy", "How marketing will help you achieve those objectives, covering your audience, your brand story and your local markets. You set it once a year and review it about every six months."],
+            ["Marketing Plan", "What you'll do and when, for every month of the year. Planning is a monthly process."],
+            ["Marketing Activity", "Doing what you planned, on the days you said you would. That could be social media, email, WhatsApp messages, a microsite, BNI meetings, local community activities, sponsoring the local football team or paid adverts."],
+          ]) +
+          panel("A posting schedule belongs in your plan",
+            p("\"Posting on Instagram three times a week\" tells you what you'll do and when, so it's part of your marketing plan. Your strategy comes first, and it tells you who those posts are for and what they need to achieve.")) +
+          p("<strong>Where this course fits</strong>") +
+          p("This course is stage two, your marketing strategy. You'll begin by noting your business objectives, then work through your audience, what you want social media to do, your content pillars and your brand story. Stage three happens in the Planner in your Member Hub, where you plan your marketing month by month: posts, print, campaigns, events and more.") +
+          p("<strong>Why it matters:</strong> Make marketing planning a non-negotiable, and protect that time in your diary as you would a valuation or a viewing. It gives you more control over the direction of your business and how your time and budget are allocated, shows you when to bring in help and helps you reach the goals you've set.") },
+
+      { title: "Your 2027 Business Objectives",
+        body_html:
+          p("Your business objectives are the starting point for everything else in this course, so note them here before you go any further. If you've already set your objectives for 2027, copy them in. Your answers save as you type and are kept in this browser, on this device, so use the same one each time you come back to the course.") +
+          sheet(1, ssSec("The Year Ahead", [
+            { k: "bo_achieve", label: "What do you want to achieve in 2027?", hint: "e.g. Build a steady flow of instructions, so I'm not relying on one good month, and take on my first lettings clients", rows: 3 },
+            { k: "bo_numbers", label: "What numbers are you aiming for?", hint: "e.g. 40 instructions, 30 sales agreed, 10 new landlords and 25 tenancies", rows: 3 },
+            { k: "bo_marketing", label: "What does your marketing need to do to help?", hint: "e.g. Reach homeowners in two new areas and stay in touch with past clients", rows: 3 },
+          ])) },
+
+      { title: "Knowing Who You're Talking To",
+        body_html:
+          p("Most agents would say their ideal client is anyone with a property to sell or let, ideally this month. That's understandable, but it makes marketing harder. A post written for everyone tends to sound like every other agent's post, and it gives nobody in particular a reason to stop and read it.") +
+          p("A customer avatar, sometimes called a buyer persona, is a detailed, fictional picture of your ideal client. It's the part of your strategy that everything else in this course builds on. For 2027, it should describe someone who may be months or years away from moving, as well as someone who's ready now.") +
+          p("<strong>What an avatar tells you</strong>") +
+          p("Understanding your avatar means understanding what drives their decisions, what challenges they face and how they live day to day. Once you know that, a lot of smaller decisions become easier: which platforms to use, which subjects to cover, and how to describe your service so it answers the questions they actually have.") +
+          p("It also changes how your marketing feels to the person reading it. People are asking their questions earlier, often well before they contact an agent. When your content keeps addressing what's on their mind during that time, they get to know you long before they need you.") +
+          p("<strong>What it looks like in practice</strong>") +
+          p("Here's a short example for an agent who works with a lot of downsizers.") +
+          profile("Margaret, the downsizer", [
+            ["Age bracket", "65 to 75"],
+            ["Location", "A four-bedroom family home on the edge of town, where she's lived for more than 25 years"],
+            ["Social platforms", "Facebook, mostly local community groups"],
+            ["The problem", "The house and garden are more than she needs, but she hasn't sold a property in decades and doesn't know where to start"],
+            ["How she feels", "Overwhelmed, and worried about making an expensive mistake, so she keeps putting the decision off"],
+            ["What she wants", "An agent who explains each stage plainly, doesn't rush her and is easy to get hold of"],
+          ]) +
+          p("With Margaret in mind, you'd know to spend your time on Facebook, to explain the selling process one step at a time and to show that you're patient and easy to reach. You'd also know not to expect a valuation request this month. Margaret may be a year or more from selling, and the agent who's been helpful throughout that time is the one she's most likely to call. None of that would be obvious if you were writing for \"homeowners\".") +
+          p("<strong>You can have more than one</strong>") +
+          p("Most agents work with several types of client, and you may want an avatar for each in time. Start with the client you'd most like more of. The next two parts of this course take you through building that first avatar.") },
+
+      { title: "Your Customer Avatar: The Basics and The Personality",
+        body_html:
+          p("Picture one client you'd like more of and answer as if you were describing a real person. They don't need to be ready to move yet.") +
+          sheet(2,
+            ssSec("The Basics", [
+              { k: "av_name", label: "Name", hint: "e.g. Sarah, the growing family" },
+              { k: "av_age", label: "Age bracket", hint: "e.g. 35 to 50" },
+              { k: "av_marital", label: "Marital status", hint: "e.g. Married or living with a partner" },
+              { k: "av_dependants", label: "Dependants", hint: "e.g. Two children at primary school" },
+              { k: "av_location", label: "Location", hint: "e.g. A three-bedroom semi within a mile of the town centre" },
+              { k: "av_profession", label: "Profession", hint: "e.g. One works in healthcare, the other is self-employed" },
+              { k: "av_income", label: "Income", hint: "e.g. A joint household income of around £80,000" },
+              { k: "av_politics", label: "Political views", hint: "e.g. Cares most about local issues, such as schools and planning" },
+              { k: "av_religion", label: "Religious beliefs", hint: "e.g. Not something that affects their move" },
+              { k: "av_platforms", label: "Social platforms", hint: "e.g. Instagram most evenings, Facebook for local groups", rows: 2 },
+              { k: "av_news", label: "News sources", hint: "e.g. BBC News, the local paper's Facebook page, Rightmove alerts", rows: 2 },
+            ]),
+            ssSec("The Personality", [
+              { k: "av_traits", label: "Character traits", hint: "e.g. Organised, careful with money, likes to research before deciding", rows: 5 },
+              { k: "av_hobbies", label: "Hobbies and interests", hint: "e.g. Weekend football with the children, home improvements, eating out locally", rows: 5 },
+              { k: "av_goals", label: "Personal goals", hint: "e.g. A bigger home in the right school catchment before the eldest starts secondary school", rows: 5 },
+            ])) },
+
+      { title: "Your Customer Avatar: The Problems",
+        body_html:
+          p("This is the most useful part of your avatar, because your content and your service should answer what you write here. Be as specific as you can, using the things clients actually say to you.") +
+          sheet(1, ssSec("The Problems", [
+            { k: "av_problems", label: "What problems or challenges do they face?", hint: "e.g. They need to sell and buy at the same time, and they're worried about the chain falling through", rows: 4 },
+            { k: "av_feel", label: "How do they feel? What are the consequences?", hint: "e.g. Anxious and short of time. If the sale drags on, they could lose the house they want and miss the school deadline", rows: 4 },
+            { k: "av_want", label: "What do they want from a solution?", hint: "e.g. A realistic price, regular updates without having to chase, and someone who keeps the chain moving", rows: 4 },
+          ])) },
+
+      { title: "Deciding What Social Media Is For",
+        body_html:
+          p("Social media is one of several ways to market your business, alongside email, WhatsApp messages, BNI meetings and local community activities. It can help you connect with potential clients, build trust and give people a reason to get in touch. It can only do that if you're clear about what you want from it, and it takes more than posting content.") +
+          p("Before you plan a single post, go back to the business objectives you wrote down at the start of this course. Then define why you're using social media, how you're going to use it and how you'll measure whether it's working. You're looking for a return on the time and money you put in, which means listings, sales, landlord clients and tenants, and you can only judge that if you have something to compare your results against.") +
+          p("The next worksheet covers four areas:") +
+          cards([
+            ["The objectives", "What you want social media to achieve, and how that supports your business objectives for 2027. You'll also note who you want your content to reach and what you want people to know about you, including your USP. Your USP belongs here too. That's your unique selling point, the thing that sets you apart from other agents in your area."],
+            ["The platforms", "Where your audience spends their time. Your customer avatar should make this easier to answer, and we'll ask you to prioritise three."],
+            ["The competitors and local markets", "The areas you cover, what's happening in them and who you're up against there: what other agents do well and what they don't do. The gaps are often where your opportunity is."],
+            ["The resources", "What you'll need to carry out your strategy, from time, money and equipment to the tools you'll use to manage and measure it."],
+          ], 2) +
+          p("<strong>Why we ask you to prioritise three platforms</strong>") +
+          p("You don't need to be everywhere. Each platform needs its own time and attention, and most agents are managing their social media alongside valuations, viewings and everything else. Choosing the three where your audience is most active means you can use each one properly.") +
+          p("<strong>Match what you measure to what you want</strong>") +
+          p("Likes and follower numbers are the easiest things to see, but they aren't always the most relevant.") +
+          panel("Check your analytics against your objectives",
+            p("If your objective is lead generation, the number of messages and link clicks will tell you more than the number of likes. If it's brand awareness, views and follower growth are more useful, particularly when you're marketing to people who aren't ready to move yet and won't be getting in touch straight away. In the worksheet, choose the analytics that relate to the objectives you've ticked, so you're tracking a few figures that mean something to your business.")) },
+
+      { title: "Your Objectives, Platforms and Resources",
+        body_html:
+          p("These answers set the direction for everything you post in 2027, so take your time with them and keep your business objectives in mind as you go. You can come back and change them as your business changes.") +
+          sheet(2,
+            ssSec("The Objectives", [
+              { k: "ls_objectives", label: "What do you want to achieve from your social media strategy?", note: "Tick all that apply.", ticks: ["Brand Awareness", "Audience Growth", "Engagement", "Lead Generation", "Driving Traffic", "Sales"] },
+              { k: "ls_reach", label: "Who do you want your content to reach?", hint: "e.g. Homeowners in and around Rugby who are thinking of moving in the next year or two", rows: 3 },
+              { k: "ls_usp", label: "What do you want people to know about you? What is your USP?", hint: "e.g. I've lived here for 20 years and I handle every sale personally, from valuation to completion", rows: 3 },
+            ]),
+            ssSec("The Resources", [
+              { k: "ls_resources", label: "What resources will you need to implement your strategy?", note: "Tick all that apply.", ticks: ["Time", "Money", "Equipment", "Management Tools", "Analytics Tools", "Scorecards"] },
+              { k: "ls_analytics", label: "What analytics will you track to see if your strategy is working? Do they align with your objectives?", note: "Tick the ones that relate to your objectives.", ticks: ["Views", "Followers", "Follower Growth Rate", "Likes", "Shares", "Comments", "Link Clicks", "Messages", "Downloads", "Other"] },
+              { k: "ls_analytics_other", label: "Other", hint: "e.g. Valuation requests that mention social media" },
+            ]),
+            ssSec("The Platforms", [
+              { k: "ls_platforms", label: "Where does your audience spend their time?", note: "Choose the three that matter most.", max: 3, ticks: ["Facebook", "Instagram", "TikTok", "LinkedIn", "YouTube", "X (Twitter)", "Threads"] },
+            ]),
+            ssSec("The Competitors", [
+              { k: "ls_competitors", label: "Who are your competitors?", hint: "e.g. Two high-street agencies in town and one online agent", rows: 2 },
+              { k: "ls_comp_well", label: "What do they do well?", hint: "e.g. They post new listings quickly and their photography is consistent", rows: 2 },
+              { k: "ls_comp_not", label: "What do they not do?", hint: "e.g. They rarely appear on camera or share anything about the local area", rows: 2 },
+            ]),
+            // Local markets, part of a strategy in her 2027 session (Danielle, 15 Dec).
+            ssSec("The Local Markets", [
+              { k: "ls_areas", label: "Which areas do you cover, and where would you like to grow?", hint: "e.g. Bilton and Hillmorton now, with Dunchurch next", rows: 3 },
+              { k: "ls_market", label: "What's happening in those markets?", hint: "e.g. Family homes sell quickly, prices have held steady and more young professionals are looking to rent", rows: 3 },
+              { k: "ls_market_need", label: "What do people there need from an agent?", hint: "e.g. Honest advice on price, and someone who knows the schools and the new developments", rows: 3 },
+            ], 3, true)) },
+
+      { title: "Understanding Content Pillars and Topics",
+        body_html:
+          p("Knowing who you're talking to and what you want to achieve still leaves the question most agents get stuck on: what to post. Content pillars are how you answer it before Monday morning arrives.") +
+          p("A content pillar is a core theme that you create and organise your content around. Pillars help you deliver consistent, useful messages to your audience, and they save you from starting with a blank page every week.") +
+          p("<strong>A worked example: our four pillars</strong>") +
+          p("If you have the Content Calendar, you'll already recognise these. We build every monthly calendar around four content pillars:") +
+          cards([
+            ["The Person Behind the Business", "Helping people get to know you, how you work and what matters to you."],
+            ["Educate and Empower", "Demonstrating your knowledge by answering questions and explaining how buying, selling and letting work."],
+            ["Promote Your Service With Purpose", "Showing people what you do and why it matters, so they understand what working with you would look like."],
+            ["Connect With the Community", "Building your presence in the areas you serve through local places, businesses and events."],
+          ], 2) +
+          p("Between them, these pillars cover what people want to know before they choose an agent: who you are, whether you know your subject, what working with you involves and whether you're part of their area. That's how you build know, like and trust with people who don't need an agent yet. Only one of the four is about promoting your service, which suits an audience that isn't ready to buy, sell or let.") +
+          p("You're welcome to use these as they are, adapt them or write your own. What matters is that your pillars suit your business and the client you described in your avatar.") +
+          p("<strong>Start with the aim</strong>") +
+          p("Content pillars should align with your marketing goals, because they reflect what you want your content to achieve. Your aims come from your business objectives, so look back at what you said your marketing needs to do to help. The next worksheet starts with an aim and works down from there:") +
+          ul("<strong>Aim:</strong> What you want your marketing to achieve, such as winning more valuations from homeowners in your area.",
+             "<strong>Content pillars:</strong> Three themes that support that aim. For this example, you might choose Educate and Empower, Connect With the Community and Promote Your Service With Purpose.",
+             "<strong>Content topics:</strong> Two subjects you could post about within each pillar. Under Educate and Empower, that might be how a valuation works and what to do before putting your home on the market.") +
+          panel("One aim is enough to begin with",
+            p("The worksheet starts with a single aim. If your objectives point to more than one, you can add up to four. We'd suggest completing one properly before adding the next.")) },
+
+      { title: "Your Aims, Pillars and Topics",
+        body_html:
+          p("Break your aim down into three content pillars, then note two topics you could post about within each one. Look back at your business objectives and your avatar's problems if you need ideas.") +
+          ssAims({ aimHead: "Aim", aim: "Aim", pillar: "Content pillar", topic: "Content topic", pillars: "Content pillars", topics: "Content topics",
+            add: "Add another aim", addNote: "You can add up to four aims.",
+            aimHints: ["e.g. Win more valuations from homeowners in my area", "e.g. Become the agent people recognise in my town", "e.g. Attract more landlords with properties to let", "e.g. Stay in touch with past clients so they recommend me"],
+            pillarHints: ["e.g. Educate and Empower", "e.g. Connect With the Community", "e.g. Promote Your Service With Purpose"],
+            topicHints: [
+              ["e.g. How a valuation works and what I look at", "e.g. What to do before you put your home on the market"],
+              ["e.g. A favourite independent café or shop each month", "e.g. What it's like to live on a particular street or estate"],
+              ["e.g. How I prepare and photograph a home before it goes live", "e.g. A recent seller's experience, in their own words"],
+            ] }) },
+
+      { title: "Why Your Brand Story Matters",
+        body_html:
+          p("Many of the agents your clients could choose offer a similar service, at a similar fee, on the same property portals. As people do more of their own research before they get in touch, we expect them to arrive already knowing that. What they'll still be deciding is who they want to work with, and that's something only you can offer.") +
+          p("Your personal brand is ultimately the reason a potential client becomes willing to pay for your services. It represents what you stand for, both as an individual and as a business owner.") +
+          p("<strong>More than a headshot</strong>") +
+          p("A personal brand isn't only a professional photograph, your business cards or the clothes you wear. Those things help people recognise you, but they don't tell anyone why they should trust you with their home. Your brand is your experience, your story and your reason for doing this work.") +
+          p("That matters whether you run an independent agency or work under a larger brand. The name above the door tells people which company they're dealing with. Your story tells them who'll be answering the phone.") +
+          p("<strong>Why consistency builds trust</strong>") +
+          p("Trust rarely comes from a single post. It builds when someone sees the same person, with the same values and the same way of working, every time they come across your marketing. For someone who's a year or two from moving, that could be many months of posts, emails and conversations. A strong personal brand, shown consistently across all of them, gives people the confidence to get in touch when the time comes.") +
+          p("<strong>What you'll write down</strong>") +
+          p("The next worksheet asks seven questions: your core essence, brand story, brand personality, brand pillars, brand culture, value proposition and customer experience. A few sentences for each is plenty.") +
+          panel("Brand pillars and content pillars are different things",
+            p("Your content pillars are the themes you post about. Your brand pillars are the values and characteristics that define your business. You'll use both, but they do different jobs.")) },
+
+      { title: "Your Brand Story",
+        body_html:
+          p("Answer these in your own words, the way you'd explain them to a client across the table. They don't need to be polished.") +
+          sheet(2,
+            ssSec("Core Essence", [{ k: "bs_essence", label: "If you had to describe your business in five words, what would you say?", hint: "e.g. Honest advice for local movers", rows: 3 }]),
+            ssSec("Brand Personality", [{ k: "bs_personality", label: "If someone described your business as a person, what human traits would they give it?", hint: "e.g. Warm, straight-talking, calm under pressure", rows: 3 }]),
+            ssSec("Brand Story", [{ k: "bs_story", label: "What were the events that led you to start your business? How does your story drive your business today?", hint: "e.g. After 12 years in corporate agency, I wanted to give each client more of my time. It's why I only take on a small number of homes at once", rows: 4 }], 1, true),
+            ssSec("Brand Pillars", [{ k: "bs_pillars", label: "What are the values and characteristics that define your brand? How do they set you apart from your competitors?", hint: "e.g. Honesty about price, one point of contact, real local knowledge. Sellers deal with me from start to finish", rows: 3 }]),
+            ssSec("Brand Culture", [{ k: "bs_culture", label: "What is the belief system shared by everyone working in and with your business?", hint: "e.g. We treat every home as if it were our own family's, and we return every call the same day", rows: 3 }]),
+            ssSec("Value Proposition", [{ k: "bs_value", label: "Why should someone choose you? What solution does your business provide? What can clients expect from you?", hint: "e.g. A sale handled personally by someone who knows the area, with a weekly update whether there's news or not", rows: 3 }]),
+            ssSec("Customer Experience", [{ k: "bs_experience", label: "How do you want a client to feel after any interaction they have with your brand?", hint: "e.g. Listened to, well informed and confident they chose the right agent", rows: 3 }])) },
+
+      { title: "Your Strategy on One Page",
+        body_html:
+          p("You've set your business objectives for 2027, described your ideal client, decided what you want social media to do for your business, chosen your content pillars and written your brand story. Together, that's your marketing strategy, the second of the four stages. Everything you've entered is brought together below, so you can read it as one document. Your answers are kept in this browser, on this device, so we'd recommend printing the page or saving it as a PDF to keep a copy.") +
+          ssSummary("Your 2027 Marketing Strategy", "Print or save as PDF") +
+          toneCard("stone", "What Next",
+            p("Your strategy is in place. The next stage is your marketing plan, which sets out what you'll do and when, month by month. Here's how we'd suggest putting your strategy to work in 2027:") +
+            ul("<strong>Planning each month in the Planner:</strong> Open the Planner in your Member Hub and set out the month's marketing, including posts, print, campaigns and events. Check each activity against one of your aims. If something doesn't support any of them, ask whether it's worth your time.",
+               "<strong>Booking your planning session:</strong> Add a <strong>Content Planning</strong> activity to a day each month, so you have time set aside to plan your social media content. Protect it as you would a valuation or a viewing, so it isn't the first thing to move when your diary fills up.",
+               "<strong>Choosing your Content Calendar posts:</strong> If you have the Content Calendar, each post shows its content pillar. Use your aims and pillars to decide which posts to use, particularly if you're only choosing a few each week.",
+               "<strong>Personalising your captions:</strong> Before you edit a caption, look back at your avatar's problems and your brand story. A line that speaks to what your ideal client is worried about, in the way you'd say it, makes a ready-written caption yours.",
+               "<strong>Reviewing your results:</strong> Go back to the analytics you chose to track and see whether they're moving in the right direction. Look at them alongside the numbers in your business objectives, so you can see whether your time and money are bringing a return.") +
+            p("Your business objectives are set for the year, but your strategy should be reviewed about every six months. We'd recommend coming back to this course around the middle of 2027 to update your answers and print a fresh copy.")) },
     ],
   }),
 ];
