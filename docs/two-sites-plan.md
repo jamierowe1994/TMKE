@@ -47,7 +47,11 @@ To add the preview on Railway:
 2. Under Variables, add `PUBLIC_SITE_BRAND` = `tme`. Don't add `PUBLIC_SITE_LIVE`.
 3. Under Settings › Networking, generate a Railway domain. That address is the preview.
 
-It redeploys on every push to main. Saving a blog post or pack only rebuilds tmke.co.uk for now.
+It redeploys on every push to main.
+
+**Saving in the admin centre rebuilds both sites (15 Dec).** The Worker's `/deploy` rebuilds TMKE, then the Railway service named "The Marketing Experts" (amusing-victory-production-26525ced.up.railway.app), using that project's own token (`RAILWAY_TME_API_TOKEN`). Tested with a blog save: both sites came up on the same build number.
+
+There are two copies of The Marketing Experts site on Railway: that service, and the older the-marketing-experts-preview-production.up.railway.app from 5 Dec. Only the first rebuilds on an admin save; the older one still rebuilds on code pushes. To decide: which one the domain is pointed at, and whether the other is removed.
 
 ### 2. Build The Marketing Experts site
 
