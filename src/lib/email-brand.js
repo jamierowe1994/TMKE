@@ -70,7 +70,7 @@ export function tmeEmail({ subject, html }) {
 
   // The small TMKE mark on the gallery emails.
   // One line of capitals needs more room above the photo than the mark did.
-  h = h.replace(/padding:20px 16px 12px;(?="><img\b[^>]*\balt="TMKE")/, /alt="A photo from your shoot"/.test(h) ? "padding:28px 16px 24px;" : "padding:28px 16px 8px;"); // no photo: the heading's own gap is already there
+  h = h.replace(/padding:20px 16px 12px;(?="><img\b[^>]*\balt="TMKE")/, /alt="A photo from your shoot"/.test(h) ? "padding:28px 16px 24px;" : "padding:28px 16px 32px;"); // 56 to the heading, with the 24 it brings
   let logos = 0;
   h = h.replace(/<img\b[^>]*\balt="TMKE"[^>]*>/g, () => (logos++ ? "" : logoImg("dark", true)));
   // TMKE standing alone as the heading: the branded band, or one written into

@@ -111,12 +111,20 @@ export function clientEmailBody(content) {
     return `<p style="${D.p}text-align:center;margin-top:4px;margin-bottom:20px;">${inner}</p>`;
   });
 
-  // Who it's from, above the small print, where it doesn't say already.
-  const small = h.indexOf(`<p style="${D.small}"`);
-  const cut = small >= 0 && !h.slice(small).includes(`<p style="${D.p}`) ? small : h.replace(/(\s*<\/div>)?\s*$/, "").length;
+  // The small print, wherever it was written, goes in one box at the end
+  // (Danielle, 15 Dec: "in a different-colored box", #c9bcb7). Dark on it, as
+  // the grey of the footer is too faint there.
+  const notes = [];
+  h = h.replace(/<p style="[^"]*">(\s*If the button doesn(?:'|&rsquo;|\u2019)t work[\s\S]*?)<\/p>/g, (x, t) => { notes.push(t.trim()); return ""; });
+  h = eachBlock(h, "p", D.small, (t) => { if (words(t)) notes.push(t.trim()); return ""; });
+  const note = (t, i) => `<p style="${FONT}font-size:11px;line-height:1.6;color:#371e28;margin:${i ? 8 : 0}px 0 0;word-break:break-word;">${t.replace(/color:#(?:777|888)\b/g, "color:#371e28")}</p>`;
+  const smallPrint = notes.length ? `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:0;"><tr><td style="padding:0 0 20px;"><table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0"><tr><td bgcolor="#c9bcb7" style="background:#c9bcb7;padding:12px 16px;">${notes.map(note).join("")}</td></tr></table></td></tr></table>` : "";
+
+  // Who it's from, where it doesn't say already.
+  const cut = h.replace(/(\s*<\/div>)?\s*$/, "").length;
   const said = words(h.slice(0, cut)).slice(-60);
   if (!meta.plain && !/(\bteam|regards,? .{0,30}|thanks,? .{0,30}|\bTMKE|Marketing Experts)\W*$/i.test(said)) h = `${h.slice(0, cut)}<p style="${D.p}">The TMKE Team</p>${h.slice(cut)}`;
-  h = h.split(D.small).join(`${FONT}font-size:11px;line-height:1.6;color:${GREY};margin:0 0 20px;`);
+  h += smallPrint;
 
   const heading = meta.heading || title;
   return (heading ? emailHeading(heading, meta.sub) : meta.plain ? "" : HEADING_SLOT) + h;
