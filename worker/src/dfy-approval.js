@@ -271,7 +271,7 @@ export async function decide(d, apId, { action, feedback, again }) {
   const kind = ok ? (rest.length ? "oneOfTwo" : "approved") : again ? "again" : "small";
   const mail = answerEmail(p, { kind, ...who, other, feedback: ok ? "" : feedback, site: d.site }, d.styles);
   try {
-    const out = await d.sendEmail({ to: ap.sent_by, subject: mail.subject, html: await d.wrap(mail.html) });
+    const out = await d.sendEmail({ to: ap.sent_by, subject: mail.subject, html: await d.wrapTeam(mail.html) });
     if (!out || !out.ok) console.error("dfy approval answer email", out && out.error);
   } catch (e) { console.error("dfy approval answer email", e && e.message); }
   await bell(d, { event: ok ? "dfy_approved" : "dfy_feedback", key: `answered:${ap.id}`, to: ap.sent_by, href: adminHref(p),

@@ -9,6 +9,8 @@
 
    Used by the Worker, and by Email > Built-in emails for its preview. */
 
+import { HEADING_SLOT, emailHeading, siteButtons } from "./email-client.js";
+
 const NAME = "The Marketing Experts";
 const SITE = "https://www.themarketingexperts.co.uk";
 const SITE_TEXT = "themarketingexperts.co.uk";
@@ -57,6 +59,14 @@ function onDark(html) {
 export function tmeEmail({ subject, html }) {
   const out = { subject: tmeWords(subject), html: String(html ?? "") };
   let h = out.html;
+  // The gallery look (the small mark says so): the website's buttons, and the
+  // subject line as the heading where the email has none.
+  if (/alt="TMKE" width="62"/.test(h)) {
+    // A heading with no line under it (the gift emails) needs its own gap.
+    h = h.replace(/margin:0 0 3px;(text-align:left;">[^<]*<\/h1>\s*<p style="(?![^"]*font-size:10\.0px))/, "margin:0 0 18px;$1");
+    h = siteButtons(h).replace(HEADING_SLOT, () => emailHeading(String(subject || "").replace(/^\[Test\]\s*/, "").replace(/\s+-\s+TMKE$/, "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")));
+  }
 
   // The small TMKE mark on the gallery emails.
   // One line of capitals needs more room above the photo than the mark did.

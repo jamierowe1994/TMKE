@@ -298,7 +298,7 @@ export async function dfyPortalRoute(d, request, url, path) {
       <p style="${S.P}">${esc(K.reply)}</p>
       <p style="${S.P}"><a href="${esc(d.site + href)}" style="${S.BTN}">${esc(K.button)}</a></p>
     </div>`;
-    try { await d.sendEmail({ to: DFY_STORY_TO, subject: fill(K.subject, V), html: await d.wrap(html) }); } catch (e) { console.error("dfy concern email", e && e.message); }
+    try { await d.sendEmail({ to: DFY_STORY_TO, subject: fill(K.subject, V), html: await d.wrapTeam(html) }); } catch (e) { console.error("dfy concern email", e && e.message); }
     try {
       await d.sbPost("admin_notifications", { area: "social", event: "dfy_post_concern", title: fill(K.bell, V), body: `${V.title}: ${message}`.slice(0, 300), href, recipients: DFY_STORY_TO.map((a) => String(a).toLowerCase()), meta: { key: `concern:${id}:${at}` } });
     } catch (e) { console.error("dfy concern bell", e && e.message); }

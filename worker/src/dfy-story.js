@@ -141,7 +141,7 @@ async function tellTeam(d, to, { subject, heading, lines, button, href }) {
     ${lines.filter(Boolean).map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}
     <p style="${S.P}"><a href="${esc(d.site + href)}" style="${S.BTN}">${esc(button)}</a></p>
   </div>`;
-  try { return await d.sendEmail({ to, subject, html: await d.wrap(html) }); } catch (e) { return { ok: false, error: e && e.message }; }
+  try { return await d.sendEmail({ to, subject, html: await d.wrapTeam(html) }); } catch (e) { return { ok: false, error: e && e.message }; }
 }
 
 /* They can come back to their questionnaire for as long as they're with us

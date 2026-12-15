@@ -83,7 +83,7 @@ async function submitAmends(d, me, bk, typed) {
   try {
     out = await d.sendEmail({
       to: d.to, subject: `Amends for ${brand}: ${[bk.client_name, bk.service].filter(Boolean).join(", ") || "Shoot"}.`,
-      html: await d.wrap(hoursMail(d, bk.id, "Brand Shoot Amends.", `Amends have been made to this brand shoot since it was delivered. These hours are extra to charge to ${esc(brand)}, and they have their own row in the report.`, [
+      html: await d.wrapTeam(hoursMail(d, bk.id, "Brand Shoot Amends.", `Amends have been made to this brand shoot since it was delivered. These hours are extra to charge to ${esc(brand)}, and they have their own row in the report.`, [
         ["Brand", brand], ["Who", bk.client_name || ""], ["What", bk.service || "Shoot"], ["Shoot date", niceDate(bk.shoot_date)], ["Where", shootWhere(bk) || "Not on the booking"],
         ["Delivered", ukDate(before.submitted_at)], ["Amends", hoursText(n)], ["Amends submitted", ukDate(now)],
       ])),
@@ -137,7 +137,7 @@ export async function submitHours(d, me, b) {
   try {
     out = await d.sendEmail({
       to: d.to, subject: `${again ? "Changed hours" : "Hours"} for ${tegBrandLabel(bk.teg_brand)}: ${title}.`,
-      html: await d.wrap(hoursMail(d, id, again ? "Brand Shoot Hours Changed." : "Brand Shoot Hours.", again
+      html: await d.wrapTeam(hoursMail(d, id, again ? "Brand Shoot Hours Changed." : "Brand Shoot Hours.", again
         ? `This shoot was delivered on ${shortDate(before.submitted_at)}, and the figures you were sent have since been corrected.`
         : `This brand shoot has been delivered. Here are the hours and the full travel cost to charge to ${esc(tegBrandLabel(bk.teg_brand))}. If any amends come back, they'll be sent to you separately.`, lines, again ? changedHtml(d.styles, changes, before, saved, tegBrandLabel(bk.teg_brand)) : "")),
     });

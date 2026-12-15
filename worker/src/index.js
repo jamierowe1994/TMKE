@@ -20,6 +20,7 @@
 import { renderTemplate, mergeContextFor, defaultBrand } from "../../src/lib/email-render.js";
 import { EMAIL_STYLE_DEFAULTS, emailStyleStrings, styleEmailContent, tableEmailButtons } from "../../src/lib/email-styles.js";
 import { tmeEmail } from "../../src/lib/email-brand.js";
+import { clientEmailBody, emailMeta, stripEmailMeta } from "../../src/lib/email-client.js";
 import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft, isBrandShoot } from "../../src/lib/videography-config.js";
 // Invoice PDF: reuse the same pure renderer the admin preview uses, then print
 // it to a real A4 PDF with Browser Rendering (headless Chrome).
@@ -94,7 +95,8 @@ function invoiceEmailHtml(settings, inv, customBodyText, payUrl, ctx, opts) {
     else para.push(l);
   }
   flush();
-  return `<div style="${EM_WRAP}">${html}${payAt ? "" : pay}${footer}</div>`;
+  const meta = emailMeta({ heading: "Your Invoice.", sub: esc(inv.number || ""), rows: inv.number ? [["Reference", esc(inv.number)]] : [] });
+  return `${meta}<div style="${EM_WRAP}">${html}${payAt ? "" : pay}${footer}</div>`;
 }
 
 // The portal's link for a brand invoice's email. Null for anyone else, so a
@@ -457,7 +459,7 @@ async function requestInvoiceApproval(env, inv, { kind, approver, bookingId, abo
   const sent = await sendEmail(env, {
     to: test ? invDanielle(env) : approver,
     subject: `${test ? "[Test] " : ""}${subject}`,
-    html: await wrapInBrandedBase(env, html),
+    html: await wrapForTeam(env, html),
     attachments: pdf ? [{ filename: `Invoice-${inv.number}.pdf`, content: bufToBase64(pdf), contentType: "application/pdf" }] : undefined,
   });
   return { ok: !!sent.ok, approval: row, error: sent.ok ? null : sent.error };
@@ -488,7 +490,7 @@ async function decideInvoiceApproval(env, approvalId, action, notes) {
       if (inv.status === "draft") {
         const sent = await sendInvoiceNow(env, { id: inv.id }, `${ap.approver_email} (approved)`);
         if (!sent.ok) {
-          await sendEmail(env, { to: invDanielle(env), subject: `Invoice ${inv.number} was approved but didn't send.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">${invEsc(apFirst(ap.approver_email))} approved invoice ${invEsc(inv.number)} for ${invEsc(inv.bill_to_name || "")}, but it didn't send because of this error: ${invEsc(sent.error || "unknown error")}. So ${invEsc(inv.bill_to_name || "they")} hasn't received it. Open the invoice to send it again.</p><p style="${EM_P}"><a href="${adminLink}" style="${EM_BTN}">Open it</a></p></div>`) });
+          await sendEmail(env, { to: invDanielle(env), subject: `Invoice ${inv.number} was approved but didn't send.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">${invEsc(apFirst(ap.approver_email))} approved invoice ${invEsc(inv.number)} for ${invEsc(inv.bill_to_name || "")}, but it didn't send because of this error: ${invEsc(sent.error || "unknown error")}. So ${invEsc(inv.bill_to_name || "they")} hasn't received it. Open the invoice to send it again.</p><p style="${EM_P}"><a href="${adminLink}" style="${EM_BTN}">Open it</a></p></div>`) });
           return { title: "Approved, but it didn't send", msg: `${invEsc(sent.error || "Something went wrong")}. Danielle has been told and will send it.` };
         }
       }
@@ -498,7 +500,7 @@ async function decideInvoiceApproval(env, approvalId, action, notes) {
       await fetch(`${env.SUPABASE_URL}/rest/v1/videography_bookings?id=eq.${ap.booking_id}&stage=eq.booked`, { method: "PATCH", headers: hdr, body: JSON.stringify({ stage: "invoiced" }) });
       await logBookingMessage(env, { booking_id: ap.booking_id, booking_source: "videography", channel: "note", kind: "audit", subject: `Invoice ${inv.number} approved`, body: `Approved by ${ap.approver_email}${live ? " and sent" : " (test mode: not sent)"}.`, is_automated: true, created_by: "system" });
     }
-    if (!live) await sendEmail(env, { to: invDanielle(env), subject: `[Test] Invoice ${inv.number} approved`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">${invEsc(ap.approver_email)} approved invoice ${invEsc(inv.number)}. In test mode it hasn't gone to ${invEsc(inv.bill_to_name || "the client")}: it's a draft you can send from the admin.</p><p style="${EM_P}"><a href="${adminLink}" style="${EM_BTN}">Open it</a></p></div>`) });
+    if (!live) await sendEmail(env, { to: invDanielle(env), subject: `[Test] Invoice ${inv.number} approved`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">${invEsc(ap.approver_email)} approved invoice ${invEsc(inv.number)}. In test mode it hasn't gone to ${invEsc(inv.bill_to_name || "the client")}: it's a draft you can send from the admin.</p><p style="${EM_P}"><a href="${adminLink}" style="${EM_BTN}">Open it</a></p></div>`) });
     return { title: "Approved", msg: live ? `Thank you. Invoice ${invEsc(inv.number)} has been sent to ${invEsc(inv.bill_to_name || "the client")}.` : `Test mode: invoice ${invEsc(inv.number)} hasn't been sent to the client.` };
   }
   // Reject
@@ -507,7 +509,7 @@ async function decideInvoiceApproval(env, approvalId, action, notes) {
   await sendEmail(env, {
     to: invDanielle(env),
     subject: `${apFirst(ap.approver_email)} rejected invoice ${inv.number} for ${inv.bill_to_name || "a client"}.`,
-    html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">
+    html: await wrapForTeam(env, `<div style="${EM_WRAP}">
       <p style="${EM_P}">Hi Danielle,</p>
       <p style="${EM_P}">${invEsc(apFirst(ap.approver_email))} has rejected invoice ${invEsc(inv.number)} for ${invEsc(inv.bill_to_name || "")} and left this note:</p>
       <p style="${EM_P};padding:11px 14px;background:#f4f2f1;border-left:3px solid #371e28;border-radius:4px">${invEsc(notes || "No note left.").replace(/\n/g, "<br>")}</p>
@@ -597,7 +599,7 @@ async function runInvoiceAutomation(env) {
         lines.push(asked.ok ? `<li><strong>${invEsc(r.name)}</strong>: ${invEsc(inv.number)} drafted and sent to ${invEsc(String(r.approver_email).split("@")[0].split(/[._]/)[0])} to approve${test ? " (test mode: to you)" : ""}.</li>` : `<li><strong>${invEsc(r.name)}</strong>: ${invEsc(inv.number)} drafted, but the approval email didn't send: ${invEsc(asked.error || "")}.</li>`);
       } else if (test) {
         let pdf = null; try { pdf = await renderInvoicePdf(env, { ...st, template: inv.template || st.template }, inv); } catch (_) {}
-        await sendEmail(env, { to: invDanielle(env), subject: `[Test] Invoice ${inv.number} would have gone to ${inv.bill_to_name}`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}"><strong>Test mode.</strong> Invoice ${invEsc(inv.number)} for ${invEsc(r.name)} (${month}) would have gone to ${invEsc(inv.bill_to_email || "")}${inv.cc_email ? `, copying ${invEsc(inv.cc_email)}` : ""}. It's saved as a draft: send it from the admin if it's right.</p>${invLinesHtml(inv)}</div>`), attachments: pdf ? [{ filename: `Invoice-${inv.number}.pdf`, content: bufToBase64(pdf), contentType: "application/pdf" }] : undefined });
+        await sendEmail(env, { to: invDanielle(env), subject: `[Test] Invoice ${inv.number} would have gone to ${inv.bill_to_name}`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}"><strong>Test mode.</strong> Invoice ${invEsc(inv.number)} for ${invEsc(r.name)} (${month}) would have gone to ${invEsc(inv.bill_to_email || "")}${inv.cc_email ? `, copying ${invEsc(inv.cc_email)}` : ""}. It's saved as a draft: send it from the admin if it's right.</p>${invLinesHtml(inv)}</div>`), attachments: pdf ? [{ filename: `Invoice-${inv.number}.pdf`, content: bufToBase64(pdf), contentType: "application/pdf" }] : undefined });
         lines.push(`<li><strong>${invEsc(r.name)}</strong>: ${invEsc(inv.number)} drafted (test mode, not sent).</li>`);
       } else {
         const sent = await sendInvoiceNow(env, { id: inv.id }, "automatic (recurring)");
@@ -684,12 +686,12 @@ async function runInvoiceAutomation(env) {
         const tag = test ? "[Test] " : "";
         const note = (who) => test ? `<p style="${EM_P};padding:10px 12px;background:#fff5d6;border-radius:4px"><strong>Test mode.</strong> This would have gone to ${invEsc(who)}.</p>` : "";
         if (await invLogOnce(env, `social-ask:${today.ym}`, "asked")) {
-          await sendEmail(env, { to: test ? invDanielle(env) : abbie, subject: `${tag}Choose this month's social media invoices.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">${note(abbie)}<p style="${EM_P}">Hi Abbie,</p><p style="${EM_P}">It's time to choose which social media clients to invoice for ${invEsc(month)}. Tick each client who should be invoiced, then click <strong>Confirm ${invEsc(mName)}</strong>.</p><p style="${EM_P}">Please do it by the 5th: that's when the invoices go out.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Choose the invoices</a></p></div>`) });
+          await sendEmail(env, { to: test ? invDanielle(env) : abbie, subject: `${tag}Choose this month's social media invoices.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}">${note(abbie)}<p style="${EM_P}">Hi Abbie,</p><p style="${EM_P}">It's time to choose which social media clients to invoice for ${invEsc(month)}. Tick each client who should be invoiced, then click <strong>Confirm ${invEsc(mName)}</strong>.</p><p style="${EM_P}">Please do it by the 5th: that's when the invoices go out.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Choose the invoices</a></p></div>`) });
           lines.push(`<li>Abbie was asked to choose ${invEsc(month)}'s social media invoices.</li>`);
         }
         if (today.day >= 4 && await invLogOnce(env, `social-remind:${today.ym}`, "reminded")) {
-          await sendEmail(env, { to: test ? invDanielle(env) : abbie, subject: `${tag}Reminder: choose this month's social media invoices today.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">${note(abbie)}<p style="${EM_P}">Hi Abbie,</p><p style="${EM_P}">${invEsc(month)}'s social media invoices haven't been confirmed yet. They go out tomorrow, the 5th, so please tick the clients to invoice and click <strong>Confirm ${invEsc(mName)}</strong> today.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Choose the invoices</a></p></div>`) });
-          await sendEmail(env, { to: invDanielle(env), subject: `${tag}Abbie hasn't confirmed ${month}'s social media invoices.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">${invEsc(month)}'s social media invoices still need Abbie's go-ahead, and they go out tomorrow. Anyone she hasn't ticked won't be invoiced this month.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Open the list</a></p></div>`) });
+          await sendEmail(env, { to: test ? invDanielle(env) : abbie, subject: `${tag}Reminder: choose this month's social media invoices today.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}">${note(abbie)}<p style="${EM_P}">Hi Abbie,</p><p style="${EM_P}">${invEsc(month)}'s social media invoices haven't been confirmed yet. They go out tomorrow, the 5th, so please tick the clients to invoice and click <strong>Confirm ${invEsc(mName)}</strong> today.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Choose the invoices</a></p></div>`) });
+          await sendEmail(env, { to: invDanielle(env), subject: `${tag}Abbie hasn't confirmed ${month}'s social media invoices.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">${invEsc(month)}'s social media invoices still need Abbie's go-ahead, and they go out tomorrow. Anyone she hasn't ticked won't be invoiced this month.</p><p style="${EM_P}"><a href="${link}" style="${EM_BTN}">Open the list</a></p></div>`) });
           lines.push(`<li>${invEsc(month)}'s social media invoices aren't confirmed yet: Abbie has been reminded.</li>`);
         }
       }
@@ -697,7 +699,7 @@ async function runInvoiceAutomation(env) {
   } catch (_) {}
 
   if (lines.length) {
-    await sendEmail(env, { to: invDanielle(env), subject: `${test ? "[Test] " : ""}This morning's invoicing summary.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p>${test ? `<p style="${EM_P}"><strong>Test mode:</strong> Nothing went to clients. Every email came to you instead.</p>` : ""}<p style="${EM_P}">Here's what happened with this morning's invoicing:</p><ul style="${EM_P};padding-left:18px">${lines.join("")}</ul><p style="${EM_P}"><a href="${invSite(env)}/admin/invoicing?tab=approvals" style="${EM_BTN}">Open Invoicing</a></p></div>`) });
+    await sendEmail(env, { to: invDanielle(env), subject: `${test ? "[Test] " : ""}This morning's invoicing summary.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p>${test ? `<p style="${EM_P}"><strong>Test mode:</strong> Nothing went to clients. Every email came to you instead.</p>` : ""}<p style="${EM_P}">Here's what happened with this morning's invoicing:</p><ul style="${EM_P};padding-left:18px">${lines.join("")}</ul><p style="${EM_P}"><a href="${invSite(env)}/admin/invoicing?tab=approvals" style="${EM_BTN}">Open Invoicing</a></p></div>`) });
   }
   return { ok: true, mode, lines: lines.length };
 }
@@ -876,7 +878,7 @@ async function ensureDdInvoice(env, lead, ym) {
     await sendEmail(env, {
       to: invoiceMailTo(recipient, null).to,
       subject: `Direct Debit invoice ${inv.number} - ${billName} (${monthLabel})`,
-      html: await wrapInBrandedBase(env, ddReminderHtml(billName, monthLabel, inv)),
+      html: await wrapForTeam(env, ddReminderHtml(billName, monthLabel, inv)),
       attachments: [{ filename: `Invoice-${inv.number}.pdf`, content: bufToBase64(pdf), contentType: "application/pdf" }],
     });
     await fetch(`${env.SUPABASE_URL}/rest/v1/invoices?id=eq.${inv.id}`, {
@@ -4857,21 +4859,26 @@ function activityHtml(item) {
     <p style="${EM_SMALL}">Sent by TMKE &middot; <a href="https://tmke.co.uk/account/schedule" style="color:#371e28">View your calendar</a></p>
   </div>`;
 }
+/* The calendar reminders and the cancellation list go straight through Resend (a
+   post's files are too big for the mailbox), so they're given the look here. */
+async function resendLook(env, { subject, html }) {
+  const from = env.MAIL_FROM || "TMKE <onboarding@resend.dev>";
+  if (env.EMAIL_BRAND !== "tme") return { from, subject, html };
+  return { from: from.replace(/^[^<]*</, "The Marketing Experts <"), ...tmeEmail({ subject, html: await wrapInBrandedBase(env, html) }) };
+}
 async function sendActivityEmail(env, { email, item }) {
   const label = ACTIVITY_LABELS[item.activity] || "Marketing activity";
   const what = item.title && item.title !== label ? `${label.toLowerCase()} – ${item.title}` : label.toLowerCase();
   try {
-    const html = activityHtml(item);
+    const mail = await resendLook(env, { subject: `Today: ${what}.`, html: activityHtml(item) });
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: env.MAIL_FROM || "TMKE <onboarding@resend.dev>",
+        ...mail,
         reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
         to: email,
-        subject: `Today: ${what}.`,
-        html,
-        text: htmlToText(html),
+        text: htmlToText(mail.html),
       }),
     });
     return sent.ok;
@@ -5229,19 +5236,18 @@ async function sendPostEmail(env, { email, item, subject }) {
     } catch (_) { /* attach nothing if the file can't be fetched */ }
   }
   try {
+    const mail = await resendLook(env, { subject: subject || `Your ${platform} post`, html: reminderHtml(item, platform, item.caption || "") });
     const sent = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: env.MAIL_FROM || "TMKE <onboarding@resend.dev>",
+        ...mail,
         // MAIL_FROM is posts@tmke.co.uk, which sends fine (the domain is
         // verified) but isn't a mailbox anyone reads. Point replies at a real
         // one so "please stop emailing me" reaches a human.
         reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
         to: email,
-        subject: subject || `Your ${platform} post`,
-        html: reminderHtml(item, platform, item.caption || ""),
-        text: htmlToText(reminderHtml(item, platform, item.caption || "")),
+        text: htmlToText(mail.html),
         attachments: attachments.length ? attachments : undefined,
       }),
     });
@@ -5522,7 +5528,7 @@ async function loadEmailStyles(env) {
 const DELIVERY_LOGO = "https://tmke.co.uk/email/tmke-mark.png";
 function deliveryShell({ subject, heading, shoot, cover, inner }) {
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const body = tableEmailButtons(styleEmailContent(`<h1 style="${EM_H1}font-size:18px;line-height:1.3;margin:0 0 3px;text-align:left;">${esc(heading)}</h1>
+  const body = tableEmailButtons(styleEmailContent(`${heading ? `<h1 style="${EM_H1}font-size:18px;line-height:1.3;margin:0 0 3px;text-align:left;">${esc(heading)}</h1>` : ""}
     ${shoot ? `<p style="${EM_P}color:#7e6765;font-size:10.0px;margin-bottom:18px;text-align:left;">${esc(shoot)}</p>` : ""}
     ${inner}`, EMS), EMS, "left");
   const foot = "font-family:Verdana,Geneva,sans-serif;font-size:11px;line-height:1.6;color:#7e6765;";
@@ -5685,9 +5691,13 @@ const GIFT_THUMB = (p) => `https://tqqezhvjakohraiverei.supabase.co/storage/v1/r
 const GIFT_SAMPLE = { first: "Sarah", pack: "The Christmas Edit", hasAccount: true, note: "Thanks for a brilliant year. We thought these would be perfect for your December posts.",
   studioUrl: "https://tmke.co.uk/account/studio", joinUrl: "https://tmke.co.uk/join",
   thumbs: [GIFT_THUMB("d5e60b76-8019-4070-8cfd-7273950cd8fa/templates/ufpmqq-796b.jpg"), GIFT_THUMB("d1fb7525-4f2b-4ac4-86f8-47a03704dd38/templates/1y1s6wo-93h3.jpg"), GIFT_THUMB("d5e60b76-8019-4070-8cfd-7273950cd8fa/templates/cl1hlc-8cmr.jpg")] };
-// Does this one go out inside the branded base? Not the gallery and gift emails,
-// which are whole pages already, nor these three, which go without it.
-const emailGetsBase = (id, html) => !/^\s*<!doctype/i.test(html) && !["post_reminder", "vid_booking_team", "waitlist_register"].includes(id);
+// The Marketing Experts preview: each email as it really goes. The gallery and
+// gift emails are whole pages already; the booking alert is sent as it is; the
+// Direct Debit one is for accounts, so it keeps the team's base.
+async function wrapAsSent(env, id, html) {
+  if (/^\s*<!doctype/i.test(html) || id === "vid_booking_team") return styleEmailContent(html, EMS);
+  return id === "invoice_dd_reminder" ? wrapForTeam(env, html) : wrapInBrandedBase(asTme(env), html);
+}
 function emailPreviewSample(id) {
   const SAMPLES = {
     button_test: () => {
@@ -5736,7 +5746,17 @@ function baseContentSlot(blk, contentHtml) {
 const BASE_SLOT_TOKEN = /\{\{\s*content\s*\}\}/i;
 const isBaseSlot = (b) => BASE_SLOT_TOKEN.test(String((b && (b.html || b.text)) || ""));
 
-async function wrapInBrandedBase(env, contentHtml, stylesOverride) {
+/* Every client email goes through here. With EMAIL_BRAND on it goes out in the
+   gallery emails' shell instead of the base (Danielle, 15 Dec 2026), laid out by
+   src/lib/email-client.js. The team's own alerts use wrapForTeam and keep the base. */
+const wrapForTeam = (env, html) => wrapInBrandedBase(env, html, null, "team");
+const asTme = (env) => Object.create(env, { EMAIL_BRAND: { value: "tme" } });
+async function wrapInBrandedBase(env, contentHtml, stylesOverride, who) {
+  if (env.EMAIL_BRAND === "tme" && who !== "team") {
+    try { return deliveryShell({ subject: "", heading: "", inner: clientEmailBody(contentHtml) }); }
+    catch (e) { console.error("client email:", String((e && e.message) || e)); } // the base still carries it
+  }
+  contentHtml = stripEmailMeta(contentHtml);
   try {
     // stylesOverride lets the style editor preview unsaved settings through the
     // real send pipeline, without touching what a concurrent send uses.
@@ -6663,7 +6683,7 @@ async function autoExecAction(env, node, contact, ctx) {
         );
         await sendEmail(env, { to, subject, html });
       } else {
-        await sendEmail(env, { to, subject: `Automation - ${c.note || "update"}`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p>${String(c.note || "An automation step fired").replace(/</g, "&lt;")}</p><p style="${EM_SMALL}">Contact: ${String(contact.email).replace(/</g, "&lt;")}</p></div>`) });
+        await sendEmail(env, { to, subject: `Automation - ${c.note || "update"}`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p>${String(c.note || "An automation step fired").replace(/</g, "&lt;")}</p><p style="${EM_SMALL}">Contact: ${String(contact.email).replace(/</g, "&lt;")}</p></div>`) });
       }
     }
   } catch (_) { /* one failed action shouldn't wedge the tick */ }
@@ -6991,7 +7011,7 @@ async function notifyCampaignSends(env) {
 function setupReminderHtml({ name, pack, link }) {
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const first = esc(String(name || "there").trim().split(/\s+/)[0] || "there");
-  return `<div style="${EM_WRAP}">
+  return `${emailMeta({ heading: "Your Pack Is Waiting.", sub: esc(pack || ""), button: "Set my password" })}<div style="${EM_WRAP}">
     <h1 style="${EM_H1}">Your pack is waiting${pack ? ` - ${esc(pack)}` : ""}</h1>
     <p style="${EM_P}">Hi ${first}, thanks for your purchase! You haven't set a password yet, so your library is still locked. Set one now and your pack unlocks straight away.</p>
     <p style="margin:0 0 26px"><a href="${esc(link)}" style="${EM_BTN}">Set my password &amp; open my library &rarr;</a></p>
@@ -7017,7 +7037,7 @@ function smmReportReadyHtml({ name, month, monthLabel, nextMonth, manager, link,
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const first = esc(String(name || "there").trim().split(/\s+/)[0] || "there");
   const mgr = esc(String(manager || "").trim().split(/\s+/)[0] || "");
-  return `<div style="${EM_WRAP}">
+  return `${emailMeta({ heading: `Your ${esc(month)} Social Media Report Is Ready.`, sub: esc(monthLabel) })}<div style="${EM_WRAP}">
     <h1 style="${EM_H1}">Your ${esc(month)} Social Media Report is Ready.</h1>
     <p style="${EM_P}">Hi ${first},</p>
     <p style="${EM_P}">Your social media report for ${esc(monthLabel)} is ready to view in your Member Hub.</p>
@@ -7491,7 +7511,7 @@ function dfyStoryDeps(env, request, url) {
     sign: (prefix, id) => invSignFor(env, prefix, id),
     verify: (prefix, token) => invVerifyFor(env, prefix, token),
     sendEmail: (m) => sendEmail(env, m),
-    wrap: (h) => wrapInBrandedBase(env, h),
+    wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
     sbGet: (t, q) => sbGet(env, t, q),
     sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
     sbPatch: (t, q, b) => sbPatch(env, t, q, b),
@@ -9178,7 +9198,7 @@ async function runInvoicePrompt(env) {
   const sent = await sendEmail(env, {
     to: team,
     subject: `Invoices to raise — ${needing.length} shoot${needing.length === 1 ? "" : "s"} on ${niceDay}`,
-    html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">
+    html: await wrapForTeam(env, `<div style="${EM_WRAP}">
       <p style="${EM_P}">These shoots are on <strong>${esc(niceDay)}</strong> and haven't been invoiced yet.</p>
       <table style="border-collapse:collapse;margin:0 0 14px">
         <tr>
@@ -9299,7 +9319,7 @@ async function runStallCheck(env) {
   const sent = await sendEmail(env, {
     to: team,
     subject: `${stalled.length} videography shoot${stalled.length === 1 ? "" : "s"} sitting still`,
-    html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">
+    html: await wrapForTeam(env, `<div style="${EM_WRAP}">
       <p style="${EM_P}">These shoots haven't moved in a while. Most likely the work has happened and the system hasn't been told - worth a quick check, and a note on anything that is genuinely held up.</p>
       <table style="border-collapse:collapse;margin:0 0 14px">
         <tr>
@@ -9423,7 +9443,7 @@ async function runInvoiceChasers(env) {
     const sent = await sendEmail(env, {
       to: team,
       subject: `Overdue: invoice ${inv.number} - ${inv.bill_to_name || "client"}`,
-      html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">
+      html: await wrapForTeam(env, `<div style="${EM_WRAP}">
         <p style="${EM_P}">Invoice <strong>${esc(inv.number)}</strong> passed its due date yesterday and is still unpaid.</p>
         <p style="${EM_QUOTE}">Billed to: ${esc(inv.bill_to_name || "-")}<br>Amount: ${esc(gbpW(inv.total_pence))}<br>Due: ${esc(niceDate(inv.due_date))}<br>Sent to: ${esc(noAutoLink(inv.bill_to_email || "-"))}</p>
         <p style="${EM_P}">The client had a reminder on the due date. Worth deciding how to chase this one.</p>
@@ -10054,7 +10074,7 @@ Plan the edit:
           sign: (prefix, id) => invSignFor(env, prefix, id),
           verify: (prefix, token) => invVerifyFor(env, prefix, token),
           sendEmail: (m) => sendEmail(env, m),
-          wrap: (h) => wrapInBrandedBase(env, h),
+          wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
           sbGet: (t, q) => sbGet(env, t, q),
           sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
           sbPatch: (t, q, b) => sbPatch(env, t, q, b),
@@ -12844,7 +12864,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             const sent = await sendEmail(env, {
               to,
               subject: `Payment received - ${label} - ${money(gross).replace("&mdash;", "-")}`,
-              html: await wrapInBrandedBase(env, `
+              html: await wrapForTeam(env, `
                 <h1 style="${EM_H1}">Payment received</h1>
                 <p style="${EM_P}">${esc(label)}${customer ? " &mdash; " + esc(customer) : ""}, ${esc(when)}.</p>
                 <p style="${EM_P}">Gross ${money(gross)}, of which VAT ${money(vat)}${derived ? " (estimated)" : ""}. ${offStripe ? "Settled outside Stripe, so the full amount reached the bank." : `Stripe fee ${money(fee)}, so ${money(fee == null ? null : gross - fee)} reached the bank.`}</p>
@@ -16079,7 +16099,8 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           sbPatch: (t, q, b) => sbPatch(env, t, q, b),
           sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
           sendEmail: (m) => sendEmail(env, m),
-          wrap: (h) => wrapInBrandedBase(env, h),
+          wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
+          seen: (m) => (env.EMAIL_BRAND === "tme" ? tmeEmail(m) : m), // the preview, as it'll arrive
           log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
           // The client's social media manager too, when it's one of their shoots.
           notify: async ({ lead, ...n }) => {
@@ -16113,7 +16134,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             return ((await r.json().catch(() => null)) || [])[0] || null;
           },
           sendEmail: (m) => sendEmail(env, m),
-          wrap: (h) => wrapInBrandedBase(env, h),
+          wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
           log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
         }, user.email, await request.json().catch(() => ({})));
         return json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code, request, env);
@@ -16270,18 +16291,17 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         });
         if (env.RESEND_API_KEY) {
           try {
+            const mail = await resendLook(env, { subject: `You're on the cancellation list - ${service || section || "The Studio"}`, html: waitlistHtml({ name, service: service || section || "The Studio", pkg, date, time }) });
             await fetch("https://api.resend.com/emails", {
               method: "POST",
               headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
               body: JSON.stringify({
-                from: env.MAIL_FROM || "TMKE <onboarding@resend.dev>",
+                ...mail,
         // MAIL_FROM is posts@tmke.co.uk, which sends fine (the domain is
         // verified) but isn't a mailbox anyone reads. Point replies at a real
         // one so "please stop emailing me" reaches a human.
         reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
                 to: email,
-                subject: `You're on the cancellation list - ${service || section || "The Studio"}`,
-                html: waitlistHtml({ name, service: service || section || "The Studio", pkg, date, time }),
               }),
             });
           } catch (_) { /* email is best-effort */ }
@@ -16587,7 +16607,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             if (inv.booking_id && (inv.booking_source || "videography") === "videography") {
               const bk = (await sbGet(env, "videography_bookings", `id=eq.${inv.booking_id}&select=id,client_name,pin_released_at`))?.[0];
               if (bk && !bk.pin_released_at) await sbPatch(env, "videography_bookings", `id=eq.${bk.id}`, { paid_at: null });
-              else if (bk) await sendEmail(env, { to: invDanielle(env), subject: `Accounts undid ${inv.number}, but the PIN has already gone.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">Accounts marked ${invEsc(inv.number || "an invoice")} paid, then undid it. ${invEsc(bk.client_name || "The client")}'s gallery PIN went out when it was marked paid, so they already have it.</p></div>`) });
+              else if (bk) await sendEmail(env, { to: invDanielle(env), subject: `Accounts undid ${inv.number}, but the PIN has already gone.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle,</p><p style="${EM_P}">Accounts marked ${invEsc(inv.number || "an invoice")} paid, then undid it. ${invEsc(bk.client_name || "The client")}'s gallery PIN went out when it was marked paid, so they already have it.</p></div>`) });
             }
             return json({ ok: true }, 200, request, env);
           }
@@ -16614,7 +16634,8 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         let html = built.html;
         // The Marketing Experts view is each email as it really goes: in the base,
         // unless it's one with a shell of its own.
-        if (b && (b.look === "tme" ? emailGetsBase(id, html) : b.branded)) html = await wrapInBrandedBase(env, html);
+        if (b && b.look === "tme") html = await wrapAsSent(env, id, html);
+        else if (b && b.branded) html = await wrapInBrandedBase(env, html);
         const sent = await sendEmail(env, { to, subject: `[Test] ${built.subject}`, html, look: b && b.look === "tme" ? "tme" : undefined });
         return sent && sent.ok
           ? json({ ok: true, to }, 200, request, env)
@@ -16629,14 +16650,14 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
         const id = body.id || url.searchParams.get("id") || "";
         const look = body.look || url.searchParams.get("look") || "";
-        let branded = body.branded === true || url.searchParams.get("branded") === "1";
+        const branded = body.branded === true || url.searchParams.get("branded") === "1";
         const override = body.styles && typeof body.styles === "object" ? body.styles : null;
         const built = (await deliveryPreview(env, id)) || emailPreviewSample(id);
         if (!built) return json({ ok: true, supported: false }, 200, request, env);
         try {
           let html = built.html;
-          if (look === "tme") branded = emailGetsBase(id, html); // as it really goes
-          if (branded) html = await wrapInBrandedBase(env, html, override);
+          if (look === "tme") html = await wrapAsSent(env, id, html);
+          else if (branded) html = await wrapInBrandedBase(env, html, override);
           else html = styleEmailContent(html, override || EMS);
           // As it will look from The Marketing Experts, or already does once that's on.
           if (env.EMAIL_BRAND === "tme" || look === "tme") { const t = tmeEmail({ subject: built.subject, html }); return json({ ok: true, supported: true, subject: t.subject, html: t.html }, 200, request, env); }
@@ -16811,7 +16832,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const link = folder ? `${site}/admin/content?folder=${encodeURIComponent(folder)}` : `${site}/admin/content`;
         const esc2 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const when = bk.shoot_date ? new Date(bk.shoot_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
-        const html = await wrapInBrandedBase(env, `
+        const html = await wrapForTeam(env, `
           <h1 style="${EM_H1}">${esc2(clientName)}'s content is ready</h1>
           <p style="${EM_P}">The ${esc2(bk.service || bk.service_type || "shoot")}${when ? ` from ${esc2(when)}` : ""} has been edited and is in the Library.</p>
           <p style="margin:0 0 24px;"><a href="${esc2(link)}" style="${EM_BTN}">Open it in the Library</a></p>
@@ -17273,7 +17294,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             await sendEmail(env, {
               to: addr,
               subject: `${user.email || "Someone"} tagged you on ${bk.client_name || "a booking"}`,
-              html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">
+              html: await wrapForTeam(env, `<div style="${EM_WRAP}">
                 <p style="${EM_P}">${escapeHtmlW(user.email || "A colleague")} tagged you in a note on <strong>${escapeHtmlW(bk.client_name || "a booking")}</strong>.</p>
                 <p style="${EM_QUOTE}"><span style="${EM_QUOTE_TEXT}">${escapeHtmlW(bodyText)}</span></p>
                 <p style="${EM_SMALL}">Open the booking in the admin centre to reply.</p>
@@ -17327,7 +17348,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           try {
             sent = await sendEmail(env, {
               to: bk.email, subject: subj,
-              html: await wrapInBrandedBase(env, `
+              html: await wrapInBrandedBase(env, `${emailMeta({ plain: true })}
                 <p style="${EM_P}">Hi ${esc(bk.name || "")},</p>
                 <div style="font-size:12px;line-height:1.6;color:#40353a;white-space:pre-wrap;margin:0 0 14px;">${esc(bodyText)}</div>
                 ${attachments ? `<p style="${EM_P}">📎 A document is attached to this email.</p>` : ""}
@@ -17631,7 +17652,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           <p style="margin:0 0 22px;"><a href="${loginUrl}" style="${EM_BTN}">Open the admin centre</a></p>
           <p style="${EM_SMALL}">If you weren't expecting this, you can ignore this email.</p>
         </div>`;
-        try { await sendEmail(env, { to: email, subject: "Your TMKE admin access", html: await wrapInBrandedBase(env, html) }); } catch (_) {}
+        try { await sendEmail(env, { to: email, subject: "Your TMKE admin access", html: await wrapForTeam(env, html) }); } catch (_) {}
 
         return json({ ok: true, created, temp_password: tempPassword, admin: { user_id: u.id, email, full_name: fullName || null, role } }, 200, request, env);
       }
@@ -17738,7 +17759,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           <p style="margin:0 0 22px;"><a href="${loginUrl}" style="${EM_BTN}">Open the admin centre</a></p>
           <p style="${EM_SMALL}">If you didn't expect this, contact hello@tmke.co.uk.</p>
         </div>`;
-        try { await sendEmail(env, { to: email, subject: "Your TMKE admin password has been reset", html: await wrapInBrandedBase(env, html) }); } catch (_) {}
+        try { await sendEmail(env, { to: email, subject: "Your TMKE admin password has been reset", html: await wrapForTeam(env, html) }); } catch (_) {}
 
         return json({ ok: true, temp_password: tempPassword, email }, 200, request, env);
       }
@@ -18834,7 +18855,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         await logBookingMessage(env, { booking_id: bk.id, booking_source: "videography", channel: "note", kind: "audit", subject: a === "yes" ? "Marketing fee confirmed" : "Marketing fee NOT received", body: `Fine & Country answered the fee check: ${a === "yes" ? "received" : "not received yet"}.`, is_automated: true, created_by: "system" });
         if (a === "no") {
           const loc = String(bk.property_address || bk.location || "").replace(/\s*\n\s*/g, ", ").trim();
-          await sendEmail(env, { to: invDanielle(env), cc: invJack(env) || null, subject: `The marketing fee for ${bk.client_name || "a Fine & Country"}'s shoot hasn't been received.`, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle and Jack,</p><p style="${EM_P}">Paula has let us know that the marketing fee for ${invEsc(bk.client_name || "the agent")}'s ${invEsc(bk.service || "videography")} shoot${when ? ` on ${invEsc(when)}` : ""}${loc ? ` at ${invEsc(loc)}` : ""} hasn't been received yet.</p><p style="${EM_P}">Please don't invoice this shoot until it has.</p><p style="${EM_P}"><a href="${invSite(env)}/admin/videography?booking=${bk.id}" style="${EM_BTN}">Open the booking</a></p></div>`) });
+          await sendEmail(env, { to: invDanielle(env), cc: invJack(env) || null, subject: `The marketing fee for ${bk.client_name || "a Fine & Country"}'s shoot hasn't been received.`, html: await wrapForTeam(env, `<div style="${EM_WRAP}"><p style="${EM_P}">Hi Danielle and Jack,</p><p style="${EM_P}">Paula has let us know that the marketing fee for ${invEsc(bk.client_name || "the agent")}'s ${invEsc(bk.service || "videography")} shoot${when ? ` on ${invEsc(when)}` : ""}${loc ? ` at ${invEsc(loc)}` : ""} hasn't been received yet.</p><p style="${EM_P}">Please don't invoice this shoot until it has.</p><p style="${EM_P}"><a href="${invSite(env)}/admin/videography?booking=${bk.id}" style="${EM_BTN}">Open the booking</a></p></div>`) });
         }
         return page("Thank you", `<p style="font-size:13px;line-height:1.6">${a === "yes" ? "Thank you for confirming. We'll invoice the shoot as planned." : "Thank you for letting us know. We've told Danielle and Jack, and we won't invoice the shoot until the fee has been received."}</p>`);
       }
@@ -19226,7 +19247,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const subject = String(b.subject || "").trim().slice(0, 200), text = String(b.body || "").trim().slice(0, 6000);
         if (!subject || !text) return json({ error: "Add a subject and a message." }, 400, request, env);
         const paras = invEsc(text).split(/\n{2,}/).map((x) => `<p style="${EM_P}">${x.replace(/\n/g, "<br>").replace(/\[link to the portal\]/g, `<a href="${accountsLink(env, p)}" style="color:#371e28;text-decoration:underline">${accountsLink(env, p)}</a>`)}</p>`).join("");
-        const sent = await sendEmail(env, { to: p.email_to, cc: accountsCc(env, p, user.email), subject, html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">${paras}</div>`) });
+        const sent = await sendEmail(env, { to: p.email_to, cc: accountsCc(env, p, user.email), subject, html: await wrapInBrandedBase(env, `${emailMeta({ plain: true })}<div style="${EM_WRAP}">${paras}</div>`) });
         if (!sent.ok) return json({ error: "Couldn't send it. Please try again." }, 502, request, env);
         const list = (Array.isArray(inv.accounts_reminders) ? inv.accounts_reminders : []).concat(invToday().ymd);
         await sbPatch(env, "invoices", `id=eq.${id}`, { accounts_reminders: list });
@@ -19320,7 +19341,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         if (b.action === "email") {
           const to = "samantha@themarketingexperts.co.uk";
           const month = invMonthLabel(d.month);
-          const sent = await sendEmail(env, { to, cc: user.email || invDanielle(env), subject: `Month-end review, ${month}.`, attachments: [{ filename: name, content: bufToBase64(pdf), contentType: "application/pdf" }], html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}"><h1 style="${EM_H1}">Month-End Review, ${invEsc(month)}.</h1><p style="${EM_P}">Hi Sam,</p><p style="${EM_P}">Here's the review for ${invEsc(month)}: revenue, costs and profit by sector, and what's still open. It's attached as a PDF.</p><p style="${EM_P}">Thank you,<br>Danielle</p></div>`) });
+          const sent = await sendEmail(env, { to, cc: user.email || invDanielle(env), subject: `Month-end review, ${month}.`, attachments: [{ filename: name, content: bufToBase64(pdf), contentType: "application/pdf" }], html: await wrapForTeam(env, `<div style="${EM_WRAP}"><h1 style="${EM_H1}">Month-End Review, ${invEsc(month)}.</h1><p style="${EM_P}">Hi Sam,</p><p style="${EM_P}">Here's the review for ${invEsc(month)}: revenue, costs and profit by sector, and what's still open. It's attached as a PDF.</p><p style="${EM_P}">Thank you,<br>Danielle</p></div>`) });
           if (!sent.ok) return json({ error: "Couldn't send it. Please try again." }, 502, request, env);
           return json({ ok: true, to }, 200, request, env);
         }
@@ -19832,7 +19853,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           to: voidMail.to,
           cc: voidMail.cc,
           subject: `Invoice ${inv.number} voided - ${inv.bill_to_name || ""}`,
-          html: await wrapInBrandedBase(env, html),
+          html: await wrapForTeam(env, html),
         });
         await fetch(`${env.SUPABASE_URL}/rest/v1/invoices?id=eq.${encodeURIComponent(id)}`, {
           method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` },
@@ -21209,7 +21230,7 @@ async function notifyEditRequest(env, requestId) {
   const sent = await sendEmail(env, {
     to: team,
     subject: `Edits requested: ${bk.client_name || "a client"}.`,
-    html: await wrapInBrandedBase(env, `<div style="${EM_WRAP}">${parts.join("")}</div>`),
+    html: await wrapForTeam(env, `<div style="${EM_WRAP}">${parts.join("")}</div>`),
   });
   // What they asked for goes in the shoot's notes whatever happens to the email,
   // and the note says so if Jack wasn't told (Dani, 7 Nov).
@@ -21695,7 +21716,7 @@ async function sendGalleryPinEmail(env, bookingId) {
           await sendEmail(env, {
             to: team,
             subject: `New shoot booked - ${bk.client_name || "SMM client"}${bk.shoot_date ? " - " + when : ""}`,
-            html: await wrapInBrandedBase(env, body),
+            html: await wrapForTeam(env, body),
           });
         } catch (e) {
           return json({ error: "Couldn't send that email." }, 502, request, env);

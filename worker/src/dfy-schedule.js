@@ -154,7 +154,7 @@ async function tellFailure(d, row, zern) {
   const S = d.styles;
   const lines = [fill(K.line, V), posted.length ? fill(K.partial, V) : "", ...failed.map((r) => [r.reason, r.what_to_do].filter(Boolean).join(" "))].filter(Boolean);
   const html = `<div style="${S.WRAP}"><h1 style="${S.H1}">${esc(K.heading)}</h1>${lines.map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}<p style="${S.P}"><a href="${esc(d.site + href)}" style="${S.BTN}">${esc(K.button)}</a></p></div>`;
-  await d.sendEmail({ to, subject: fill(K.subject, V), html: await d.wrap(html) });
+  await d.sendEmail({ to, subject: fill(K.subject, V), html: await d.wrapTeam(html) });
 }
 
 /* Hourly: anything still "scheduled" an hour after its time. The scheduler's own answer wins. */

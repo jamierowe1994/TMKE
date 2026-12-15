@@ -145,7 +145,7 @@ export async function shootChange(d, me, b) {
     const way = to ? await inTheWay(d, bk, to, minutes, picked && picked.id) : { list: [], unread: false };
     return {
       ok: true, was: clockOf(bk), to: bk.client_email || null, calendar: cal, code: code ? code.code : null, clash: way.list, unread: way.unread,
-      email: mail ? { subject: mail.subject, html: await d.wrap(emailHtml(mail, bk)) } : null,
+      email: mail ? d.seen({ subject: mail.subject, html: await d.wrap(emailHtml(mail, bk)) }) : null,
     };
   }
 
@@ -222,7 +222,7 @@ export async function shootChange(d, me, b) {
   if (d.jack && String(d.jack).toLowerCase() !== String(me).toLowerCase()) {
     try {
       const out = await d.sendEmail({ to: d.jack, subject: `${moving ? "Shoot moved" : "Shoot cancelled"}: ${title}.`,
-        html: await d.wrap(`<h1 style="${d.styles.H1}">${moving ? "A Shoot Has Moved." : "A Shoot Is Cancelled."}</h1><p style="${d.styles.P}"><strong>${esc(title)}</strong></p><p style="${d.styles.P}">${esc(what)}</p>${reason ? `<p style="${d.styles.P}">Reason: ${esc(reason).replace(/\n/g, "<br>")}</p>` : ""}${todo.length ? `<p style="${d.styles.P}">${todo.map(esc).join("<br>")}</p>` : ""}<p style="${d.styles.P}"><a href="${esc(d.site)}/admin/videography?booking=${id}" style="${d.styles.BTN}">Open the booking</a></p>`) });
+        html: await d.wrapTeam(`<h1 style="${d.styles.H1}">${moving ? "A Shoot Has Moved." : "A Shoot Is Cancelled."}</h1><p style="${d.styles.P}"><strong>${esc(title)}</strong></p><p style="${d.styles.P}">${esc(what)}</p>${reason ? `<p style="${d.styles.P}">Reason: ${esc(reason).replace(/\n/g, "<br>")}</p>` : ""}${todo.length ? `<p style="${d.styles.P}">${todo.map(esc).join("<br>")}</p>` : ""}<p style="${d.styles.P}"><a href="${esc(d.site)}/admin/videography?booking=${id}" style="${d.styles.BTN}">Open the booking</a></p>`) });
       if (out && out.ok) done.push("Jack's been told by email."); else todo.push("The email to Jack didn't send, so let Jack know.");
     } catch (e) { todo.push("The email to Jack didn't send, so let Jack know."); }
   }
