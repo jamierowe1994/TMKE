@@ -2941,6 +2941,11 @@ async function tmeMsToken(env) {
   _tmeMsToken = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return _tmeMsToken.token;
 }
+// Whether that account's sign-in lists Mail.Send, the permission to send. Microsoft
+// puts an app's approved permissions in the token itself.
+function tmeCanSend(token) {
+  try { return (JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).roles || []).includes("Mail.Send"); } catch (_) { return null; }
+}
 // What went wrong, in words someone setting it up can act on.
 function tmeMailProblem(err) {
   const m = String(err || "");
@@ -2948,6 +2953,8 @@ function tmeMailProblem(err) {
   if (/AADSTS(700016|90013)/.test(m)) return "Microsoft doesn't recognise the client ID in that account. Check TME_MS_CLIENT_ID.";
   if (/AADSTS7000222/.test(m)) return "The client secret has expired. A new one is needed for TME_MS_CLIENT_SECRET.";
   if (/AADSTS7000215/.test(m)) return "The client secret is wrong. Check that TME_MS_CLIENT_SECRET is the secret's Value, not its Secret ID.";
+  if (/Graph 403 \(no Mail\.Send\)/.test(m)) return "Signed in, but the app hasn't been given permission to send. It needs Mail.Send as an application permission (not delegated), with admin consent granted.";
+  if (/Graph 403 \(has Mail\.Send\)/.test(m)) return "The app has permission to send, but not from this mailbox yet. Check the access policy covers it. A new policy can take an hour or more to start working.";
   if (/Graph 403/.test(m)) return "Signed in, but not allowed to send from this mailbox. Check the app has Mail.Send as an application permission, with admin consent, and covers this mailbox.";
   if (/Graph 404/.test(m)) return "Signed in, but Microsoft can't find this mailbox in that account.";
   return m.slice(0, 240) || "Something went wrong.";
@@ -2963,7 +2970,15 @@ async function graph(env, method, path, body) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (_) {}
-  if (!res.ok) throw new Error("Graph " + res.status + ": " + (data && data.error ? data.error.message : text));
+  if (!res.ok) {
+    let why = "";
+    if (viaTme && res.status === 403) {
+      const can = tmeCanSend(token);
+      why = can === null ? "" : can ? " (has Mail.Send)" : " (no Mail.Send)";
+      _tmeMsToken = null; // a permission granted since only shows in a new sign-in
+    }
+    throw new Error("Graph " + res.status + why + ": " + (data && data.error ? data.error.message : text));
+  }
   return data;
 }
 
@@ -11783,6 +11798,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const sender = env.TME_MAIL_SENDER || "";
         const missing = TME_MS_SECRETS.filter((k) => !env[k]);
         if (!sender || missing.length) return json({ ok: true, ready: false, sender, missing, problem: null }, 200, request, env);
+        _tmeMsToken = null; // always check with Microsoft afresh here
         if (request.method === "GET") {
           try { await tmeMsToken(env); } catch (e) { return json({ ok: true, ready: false, sender, missing: [], problem: tmeMailProblem(e && e.message) }, 200, request, env); }
           return json({ ok: true, ready: true, sender, missing: [], problem: null }, 200, request, env);
