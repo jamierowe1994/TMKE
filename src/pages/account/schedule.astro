@@ -1228,7 +1228,6 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
        date and title fixed at the top, what's between scrolls, and the foot's
        room kept even when it has no buttons, so the content always ends in
        the same place. */
-    #act-modal .act-panel { height: min(760px, calc(100vh - 32px)); max-height: none; }
     #act-modal .act-panel > .day-head { flex: none; }
     #act-modal .act-panel > .pick-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
     #act-modal .act-panel > .day-foot { flex: none; min-height: 77px; box-sizing: border-box; }
@@ -1249,44 +1248,21 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       #act-modal .act-panel > .pick-body { padding: 22px 28px 26px; }
       #act-modal .act-panel > .day-foot { padding: 18px 28px 24px; }
     }
-    #act-modal { display: flex; align-items: center; justify-content: center; padding: 16px; }
     #act-modal[hidden], .act-form[hidden], .act-choose[hidden], #act-foot[hidden], #act-delete[hidden], #act-save[hidden] { display: none; }
-    /* Content & Social over Something Else down the first column; beside it
-       Property Marketing over Campaigns, then Print & Canvassing over Business
-       & Community (Dani, 15 and 16 Oct). One column on a phone. */
-    .act-choose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px 22px; align-items: start; }
-    .act-rest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 22px; }
-    .act-col { display: grid; gap: 28px; align-content: start; }
-    .act-cat--solo { margin-top: -22px; }   /* sits on as the list's last row */
-    .act-cat--solo .act-pick { display: flex; align-items: center; gap: 8px; color: rgba(28,29,34,0.75); }
-    .act-cat--solo .act-pick::before { content: ""; width: 9px; height: 9px; border-radius: 2px; background: var(--cat); flex: none; }
-    @media (max-width: 720px) { .act-choose, .act-rest { grid-template-columns: 1fr; } }
-    /* The choices fill the box's fixed height (Danielle, 14 Dec): every
-       column stretches to the foot, each group by its number of choices, so
-       the tiles share the room evenly and end level. */
-    @media (min-width: 721px) {
-      #act-modal .act-choose { align-items: stretch; }
-      #act-modal .act-rest { align-items: stretch; }
-      #act-modal .act-col { display: flex; flex-direction: column; }
-      #act-modal .act-cat { flex: var(--n, 1) 1 auto; display: flex; flex-direction: column; }
-      #act-modal .act-cat ol { flex: 1 1 auto; display: flex; flex-direction: column; }
-      #act-modal .act-cat li { flex: 1 1 0; display: flex; min-height: 40px; }
-      #act-modal .act-cat .act-pick { flex: 1; }
-    }
-    /* Each group in its own outlined card, the choices smaller inside it
-       (Danielle, 15 Dec). */
-    #act-modal .act-col { gap: 18px; }
-    /* Half the gap between the columns, so they're wider (Danielle, 15 Dec). */
-    @media (min-width: 721px) { #act-modal .act-choose, #act-modal .act-rest { column-gap: 11px; } }
     /* Back at the bottom right, beside Save (Danielle, 15 Dec). */
     #act-modal .act-foot #act-back { order: 1; margin-left: auto; }
     #act-modal .act-foot #act-save, #act-modal .act-foot #act-social-done { order: 2; margin-left: 0; }
-    #act-modal .act-cat { padding: 16px 16px 16px; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px; min-width: 0; }
-    #act-modal .act-cat h3 { margin: 0 0 12px; }
-    #act-modal .act-cat ol { gap: 6px; }
-    #act-modal .act-cat li { min-height: 34px; }
-    #act-modal .act-pick { padding: 7px 12px; background: #f4f2f1; border-color: transparent; border-radius: 5px; }
-    #act-modal .act-pick:hover { background: #fff; border-color: var(--cat); }
+    #act-modal .act-cat { background: #fff; border: 1px solid #e2d9d4; border-radius: 8px; min-width: 0; }
+    /* The choices as plain rows, a hairline between them and an arrow on
+       hover: no grey tiles (Danielle, 15 Dec). */
+    #act-modal .act-cat { padding: 16px 18px 8px; }
+    #act-modal .act-cat h3 { margin: 0 0 8px; }
+    #act-modal .act-cat ol { gap: 0; }
+    #act-modal .act-cat li + li { border-top: 1px solid #efe9e6; }
+    #act-modal .act-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -10px; width: calc(100% + 20px); padding: 9px 10px; background: transparent; border: 0; border-radius: 5px; font-weight: 400; transform: none; }
+    #act-modal .act-pick::after { content: "\2192"; color: #c9bcb7; flex: none; }
+    #act-modal .act-pick:hover { background: #eae5e1; color: var(--violet-deep); transform: none; }
+    #act-modal .act-pick:hover::after { color: var(--violet-deep); }
     /* The foot is wine too (Danielle, 15 Dec), and the way out is in it: Back,
        not a cross at the top. Buttons outlined in linen, Save filled linen. */
     #act-modal .act-panel > .day-head .day-close { display: none; }
@@ -1295,6 +1271,45 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     #act-modal .act-foot .post-btn:hover:not(:disabled) { background: #eae5e1; border-color: #eae5e1; color: var(--violet-deep); }
     #act-modal .act-foot .post-btn--primary { background: #eae5e1; border-color: #eae5e1; color: var(--violet-deep); }
     #act-modal .act-foot .post-btn--primary:hover:not(:disabled) { background: #fff; border-color: #fff; color: var(--violet-deep); }
+    /* Not a pop-out in the middle any more: the day's panel and this one
+       are the right half of the page, the month still in view beside them
+       (Danielle, 15 Dec). The page behind dims only a touch. */
+    #day-modal .day-panel { max-width: max(460px, 50vw); }
+    #day-modal.is-open, #act-modal.is-open { background: rgba(15, 12, 30, 0.12); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    #act-modal { display: flex; align-items: stretch; justify-content: flex-end; padding: 0; }
+    #act-modal .act-panel {
+      width: max(460px, 50vw); max-width: 100vw; height: 100%; max-height: none; margin: 0; border-radius: 0;
+      border-left: 1px solid rgba(28,29,34,0.08); box-shadow: -24px 0 60px -20px rgba(0, 0, 0, 0.4);
+      transform: translateX(100%); transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #act-modal.is-open .act-panel { transform: none; }
+    @media (prefers-reduced-motion: reduce) { #act-modal .act-panel { transition: none; } }
+    #act-modal .act-panel > .day-head { padding: 40px 40px 18px; }
+    #act-modal .act-panel > .pick-body { padding: 28px 40px 32px; }
+    #act-modal .act-panel > .day-foot { padding: 16px 40px 22px; min-height: 0; }
+    /* One-off activities first, in two even columns; the campaigns under
+       them two by two, each with a photo (Danielle, 15 Dec). */
+    .act-choose { display: block; }
+    .act-group-h { margin: 0 0 10px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #7e6765; }
+    .act-group-h + * + .act-group-h, .act-two + .act-group-h { margin-top: 24px; }
+    .act-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    #act-modal .act-two .act-col { display: grid; gap: 12px; }
+    .act-camps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .act-camp { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; cursor: pointer; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px;
+      font-family: var(--sans); font-size: var(--ws-t-body); font-weight: 400; color: var(--ink); transition: border-color .18s, color .18s; }
+    .act-camp img { display: block; width: 100%; aspect-ratio: 2.2 / 1; object-fit: cover; background: #eae5e1; }
+    .act-camp span { padding: 10px 14px; }
+    .act-camp:hover { border-color: var(--violet-deep); color: var(--violet-deep); }
+    .act-camp:focus-visible, .act-else:focus-visible { outline: 2px solid var(--violet-deep); outline-offset: 2px; }
+    .act-else { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 0; background: none; border: 0; cursor: pointer; font-family: var(--sans); font-size: var(--ws-t-body); color: #7e6765; }
+    .act-else::after { content: "\2192"; }
+    .act-else:hover { color: var(--violet-deep); }
+    @media (max-width: 720px) {
+      .act-two, .act-camps { grid-template-columns: minmax(0, 1fr); }
+      #act-modal .act-panel > .day-head { padding: 28px 22px 16px; }
+      #act-modal .act-panel > .pick-body { padding: 20px 22px 24px; }
+      #act-modal .act-panel > .day-foot { padding: 14px 22px 20px; }
+    }
     .act-files-list { display: grid; gap: 6px; }
     .act-testi-tones { display: flex; flex-wrap: wrap; gap: 8px; }
     .act-testi-tones [aria-pressed="true"] { background: var(--violet-deep); border-color: var(--violet-deep); color: #fff; }
@@ -1375,8 +1390,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     /* The form's three sections, Summary, Details and Anything else (Danielle, 14 and 15 Dec). */
     .act-form .act-sec { display: grid; gap: 14px; min-width: 0; }
     .act-form .act-sec + .act-sec { margin-top: 18px; }
-    /* Outlined, not filled: less wine (Danielle, 15 Dec). */
-    .act-sec-head { margin: 0; padding: 10px 18px; background: transparent; border: 1px solid #c9bcb7; border-radius: 4px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--violet-deep); }
+    /* Wine again now the panel is quieter (Danielle, 15 Dec). */
+    .act-sec-head { margin: 0; padding: 10px 18px; background: var(--violet-deep); border: 1px solid var(--violet-deep); border-radius: 4px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #eae5e1; }
     /* A little closer from one question to the next (Danielle, 15 Dec). */
     .act-sec-body { display: grid; gap: 10px; min-width: 0; }
     .act-kind { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cat); }
@@ -1406,6 +1421,13 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .act-check-line { grid-template-columns: minmax(0, 1fr) 116px; }
     #act-form .act-check-line > .act-side-btn { width: 116px; white-space: nowrap; }
     #act-form .act-check-add .act-side-btn { width: 116px; flex-basis: 116px; }
+    /* Our normal button (.post-btn), not taller than the row's text and
+       stretched to it (Danielle, 15 Dec). */
+    #act-form .act-side-btn, #act-form .act-check-line > .act-side-btn, #act-form .act-check-add button.act-side-btn {
+      height: 30px; min-height: 0; align-self: center; border: 1px solid #e2d9d4; border-radius: 4px; background: #fff; color: #2b2226;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
+    #act-form .act-side-btn:hover { border-color: var(--violet-deep); color: var(--violet-deep); background: #fff; }
+    #act-form .act-side-btn.has-note { background: var(--linen, #eae5e1); }
     .act-check-line.is-open > .act-check-item { border-color: var(--violet-deep); }
     .act-step-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
     .act-check-item.is-done .act-step-open > span:first-child { text-decoration: line-through; color: rgba(28,29,34,0.45); }
@@ -4014,14 +4036,15 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
           list.map((a) => `<li><button type="button" class="act-pick" data-act="${a.key}">${escapeHtml(a.label)}</button></li>`).join('')
         }</ol></section>`;
       };
-      // Content & Social over Something Else, then Property Marketing over
-      // Campaigns, then Print & Canvassing over Business & Community (Dani, 16 Oct).
+      // One-off activities first, in two even columns; then the campaigns two
+      // by two with a photo each; Something Else as a line under them (Danielle, 15 Dec).
       const col = (keys) => `<div class="act-col">${keys.map((k) => cat(categoryOf(k))).join('')}</div>`;
-      // Something Else under Content & Social, with its own heading like
-      // every other group now Social Media Post has gone to the Content
-      // Calendar, so the columns still end level (Dani, 18 Oct).
-      $actChoose.innerHTML = `<div class="act-col">${cat(categoryOf('content'))}${cat(categoryOf('other'))}</div>`
-        + `<div class="act-rest">${col(['property', 'campaigns'])}${col(['print', 'business'])}</div>`;
+      const camps = ACTIVITIES.filter((a) => a.category === 'campaigns' && (!a.teg || isTeg) && !a.social);
+      const other = ACTIVITIES.find((a) => a.category === 'other');
+      $actChoose.innerHTML = `<p class="act-group-h">One-off activities</p><div class="act-two">${col(['content', 'property'])}${col(['print', 'business'])}</div>`
+        + (camps.length ? `<p class="act-group-h">Campaigns</p><div class="act-camps">${camps.map((a) =>
+            `<button type="button" class="act-camp" data-act="${a.key}"><img src="/images/planner/campaign-${a.key}.webp" alt="" loading="lazy" /><span>${escapeHtml(a.label)}</span></button>`).join('')}</div>` : '')
+        + (other ? `<button type="button" class="act-else" data-act="${other.key}">Not listed? Add something else</button>` : '');
       // The foot shows Back alone, which closes it (Danielle, 15 Dec).
       $actChoose.hidden = false; $actForm.hidden = true; $actFoot.hidden = false;
       actSocial = null; $actSocial.hidden = true; $actSocialDone.hidden = true;
