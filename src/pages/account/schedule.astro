@@ -1293,8 +1293,9 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .act-choose { display: block; }
     .act-group-h { margin: 0 0 10px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #7e6765; }
     .act-group-h + * + .act-group-h, .act-two + .act-group-h { margin-top: 24px; }
-    .act-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-    #act-modal .act-two .act-col { display: grid; gap: 12px; }
+    .act-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+    #act-modal .act-two .act-col { display: flex; flex-direction: column; gap: 12px; }
+    #act-modal .act-two .act-else { align-self: flex-start; margin-top: auto; padding: 0; line-height: 1; }
     .act-camps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .act-camp { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; cursor: pointer; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px;
       font-family: var(--sans); font-size: var(--ws-t-body); font-weight: 400; color: var(--ink); transition: border-color .18s, color .18s; }
@@ -1307,6 +1308,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .act-else:hover { color: var(--violet-deep); }
     @media (max-width: 720px) {
       .act-two { grid-template-columns: minmax(0, 1fr); }
+      #act-modal .act-two .act-else { margin-top: 4px; padding: 6px 0; }
       .act-camps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #act-modal .act-panel > .day-head { padding: 28px 22px 16px; }
       #act-modal .act-panel > .pick-body { padding: 20px 22px 24px; }
@@ -4038,15 +4040,16 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
           list.map((a) => `<li><button type="button" class="act-pick" data-act="${a.key}">${escapeHtml(a.label)}</button></li>`).join('')
         }</ol></section>`;
       };
-      // One-off activities first, in two even columns; then the campaigns two
-      // by two with a photo each; Something Else as a line under them (Danielle, 15 Dec).
-      const col = (keys) => `<div class="act-col">${keys.map((k) => cat(categoryOf(k))).join('')}</div>`;
+      // One-off activities first, in two even columns; then the campaigns in a
+      // row of four with a photo each (Danielle, 15 Dec). Something Else sits at
+      // the foot of the right column, level with the bottom of Property marketing.
+      const col = (keys, extra = '') => `<div class="act-col">${keys.map((k) => cat(categoryOf(k))).join('')}${extra}</div>`;
       const camps = ACTIVITIES.filter((a) => a.category === 'campaigns' && (!a.teg || isTeg) && !a.social);
       const other = ACTIVITIES.find((a) => a.category === 'other');
-      $actChoose.innerHTML = `<p class="act-group-h">One-off activities</p><div class="act-two">${col(['content', 'property'])}${col(['print', 'business'])}</div>`
+      const elseBtn = other ? `<button type="button" class="act-else" data-act="${other.key}">Not listed? Add something else</button>` : '';
+      $actChoose.innerHTML = `<p class="act-group-h">One-off activities</p><div class="act-two">${col(['content', 'property'])}${col(['print', 'business'], elseBtn)}</div>`
         + (camps.length ? `<p class="act-group-h">Campaigns</p><div class="act-camps">${camps.map((a) =>
-            `<button type="button" class="act-camp" data-act="${a.key}"><img src="/images/planner/campaign-${a.key}-portrait.webp" alt="" loading="lazy" /><span>${escapeHtml(a.label)}</span></button>`).join('')}</div>` : '')
-        + (other ? `<button type="button" class="act-else" data-act="${other.key}">Not listed? Add something else</button>` : '');
+            `<button type="button" class="act-camp" data-act="${a.key}"><img src="/images/planner/campaign-${a.key}-portrait.webp" alt="" loading="lazy" /><span>${escapeHtml(a.label)}</span></button>`).join('')}</div>` : '');
       // The foot shows Back alone, which closes it (Danielle, 15 Dec).
       $actChoose.hidden = false; $actForm.hidden = true; $actFoot.hidden = false;
       actSocial = null; $actSocial.hidden = true; $actSocialDone.hidden = true;
