@@ -184,7 +184,7 @@ export const ACTIVITIES = [
         ["Photos chosen, including the sold board", "files"],
         ["Testimonial from the seller", "files"] ] },
       { name: "Share", when: "the week after", steps: [
-        ["Story of the Sale post created and planned", "posts"],
+        ["Story of the Sale post created and scheduled", "posts"],
         // Canvassing cards, ordered with their dates, then the drop itself,
         // which goes on the calendar as its own entry (Danielle, 15 Dec).
         ["Just Sold canvassing cards designed for the street", "print"],
@@ -202,19 +202,26 @@ export const ACTIVITIES = [
       { key: "photo", kind: "photo", label: "Photo of the property", optional: true },
       { key: "design_ids", kind: "linkedDesigns", label: "Linked designs", optional: true },
     ],
+    // The shoot first: booked with us or done yourself, the seller told what
+    // to expect, and what's needed from it planned (Danielle, 15 Dec).
     phases: [
+      { name: "Shoot", when: "once you're instructed", steps: [
+        ["Property photography booked", "shoot"],
+        ["Seller advised on what happens on the day and how to get the home ready", "doneOn"],
+        ["Shot list planned: photos, videos and where they'll be used", "shotlist"] ] },
       { name: "Prepare", when: "before it goes live", steps: [
         ["Photos edited", "files"],
-        ["Video and virtual tour ready", "files"],
-        ["Floor plan ready", "files"],
+        ["Video and virtual tour ready (optional)", "files"],
+        ["Floor plan created", "files"],
         ["Property description written", "files"] ] },
       { name: "Launch", when: "the day it goes live", steps: [
         ["Listing live on the portals", "doneOn"],
-        ["Launch posts created and planned", "posts"],
-        ["Email sent to your buyer list", "doneOn"] ] },
+        ["Launch posts created and scheduled", "posts"],
+        ["Email sent to your buyer list", "email"] ] },
       { name: "Canvass", when: "the week after", steps: [
-        ["Canvassing card designed", "print"],
-        ["Canvassing cards ordered", "doneOn"] ] },
+        ["Canvassing cards designed", "print"],
+        ["Canvassing cards ordered", "order"],
+        ["Canvassing or leaflet drop", "canvass"] ] },
     ] },
   { key: "open_house_campaign", category: "campaigns", label: "Open House Campaign",
     checklistFirst: true,
@@ -231,12 +238,12 @@ export const ACTIVITIES = [
       { name: "Plan", when: "two weeks before", steps: [
         ["Date and time agreed with the seller", "datetime"] ] },
       { name: "Promote", when: "the week before", steps: [
-        ["Announcement post created and planned", "posts"],
+        ["Announcement post created and scheduled", "posts"],
         ["Invitation cards designed", "print"],
         ["Invitation cards delivered to the street", "doneOn"],
         ["Email sent to your buyer list", "doneOn"] ] },
       { name: "The day", when: "the day before and on the day", steps: [
-        ["Reminder post planned for the day before", "posts"] ] },
+        ["Reminder post scheduled for the day before", "posts"] ] },
       { name: "After", when: "the week after", steps: [
         ["Thank-you post and follow-up calls after the event", "posts"] ] },
     ] },
@@ -252,11 +259,13 @@ export const ACTIVITIES = [
       { name: "Plan", when: "a month before", steps: [
         ["Seasonal message decided"] ] },
       { name: "Create", when: "three weeks before", steps: [
-        ["Seasonal posts created and planned", "posts"],
+        ["Seasonal posts created and scheduled", "posts"],
         ["Seasonal print design created", "print"],
         ["Profile and cover images updated for the season", "doneOn"] ] },
       { name: "Send", when: "as the season starts", steps: [
-        ["Print ordered and delivered", "doneOn"],
+        // Ordered with its dates, then the drop, as Story of the Sale (Danielle, 15 Dec).
+        ["Print ordered and delivered", "order"],
+        ["Canvassing or leaflet drop", "canvass"],
         ["Email sent to your contacts", "doneOn"] ] },
     ] },
 
@@ -298,8 +307,12 @@ export const ACTIVITIES = [
    calendar, Design a post), print (a print design), doneOn (the date it was
    done), files (uploads and links, Danielle, 14 Dec), order (ordered on,
    delivery due, supplier, how many), canvass (area, leaflets, date and time,
-   which puts a Canvassing / Leaflet Drop on the calendar; both 15 Dec) or
-   nothing (a note).
+   which puts a Canvassing / Leaflet Drop on the calendar), shoot (book it
+   with us in a new tab, or a date for doing it yourself, which puts a
+   Property Photography or Filming on the calendar), shotlist (photos and
+   videos needed, and where they'll be used), email (subject, platform, date
+   and time, which puts an Email / Newsletter on the calendar), all 15 Dec;
+   or nothing (a note). A posts step also asks where it's going and when.
    Every step has a note. The checklist a new
    entry starts with is the phases' steps, in order. */
 ACTIVITIES.forEach((a) => { if (a.phases) a.checklist = a.phases.flatMap((p) => p.steps.map((st) => st[0])); });
@@ -308,6 +321,15 @@ ACTIVITIES.forEach((a) => { if (a.phases) a.checklist = a.phases.flatMap((p) => 
 export const STEP_RENAMES = {
   "Just Sold cards designed for the street": "Just Sold canvassing cards designed for the street",
   "Just Sold cards ordered and delivered": "Just Sold canvassing cards ordered and delivered",
+  // Danielle, 15 Dec: "scheduled", not "planned"; New Listing's wording.
+  "Story of the Sale post created and planned": "Story of the Sale post created and scheduled",
+  "Announcement post created and planned": "Announcement post created and scheduled",
+  "Reminder post planned for the day before": "Reminder post scheduled for the day before",
+  "Seasonal posts created and planned": "Seasonal posts created and scheduled",
+  "Launch posts created and planned": "Launch posts created and scheduled",
+  "Video and virtual tour ready": "Video and virtual tour ready (optional)",
+  "Floor plan ready": "Floor plan created",
+  "Canvassing card designed": "Canvassing cards designed",
 };
 export function stepOf(activityKey, text) {
   const a = activityOf(activityKey);

@@ -1358,6 +1358,10 @@ import "../../styles/account-sections.css";
     .act-check-line > .act-check-item { min-height: 34px; box-sizing: border-box; padding-top: 4px; padding-bottom: 4px; }
     #act-form .act-check-line > .act-side-btn { height: auto; min-height: 34px; }
     .act-check-line > .act-check-item { min-width: 0; }
+    /* Room for "Add or upload" on one line, every row's button the same width (Danielle, 15 Dec). */
+    .act-check-line { grid-template-columns: minmax(0, 1fr) 116px; }
+    #act-form .act-check-line > .act-side-btn { width: 116px; white-space: nowrap; }
+    #act-form .act-check-add .act-side-btn { width: 116px; flex-basis: 116px; }
     .act-check-line.is-open > .act-check-item { border-color: var(--violet-deep); }
     .act-step-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; }
     .act-check-item.is-done .act-step-open > span:first-child { text-decoration: line-through; color: rgba(28,29,34,0.45); }
@@ -1367,6 +1371,11 @@ import "../../styles/account-sections.css";
     .act-step-panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 5px; }
     .act-step-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .act-step-on { max-width: 220px; }
+    /* Several choices at once: platforms, where photos go (Danielle, 15 Dec). */
+    .act-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .act-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e2d9d4; border-radius: 4px; background: #fff; cursor: pointer; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ink); }
+    .act-chip input { margin: 0; accent-color: var(--violet-deep); }
+    .act-chip:has(input:checked) { border-color: var(--violet-deep); }
     #act-form .act-step-save { background: var(--violet-deep); border-color: var(--violet-deep); color: #fff; }
     .act-check-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 5px; font-family: var(--sans); font-size: var(--ws-t-body); }
     .act-check-item label { flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
@@ -1754,7 +1763,7 @@ import "../../styles/account-sections.css";
     import { supabase, signOutEverywhere} from '../../lib/supabase.js';
     import { designStore } from '../../lib/design-store.js';
     import { STUDIO_SIZES } from '../../data/studio-sizes.js';
-    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES } from '../../data/marketing-activities.js';
+    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES, EMAIL_PLATFORMS } from '../../data/marketing-activities.js';
     import { planUrl, postIsMade, monthKey, monthName as planMonthName, plannedMonths } from '../../lib/content-plan.js';
     import { undoToast } from '../../lib/undo-toast.js';
 
@@ -4070,12 +4079,18 @@ import "../../styles/account-sections.css";
                           : (a.checklist || []).map((text) => ({ text, done: false }));
       // The portals step came off the Open House campaign (Danielle, 14 Dec).
       if (a.key === 'open_house_campaign') actChecklist = actChecklist.filter((x) => x.text !== 'Open house added to the portals');
-      // Saved before the steps were renamed (Danielle, 15 Dec): the new wording, and the drop step after the order.
-      let renamed = false;
-      actChecklist.forEach((x) => { if (STEP_RENAMES[x.text]) { x.text = STEP_RENAMES[x.text]; renamed = true; } });
-      if (renamed && a.key === 'story_of_sale' && !actChecklist.some((x) => stepOf(a.key, x.text).kind === 'canvass')) {
-        const at = actChecklist.findIndex((x) => stepOf(a.key, x.text).kind === 'order');
-        actChecklist.splice(at >= 0 ? at + 1 : actChecklist.length, 0, { text: 'Canvassing or leaflet drop', done: false });
+      /* Saved before the steps changed (Danielle, 15 Dec): the new wording,
+         and the steps added since, each after the one before it in the
+         recipe. Once saved (recipe_v 2), a step taken off stays off. */
+      actChecklist.forEach((x) => { if (STEP_RENAMES[x.text]) x.text = STEP_RENAMES[x.text]; });
+      if (item && a.phases && !(d.recipe_v >= 2)) {
+        const recipe = a.checklist || [];
+        recipe.forEach((t, j) => {
+          if (actChecklist.some((x) => x.text === t)) return;
+          let at = -1;
+          for (let k = j - 1; k >= 0 && at < 0; k--) at = actChecklist.findIndex((x) => x.text === recipe[k]);
+          actChecklist.splice(at + 1, 0, { text: t, done: false });
+        });
       }
       actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); actFreePosts = []; actLinkedPosts = [];
       // Designs linked before they went into the steps: with the first post step.
@@ -4172,7 +4187,7 @@ import "../../styles/account-sections.css";
       const detailsHtml = `
         ${fields.filter((f) => f.afterDates && DETAIL_KINDS.includes(f.kind)).map(field).join('')}
         ${a.buttons ? `<div class="act-btns">${a.buttons.map((b) => `<a class="act-files-btn" href="${b.href}" target="_blank" rel="noopener">${escapeHtml(b.label)}</a>`).join('')}</div>` : ''}
-        ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${!a.phases && (a.checklist || []).some((t) => /\bposts?\b.*\bcreated and planned\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
+        ${/* Design a post (Danielle, 13 Dec): every campaign with a "posts created and planned" step. */ ''}${!a.phases && (a.checklist || []).some((t) => /\bposts?\b.*\bcreated and (planned|scheduled)\b/i.test(t)) ? `<div class="post-field"><span class="post-label">Design a post</span><div class="act-btns">
           <a class="act-files-btn" href="/account/schedule?view=posts${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener" data-cc-only hidden>From the Content Calendar</a>
           <a class="act-files-btn" href="/account/editor?new=1${item ? `&campaign=${encodeURIComponent(item.id)}` : ''}" target="_blank" rel="noopener">Start a new design</a>
           <a class="act-files-btn" href="/account/studio${item ? `?campaign=${encodeURIComponent(item.id)}` : ''}#packs" target="_blank" rel="noopener">From your packs</a></div>
@@ -4437,6 +4452,7 @@ import "../../styles/account-sections.css";
       dropStepUploads();
       actStepOpen = i;
       actStepDraft = { ...actChecklist[i], design_ids: [...(actChecklist[i].design_ids || [])] };
+      Object.keys(actStepDraft).forEach((k) => { if (Array.isArray(actStepDraft[k])) actStepDraft[k] = actStepDraft[k].slice(); });
       actFiles.__step = (actChecklist[i].files || []).map((x) => ({ ...x }));
       // The drop starts with the number of cards ordered.
       if (stepOf(actKey, actStepDraft.text).kind === 'canvass' && !actStepDraft.leaflets) {
@@ -4456,6 +4472,10 @@ import "../../styles/account-sections.css";
     function stepSummary(x, kind) {
       if (kind === 'datetime' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}${x.end ? ` to ${x.end}` : ''}` : '');
       if (kind === 'doneOn' && x.on) return 'Done on ' + stepDay(x.on);
+      if (kind === 'shoot' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}` : '') + ` · ${x.shoot || 'Photography'}`;
+      if (kind === 'shotlist') return [x.portal_photos && `${x.portal_photos} portal photos`, x.social_photos && `${x.social_photos} social photos`,
+        x.social_videos === 'Yes' && `videos${x.video_shape ? ` (${x.video_shape.toLowerCase()})` : ''}`, (x.channels || []).join(', ')].filter(Boolean).join(' · ');
+      if (kind === 'email' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}` : '') + (x.subject ? ` · ${x.subject}` : '') + (x.platform ? ` · ${x.platform}` : '');
       if (kind === 'order') return [x.ordered_on && 'Ordered ' + stepDay(x.ordered_on), x.due_on && 'due ' + stepDay(x.due_on), x.quantity && `${x.quantity}${x.supplier ? ' from ' + x.supplier : ''}`, !x.quantity && x.supplier].filter(Boolean).join(' · ');
       if (kind === 'canvass' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}` : '') + (x.area ? ` · ${x.area}` : '');
       if (kind === 'files' && (x.files || []).length) return x.files.length === 1 ? (x.files[0].kind === 'link' ? String(x.files[0].url).replace(/^https?:\/\//, '').replace(/\/$/, '') : x.files[0].name) : `${x.files.length} files and links`;
@@ -4464,7 +4484,8 @@ import "../../styles/account-sections.css";
       if (kind === 'posts') {
         const ds = (x.design_ids || []).map(name).filter(Boolean);
         const ps = (x.post_ids || []).map((id) => (actLinkedPosts.find((e) => String(e.id) === String(id)) || {}).title).filter(Boolean);
-        return ds.concat(ps).join(' · ');
+        const when = x.post_date ? stepDay(x.post_date) + (x.post_time ? `, ${x.post_time}` : '') : '';
+        return [when, (x.post_platforms || []).join(', ')].filter(Boolean).concat(ds, ps).join(' · ');
       }
       return '';
     }
@@ -4483,6 +4504,39 @@ import "../../styles/account-sections.css";
             <input type="text" inputmode="url" spellcheck="false" class="post-input" data-files-url placeholder="Or paste a link" />
             <button type="button" class="act-files-btn" data-files-link>Add link</button>
           </div></div>`;
+      const chips = (key, opts) => `<div class="act-chips">${opts.map((o) => `<label class="act-chip"><input type="checkbox" data-step-multi="${key}" value="${escapeHtml(o)}"${(x[key] || []).includes(o) ? ' checked' : ''} /><span>${escapeHtml(o)}</span></label>`).join('')}</div>`;
+      const opt = (key, list, none) => `<option value="">${none}</option>${list.map((o) => `<option${x[key] === o ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}`;
+      const campDate = ($actForm.querySelector('[data-f="date"]') || {}).value || actDate;
+      /* The shoot (Danielle, 15 Dec): booked with us, in a new tab so this
+         campaign stays open, or a day for doing it yourself, which goes on the
+         calendar as its own entry when the campaign is saved. */
+      if (kind === 'shoot') body = `<div class="post-field"><span class="post-label">Book with TMKE</span><div class="act-btns">
+          <a class="act-files-btn" href="/account/schedule?book=photography&date=${escapeHtml(campDate)}" target="_blank" rel="noopener">Book property photography</a>
+          <a class="act-files-btn" href="/account/schedule?book=property&date=${escapeHtml(campDate)}" target="_blank" rel="noopener">Book property filming</a></div>
+          <p class="act-photo-note">It opens in a new tab. Once it's booked, it's on your calendar by itself, so tick this step.</p></div>
+        <div class="post-field"><span class="post-label">Or doing it yourself?</span><div class="act-row act-step-row3">
+          <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="date" value="${v('date')}" /></label>
+          <label class="post-field"><span class="post-label">Time <span class="pick-optional">— optional</span></span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label>
+          <label class="post-field"><span class="post-label">What</span><select class="post-input" data-step-f="shoot">${['Photography', 'Videography'].map((o) => `<option${(x.shoot || 'Photography') === o ? ' selected' : ''}>${o}</option>`).join('')}</select></label></div>
+          <p class="act-photo-note">${x.event_id ? "It's on your calendar as a Property Photography or Filming, and changes here update it when you save the campaign." : 'When you save the campaign, it goes on your calendar as a Property Photography or Filming on this day.'}</p></div>`;
+      if (kind === 'shotlist') body = `<div class="act-row">
+          <label class="post-field"><span class="post-label">Photos for the portals</span><input type="number" min="0" class="post-input" data-step-f="portal_photos" value="${v('portal_photos')}" placeholder="e.g. 20" /></label>
+          <label class="post-field"><span class="post-label">Photos for social media</span><input type="number" min="0" class="post-input" data-step-f="social_photos" value="${v('social_photos')}" placeholder="e.g. 10" /></label></div>
+        <div class="act-row">
+          <label class="post-field"><span class="post-label">Videos for social media?</span><select class="post-input" data-step-f="social_videos">${opt('social_videos', ['Yes', 'No'], 'Choose…')}</select></label>
+          <label class="post-field"><span class="post-label">Portrait or landscape</span><select class="post-input" data-step-f="video_shape">${opt('video_shape', ['Portrait', 'Landscape', 'Both'], 'Choose…')}</select></label></div>
+        <div class="post-field"><span class="post-label">Where they'll be used</span>${chips('channels', ['Rightmove', 'Zoopla', 'OnTheMarket', 'Your website', 'Instagram', 'Facebook', 'TikTok', 'LinkedIn', 'YouTube'])}</div>`;
+      /* The buyer-list email (Danielle, 15 Dec): its own Email / Newsletter on
+         the calendar once the campaign is saved, opened from here for the copy. */
+      if (kind === 'email') body = `<div class="act-row">
+          <label class="post-field"><span class="post-label">Subject</span><input type="text" class="post-input" data-step-f="subject" value="${v('subject')}" placeholder="e.g. Just listed: 4 Church Lane" maxlength="160" /></label>
+          <label class="post-field"><span class="post-label">Platform</span><select class="post-input" data-step-f="platform">${opt('platform', EMAIL_PLATFORMS, 'Choose…')}</select></label></div>
+        <div class="act-row">
+          <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="date" value="${v('date')}" /></label>
+          <label class="post-field"><span class="post-label">Time <span class="pick-optional">— optional</span></span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label></div>
+        ${x.event_id ? `<div class="act-btns"><button type="button" class="act-files-btn" data-open-entry="${escapeHtml(String(x.event_id))}">Open the email</button></div>
+        <p class="act-photo-note">It's on your calendar as an Email / Newsletter. Open it to add the copy and your audience.</p>`
+          : `<p class="act-photo-note">When you save the campaign, it goes on your calendar as an Email / Newsletter. Then open it from here to add the copy and your audience.</p>`}`;
       if (kind === 'order') body = `<div class="act-row">
           <label class="post-field"><span class="post-label">Ordered on</span><input type="date" class="post-input" data-step-f="ordered_on" value="${v('ordered_on')}" /></label>
           <label class="post-field"><span class="post-label">Delivery due</span><input type="date" class="post-input" data-step-f="due_on" value="${v('due_on')}" /></label></div>
@@ -4497,6 +4551,11 @@ import "../../styles/account-sections.css";
           <label class="post-field"><span class="post-label">Time <span class="pick-optional">— optional</span></span><input type="time" class="post-input" data-step-f="start" value="${v('start')}" /></label></div>
         <p class="act-photo-note">${x.event_id ? 'It\'s on your calendar as a Canvassing / Leaflet Drop, and changes here update it when you save the campaign.' : 'When you save the campaign, it goes on your calendar as a Canvassing / Leaflet Drop on this day.'}</p>`;
       if (kind === 'doneOn') body = `<label class="post-field act-step-on"><span class="post-label">Done on</span><input type="date" class="post-input" data-step-f="on" value="${escapeHtml(x.on || ymd(new Date()))}" /></label>`;
+      /* A post says where it's going and when (Danielle, 15 Dec). */
+      const postsHead = kind !== 'posts' ? '' : `<div class="post-field"><span class="post-label">Where it's going</span>${chips('post_platforms', ['Instagram', 'Facebook', 'LinkedIn', 'TikTok', 'Google'])}</div>
+        <div class="act-row">
+          <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-step-f="post_date" value="${v('post_date')}" /></label>
+          <label class="post-field"><span class="post-label">Time <span class="pick-optional">— optional</span></span><input type="time" class="post-input" data-step-f="post_time" value="${v('post_time')}" /></label></div>`;
       if (kind === 'print' || kind === 'posts') {
         if (!actDesigns) body = `<p class="act-none">Loading your designs…</p>`;
         else {
@@ -4521,6 +4580,7 @@ import "../../styles/account-sections.css";
         // The packs too: every brand has a Just Sold design (Danielle, 15 Dec).
         if (kind === 'print') body += `<div class="act-btns"><a class="act-files-btn" href="/account/studio#packs" target="_blank" rel="noopener">Open your print packs</a><a class="act-files-btn" href="/account/editor?new=1" target="_blank" rel="noopener">Start a print design</a></div>`;
       }
+      if (postsHead) body = postsHead + body;
       return `<div class="act-step-panel">${body}
           <label class="post-field"><span class="post-label">Note <span class="pick-optional">— optional</span></span><textarea class="post-textarea" data-step-f="note" rows="2" maxlength="1000" placeholder="Anything to remember">${v('note')}</textarea></label>
           <div class="act-btns"><button type="button" class="act-files-btn act-step-save" data-step-save>Save and tick</button><button type="button" class="act-files-btn" data-step-close>Close</button></div>
@@ -4716,6 +4776,7 @@ import "../../styles/account-sections.css";
         if (v) details[f.key] = f.kind === 'number' ? Number(v) : v;
       }
       if (actShoot) details.shoot = actShoot;
+      if (a.phases) details.recipe_v = 2;
       /* A recipe campaign's designs are on its steps (Danielle, 14 Dec): the
          entry's design_ids are theirs, in step order, and the first one's
          picture shows on the calendar. */
@@ -4786,24 +4847,40 @@ import "../../styles/account-sections.css";
     async function syncDropSteps(acct, camp) {
       const list = Array.isArray(camp.checklist) ? camp.checklist.map((x) => ({ ...x })) : [];
       const card = list.find((x) => stepOf(camp.activity, x.text).kind === 'print' && x.print_id);
+      const address = String((camp.details || {}).address || '').trim() || camp.title || '';
       let changed = false;
       for (const x of list) {
-        if (stepOf(camp.activity, x.text).kind !== 'canvass' || !x.date || !String(x.area || '').trim()) continue;
-        const dropDetails = { area: String(x.area).trim(), campaign_id: String(camp.id) };
-        if (x.leaflets) dropDetails.leaflets = Number(x.leaflets);
-        if (card) dropDetails.design_ids = [String(card.print_id)];
-        const fields = { scheduled_date: x.date, scheduled_time: x.start || '09:00', has_time: !!x.start, title: entryTitle('canvassing', dropDetails) };
+        const kind = stepOf(camp.activity, x.text).kind;
+        if (!x.date) continue;
+        /* What each step puts on the calendar (Danielle, 15 Dec): the drop,
+           a shoot done yourself, the buyer-list email. */
+        let spec = null;
+        if (kind === 'canvass' && String(x.area || '').trim()) {
+          const det = { area: String(x.area).trim() };
+          if (x.leaflets) det.leaflets = Number(x.leaflets);
+          if (card) det.design_ids = [String(card.print_id)];
+          spec = { activity: 'canvassing', details: det, reminder: false };
+        }
+        if (kind === 'shoot' && address) spec = { activity: 'property_shoot', details: { address, shoot: x.shoot || 'Photography' }, reminder: true };
+        if (kind === 'email' && String(x.subject || '').trim()) {
+          const det = { subject: String(x.subject).trim() };
+          if (x.platform) det.platform = x.platform;
+          spec = { activity: 'email_newsletter', details: det, reminder: false };
+        }
+        if (!spec) continue;
+        const dropDetails = { ...spec.details, campaign_id: String(camp.id) };
+        const fields = { scheduled_date: x.date, scheduled_time: x.start || '09:00', has_time: !!x.start, title: entryTitle(spec.activity, dropDetails) };
         let saved = null;
         if (x.event_id) {
-          const { data: was } = await acct.db.from(acct.table).select('details').eq('id', x.event_id).eq('user_id', acct.uid).maybeSingle();
-          if (was) {
+          const { data: was } = await acct.db.from(acct.table).select('details, activity').eq('id', x.event_id).eq('user_id', acct.uid).maybeSingle();
+          if (was && was.activity === spec.activity) {
             const { data } = await acct.db.from(acct.table).update({ ...fields, details: { ...(was.details || {}), ...dropDetails } }).eq('id', x.event_id).eq('user_id', acct.uid).select('*').single();
             saved = data;
           }
         }
         if (!saved) {
-          const { data } = await acct.db.from(acct.table).insert({ ...fields, activity: 'canvassing', details: dropDetails, end_date: null, notes: null,
-            checklist: (activityOf('canvassing').checklist || []).map((text) => ({ text, done: false })), reminder: false, platform_hint: 'other', user_id: acct.uid, status: 'scheduled' }).select('*').single();
+          const { data } = await acct.db.from(acct.table).insert({ ...fields, activity: spec.activity, details: dropDetails, end_date: null, notes: null,
+            checklist: (activityOf(spec.activity).checklist || []).map((text) => ({ text, done: false })), reminder: spec.reminder, platform_hint: 'other', user_id: acct.uid, status: 'scheduled' }).select('*').single();
           saved = data;
           if (saved) { x.event_id = String(saved.id); changed = true; }
         }
@@ -5138,6 +5215,23 @@ import "../../styles/account-sections.css";
     });
     // Booked: reload the window so it shows on its day straight away.
     window.addEventListener('tmke:videography-booked', async () => { loadedWindow = null; await loadWindow(); renderCalendar(); });
+    /* ?book=photography&date=... (a New Listing's shoot step, Danielle, 15 Dec):
+       the booking form opens by itself, in its own tab. */
+    {
+      const q = new URLSearchParams(location.search), bk = q.get('book');
+      if (bk && /^(photography|property|agent|content-studio)$/.test(bk)) {
+        const day = /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '') ? q.get('date') : ymd(new Date());
+        q.delete('book'); q.delete('date');
+        history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+        (async () => {
+          if (isTrainingDemo() || demoOn()) return;
+          for (let i = 0; i < 60 && typeof window.tmkeVideographyBook !== 'function'; i++) await new Promise((r) => setTimeout(r, 250));
+          const member = await hubMemberForBooking();
+          if (!member) { location.href = '/login?next=' + encodeURIComponent('/account/schedule'); return; }
+          if (typeof window.tmkeVideographyBook === 'function') window.tmkeVideographyBook(bk, { member, date: day });
+        })();
+      }
+    }
     $actDelete?.addEventListener('click', deleteAct);
     $actForm?.addEventListener('change', (e) => {
       const i = e.target.getAttribute && e.target.getAttribute('data-check-i');
@@ -5145,6 +5239,12 @@ import "../../styles/account-sections.css";
     });
     // A step's values while it's open: kept on the draft until Save and tick.
     $actForm?.addEventListener('input', (e) => {
+      const m = e.target.getAttribute && e.target.getAttribute('data-step-multi');
+      if (m && actStepDraft) {
+        const l = actStepDraft[m] = (actStepDraft[m] || []).filter((x) => x !== e.target.value);
+        if (e.target.checked) l.push(e.target.value);
+        return;
+      }
       const k = e.target.getAttribute && e.target.getAttribute('data-step-f');
       if (k && actStepDraft) actStepDraft[k] = e.target.value;
     });
