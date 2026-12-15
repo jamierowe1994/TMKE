@@ -33,17 +33,17 @@ export const COPY = {
   },
   // Once a week, when their next posts come out (Danielle, 15 Dec: "a cursory
   // email every week when a new post is added, for them to go and check").
-  weekly: {
-    subject: "Your posts for the week of {week} are ready to look at",
-    subjectMany: "Your next Done For You posts are ready to look at",
-    heading: "Your next posts are ready",
-    intro: "Your posts for the week of {week} are on your Done For You page and your calendar now:",
-    introMany: "Your next posts are on your Done For You page and your calendar now:",
-    line: "{day} at {time}: {title}",
-    ask: "Have a look when you have a moment. If anything isn't right, open the post and press “Notice something wrong?” and we'll look at it before it goes out.",
-    button: "See your posts",
-    bell: "Your posts for the week of {week} are ready to look at",
-    bellMany: "Your next Done For You posts are ready to look at",
+  weekly: {   // Danielle's own wording, 15 Dec 2026.
+    subject: "Your Content for the Week Ahead",
+    heading: "Your Content for the Week Ahead",
+    intro: "Your personalised posts for the week commencing {week} are ready to view in your Marketing Planner and Done For You area.",
+    introMany: "Your personalised posts for the weeks ahead are ready to view in your Marketing Planner and Done For You area.",
+    coming: "Here's what's coming up:",
+    line: "{day} · {time} · {title}",
+    ask: "Your posts are already scheduled, so there's nothing you need to do. However, if you'd like to request a change, simply open the relevant post and select 'Notice something wrong?' to let our creative team know.",
+    button: "View Your Posts",
+    bell: "Your posts for the week commencing {week} are ready to view",
+    bellMany: "Your next Done For You posts are ready to view",
   },
   // The team's reply, in the client's bell.
   reply: {
@@ -359,13 +359,14 @@ export async function dfyWeekly(d, today) {
       <h1 style="${S.H1}">${esc(W.heading)}</h1>
       <p style="${S.P}">Hi${first ? " " + esc(first) : ""},</p>
       <p style="${S.P}">${esc(fill(one ? W.intro : W.introMany, V))}</p>
+      <p style="${S.P}"><b>${esc(W.coming)}</b></p>
       <p style="${S.P}">${lines.map(esc).join("<br>")}</p>
       <p style="${S.P}">${esc(W.ask)}</p>
       <p style="${S.P}"><a href="${esc(d.site + "/account/done-for-you")}" style="${S.BTN}">${esc(W.button)}</a></p>
       <p style="${S.P}">The TMKE Team</p>
     </div>`;
     let res;
-    try { res = await d.sendEmail({ to, subject: fill(one ? W.subject : W.subjectMany, V), html: await d.wrap(html) }); } catch (e) { res = { ok: false, error: e && e.message }; }
+    try { res = await d.sendEmail({ to, subject: W.subject, html: await d.wrap(html) }); } catch (e) { res = { ok: false, error: e && e.message }; }
     if (res && res.ok) out.sent++; else { out.failed++; console.error("dfy weekly email", c.id, res && res.error); }
   }
   return out;
