@@ -11,7 +11,10 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { DFY, PRICES } from "../../data/dfy-waitlist.js";
 
-const TURNSTILE_SITE = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "";
+// Only a real key counts (they start 0x, or 1x to 3x for Cloudflare's test ones).
+// A placeholder left in the settings would otherwise ask for a spam check that
+// never shows, and refuse every enquiry (The Marketing Experts site, 15 Dec 2026).
+const TURNSTILE_SITE = /^[0-3]x/.test(import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "") ? import.meta.env.PUBLIC_TURNSTILE_SITE_KEY : "";
 const sub = DFY.subscription;
 const price = PRICES.subscription;
 ---

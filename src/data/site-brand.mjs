@@ -69,7 +69,9 @@ const BRANDS = {
     key: "tme",
     name: "The Marketing Experts",
     fullName: "The Marketing Experts",
-    site: "https://themarketingexperts.co.uk",
+    /* With www (15 Dec 2026): the DNS stays at GoDaddy, which can't point the
+       address without www at Railway, so that one forwards to this. */
+    site: "https://www.themarketingexperts.co.uk",
     /* Always the name in full, never "TME" (Danielle, 5 Dec). The name set in
        type until the home pages are agreed on the side-by-side mock-up. */
     mark: "The Marketing Experts",
@@ -100,6 +102,21 @@ const BRANDS = {
        Every other page becomes a forward to tmke.co.uk. Step 2 adds the
        booking, portal and delivery pages as they move across. */
     pages: ["", "about", "services", "videography", "studio", "blog", "contact", "privacy", "cookies"],
+    /* The old HighLevel site's addresses (docs/old-site-pages.md). Each one,
+       and any other address this site doesn't have, goes to the home page
+       (Danielle, 15 Dec). */
+    oldPages: [
+      "/tpe-home", "/tpe-resources", "/tpe-training", "/insights",
+      "/tpe-template-library", "/tpe-template-library-services", "/tpe-template-library-education",
+      "/tpe-template-library-lifestyle", "/tpe-template-library-community", "/tpe-template-library-personal",
+      "/tpe-template-library-business-assets",
+      "/tpe-content-calendar-june", "/tpe-content-calendar-july", "/tpe-content-calendar-august",
+      "/tpe-content-calendar-september", "/tpe-content-calendar-october", "/tpe-content-calendar-november",
+      "/content-calendar",
+      "/kerbappealwithtpe", "/kerbappealwithtpe/category/socialstrategy", "/kerbappealwithtpe/category/thehub",
+      "/kerbappealwithtpe/author/6a2859945333ca14b62908b2",
+      "/post/instagram-changed", "/post/theplanbehindthepost", "/post/welcometotheneighbourhood", "/post/soldonsocial",
+    ],
   },
 };
 

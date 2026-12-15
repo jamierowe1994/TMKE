@@ -7,7 +7,10 @@
 // per form only when PUBLIC_TURNSTILE_SITE_KEY is set; the Worker verifies it).
 import { ACCOUNT_HELP, COPY, PRIVACY_URL, BROCHURE_URL } from "../lib/smm-config.js";
 const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
-const TURNSTILE_SITE = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "";
+// Only a real key counts (they start 0x, or 1x to 3x for Cloudflare's test ones).
+// A placeholder left in the settings would otherwise ask for a spam check that
+// never shows, and refuse every enquiry (The Marketing Experts site, 15 Dec 2026).
+const TURNSTILE_SITE = /^[0-3]x/.test(import.meta.env.PUBLIC_TURNSTILE_SITE_KEY || "") ? import.meta.env.PUBLIC_TURNSTILE_SITE_KEY : "";
 // /ourservices offers the same brochure for every service, not only social media.
 interface Props { brochureLead?: string }
 const { brochureLead = COPY.ctas.brochure.body } = Astro.props;

@@ -6,7 +6,7 @@
    are replaced by a forward to the same address on tmke.co.uk, query and #
    included, so a sign-in link or an old bookmark still lands in the right
    place. On the TMKE build this does nothing. */
-import { readdir, writeFile, stat, rename, rm } from "node:fs/promises";
+import { readdir, writeFile, stat, rename, rm, mkdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SITE, MEMBER_ORIGIN, sitePageKept } from "../src/data/site-brand.mjs";
@@ -57,4 +57,25 @@ for await (const file of htmlFiles(DIST)) {
   await writeFile(file, stub(path));
   moved++;
 }
-console.log(`[site-brand] ${SITE.name}: kept ${kept} pages, ${moved} forward to ${MEMBER_ORIGIN}${SITE.preview ? " (preview: hidden from search)" : ""}`);
+
+/* The old HighLevel site's addresses go to the home page. The host serves
+   plain files, so each known one is a small page that forwards at once, which
+   search engines read as a permanent move. */
+const toHome = (script) => `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${SITE.name}</title><link rel="canonical" href="${SITE.site}/">${script}<noscript><meta http-equiv="refresh" content="0;url=/"></noscript></head><body><p><a href="/">Go to ${SITE.name}</a></p></body></html>\n`;
+let old = 0;
+for (const path of SITE.oldPages || []) {
+  const dir = join(DIST, ...path.split("/").filter(Boolean));
+  if (await stat(join(dir, "index.html")).catch(() => null)) { console.warn(`[site-brand] ${path} is a page here now, so it isn't forwarded`); continue; }
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "index.html"), toHome('<meta http-equiv="refresh" content="0;url=/"><script>location.replace("/")</script>'));
+  old++;
+}
+
+/* Any other address that doesn't exist goes home too. First, as on TMKE's own
+   "not found" page, a link with a stray bracket or full stop on the end goes to
+   the page it meant. */
+if (SITE.oldPages) {
+  await writeFile(join(DIST, "404.html"), toHome(`<meta name="robots" content="noindex"><script>(function(){var p=location.pathname;try{p=decodeURIComponent(p)}catch(e){}var c=p.replace(/[)\\]}>.,;:!'"\u2019\u201d]+$/,"")||"/";if(c===p||c.charAt(1)==="/")location.replace("/");else location.replace(c+location.search+location.hash)})()</script>`));
+}
+
+console.log(`[site-brand] ${SITE.name}: kept ${kept} pages, ${moved} forward to ${MEMBER_ORIGIN}, ${old} old addresses forward home${SITE.preview ? " (preview: hidden from search)" : ""}`);
