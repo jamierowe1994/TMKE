@@ -54,6 +54,16 @@ import "../../styles/money-os.css";
     .dfy .dfy-tabs button { height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tx); cursor: pointer; }
     .dfy .dfy-tabs button.on { color: var(--wine); border-bottom-color: var(--wine); }
     .dfy .chips { order: 0; flex: 0 1 auto; margin: 0 0 14px; }
+    /* The waitlist tab (Danielle, 15 Dec; moved from Content Calendar). */
+    .dfy .dfw-set { display: grid; gap: 14px; margin: 0 0 24px; }
+    .dfy .dfw-row { display: flex; align-items: center; gap: 14px; }
+    .dfy .dfw-tx { flex: 1; min-width: 0; }
+    .dfy .dfw-tx p { margin: 0; }
+    .dfy .dfw-tx p + p { margin-top: 2px; color: var(--tx); }
+    .dfy .dfw-row label { display: flex; align-items: center; gap: 8px; color: var(--tx); }
+    .dfy .dfw-row input, .dfy .dfw-row select, .dfy .dfw-st { height: 36px; padding: 0 8px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; }
+    .dfy .dfw-row input { width: 80px; }
+    .dfy tr.dfw-gone td { color: var(--tx); text-decoration: line-through; }
     .dfy .fig { min-height: 110px; }
     .dfy .fig.static { cursor: default; }
     .dfy .dfy-month + .dfy-month { margin-top: 24px; }
@@ -521,6 +531,7 @@ import "../../styles/money-os.css";
       const waiting = open.filter((c) => !inMonth(c, NOW) && !(c.months || []).includes(NEXT));
       const fit = (c) => listType === 'all' || c.kind === listType;
       const pg = monthProgress(now);
+      if (!WAIT && !waitErr && !waitBusy) setTimeout(() => loadWait(), 0);   // for the tab's count
       return `
       <section class="mo-head"><div><p class="mo-eye">Studio</p><div class="mo-title">Done For You</div>
         <p class="mo-sub">Everyone we make posts for: Done For You subscribers, and TEG social media clients we use the calendar for. Open a client to work through their profile.</p></div>
@@ -531,12 +542,51 @@ import "../../styles/money-os.css";
         <div class="fig lin static"><b>${now.filter((c) => c.kind === 'subscription').length}</b><span>Subscribers in ${esc(monthName(NOW).split(' ')[0])}</span></div>
         <div class="fig lin static"><b>${next.length}</b><span>Paid for ${esc(monthName(NEXT).split(' ')[0])} so far</span></div>
       </div>
-      <div class="dfy-tabs">${[['active', `Active (${open.length})`], ['historic', `Historic (${past.length})`]].map(([k, l]) => `<button type="button" class="${listTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
-      <div class="chips">${[['all', 'All'], ['subscription', 'Subscribers'], ['teg_social', 'TEG social media']].map(([k, l]) => `<button type="button" aria-pressed="${listType === k}" data-ltype="${k}">${l}</button>`).join('')}</div>
-      ${listTab === 'historic' ? table(past.filter(fit), 'historic') : `
+      <div class="dfy-tabs">${[['active', `Active (${open.length})`], ['historic', `Historic (${past.length})`], ['waitlist', `Waitlist${WAIT && WAIT.ready ? ` (${WAIT.joined ?? 0})` : ''}`]].map(([k, l]) => `<button type="button" class="${listTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+      ${listTab === 'waitlist' ? waitlistView() : `<div class="chips">${[['all', 'All'], ['subscription', 'Subscribers'], ['teg_social', 'TEG social media']].map(([k, l]) => `<button type="button" aria-pressed="${listType === k}" data-ltype="${k}">${l}</button>`).join('')}</div>`}
+      ${listTab === 'waitlist' ? '' : listTab === 'historic' ? table(past.filter(fit), 'historic') : `
         <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NOW))}</span><span class="aside">Every TEG social media client, and subscribers who've paid for ${esc(monthName(NOW).split(' ')[0])}</span></div>${table(now.filter(fit), 'now')}</div>
         <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NEXT))}</span><span class="aside">Subscribers who've paid for ${esc(monthName(NEXT).split(' ')[0])}. TEG social media clients carry on.</span></div>${table(next.filter(fit), 'next')}</div>
         ${waiting.filter(fit).length ? `<div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">No month paid yet</span><span class="aside">Subscribers with no payment for ${esc(monthName(NOW).split(' ')[0])} or ${esc(monthName(NEXT).split(' ')[0])}</span></div>${table(waiting.filter(fit), 'next')}</div>` : ''}`}`;
+    }
+    /* ---- The waitlist (Danielle, 15 Dec; moved here from Content Calendar) ----
+       Sign-ups from the website's waitlist page, in the order they joined.
+       Worker /dfy/waitlist/admin, table dfy_waitlist. Joining never takes a
+       space: only a paid Done For You subscription does. It stays after the
+       spaces fill, so people can be brought on when someone leaves. */
+    let WAIT = null, waitErr = '', waitMsg = '', waitBusy = false;
+    const WAIT_STATUS = { waiting: 'Waiting', invited: 'Invited', joined: 'Joined', removed: 'Removed' };
+    async function loadWait(body) {
+      if (waitBusy) return;
+      waitBusy = true; waitMsg = '';
+      try { WAIT = await api('/dfy/waitlist/admin', body); waitErr = ''; }
+      catch (e) { if (WAIT) waitMsg = e.message; else waitErr = e.message; }
+      waitBusy = false;
+      if (view === 'list') render();
+    }
+    function waitlistView() {
+      if (!WAIT) { if (!waitErr && !waitBusy) setTimeout(() => loadWait(), 0); return `<p class="state">${esc(waitErr || 'Loading the waitlist…')}</p>`; }
+      if (!WAIT.ready) return '<p class="state">Run dfy_waitlist.sql first. It\'s on the SQL to run list.</p>';
+      const W = WAIT, day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      return `
+      <div class="dfw-set">
+        <div class="dfw-row"><div class="dfw-tx"><p>Taking sign-ups</p><p>Off until the waitlist page goes out. Test logins and staff can sign up while it's off, so the page can be tried.</p></div>
+          <span class="chip ${W.open ? 'good' : 'plain'}">${W.open ? 'On' : 'Off'}</span>
+          <button type="button" class="mbtn" data-wopen>${W.open ? 'Stop sign-ups' : 'Start sign-ups'}</button></div>
+        <div class="dfw-row"><div class="dfw-tx"><p>Spaces and who can join</p><p>Joining the list doesn't take a space: only a paid Done For You subscription does. Once every space is paid for, people who join go on the reserve list. TEG agents only in December; everyone from February.</p></div>
+          <label>Spaces <input type="number" min="0" max="500" step="1" value="${esc(W.spaces)}" data-wspaces /></label>
+          <select data-waud><option value="teg"${W.audience === 'teg' ? ' selected' : ''}>TEG agents only</option><option value="all"${W.audience === 'all' ? ' selected' : ''}>Everyone</option></select></div>
+      </div>
+      <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">Waitlist</span><span class="aside">${W.taken} of ${W.spaces} spaces paid for · ${W.joined ?? 0} on the list</span></div>
+      <div class="tablewrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Brand</th><th>Agent check</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+      ${(W.list || []).map((r) => `<tr class="${r.status === 'removed' ? 'dfw-gone' : ''}">
+        <td>${r.place || '–'}</td><td>${esc(r.name)}</td><td class="tx">${esc(r.email)}</td><td class="tx">${esc(r.brand)}</td>
+        <td>${r.brand === 'Independent agent' ? '<span class="tx">–</span>' : `<span class="chip ${r.matched ? 'good' : 'wait'}">${r.matched ? 'Agent found' : 'Not found'}</span>`}</td>
+        <td class="tx">${day(r.created_at)}</td>
+        <td><select class="dfw-st" data-wst="${esc(r.id)}">${Object.entries(WAIT_STATUS).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></td></tr>`).join('')
+        || '<tr><td colspan="7" class="tx">Nobody on the waitlist yet.</td></tr>'}
+      </tbody></table></div></div>
+      ${waitMsg ? `<p class="state bad">${esc(waitMsg)}</p>` : ''}`;
     }
     function table(rows, kind) {
       const head = kind === 'historic' ? '<th>With us</th><th>Ended</th><th>Why</th>' : '<th>Profile</th><th>Next step</th>';
@@ -1765,6 +1815,9 @@ import "../../styles/money-os.css";
       if (!(el instanceof HTMLElement)) return;
       if (el.id === 'dfy-file') { const files = [...el.files]; el.value = ''; return onFiles(files); }
       if (el.dataset.redate) return redate(el.dataset.redate, el.value);
+      if (el.dataset.wspaces !== undefined) { const n = Math.round(Number(el.value)); if (!(n >= 0)) { el.value = WAIT.spaces; return; } return loadWait({ spaces: n }); }
+      if (el.dataset.waud !== undefined) return loadWait({ audience: el.value });
+      if (el.dataset.wst) return loadWait({ id: el.dataset.wst, status: el.value });
       if (el.dataset.reel) return reelUpload(el);
       if (el.dataset.amonth) { add.months = [...document.querySelectorAll('[data-amonth]')].filter((x) => x.checked).map((x) => x.dataset.amonth); return; }
       if (el.dataset.pictag !== undefined) {
@@ -1780,6 +1833,10 @@ import "../../styles/money-os.css";
       const d = t.dataset || {};
       if (d.close !== undefined) return closePop();
       if (d.tab) { listTab = d.tab; return render(); }
+      if (d.wopen !== undefined) {
+        if (!WAIT.open && !confirm('Start taking sign-ups? Anyone with the waitlist page can join once it\'s on.')) return;
+        return loadWait({ open: !WAIT.open });
+      }
       if (d.ltype) { listType = d.ltype; return render(); }
       if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client()); go('client', d.open); return; }
       if (d.step) {
