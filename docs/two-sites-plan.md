@@ -97,6 +97,8 @@ Found the same day from the public DNS records:
 
 - Some emails still go out from Mailchimp on themarketingexperts.co.uk (Danielle, 15 Dec). Keep its two DNS records, `k2._domainkey` and `k3._domainkey`, when the DNS moves to Cloudflare. If those emails move into the admin centre later, bring Mailchimp's unsubscribed list across first.
 
+- The domain was added to Cloudflare on 15 Dec (free plan, all 17 records DNS only) and is waiting. Still to do at GoDaddy: replace ns05/ns06.domaincontrol.com with aiden.ns.cloudflare.com and melissa.ns.cloudflare.com. To undo it, put the GoDaddy two back.
+
 To decide: the new name and address for the member area.
 
 
