@@ -85,4 +85,4 @@ None of the four posts is on the new blog yet (checked by title against tmke.co.
 - Training is being redone by hand in the new training format, separately.
 - HighLevel stays open for a month after the switch, then is cancelled.
 
-So the "Suggested new home" column above is not a page-by-page job. The only open point is what someone sees if they open an old address after the switch (an old bookmark, a link in an old email, a Google result).
+- **Old addresses (15 Dec):** a blanket rule. Every old address forwards to the new Marketing Experts home page, and people find their way from there. The "Suggested new home" column above is not used. To set up on switch day.
