@@ -95,6 +95,7 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
         <div class="ae-modal-toggle" role="group" aria-label="Preview style">
           <button type="button" class="ae-tog is-active" id="ae-tog-current" data-branded="0">Current</button>
           <button type="button" class="ae-tog" id="ae-tog-branded" data-branded="1">Branded base</button>
+          <button type="button" class="ae-tog" id="ae-tog-tme">The Marketing Experts</button>
         </div>
         <button type="button" class="ae-modal-x" id="ae-modal-x" aria-label="Close">&times;</button>
       </div>
@@ -236,21 +237,24 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
     const mSubj = document.getElementById("ae-modal-subj");
     const togCurrent = document.getElementById("ae-tog-current");
     const togBranded = document.getElementById("ae-tog-branded");
-    let curId = null, curName = "", branded = false;
+    const togTme = document.getElementById("ae-tog-tme");
+    // tme: how it will look once the emails move to The Marketing Experts (15 Dec 2026).
+    let curId = null, curName = "", branded = false, tme = false;
     function closeModal() { modal.hidden = true; frame.hidden = true; frame.srcdoc = ""; }
     document.getElementById("ae-modal-x").addEventListener("click", closeModal);
     document.getElementById("ae-modal-scrim").addEventListener("click", closeModal);
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
 
     async function loadPreview() {
-      togCurrent.classList.toggle("is-active", !branded);
-      togBranded.classList.toggle("is-active", branded);
-      frame.hidden = true; mLoading.hidden = false; mLoading.textContent = branded ? "Wrapping in your branded base…" : "Rendering…";
+      togCurrent.classList.toggle("is-active", !branded && !tme);
+      togBranded.classList.toggle("is-active", branded && !tme);
+      togTme.classList.toggle("is-active", tme);
+      frame.hidden = true; mLoading.hidden = false; mLoading.textContent = tme ? "Dressing it as The Marketing Experts…" : branded ? "Wrapping in your branded base…" : "Rendering…";
       try {
         const { data } = await supabase.auth.getSession();
         const token = data && data.session && data.session.access_token;
         if (!WORKER || !token) { mLoading.textContent = "Please sign in (or set the Worker URL)."; return; }
-        const res = await fetch(`${WORKER}/email/preview?id=${encodeURIComponent(curId)}${branded ? "&branded=1" : ""}`, { headers: { Authorization: "Bearer " + token } });
+        const res = await fetch(`${WORKER}/email/preview?id=${encodeURIComponent(curId)}${tme ? "&look=tme" : branded ? "&branded=1" : ""}`, { headers: { Authorization: "Bearer " + token } });
         const j = await res.json().catch(() => ({}));
         if (!j.ok || !j.supported) { mLoading.textContent = j.error || "No live preview for this one yet."; return; }
         mSubj.textContent = "Subject: " + (j.subject || "");
@@ -258,8 +262,9 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
         mLoading.hidden = true; frame.hidden = false;
       } catch (_) { mLoading.textContent = "Couldn't load the preview."; }
     }
-    togCurrent.addEventListener("click", () => { if (branded) { branded = false; loadPreview(); } });
-    togBranded.addEventListener("click", () => { if (!branded) { branded = true; loadPreview(); } });
+    togCurrent.addEventListener("click", () => { if (branded || tme) { branded = false; tme = false; loadPreview(); } });
+    togBranded.addEventListener("click", () => { if (!branded || tme) { branded = true; tme = false; loadPreview(); } });
+    togTme.addEventListener("click", () => { if (!tme) { tme = true; loadPreview(); } });
 
     // Send the preview you're looking at (same id + Current/Branded state) to
     // yourself — the worker re-renders from the same sample builder, so the test
@@ -283,7 +288,7 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
         const res = await fetch(`${WORKER}/email/preview/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify({ id: curId, branded, to }),
+          body: JSON.stringify({ id: curId, branded, to, look: tme ? "tme" : undefined }),
         });
         const j = await res.json().catch(() => ({}));
         setTestMsg(j.ok ? `Sent to ${j.to}` : (j.error || "Couldn't send it."), j.ok ? "ok" : "err");
@@ -293,7 +298,7 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
     });
 
     document.querySelectorAll("[data-preview]").forEach((btn) => btn.addEventListener("click", () => {
-      curId = btn.getAttribute("data-preview"); curName = btn.getAttribute("data-name") || "Preview"; branded = false;
+      curId = btn.getAttribute("data-preview"); curName = btn.getAttribute("data-name") || "Preview"; branded = false; tme = false;
       // Fresh test row per open: clear the last result, keep the address.
       setTestMsg("", "");
       try { if (!testTo.value) testTo.value = localStorage.getItem("tmke.testEmail") || ""; } catch (_) {}

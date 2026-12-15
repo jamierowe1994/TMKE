@@ -19,6 +19,7 @@
 // bundle into the Worker.)
 import { renderTemplate, mergeContextFor, defaultBrand } from "../../src/lib/email-render.js";
 import { EMAIL_STYLE_DEFAULTS, emailStyleStrings, styleEmailContent, tableEmailButtons } from "../../src/lib/email-styles.js";
+import { tmeEmail } from "../../src/lib/email-brand.js";
 import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft, isBrandShoot } from "../../src/lib/videography-config.js";
 // Invoice PDF: reuse the same pure renderer the admin preview uses, then print
 // it to a real A4 PDF with Browser Rendering (headless Chrome).
@@ -5123,10 +5124,22 @@ async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo })
   }
 }
 
-async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, fromName }) {
+/* EMAIL_BRAND = "tme" (wrangler.toml) moves every everyday email to The Marketing
+   Experts (Danielle, 15 Dec 2026): its logo, name and footer, sent from
+   TME_MAIL_SENDER. Replies go to TME_REPLY_TO, or the mailbox that would have
+   sent it, which is the one the admin centre reads client replies from. If
+   Microsoft refuses the new mailbox (its secret runs out, say), the email still
+   goes, from the old one. `look: "tme"` gives one email the new look only, for
+   the preview page's tests. */
+async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, fromName, look }) {
   if (!to) return { ok: false, error: "No recipient." };
   const sender = from || env.MAIL_SENDER || env.JACK_UPN;
   if (!sender) return { ok: false, error: "No sender mailbox configured." };
+  const moved = env.EMAIL_BRAND === "tme";
+  if (moved || look === "tme") {
+    // Never lose an email over its looks.
+    try { const b = tmeEmail({ subject, html }); subject = b.subject; html = b.html; } catch (e) { console.error("email brand:", String((e && e.message) || e)); }
+  }
   // Split comma/semicolon-separated strings so a single field can hold several
   // addresses (e.g. the accounts-dept CC "a@x.com, b@y.com").
   const toAddr = (list) => (Array.isArray(list) ? list : [list])
@@ -5145,7 +5158,7 @@ async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, f
   if (ccList.length) message.ccRecipients = ccList;
   const bccList = bcc ? toAddr(bcc) : [];
   if (bccList.length) message.bccRecipients = bccList;
-  const dispName = fromName || env.MAIL_FROM_NAME;
+  const dispName = moved ? (fromName && !/TMKE/.test(fromName) ? fromName : "The Marketing Experts") : (fromName || env.MAIL_FROM_NAME);
   if (dispName) message.from = { emailAddress: { address: sender, name: dispName } };
   if (attachments && attachments.length) {
     message.attachments = attachments.map((a) => ({
@@ -5154,6 +5167,17 @@ async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, f
       contentType: a.contentType || "application/octet-stream",
       contentBytes: a.content || a.contentBytes,
     }));
+  }
+  if (moved && env.TME_MAIL_SENDER && sender !== env.TME_MAIL_SENDER && TME_MS_SECRETS.every((k) => env[k])) {
+    try {
+      await graph(env, "POST", tmeSendPath(env), { message: { ...message, from: { emailAddress: { address: env.TME_MAIL_SENDER, name: dispName } }, replyTo: [{ emailAddress: { address: env.TME_REPLY_TO || sender } }] }, saveToSentItems: true });
+      return { ok: true };
+    } catch (err) {
+      const m = String((err && err.message) || err);
+      // Only where Microsoft turned it away, so it can't have gone already.
+      if (!/Graph 40[134]\b|token request failed/.test(m)) { console.error("sendEmail (The Marketing Experts) failed:", m); return { ok: false, error: m }; }
+      console.error("sendEmail: The Marketing Experts mailbox refused, sent from the old one:", m);
+    }
   }
   try {
     await graph(env, "POST", `/users/${encodeURIComponent(sender)}/sendMail`, { message, saveToSentItems: true });
@@ -5661,6 +5685,9 @@ const GIFT_THUMB = (p) => `https://tqqezhvjakohraiverei.supabase.co/storage/v1/r
 const GIFT_SAMPLE = { first: "Sarah", pack: "The Christmas Edit", hasAccount: true, note: "Thanks for a brilliant year. We thought these would be perfect for your December posts.",
   studioUrl: "https://tmke.co.uk/account/studio", joinUrl: "https://tmke.co.uk/join",
   thumbs: [GIFT_THUMB("d5e60b76-8019-4070-8cfd-7273950cd8fa/templates/ufpmqq-796b.jpg"), GIFT_THUMB("d1fb7525-4f2b-4ac4-86f8-47a03704dd38/templates/1y1s6wo-93h3.jpg"), GIFT_THUMB("d5e60b76-8019-4070-8cfd-7273950cd8fa/templates/cl1hlc-8cmr.jpg")] };
+// Does this one go out inside the branded base? Not the gallery and gift emails,
+// which are whole pages already, nor these three, which go without it.
+const emailGetsBase = (id, html) => !/^\s*<!doctype/i.test(html) && !["post_reminder", "vid_booking_team", "waitlist_register"].includes(id);
 function emailPreviewSample(id) {
   const SAMPLES = {
     button_test: () => {
@@ -16585,8 +16612,10 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const built = (await deliveryPreview(env, id)) || emailPreviewSample(id);
         if (!built) return json({ ok: false, error: "There's no preview for that email yet." }, 200, request, env);
         let html = built.html;
-        if (b && b.branded) html = await wrapInBrandedBase(env, html);
-        const sent = await sendEmail(env, { to, subject: `[Test] ${built.subject}`, html });
+        // The Marketing Experts view is each email as it really goes: in the base,
+        // unless it's one with a shell of its own.
+        if (b && (b.look === "tme" ? emailGetsBase(id, html) : b.branded)) html = await wrapInBrandedBase(env, html);
+        const sent = await sendEmail(env, { to, subject: `[Test] ${built.subject}`, html, look: b && b.look === "tme" ? "tme" : undefined });
         return sent && sent.ok
           ? json({ ok: true, to }, 200, request, env)
           : json({ ok: false, error: (sent && sent.error) || "Couldn't send it." }, 200, request, env);
@@ -16599,14 +16628,18 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // preview a change through the real pipeline before committing to it.
         const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
         const id = body.id || url.searchParams.get("id") || "";
-        const branded = body.branded === true || url.searchParams.get("branded") === "1";
+        const look = body.look || url.searchParams.get("look") || "";
+        let branded = body.branded === true || url.searchParams.get("branded") === "1";
         const override = body.styles && typeof body.styles === "object" ? body.styles : null;
         const built = (await deliveryPreview(env, id)) || emailPreviewSample(id);
         if (!built) return json({ ok: true, supported: false }, 200, request, env);
         try {
           let html = built.html;
+          if (look === "tme") branded = emailGetsBase(id, html); // as it really goes
           if (branded) html = await wrapInBrandedBase(env, html, override);
           else html = styleEmailContent(html, override || EMS);
+          // As it will look from The Marketing Experts, or already does once that's on.
+          if (env.EMAIL_BRAND === "tme" || look === "tme") { const t = tmeEmail({ subject: built.subject, html }); return json({ ok: true, supported: true, subject: t.subject, html: t.html }, 200, request, env); }
           return json({ ok: true, supported: true, subject: built.subject, html }, 200, request, env);
         } catch (e) { return json({ ok: false, error: String((e && e.message) || e) }, 200, request, env); }
       }
