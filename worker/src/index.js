@@ -11608,6 +11608,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           return json({ ok: true, queued: false, rev: _lastDeployRev, message: "A site update is already in progress - your changes will be included." }, 200, request, env);
         }
         _lastDeployAt = now;
+        let second = "";   // what stopped The Marketing Experts site's rebuild, if anything
         try {
           // WHY THIS IS NOT A PLAIN REDEPLOY (found 20 Nov). serviceInstance-
           // Redeploy redeploys the existing build "as-is", and even deploying
@@ -11647,28 +11648,49 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
               ? "the Railway token on the Worker has expired or been revoked - make a new one in Railway and set it with wrangler secret put RAILWAY_API_TOKEN."
               : `${step}: ${res.msg}` }, 502, request, env);
           };
-          let projectId = env.RAILWAY_PROJECT_ID || "";
-          if (!projectId) {
-            const p = await call("query($s: String!) { service(id: $s) { projectId } }", { s: env.RAILWAY_SERVICE_ID });
-            projectId = (p.data && p.data.service && p.data.service.projectId) || "";
-            if (!projectId) return refuse(p.failed ? p : { msg: "couldn't find the Railway project for this service", status: 0 }, "Looking up the Railway project");
-          }
-          const v = await call(
-            "mutation($i: VariableUpsertInput!) { variableUpsert(input: $i) }",
-            { i: { projectId, environmentId: env.RAILWAY_ENVIRONMENT_ID, serviceId: env.RAILWAY_SERVICE_ID, name: "PUBLISH_REV", value: String(now), skipDeploys: true } },
-          );
-          if (v.failed) return refuse(v, "Couldn't change the setting that makes Railway rebuild");
-          const d = await call(
-            "mutation($e: String!, $s: String!) { serviceInstanceDeploy(environmentId: $e, serviceId: $s, latestCommit: true) }",
-            { e: env.RAILWAY_ENVIRONMENT_ID, s: env.RAILWAY_SERVICE_ID },
-          );
-          if (d.failed) return refuse(d, "Couldn't start the rebuild");
+          // One site's rebuild: change PUBLISH_REV on its service, then deploy it.
+          // Answers nothing when it started, else what went wrong and at which step.
+          const rebuild = async (t) => {
+            let projectId = t.project || "";
+            if (!projectId) {
+              const p = await call("query($s: String!) { service(id: $s) { projectId } }", { s: t.service });
+              projectId = (p.data && p.data.service && p.data.service.projectId) || "";
+              if (!projectId) return { res: p.failed ? p : { msg: "couldn't find the Railway project for this service", status: 0 }, step: "Looking up the Railway project" };
+            }
+            const v = await call(
+              "mutation($i: VariableUpsertInput!) { variableUpsert(input: $i) }",
+              { i: { projectId, environmentId: t.environment, serviceId: t.service, name: "PUBLISH_REV", value: String(now), skipDeploys: true } },
+            );
+            if (v.failed) return { res: v, step: "Couldn't change the setting that makes Railway rebuild" };
+            const d = await call(
+              "mutation($e: String!, $s: String!) { serviceInstanceDeploy(environmentId: $e, serviceId: $s, latestCommit: true) }",
+              { e: t.environment, s: t.service },
+            );
+            if (d.failed) return { res: d, step: "Couldn't start the rebuild" };
+            return null;
+          };
+          const bad = await rebuild({ project: env.RAILWAY_PROJECT_ID, service: env.RAILWAY_SERVICE_ID, environment: env.RAILWAY_ENVIRONMENT_ID });
+          if (bad) return refuse(bad.res, bad.step);
           _lastDeployRev = String(now);
+          // The Marketing Experts site is built from the same database, in its own
+          // Railway project (docs/two-sites-plan.md), so a save rebuilds it too
+          // (Danielle, 15 Dec). TMKE's rebuild has already started by here: this
+          // one failing is said in the message, never undoes the first.
+          if (env.RAILWAY_TME_SERVICE_ID && env.RAILWAY_TME_ENVIRONMENT_ID) {
+            let bad2;
+            try { bad2 = await rebuild({ project: env.RAILWAY_TME_PROJECT_ID, service: env.RAILWAY_TME_SERVICE_ID, environment: env.RAILWAY_TME_ENVIRONMENT_ID }); }
+            catch (e) { bad2 = { res: { msg: "couldn't reach the Railway API" }, step: "Starting it" }; }
+            if (bad2) {
+              const expired = /not authori[sz]ed|unauthori[sz]ed|invalid token/i.test(bad2.res.msg || "") || bad2.res.status === 401;
+              second = expired ? "the Railway token on the Worker can't reach that project" : `${bad2.step}: ${bad2.res.msg}`;
+              console.error("deploy: The Marketing Experts site", second);
+            }
+          }
         } catch (e) {
           _lastDeployAt = 0;
           return json({ ok: false, error: "Couldn't reach the Railway API." }, 502, request, env);
         }
-        return json({ ok: true, queued: true, rev: _lastDeployRev, message: "Site is updating - your post will be live in a minute or two." }, 200, request, env);
+        return json({ ok: true, queued: true, rev: _lastDeployRev, second: second || null, message: "Site is updating - your post will be live in a minute or two." + (second ? ` The Marketing Experts site didn't start its update (${second}).` : "") }, 200, request, env);
       }
 
       // ---- Admin image upload → R2 (assets.tmke.co.uk), returns the URL -------
