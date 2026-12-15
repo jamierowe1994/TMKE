@@ -35,6 +35,7 @@ import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
 import { dfyPortalRoute, dfyWeekly } from "./dfy-portal.js";
+import { dfyPlanRoute } from "./dfy-plan.js";
 import { dfyScheduleRoute, dfyScheduleResult, dfyScheduleStuck } from "./dfy-schedule.js";
 import { syncDfyCalendar } from "./dfy-calendar.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
@@ -11015,6 +11016,10 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       }
       // The team scheduling a client's post to the client's linked Instagram
       // and Facebook, from Admin › Done For You (dfy-schedule.js).
+      // The month's plan email to a subscriber, from The 10 (dfy-plan.js).
+      if (path.includes("/dfy/plan/")) {
+        return dfyPlanRoute(dfyStoryDeps(env, request, url), request, url, path);
+      }
       if (path.includes("/dfy/schedule/")) {
         return dfyScheduleRoute(dfyStoryDeps(env, request, url), request, url, path);
       }
