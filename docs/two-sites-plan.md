@@ -127,6 +127,7 @@ To decide: the new name and address for the member area.
 - **The calendar section moves on by itself (15 Dec).** Six times a day, starting at midnight, the Worker compares the month the site shows with the Property month that is live, and rebuilds The Marketing Experts site if it is behind. A month with a later go-live date is picked up on that date. The month needs ten or more posts.
 
 - **The logo (15 Dec).** The name in spaced capitals, Darker Grotesque semi-bold, on one line, with a stacked version (the footer and square spaces). On the site it's `src/components/tme/Mark.astro`; as files, light and dark, it's in `public/images/tme-logo/`. The browser tab has an M on burgundy.
+- **The emails (15 Dec).** `EMAIL_BRAND` in `worker/wrangler.toml`: "" for now, "tme" moves every email sent through `sendEmail` to The Marketing Experts (logo, name, footer, sender; `src/lib/email-brand.js`). Replies still go to the mailbox that sent it before, because the admin centre reads client replies there. If Microsoft refuses the new mailbox, the email goes from the old one. Preview each in Email > Built-in emails > The Marketing Experts. Turn on once Microsoft accepts the mailbox, www is live and Danielle has approved the examples. Not covered: campaigns and the three sent straight through Resend (post reminder, "Today" reminder, cancellation list), calendar invites, PDFs, Supabase sign-in emails.
 
 ## Still to decide
 
