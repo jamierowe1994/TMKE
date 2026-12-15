@@ -97,7 +97,9 @@ Found the same day from the public DNS records:
 
 - Some emails still go out from Mailchimp on themarketingexperts.co.uk (Danielle, 15 Dec). Keep its two DNS records, `k2._domainkey` and `k3._domainkey`, when the DNS moves to Cloudflare. If those emails move into the admin centre later, bring Mailchimp's unsubscribed list across first.
 
-- The domain was added to Cloudflare on 15 Dec (free plan, all 17 records DNS only) and is waiting. Still to do at GoDaddy: replace ns05/ns06.domaincontrol.com with aiden.ns.cloudflare.com and melissa.ns.cloudflare.com. To undo it, put the GoDaddy two back.
+- **The DNS stays at GoDaddy (Ian, 15 Dec).** Ian won't change the nameservers, as it would hand control of the DNS to the Cloudflare account, and will add records at GoDaddy instead. The copy of the domain in Cloudflare is not live and not needed.
+- Records Ian needs to add now, for Resend: TXT `resend._domainkey`, CNAME `rsend` to rsend-euw1.forge.rmta.net, CNAME `send` to send.forge.rmta.net.
+- Railway can't serve the address without www from GoDaddy (it needs CNAME flattening, which GoDaddy doesn't have). So the new site's main address is https://www.themarketingexperts.co.uk, and the one without www has to forward to it. Asked Ian whether GoDaddy can do that over https, leaving the email records alone.
 
 To decide: the new name and address for the member area.
 
@@ -108,8 +110,10 @@ To decide: the new name and address for the member area.
 
 ### 5. Go live (with Ian)
 
-- Change `TME_SITE_URL` in `worker/wrangler.toml` to https://themarketingexperts.co.uk and deploy the Worker, so the monthly check reads the real address.
-- Every old HighLevel address forwards to the new home page (docs/old-site-pages.md).
+- Change `TME_SITE_URL` in `worker/wrangler.toml` to https://www.themarketingexperts.co.uk and deploy the Worker, so the monthly check reads the real address.
+- Check the site's own address setting (canonical links and sitemap) uses www too.
+- Send Ian the two website records Railway gives for www (a CNAME and a TXT).
+- Every old HighLevel address forwards to the new home page (docs/old-site-pages.md). With no Cloudflare in front, the site itself has to do this.
 - themarketingexperts.co.uk is pointed at the new site, and HighLevel is retired.
 - Old videography and social media pages on tmke.co.uk redirect to their new home, so links and Google rankings carry over.
 - The second domain is added to Google Search Console, the Meta Pixel domain check and cookie consent.
