@@ -316,6 +316,8 @@ import "../../styles/account-sections.css";
       </header>
       <div class="pick-body act-choose" id="act-choose"></div>
       <div class="pick-body act-form" id="act-form" hidden></div>
+      <!-- A campaign's social posts, a screen of their own (Danielle, 15 Dec). -->
+      <div class="pick-body act-social" id="act-social" hidden data-lenis-prevent></div>
       <footer class="day-foot post-foot act-foot" id="act-foot" hidden>
         <button type="button" class="post-btn post-btn--danger" id="act-delete" hidden>Remove</button>
         <button type="button" class="post-btn post-btn--ghost" id="act-back">Back</button>
@@ -324,6 +326,7 @@ import "../../styles/account-sections.css";
              (Dani, 18 Oct). Synced, their calendar takes it by itself. -->
         <button type="button" class="post-btn post-btn--ghost" id="act-save-cal" data-mycal data-mycal-save="act" hidden>Save &amp; add to my calendar</button>
         <button type="button" class="post-btn post-btn--primary" id="act-save">Save</button>
+        <button type="button" class="post-btn post-btn--primary" id="act-social-done" hidden>Done</button>
       </footer>
     </aside>
   </div>
@@ -1236,7 +1239,7 @@ import "../../styles/account-sections.css";
     @media (min-width: 721px) { #act-modal .act-choose, #act-modal .act-rest { column-gap: 11px; } }
     /* Back at the bottom right, beside Save (Danielle, 15 Dec). */
     #act-modal .act-foot #act-back { order: 1; margin-left: auto; }
-    #act-modal .act-foot #act-save { order: 2; margin-left: 0; }
+    #act-modal .act-foot #act-save, #act-modal .act-foot #act-social-done { order: 2; margin-left: 0; }
     #act-modal .act-cat { padding: 16px 16px 16px; background: #fff; border: 1px solid #e2d9d4; border-radius: 8px; min-width: 0; }
     #act-modal .act-cat h3 { margin: 0 0 12px; }
     #act-modal .act-cat ol { gap: 6px; }
@@ -1371,6 +1374,39 @@ import "../../styles/account-sections.css";
     .act-step-panel { grid-column: 1 / -1; display: grid; gap: 10px; padding: 12px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 5px; }
     .act-step-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .act-step-on { max-width: 220px; }
+    /* A campaign's social posts (Danielle, 15 Dec): its posts down the left,
+       the one chosen on the right in three numbered parts. */
+    #act-modal[hidden], .act-social[hidden] { display: none; }
+    .act-social .soc { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .soc-list { display: grid; gap: 6px; position: sticky; top: 0; }
+    .soc-item { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid #e2d9d4; border-radius: 6px; background: #fff; cursor: pointer; font-family: var(--sans); }
+    .soc-item:hover { border-color: var(--violet-deep); }
+    .soc-item.is-on { border-color: var(--violet-deep); box-shadow: inset 3px 0 0 var(--violet-deep); }
+    .soc-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #eae5e1; color: var(--violet-deep); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+    .soc-item.is-on .soc-num { background: var(--violet-deep); color: #fff; }
+    .soc-item-t { display: grid; min-width: 0; }
+    .soc-item-t b { font-weight: 600; font-size: var(--ws-t-body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .soc-item-t i { font-style: normal; font-size: 11px; color: #7e6765; }
+    .soc-add { display: grid; gap: 8px; margin-top: 14px; }
+    button.act-chip { font-size: 12px; }
+    button.act-chip:hover { border-color: var(--violet-deep); }
+    .soc-own { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+    .soc-detail { display: grid; gap: 14px; min-width: 0; }
+    .soc-head { display: flex; gap: 8px; }
+    .soc-head .soc-name { flex: 1; font-weight: 600; }
+    .soc-part { display: grid; gap: 10px; padding: 16px; border: 1px solid #e2d9d4; border-radius: 8px; background: #fff; }
+    .soc-part-h { margin: 0; display: flex; align-items: center; gap: 9px; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--violet-deep); }
+    .soc-part-h span { width: 20px; height: 20px; border-radius: 50%; background: var(--violet-deep); color: #fff; display: grid; place-items: center; font-size: 11px; letter-spacing: 0; }
+    .soc-tick { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ink); cursor: pointer; }
+    .soc-tick input { margin: 0; accent-color: var(--violet-deep); }
+    .soc-when-row:has(.soc-when-l) { grid-template-columns: 90px repeat(2, minmax(0, 1fr)); align-items: end; }
+    .soc-when-l { align-self: center; padding-top: 18px; font-family: var(--sans); font-weight: 600; font-size: var(--ws-t-body); }
+    .soc-design { display: flex; gap: 14px; align-items: center; }
+    .soc-design img { width: 84px; height: 105px; object-fit: cover; border-radius: 4px; border: 1px solid #e2d9d4; flex: none; }
+    .soc-design-t { display: grid; gap: 8px; }
+    .soc-live { margin: 0; padding: 10px 12px; background: #eae5e1; border-radius: 6px; color: var(--violet-deep); font-family: var(--sans); font-weight: 600; font-size: var(--ws-t-body); }
+    .soc-next { justify-content: flex-end; }
+    @media (max-width: 720px) { .act-social .soc { grid-template-columns: 1fr; } .soc-list { position: static; } }
     /* Several choices at once: platforms, where photos go (Danielle, 15 Dec). */
     .act-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .act-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e2d9d4; border-radius: 4px; background: #fff; cursor: pointer; font-family: var(--sans); font-size: var(--ws-t-body); color: var(--ink); }
@@ -1763,7 +1799,7 @@ import "../../styles/account-sections.css";
     import { supabase, signOutEverywhere} from '../../lib/supabase.js';
     import { designStore } from '../../lib/design-store.js';
     import { STUDIO_SIZES } from '../../data/studio-sizes.js';
-    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES, EMAIL_PLATFORMS } from '../../data/marketing-activities.js';
+    import { CATEGORIES, ACTIVITIES, PLATFORMS, activityOf, categoryOf, entryTitle, stepOf, STEP_RENAMES, EMAIL_PLATFORMS, OLD_POST_STEPS, SOCIAL_STEP } from '../../data/marketing-activities.js';
     import { planUrl, postIsMade, monthKey, monthName as planMonthName, plannedMonths } from '../../lib/content-plan.js';
     import { undoToast } from '../../lib/undo-toast.js';
 
@@ -3892,6 +3928,9 @@ import "../../styles/account-sections.css";
     // A campaign's steps (Danielle, 14 Dec): the one open, its unsaved values, notes shown, and posts to link.
     let actCcOk = false;
     let actStepOpen = -1, actStepDraft = null, actStepNotes = new Set(), actFreePosts = [], actLinkedPosts = [];
+    const $actSocial = document.getElementById('act-social');
+    const $actSocialDone = document.getElementById('act-social-done');
+    let actSocial = null;   // { i: the step, sel: the post shown, live: the campaign's posts on the calendar }
     /* Content Studio sessions and agent filming days are for agents of The
        Experts Group only (the same test as the TEG guides). */
     let isTeg = false;
@@ -3942,6 +3981,7 @@ import "../../styles/account-sections.css";
         + `<div class="act-rest">${col(['property', 'campaigns'])}${col(['print', 'business'])}</div>`;
       // The foot shows Back alone, which closes it (Danielle, 15 Dec).
       $actChoose.hidden = false; $actForm.hidden = true; $actFoot.hidden = false;
+      actSocial = null; $actSocial.hidden = true; $actSocialDone.hidden = true;
       $actDelete.hidden = true; $actSave.hidden = true; $actMycal.hidden = true; $actBack.textContent = 'Back';
       document.getElementById('act-save-cal').hidden = true;
       showActModal();
@@ -3954,6 +3994,7 @@ import "../../styles/account-sections.css";
       requestAnimationFrame(() => $actModal.classList.add('is-open'));
     }
     function closeAct() {
+      actSocial = null; $actSocial.hidden = true; $actSocialDone.hidden = true;
       if (actFreshPaths.size) { const p = [...actFreshPaths]; actFreshPaths.clear(); filesDb().then((db) => db.storage.from(CAL_FILES).remove(p)).catch(() => {}); }
       $actModal.classList.remove('is-open');
       $actModal.hidden = true;
@@ -3978,6 +4019,7 @@ import "../../styles/account-sections.css";
 
     async function chooseAct(key, item, opts) {
       const a = activityOf(key);
+      actSocial = null; $actSocial.hidden = true; $actSocialDone.hidden = true;
       if (a.social && !item) {
         // Three ways to a post (Dani, 16 Oct): one of your designs, a fresh
         // design from a template, or one made elsewhere, uploaded or linked.
@@ -4081,9 +4123,20 @@ import "../../styles/account-sections.css";
       if (a.key === 'open_house_campaign') actChecklist = actChecklist.filter((x) => x.text !== 'Open house added to the portals');
       /* Saved before the steps changed (Danielle, 15 Dec): the new wording,
          and the steps added since, each after the one before it in the
-         recipe. Once saved (recipe_v 2), a step taken off stays off. */
+         recipe. Once saved (recipe_v 3), a step taken off stays off. */
       actChecklist.forEach((x) => { if (STEP_RENAMES[x.text]) x.text = STEP_RENAMES[x.text]; });
-      if (item && a.phases && !(d.recipe_v >= 2)) {
+      /* The post steps from before (Danielle, 15 Dec) become posts on the one
+         social step, keeping their designs and planned posts. */
+      if (a.phases && actChecklist.some((x) => OLD_POST_STEPS[x.text])) {
+        const old = actChecklist.filter((x) => OLD_POST_STEPS[x.text]);
+        let soc = actChecklist.find((x) => x.text === SOCIAL_STEP);
+        if (!soc) { soc = { text: SOCIAL_STEP, done: false, posts: [] }; actChecklist.splice(actChecklist.indexOf(old[0]), 0, soc); }
+        soc.posts = (soc.posts || []).concat(old.map((o) => ({ id: socId(), name: OLD_POST_STEPS[o.text], platforms: [], same_time: true,
+          design_id: String((o.design_ids || [])[0] || ''), post_id: String((o.post_ids || [])[0] || ''), note: o.note || '' })));
+        soc.done = soc.done || old.every((o) => o.done);
+        actChecklist = actChecklist.filter((x) => !OLD_POST_STEPS[x.text]);
+      }
+      if (item && a.phases && !(d.recipe_v >= 3)) {
         const recipe = a.checklist || [];
         recipe.forEach((t, j) => {
           if (actChecklist.some((x) => x.text === t)) return;
@@ -4446,6 +4499,237 @@ import "../../styles/account-sections.css";
        note; Note shows it. Steps not in the stages (added by hand, or put
        there by a linked open house) follow under "Your own steps". */
     const stepDay = (v) => v ? new Date(v + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    /* ===== A campaign's social posts (Danielle, 15 Dec) =====
+       "There's always going to be more than one social post." The campaign's
+       one social step opens a screen of its own: its posts (suggested for the
+       campaign, or their own), each with where it's going (and Facebook
+       groups), when, and its design. The design opens in the Studio with
+       ?campaign&cslot&cdate&ctime&cplat (src/lib/planner-campaign.js), so
+       Add to Your Planner and Share start from that plan, and the post it
+       makes carries details.campaign_slot. What became of each post, its day,
+       time and platforms as scheduled, is read back here. Kept on the step as
+       posts: [{ id, name, platforms, fb_share, fb_groups, same_time, date,
+       time, times: { Instagram: { date, time } }, design_id, post_id, status }]. */
+    const SOC_PLATS = ['Instagram', 'Facebook', 'LinkedIn', 'TikTok', 'Google'];
+    const socId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const newSoc = (name) => ({ id: socId(), name, platforms: ['Instagram', 'Facebook'], same_time: true, date: '', time: '' });
+    const socCap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    function socStatus(p) {
+      return p.status || (p.design_id ? 'Design chosen' : 'To plan');
+    }
+    function socSummary(x) {
+      const list = x.posts || [];
+      if (!list.length) return '';
+      const n = (s) => list.filter((p) => p.status === s).length;
+      const sched = n('Scheduled') + n('Posted'), planner = n('In your Planner');
+      return [`${list.length} ${list.length === 1 ? 'post' : 'posts'}`, sched && `${sched} scheduled`, planner && `${planner} in your Planner`].filter(Boolean).join(' · ');
+    }
+    // The first time it goes out: the one time, or the earliest platform's.
+    function socFirst(p) {
+      if (p.same_time !== false || (p.platforms || []).length < 2) return { date: p.date || '', time: p.time || '' };
+      const ts = (p.platforms || []).map((o) => (p.times || {})[o] || {}).filter((t) => t.date).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+      return ts[0] || { date: p.date || '', time: p.time || '' };
+    }
+    function socPlan(p, camp) {
+      const f = socFirst(p);
+      const plats = (p.platforms || []).map((o) => o.toLowerCase());
+      return `campaign=${encodeURIComponent(camp)}&cslot=${encodeURIComponent(p.id)}${f.date ? `&cdate=${f.date}` : ''}${f.time ? `&ctime=${f.time}` : ''}${plats.length ? `&cplat=${plats.join(',')}` : ''}`;
+    }
+    // A post's day and time as it stands: a scheduled one's own, in UK time.
+    function socWhen(e) {
+      const z = zernioOf(e);
+      if (z && z.scheduled_for) {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(z.scheduled_for));
+        const g = (t) => (parts.find((x) => x.type === t) || {}).value || '';
+        return { date: `${g('year')}-${g('month')}-${g('day')}`, time: `${g('hour')}:${g('minute')}` };
+      }
+      return { date: e.scheduled_date, time: e.has_time === false ? '' : fmtTime(e.scheduled_time) };
+    }
+    const socLive = (p) => (actSocial && p.post_id ? (actSocial.live || []).find((e) => String(e.id) === String(p.post_id)) : null);
+    function socLiveLine(p) {
+      const w = [p.date && stepDay(p.date), p.time].filter(Boolean).join(', ');
+      const on = (p.platforms || []).length ? ` on ${p.platforms.join(' and ')}` : '';
+      if (p.status === 'Posted') return `Posted${w ? ` ${w}` : ''}${on}.`;
+      if (p.status === 'Scheduled') return `Scheduled for ${w}${on}.`;
+      return `In your Planner for ${w || 'its day'}.`;
+    }
+    async function loadSocialLive() {
+      if (!actEditing) return null;
+      const acct = await plannerStore();
+      if (!acct || acct.blocked) return null;
+      const { data } = await acct.db.from(acct.table).select('id, title, scheduled_date, scheduled_time, has_time, status, details')
+        .eq('user_id', acct.uid).eq('details->>campaign_id', String(actEditing.id));
+      return (data || []).filter((e) => isPostItem(e) && e.status !== 'cancelled');
+    }
+    // What's been done in the Studio or the Planner shows on its post here.
+    function applyLive() {
+      const st = actSocial && actChecklist[actSocial.i];
+      if (!st || !actSocial.live) return;
+      (st.posts || []).forEach((p) => {
+        const e = actSocial.live.find((y) => (y.details && y.details.campaign_slot === p.id)) || socLive(p);
+        if (!e) { if (p.post_id) { p.post_id = ''; delete p.status; } return; }
+        p.post_id = String(e.id);
+        const w = socWhen(e);
+        p.date = w.date; p.time = w.time; p.same_time = true;
+        const z = zernioOf(e);
+        const live = z && ['scheduled', 'posting', 'posted', 'partial'].includes(z.status);
+        p.status = z && z.status === 'posted' ? 'Posted' : live ? 'Scheduled' : 'In your Planner';
+        const pl = live ? calPlatsOf(z) : [];
+        if (pl.length) p.platforms = pl.map(socCap);
+        if (!p.design_id && e.details && e.details.design_id) p.design_id = String(e.details.design_id);
+      });
+    }
+    async function openSocial(i) {
+      const st = actChecklist[i]; if (!st) return;
+      if (!Array.isArray(st.posts)) st.posts = (activityOf(actKey).socialPosts || []).map(newSoc);
+      actStepOpen = -1; actStepDraft = null;
+      actSocial = { i, sel: 0, live: null };
+      $actForm.hidden = true; $actSocial.hidden = false;
+      $actH.textContent = 'Your social posts';
+      setActLine("Plan each post: where it's going, when it goes out, and its design.");
+      $actSave.hidden = true; $actDelete.hidden = true; $actMycal.hidden = true; syncSaveCal();
+      $actSocialDone.hidden = false; $actBack.textContent = 'Back';
+      drawSocial(); $actSocial.scrollTop = 0;
+      if (!actDesigns) loadActDesigns().then(drawSocial).catch(() => {});
+      refreshSocial();
+    }
+    async function refreshSocial() {
+      if (!actSocial) return;
+      const live = await loadSocialLive().catch(() => null);
+      if (!actSocial || !live) return;
+      actSocial.live = live; applyLive(); drawSocial();
+    }
+    function closeSocial(done) {
+      if (!actSocial) return;
+      const st = actChecklist[actSocial.i];
+      if (done && st) st.done = true;
+      actSocial = null;
+      $actSocial.hidden = true; $actSocialDone.hidden = true; $actForm.hidden = false;
+      $actH.textContent = actEditing ? entryTitle(actKey, actEditing.details || {}) : activityOf(actKey).label;
+      setActLine(activityOf(actKey).line);
+      $actSave.hidden = false; $actDelete.hidden = !actEditing;
+      $actMycal.hidden = !actEditing || (demoOn() && !isTrainingDemo()) || calSynced;
+      syncSaveCal();
+      $actBack.textContent = actEditing ? 'Cancel' : 'Back';
+      drawChecklist();
+    }
+    function drawSocial() {
+      if (!actSocial) return;
+      const st = actChecklist[actSocial.i];
+      const list = st.posts || (st.posts = []);
+      if (actSocial.sel >= list.length) actSocial.sel = Math.max(0, list.length - 1);
+      const p = list[actSocial.sel];
+      const used = new Set(list.map((x) => x.name));
+      const sugg = (activityOf(actKey).socialPosts || []).filter((n) => !used.has(n));
+      const camp = actEditing ? String(actEditing.id) : '';
+      const listHtml = list.map((x, k) => `<button type="button" class="soc-item${k === actSocial.sel ? ' is-on' : ''}" data-soc-sel="${k}"><span class="soc-num">${k + 1}</span><span class="soc-item-t"><b>${escapeHtml(x.name || 'Post')}</b><i>${escapeHtml(socStatus(x))}</i></span></button>`).join('');
+      const addHtml = `<div class="soc-add"><span class="post-label">Add a post</span>
+          ${sugg.length ? `<div class="act-chips">${sugg.map((n) => `<button type="button" class="act-chip" data-soc-add="${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join('')}</div>` : ''}
+          <div class="act-check-add soc-own"><input type="text" class="post-input" data-soc-new placeholder="Your own" maxlength="60" /><button type="button" class="act-files-btn" data-soc-add-own>Add</button></div></div>`;
+      let detail;
+      if (!p) detail = `<p class="act-none">Add the posts this campaign needs, then plan each one.</p>`;
+      else {
+        const plats = p.platforms || [];
+        const multi = plats.length > 1, same = p.same_time !== false;
+        const whenRow = (label, key) => {
+          const t = key ? ((p.times || {})[key] || {}) : p;
+          const pt = key ? ` data-soc-pt="${key}"` : '';
+          return `<div class="act-row soc-when-row">${label ? `<span class="soc-when-l">${escapeHtml(label)}</span>` : ''}
+            <label class="post-field"><span class="post-label">Date</span><input type="date" class="post-input" data-soc-k="date"${pt} value="${escapeHtml(t.date || '')}" /></label>
+            <label class="post-field"><span class="post-label">Time</span><input type="time" class="post-input" data-soc-k="time"${pt} value="${escapeHtml(t.time || '')}" /></label></div>`;
+        };
+        const d = p.design_id ? (actDesigns || []).find((y) => String(y.id) === String(p.design_id)) : null;
+        const designs = actDesigns ? actDesigns.filter((y) => !isPrintDesign(y)) : null;
+        const plan = camp ? socPlan(p, camp) : '';
+        detail = `
+          <div class="soc-head"><input type="text" class="post-input soc-name" data-soc-k="name" value="${escapeHtml(p.name || '')}" maxlength="60" aria-label="The post's name" /><button type="button" class="act-files-btn" data-soc-del>Remove</button></div>
+          ${p.status ? `<p class="soc-live">${escapeHtml(socLiveLine(p))}</p>` : ''}
+          <section class="soc-part"><p class="soc-part-h"><span>1</span>Where it's going</p>
+            <div class="act-chips">${SOC_PLATS.map((o) => `<label class="act-chip"><input type="checkbox" data-soc-plat value="${o}"${plats.includes(o) ? ' checked' : ''} /><span>${o}</span></label>`).join('')}</div>
+            ${plats.includes('Facebook') ? `<label class="soc-tick"><input type="checkbox" data-soc-k="fb_share"${p.fb_share ? ' checked' : ''} /> Share it to Facebook groups too</label>
+              ${p.fb_share ? `<label class="post-field"><span class="post-label">Which groups</span><textarea class="post-textarea" rows="2" data-soc-k="fb_groups" maxlength="600" placeholder="e.g. Rugby Community Noticeboard, Bilton Village Life">${escapeHtml(p.fb_groups || '')}</textarea></label>
+              <p class="act-photo-note">Facebook doesn't let apps post to groups, so share it to these yourself once it's live.</p>` : ''}` : ''}
+          </section>
+          <section class="soc-part"><p class="soc-part-h"><span>2</span>When it goes out</p>
+            ${multi ? `<label class="soc-tick"><input type="checkbox" data-soc-k="same_time"${same ? ' checked' : ''} /> The same day and time on every platform</label>` : ''}
+            ${!multi || same ? whenRow('', '') : plats.map((o) => whenRow(o, o)).join('')}
+          </section>
+          <section class="soc-part"><p class="soc-part-h"><span>3</span>Its design</p>
+            ${d ? `<div class="soc-design"><img src="${escapeHtml(d.thumb_url || '')}" alt="" /><div class="soc-design-t"><b>${escapeHtml(d.name || 'Untitled design')}</b>
+                <div class="act-btns">${camp ? `<a class="act-files-btn" href="/account/editor?design=${encodeURIComponent(d.id)}&${plan}" target="_blank" rel="noopener">Open it in the Studio</a>` : ''}<button type="button" class="act-files-btn" data-soc-design="">Choose another</button></div></div></div>`
+              : `${designs === null ? `<p class="act-none">Loading your designs…</p>` : designs.length ? `<span class="post-label">Choose one of your designs</span><div class="act-designs">${designs.map((y) => `<button type="button" class="act-design" data-soc-design="${escapeHtml(String(y.id))}"><img src="${escapeHtml(y.thumb_url || '')}" alt="" loading="lazy" /><span>${escapeHtml(y.name || 'Untitled design')}</span></button>`).join('')}</div>` : ''}
+                ${camp ? `<div class="act-btns"><a class="act-files-btn" href="/account/editor?new=1&${plan}" target="_blank" rel="noopener">Start a new design</a><a class="act-files-btn" href="/account/studio?${plan}#packs" target="_blank" rel="noopener">From your packs</a></div>` : ''}`}
+            ${!camp ? `<div class="act-btns"><button type="button" class="act-files-btn" data-soc-save>Save the campaign now</button></div>` : ''}
+            <p class="act-photo-note">${!camp ? 'Save the campaign, then open its posts in the Studio from here.'
+              : p.status ? 'Change it in the Studio or your Planner and it shows here.'
+              : "In the Studio, schedule it or add it to your Planner. The day, time and platforms you've chosen here go with it."}</p>
+          </section>
+          ${actSocial.sel < list.length - 1 ? `<div class="act-btns soc-next"><button type="button" class="act-files-btn" data-soc-next>Next post</button></div>` : ''}`;
+      }
+      $actSocial.innerHTML = `<div class="soc"><aside class="soc-list">${listHtml}${addHtml}</aside><div class="soc-detail">${detail}</div></div>`;
+    }
+    const socNow = () => (actSocial ? (actChecklist[actSocial.i].posts || [])[actSocial.sel] : null);
+    function socAdd(name) {
+      const st = actChecklist[actSocial.i];
+      name = String(name || '').trim(); if (!name) return;
+      (st.posts = st.posts || []).push(newSoc(name));
+      actSocial.sel = st.posts.length - 1; drawSocial();
+    }
+    $actSocial?.addEventListener('click', (e) => {
+      if (!actSocial) return;
+      const t = e.target.closest ? e.target : null; if (!t) return;
+      const sel = t.closest('[data-soc-sel]');
+      if (sel) { actSocial.sel = +sel.dataset.socSel; drawSocial(); return; }
+      const add = t.closest('[data-soc-add]');
+      if (add) return socAdd(add.dataset.socAdd);
+      if (t.closest('[data-soc-save]')) {
+        const b = t.closest('[data-soc-save]'); b.disabled = true; b.textContent = 'Saving…';
+        saveAct({ stay: true }).then(() => {
+          if (!actSocial) return;
+          if (!actEditing) return closeSocial(false);   // something to fix on the campaign: its error shows there
+          drawSocial(); refreshSocial();
+        });
+        return;
+      }
+      if (t.closest('[data-soc-add-own]')) { const inp = $actSocial.querySelector('[data-soc-new]'); socAdd(inp && inp.value); return; }
+      const p = socNow(); if (!p) return;
+      if (t.closest('[data-soc-del]')) { actChecklist[actSocial.i].posts.splice(actSocial.sel, 1); drawSocial(); return; }
+      if (t.closest('[data-soc-next]')) { actSocial.sel++; drawSocial(); $actSocial.scrollTop = 0; return; }
+      const dz = t.closest('[data-soc-design]');
+      if (dz) { p.design_id = dz.dataset.socDesign || ''; drawSocial(); }
+    });
+    $actSocial?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-soc-new]')) { e.preventDefault(); socAdd(e.target.value); }
+    });
+    $actSocial?.addEventListener('input', (e) => {
+      const p = socNow(); const k = e.target.getAttribute && e.target.getAttribute('data-soc-k');
+      if (!p || !k || e.target.type === 'checkbox') return;
+      const pt = e.target.getAttribute('data-soc-pt');
+      if (pt) { p.times = p.times || {}; p.times[pt] = { ...(p.times[pt] || {}), [k]: e.target.value }; }
+      else p[k] = e.target.value;
+      if (k === 'name') { const b = $actSocial.querySelector('.soc-item.is-on b'); if (b) b.textContent = e.target.value || 'Post'; }
+    });
+    $actSocial?.addEventListener('change', (e) => {
+      const p = socNow(); if (!p || !e.target.getAttribute) return;
+      if (e.target.hasAttribute('data-soc-plat')) {
+        const v = e.target.value;
+        p.platforms = (p.platforms || []).filter((x) => x !== v);
+        if (e.target.checked) p.platforms = SOC_PLATS.filter((x) => x === v || p.platforms.includes(x));
+        drawSocial(); return;
+      }
+      const k = e.target.getAttribute('data-soc-k'); if (!k) return;
+      if (e.target.type === 'checkbox') {
+        p[k] = e.target.checked;
+        // Each platform its own time: each starts from the one time.
+        if (k === 'same_time' && !e.target.checked) { p.times = p.times || {}; (p.platforms || []).forEach((o) => { if (!p.times[o]) p.times[o] = { date: p.date || '', time: p.time || '' }; }); }
+        if (k === 'same_time' && e.target.checked) { const f = socFirst({ ...p, same_time: false }); p.date = f.date; p.time = f.time; }
+        drawSocial(); return;
+      }
+      if (k === 'date' || k === 'time') drawSocial();   // the Studio links carry them
+    });
+    $actSocialDone?.addEventListener('click', () => closeSocial(true));
+    // Back from the Studio: what was made there shows straight away.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && actSocial) { loadActDesigns().then(drawSocial).catch(() => {}); refreshSocial(); } });
     /* A step opened: its draft, and its files (a files step, Danielle, 14 Dec)
        in actFiles.__step so the form's upload code serves it too. */
     function openStep(i) {
@@ -4472,6 +4756,7 @@ import "../../styles/account-sections.css";
     function stepSummary(x, kind) {
       if (kind === 'datetime' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}${x.end ? ` to ${x.end}` : ''}` : '');
       if (kind === 'doneOn' && x.on) return 'Done on ' + stepDay(x.on);
+      if (kind === 'social') return socSummary(x);
       if (kind === 'shoot' && x.date) return stepDay(x.date) + (x.start ? `, ${x.start}` : '') + ` · ${x.shoot || 'Photography'}`;
       if (kind === 'shotlist') return [x.portal_photos && `${x.portal_photos} portal photos`, x.social_photos && `${x.social_photos} social photos`,
         x.social_videos === 'Yes' && `videos${x.video_shape ? ` (${x.video_shape.toLowerCase()})` : ''}`, (x.channels || []).join(', ')].filter(Boolean).join(' · ');
@@ -4598,10 +4883,12 @@ import "../../styles/account-sections.css";
         return `<div class="act-check-line${open ? ' is-open' : ''}">
           <div class="act-check-item${x.done ? ' is-done' : ''}">
             <input type="checkbox" data-check-i="${i}" ${x.done ? 'checked' : ''} aria-label="Done: ${escapeHtml(x.text)}" />
-            <button type="button" class="act-step-open" data-step-open="${i}" aria-expanded="${open}"><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
+            <button type="button" class="act-step-open" ${kind === 'social' ? `data-social-open="${i}"` : `data-step-open="${i}" aria-expanded="${open}"`}><span>${escapeHtml(x.text)}</span>${sum ? `<span class="act-step-sum">${escapeHtml(sum)}</span>` : ''}</button>
             ${x.auto ? '' : `<button type="button" class="act-check-del" data-check-del="${i}" aria-label="Remove ${escapeHtml(x.text)}">&times;</button>`}
           </div>
-          ${/* A step with files says what it does (Danielle, 15 Dec). */ kind === 'files'
+          ${/* The social posts open their own screen: Next (Danielle, 15 Dec). */ kind === 'social'
+            ? `<button type="button" class="act-files-btn act-side-btn" data-social-open="${i}">Next</button>`
+            : /* A step with files says what it does (Danielle, 15 Dec). */ kind === 'files'
             ? `<button type="button" class="act-files-btn act-side-btn${(x.files || []).length ? ' has-note' : ''}" data-step-open="${i}" aria-expanded="${open}">Add or upload</button>`
             : `<button type="button" class="act-files-btn act-side-btn${note ? ' has-note' : ''}" data-step-note="${i}" aria-expanded="${actStepNotes.has(i)}">Note</button>`}
           ${note && actStepNotes.has(i) && !open ? `<p class="act-step-note">${escapeHtml(note)}</p>` : ''}
@@ -4749,7 +5036,9 @@ import "../../styles/account-sections.css";
       el.hidden = !msg; el.textContent = msg || ''; el.classList.toggle('is-ok', !!ok);
     }
 
-    async function saveAct() {
+    async function saveAct(opts) {
+      // From the posts screen (Danielle, 15 Dec): saved, and it stays open there.
+      const stay = !!(opts && opts.stay === true);
       const a = activityOf(actKey);
       const val = (k) => { const el = $actForm.querySelector(`[data-f="${k}"]`); return el ? (el.type === 'checkbox' ? el.checked : String(el.value || '').trim()) : ''; };
       actError('');
@@ -4776,12 +5065,12 @@ import "../../styles/account-sections.css";
         if (v) details[f.key] = f.kind === 'number' ? Number(v) : v;
       }
       if (actShoot) details.shoot = actShoot;
-      if (a.phases) details.recipe_v = 2;
+      if (a.phases) details.recipe_v = 3;
       /* A recipe campaign's designs are on its steps (Danielle, 14 Dec): the
          entry's design_ids are theirs, in step order, and the first one's
          picture shows on the calendar. */
       if (a.phases) {
-        const ids = [...new Set(actChecklist.flatMap((x) => [].concat(x.design_ids || [], x.print_id || [])).map(String))];
+        const ids = [...new Set(actChecklist.flatMap((x) => [].concat(x.design_ids || [], x.print_id || [], (x.posts || []).map((p) => p.design_id).filter(Boolean))).map(String))];
         if (ids.length) {
           details.design_ids = ids;
           const first = ids.map((id) => (actDesigns || []).find((x) => String(x.id) === id)).find((x) => x && /^https:\/\//.test(x.thumb_url || ''));
@@ -4829,6 +5118,13 @@ import "../../styles/account-sections.css";
       if (a.phases) await syncDropSteps(acct, res.data).catch(() => {});
       if (a.key === 'open_house_campaign') await syncListingSteps(acct, res.data, actEditing).catch(() => {});
       renderCalendar();
+      if (stay) {
+        actEditing = (items.find((y) => String(y.id) === String(res.data.id))) || res.data;
+        actChecklist = (Array.isArray(actEditing.checklist) ? actEditing.checklist : actChecklist).map((x) => ({ ...x }));
+        $actSave.disabled = false; $actSave.textContent = 'Save changes';
+        refreshDayUnder();
+        return res.data;
+      }
       $actSave.textContent = 'Saved ✓';
       setTimeout(() => { closeAct(); refreshDayUnder(); }, 500);
       return res.data;   // Save & add to my calendar adds this one
@@ -5175,6 +5471,7 @@ import "../../styles/account-sections.css";
       if (r.dataset.postRoute === 'upload') openPickUpload(date); else openPick(date);
     });
     $actBack?.addEventListener('click', () => {
+      if (actSocial) return closeSocial(false);   // the posts screen: back to the campaign
       if (!$actChoose.hidden) closeAct();   // the list: back to the day
       else if (actEditing) closeAct();
       else if (actKey === 'social_post') closeAct();   // opened from Plan a post, not the list
@@ -5251,6 +5548,8 @@ import "../../styles/account-sections.css";
     $actForm?.addEventListener('click', (e) => {
       const del = e.target.closest('[data-check-del]');
       if (del) { actChecklist.splice(+del.dataset.checkDel, 1); actStepOpen = -1; actStepDraft = null; actStepNotes = new Set(); drawChecklist(); return; }
+      const so = e.target.closest('[data-social-open]');
+      if (so) { openSocial(+so.dataset.socialOpen); return; }
       const op = e.target.closest('[data-step-open]');
       if (op) {
         const i = +op.dataset.stepOpen;

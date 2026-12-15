@@ -7250,7 +7250,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
   -->
   <script>
     import { syncBrandCache, freeStudioDrafts } from '../../lib/brand-cache.js';
-    import { catchCampaign, plannerCampaign } from '../../lib/planner-campaign.js';
+    import { catchCampaign, plannerCampaign, plannerCampaignPlan } from '../../lib/planner-campaign.js';
     catchCampaign();   // a campaign's Design a post (Danielle, 14 Dec)
     import { openingBrand } from '../../lib/opening-kit.js';
     import { supabase } from '../../lib/supabase.js';
@@ -9248,6 +9248,9 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       // Designed from a campaign's Design a post: the campaign lists it.
       const camp = plannerCampaign();
       if (camp) d.campaign_id = camp;
+      // One of the campaign's posts (Danielle, 15 Dec): its screen shows what became of it.
+      const cplan = plannerCampaignPlan();
+      if (camp && cplan) d.campaign_slot = cplan.slot;
       return Object.keys(d).length ? { details: d } : {};
     }
     // An existing row (a content-plan post, or a share waiting to go out).
@@ -9447,6 +9450,14 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       }
       // 8am for the reminder (Danielle, 12 Nov); 9am to share.
       $time.value = how === "share" ? "09:00" : "08:00";
+      /* A campaign's post (Danielle, 15 Dec): the day planned for it, and to
+         share, its time and both platforms if it's going to both. */
+      const cplan = plannerCampaignPlan();
+      if (cplan) {
+        if (cplan.date && cplan.date >= ymd(new Date())) $date.value = cplan.date;
+        if (how === "share" && cplan.time) $time.value = cplan.time;
+        if (how === "share") shareAlso = cplan.plats.includes(OTHER[sharePlat]);
+      }
       clearWarn();
       $caps.hidden = true;
       ccPlanPost = null;

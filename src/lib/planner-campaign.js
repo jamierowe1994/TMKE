@@ -6,11 +6,32 @@
 const KEY = 'tmke.planner.campaign';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/* One post of a campaign (Danielle, 15 Dec): ?cslot=<its id>&cdate=&ctime=
+   &cplat=instagram,facebook comes with the campaign, so the Studio's Add to
+   Your Planner and Share start from the date, time and platforms planned for
+   it, and the post it makes carries details.campaign_slot. */
 export function catchCampaign() {
   try {
-    const c = new URLSearchParams(location.search).get('campaign');
-    if (c && UUID.test(c)) sessionStorage.setItem(KEY, JSON.stringify({ id: c, at: Date.now() }));
+    const q = new URLSearchParams(location.search);
+    const c = q.get('campaign');
+    if (!c || !UUID.test(c)) return;
+    const v = { id: c, at: Date.now() };
+    const slot = q.get('cslot'), date = q.get('cdate'), time = q.get('ctime'), plat = q.get('cplat');
+    if (slot && /^[\w-]{1,40}$/.test(slot)) v.slot = slot;
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) v.date = date;
+    if (time && /^\d{2}:\d{2}$/.test(time)) v.time = time;
+    if (plat) v.plats = plat.split(',').filter((p) => /^(instagram|facebook|linkedin|tiktok|google)$/.test(p));
+    sessionStorage.setItem(KEY, JSON.stringify(v));
   } catch (_) {}
+}
+
+// The post's plan: { slot, date, time, plats }, or null.
+export function plannerCampaignPlan() {
+  try {
+    if (!plannerCampaign()) return null;
+    const v = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    return v && v.slot ? { slot: v.slot, date: v.date || '', time: v.time || '', plats: v.plats || [] } : null;
+  } catch (_) { return null; }
 }
 
 export function plannerCampaign() {
