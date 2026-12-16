@@ -108,7 +108,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
                 <span class="vp-pos">noun</span>
               </div>
               <div class="vp-lede-text">Full-service social media management for agents who want a consistent, professional presence. Everything from strategy to execution, delivered to a standard that reflects your business.</div>
-              <a href="#vp-work" class="vp-line-link vp-board-link" data-next>Explore our services <span aria-hidden="true">&rarr;</span></a>
+              <a href="#" role="button" class="vp-line-link vp-board-link" data-next>Explore our services <span aria-hidden="true">&rarr;</span></a>
             </div>
           </div>
           <div class="sm-rail">
@@ -426,7 +426,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .sm-pop-close { position: absolute; left: 41px; top: var(--sm-close-top, auto); bottom: auto; margin: 0 !important; background: none; border: 0; cursor: pointer; }
   /* The words sit at the foot, the buttons' bottom level with the board's
      last line of text (set in the script). */
-  .sm-pop-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: clamp(14px, 1.8vh, 22px) 0 var(--sm-pop-foot, clamp(36px, 5.5vh, 80px)); }
+  .sm-pop-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: clamp(14px, 1.8vh, 22px) 0 var(--sm-pop-foot, clamp(36px, 5.5vh, 80px)); }
   .sm-pop-copy { margin-top: auto; }
   /* Words as Videography's Section 2 packages. */
   .sm-pop .vp-panel-title { margin: clamp(28px, 5vh, 48px) 0 16px; font-family: var(--serif); font-size: clamp(24px, 2.1vw, 32px); font-weight: 300; letter-spacing: -0.015em; line-height: 1.05; color: #1c1d22; }
@@ -506,9 +506,10 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     // slide up, half a screen of rest on the services' title.
     // Screens of scrolling (Danielle, 10 Dec: slower and controlled): 1.4 per
     // move to the next service, 1.6 for the slide up, half a screen of rest.
-    const MOVE = 1.4, LIFT = 1.6, REST = 0.5, HOLD = 0.12;
+    // PAUSE: Service 03 holds a little before the section lifts (Danielle, 16 Dec).
+    const MOVE = 1.4, LIFT = 1.6, REST = 0.5, HOLD = 0.12, PAUSE = 0.9;
     const MOVES = () => Math.max(0, slots.length - 1);
-    const UNITS = () => MOVES() * MOVE + LIFT + REST;
+    const UNITS = () => MOVES() * MOVE + PAUSE + LIFT + REST;
 
     // The heading's last line level with Service 01's photo foot; Explore our
     // services level with the card's Explore, as on Videography.
@@ -569,7 +570,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
         const whole = Math.floor(moved), part = moved - whole;
         // A short hold either side of each service before it moves on.
         tgt.track = Math.min(MOVES(), whole + ease(clamp((part - HOLD) / (1 - 2 * HOLD))));
-        tgt.lift = ease(clamp((u - MOVES() * MOVE) / LIFT));
+        tgt.lift = ease(clamp((u - MOVES() * MOVE - PAUSE) / LIFT));
         document.body.classList.toggle("vp-in-work", work.getBoundingClientRect().bottom > innerHeight * 0.5);
       }
       if (proc) {
@@ -613,7 +614,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 
     // Services click into place: stop scrolling part way and it carries on
     // to the next one (a third of the way is enough), or settles back.
-    const stops = () => [...Array(MOVES() + 1).keys()].map((k) => k * MOVE).concat(MOVES() * MOVE + LIFT);
+    const stops = () => [...Array(MOVES() + 1).keys()].map((k) => k * MOVE).concat(MOVES() * MOVE + PAUSE + LIFT);
     const yOf = (u) => (work ? work.getBoundingClientRect().top + scrollY + (u / UNITS()) * (work.offsetHeight - innerHeight) : 0);
     let lastY = scrollY, dir = 0, idle = 0, snapping = false;
     addEventListener("scroll", () => {
@@ -644,8 +645,12 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     document.querySelector("[data-next]")?.addEventListener("click", (e) => {
       e.preventDefault();
       if (!work) return;
+      // Each press moves on one service, and from the last back to the first
+      // (Danielle, 16 Dec).
+      const at = Math.min(MOVES(), Math.round((progress(work) * UNITS()) / MOVE));
+      const next = at >= MOVES() ? 0 : at + 1;
       const y = mq.matches ? (slots[1]?.getBoundingClientRect().top ?? 0) + scrollY - 80
-        : work.getBoundingClientRect().top + scrollY + (MOVE / UNITS()) * (work.offsetHeight - innerHeight) + 2;
+        : yOf(next * MOVE) + (next ? 2 : 0);
       const lenis = (window as any).__lenis;
       if (lenis) lenis.scrollTo(y, { duration: 1.2 }); else scrollTo({ top: y, behavior: "smooth" });
     });
@@ -686,7 +691,25 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
       });
     };
     let openY = null;
-    addEventListener("scroll", () => { if (openY !== null && Math.abs(scrollY - openY) > 40) closePop(); }, { passive: true });
+    // While a pop-out is open the page doesn't scroll (Danielle, 16 Dec): the
+    // wheel, touch and keys are caught before the page's smooth scroll sees
+    // them. Only the pop-out's own words scroll; Close puts it away.
+    const inPop = (t) => !!(t instanceof Element && t.closest(".sm-pop-scroll"));
+    const hold = (e) => {
+      if (openY === null) return;
+      e.stopPropagation();
+      if (!inPop(e.target)) e.preventDefault();
+    };
+    addEventListener("wheel", hold, { capture: true, passive: false });
+    addEventListener("touchmove", hold, { capture: true, passive: false });
+    addEventListener("keydown", (e) => {
+      if (openY === null) return;
+      if (e.key === "Escape") { closePop(); return; }
+      if ([" ", "PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(e.key) && !(e.target instanceof HTMLElement && e.target.closest("input, textarea, select"))) {
+        if (!inPop(document.activeElement)) e.preventDefault();
+        e.stopPropagation();
+      }
+    }, { capture: true });
     const closePop = () => {
       if (!pop || pop.hidden) return;
       pop.classList.remove("is-open");
@@ -699,8 +722,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
       railLine();
       pop.hidden = false;
       matchGlow();
-      // Scrolling is left on (stopping it unpins the screen behind); scrolling
-      // the page itself puts the pop-out away. Its own words scroll inside it.
+      // The page's scrolling isn't stopped (that unpins the screen behind);
+      // its wheel, touch and keys are held instead (hold, above).
       openY = scrollY;
       requestAnimationFrame(() => requestAnimationFrame(() => pop.classList.add("is-open")));
       pop.querySelectorAll<HTMLElement>(".sm-pop-scroll").forEach((el) => el.scrollTo(0, 0));
