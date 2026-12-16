@@ -14,7 +14,9 @@ import { CHECK_ALL } from "../../data/website-checklist.js";
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const GROUPS = CHECK_ALL.map((g) => ({
   page: g.p, note: g.note || "",
-  rows: g.rows.map((r) => ({ id: `${slug(g.p)}--${slug(r[0])}`, item: r[0], check: r[1], tip: r[2] || "" })),
+  // Phone-only checks last in each section: phones get tested at the end (Danielle, 16 Dec).
+  rows: g.rows.map((r) => ({ id: `${slug(g.p)}--${slug(r[0])}`, item: r[0], check: r[1], tip: r[2] || "", phone: r[3] === "phone" }))
+    .sort((a, b) => Number(a.phone) - Number(b.phone)),
 }));
 const OWNERS = ["Danielle", "Sam"];
 ---
@@ -54,7 +56,7 @@ const OWNERS = ["Danielle", "Sam"];
           <tbody>
             {g.rows.map((r) => (
               <tr data-id={r.id} data-text={`${r.item} ${r.check} ${r.tip}`.toLowerCase()}>
-                <td class="wc-item">{r.item}</td>
+                <td class="wc-item">{r.item}{r.phone && <span class="wc-tag">Phone only</span>}</td>
                 <td class="wc-check" data-l="Check">{r.check}{r.tip && <em>{r.tip}</em>}</td>
                 <td data-l="Owner"><select data-f="owner" aria-label="Owner"><option value="">—</option>{OWNERS.map((o) => <option>{o}</option>)}</select></td>
                 <td data-l="Tested"><label class="wc-tick"><input type="checkbox" data-f="tested" /> Tested</label></td>
@@ -97,6 +99,7 @@ const OWNERS = ["Danielle", "Sam"];
     .wc-table tr:last-child td { border-bottom: 0; }
     .wc-item { font-weight: 600; width: 17%; }
     .wc-check { width: 30%; }
+    .wc-tag { display: block; width: max-content; margin-top: 6px; padding: 2px 8px; border-radius: 3px; background: #eae5e1; color: #371e28; font-size: 11px; font-weight: 600; }
     .wc-check em { display: block; font-style: normal; color: #7e6765; margin-top: 3px; }
     .wc-why { width: 22%; }
     .wc-table select { height: 30px; border: 1px solid #eae5e1; background: #fff; border-radius: 4px; padding: 0 6px; font: inherit; font-size: 13px; width: 100%; max-width: 110px; }

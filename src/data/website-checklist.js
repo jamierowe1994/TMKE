@@ -1,7 +1,7 @@
 // Admin › System › Website Checklist (Danielle, 16 Dec 2026).
 // Every button, link and form on The Marketing Experts website, page by page,
 // plus the bookings and enquiries traced end to end. Rows are [item, check,
-// note]; the row id is made from the page and item, so rewording a check keeps
+// note, "phone" for phone-only checks]; the row id is made from the page and item, so rewording a check keeps
 // its ticks but renaming an item starts it fresh. Temporary: to go once the
 // site is tested (with src/pages/admin/website-checklist.astro and its table).
 export const CHECK_PAGES = [
@@ -15,25 +15,26 @@ export const CHECK_PAGES = [
   ["Footer: page links","About, Contact, Insights, Privacy, Cookies, Property Videography, Property Photography and Social Media Management each open the right page."],
   ["Footer: Book a discovery call","Goes to the Contact page."],
   ["Footer: email address","Shows info@themarketingexperts.co.uk and opens a new email to it."],
-  ["Footer: phone number","The number shown is +44 (0) 20 1234 5678, which looks like a made-up number.","Decide the real number, or take it off."],
+  ["Footer: no phone number","Get in touch shows the email address and Book a discovery call, and no phone number."],
   ["Footer: Instagram, Facebook, LinkedIn","Each opens the right account in a new tab.","These still point at TMKE's accounts. Confirm that's what you want."],
   ["Footer: Admin","Goes to tmke.co.uk/admin.","Decide whether a public site should show an Admin link."],
   ["Footer: Cookie settings","Opens the cookie choices again."],
   ["Cookie banner","On a first visit (private window): Accept all and Reject non-essential both close it and it doesn't come back on the next page."],
-  ["Newsletter pop-up (phones only)","On a phone, in a private window: after 90 seconds on the site it slides up; × and Not now close it; subscribing with a test email shows a thank-you.","It never shows on a laptop or desktop, nor on Insights, and once closed it stays away for a month on that phone. Check the email lands in Contacts."],
-  ["Phone check","Open each page on a phone: nothing runs off the side, the menu works, buttons are easy to tap."],
+  ["Newsletter pop-up (phones only)","On a phone, in a private window: after 90 seconds on the site it slides up; × and Not now close it; subscribing with a test email shows a thank-you.","It never shows on a laptop or desktop, nor on Insights, and once closed it stays away for a month on that phone. Check the email lands in Contacts.","phone"],
+  ["Phone check","Open each page on a phone: nothing runs off the side, the menu works, buttons are easy to tap.","","phone"],
  ]},
  {p:"Home", rows:[
   ["Opening animation","Plays once and lands on the home page without a jump.","Try a slow connection too (phone on 4G)."],
   ["Chapter links: Videography, Social Media, The Studio","Each goes to its page."],
-  ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Everything You Need to Get Started → tmke.co.uk login, then the Studio; Know What to Post, and When → login, then this month's Content Calendar; Get in Front of the Camera → /videography; Leave the Marketing to Us → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there it's just the four stories changing as you scroll or press the round photos."],
+  ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Everything You Need to Get Started → tmke.co.uk login, then the Studio; Know What to Post, and When → login, then this month's Content Calendar; Get in Front of the Camera → /videography; Leave the Marketing to Us → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there it's just the four stories changing as you scroll or press the round photos.","phone"],
   ["Four round photo buttons","Clicking each changes the panel to the right story."],
   ["December Content Calendar posts","Each post opens the tmke.co.uk login, then the December calendar once signed in."],
   ["Open your December templates","Same as above."],
   ["Member Hub card","Goes to tmke.co.uk/memberships."],
   ["Studio and Videography cards","Go to /studio and /videography."],
   ["Get Started →","Goes to /services."],
-  ["Newsletter: Subscribe","A test email shows a thank-you; on a phone the Subscribe button opens the slide-in panel instead.","Check the email lands in the newsletter list."],
+  ["Newsletter: Subscribe","On a laptop: a test email shows a thank-you.","Check the email lands in Contacts."],
+  ["Newsletter: Subscribe on a phone","The Subscribe button opens the slide-in panel; a test email shows a thank-you.","Check the email lands in Contacts.","phone"],
  ]},
  {p:"About", rows:[
   ["Discover →","Scrolls down to the next section."],
