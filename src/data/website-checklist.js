@@ -1,7 +1,7 @@
 // Admin › System › Website Checklist (Danielle, 16 Dec 2026).
 // Every button, link and form on The Marketing Experts website, page by page,
 // plus the bookings and enquiries traced end to end. Rows are [item, check,
-// note, "phone" for phone-only checks]; the row id is made from the page and item, so rewording a check keeps
+// note, "phone" or "desktop" for a check that only exists on one]; the row id is made from the page and item, so rewording a check keeps
 // its ticks but renaming an item starts it fresh. Temporary: to go once the
 // site is tested (with src/pages/admin/website-checklist.astro and its table).
 export const CHECK_PAGES = [
@@ -10,7 +10,7 @@ export const CHECK_PAGES = [
   ["Menu links 01–06","About, Videography & Photography, Social Media, The Studio, Insights and Contact each open the right page.","Hover makes a link bold and indents it; none starts indented."],
   ["Menu: Login →","Goes to the tmke.co.uk login page."],
   ["Menu: Create account →","Goes to tmke.co.uk/join."],
-  ["Top bar: Login","Goes to the tmke.co.uk login page."],
+  ["Top bar: Login", "Goes to the tmke.co.uk login page.", "", "desktop"],
   ["Logo, top left","Goes back to the home page from any page."],
   ["Footer: page links","About, Contact, Insights, Privacy, Cookies, Property Videography, Property Photography and Social Media Management each open the right page."],
   ["Footer: Book a discovery call","Goes to the Contact page."],
@@ -28,13 +28,12 @@ export const CHECK_PAGES = [
   ["Chapter links: Videography, Social Media, The Studio","Each goes to its page."],
   ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Everything You Need to Get Started → tmke.co.uk login, then the Studio; Know What to Post, and When → login, then this month's Content Calendar; Get in Front of the Camera → /videography; Leave the Marketing to Us → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there the four stories change as you scroll.","phone"],
   ["Chapter 03 round photos","On a phone, under the Chapter 03 picture: tapping each of the four round photos changes the picture and words to that story.","","phone"],
-  ["December Content Calendar posts","Each post opens the tmke.co.uk login, then the December calendar once signed in."],
-  ["Open your December templates","Same as above."],
-  ["Member Hub card","Goes to tmke.co.uk/memberships."],
-  ["Studio and Videography cards","Go to /studio and /videography."],
+  ["December Content Calendar posts", "Each post opens the tmke.co.uk login, then the December calendar once signed in.", "", "desktop"],
+  ["Open your December templates", "Same as above.", "", "desktop"],
+  ["Member Hub card", "In Chapter 04 (What We Offer), goes to tmke.co.uk/memberships.", "", "phone"],
+  ["Studio and Videography cards", "The other cards in Chapter 04 (What We Offer): Content Calendar goes to the tmke.co.uk login, then this month's calendar; Studio goes to /studio; Videography goes to /videography.", "", "phone"],
   ["Get Started →","Goes to /services."],
-  ["Newsletter: Subscribe","On a laptop: a test email shows a thank-you.","Check the email lands in Contacts."],
-  ["Newsletter: Subscribe on a phone","The Subscribe button opens the slide-in panel; a test email shows a thank-you.","Check the email lands in Contacts.","phone"],
+  ["Newsletter: Subscribe", "The newsletter box at the bottom of the home page: a test email shows a thank-you.", "Check the email lands in Contacts.", "desktop"],
  ]},
  {p:"About", rows:[
   ["Discover →","Scrolls down to the next section."],

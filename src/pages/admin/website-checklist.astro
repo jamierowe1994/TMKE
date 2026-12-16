@@ -14,9 +14,10 @@ import { CHECK_ALL } from "../../data/website-checklist.js";
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 const GROUPS = CHECK_ALL.map((g) => ({
   page: g.p, note: g.note || "",
-  // Phone-only checks last in each section: phones get tested at the end (Danielle, 16 Dec).
-  rows: g.rows.map((r) => ({ id: `${slug(g.p)}--${slug(r[0])}`, item: r[0], check: r[1], tip: r[2] || "", phone: r[3] === "phone" }))
-    .sort((a, b) => Number(a.phone) - Number(b.phone)),
+  // A check that exists on one size only says so; phone-only checks go last
+  // in each section, as phones get tested at the end (Danielle, 16 Dec).
+  rows: g.rows.map((r) => ({ id: `${slug(g.p)}--${slug(r[0])}`, item: r[0], check: r[1], tip: r[2] || "", only: r[3] || "" }))
+    .sort((a, b) => Number(a.only === "phone") - Number(b.only === "phone")),
 }));
 const OWNERS = ["Danielle", "Sam"];
 ---
@@ -56,7 +57,7 @@ const OWNERS = ["Danielle", "Sam"];
           <tbody>
             {g.rows.map((r) => (
               <tr data-id={r.id} data-text={`${r.item} ${r.check} ${r.tip}`.toLowerCase()}>
-                <td class="wc-item">{r.item}{r.phone && <span class="wc-tag">Phone only</span>}</td>
+                <td class="wc-item">{r.item}{r.only && <span class="wc-tag">{r.only === "phone" ? "Phone only" : "Desktop only"}</span>}</td>
                 <td class="wc-check" data-l="Check">{r.check}{r.tip && <em>{r.tip}</em>}</td>
                 <td data-l="Owner"><select data-f="owner" aria-label="Owner"><option value="">—</option>{OWNERS.map((o) => <option>{o}</option>)}</select></td>
                 <td data-l="Tested"><label class="wc-tick"><input type="checkbox" data-f="tested" /> Tested</label></td>
