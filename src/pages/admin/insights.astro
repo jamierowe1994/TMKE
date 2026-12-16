@@ -58,7 +58,7 @@ import "../../styles/admin.css";
       </div>
       <div class="admin-bar-actions">
         <button type="button" class="admin-btn admin-btn-ghost" id="wi-notrack">…</button>
-        <a class="admin-btn admin-btn-ghost" id="wi-notrack-tme" href="https://www.themarketingexperts.co.uk/?count=no" target="_blank" rel="noopener" title="The Marketing Experts is a separate website, so it needs telling too. Opens it and stops counting this browser there.">Don't count it on The Marketing Experts</a>
+        <button type="button" class="admin-btn admin-btn-ghost" id="wi-notrack-tme">…</button>
         <button type="button" class="admin-btn admin-btn-ghost" id="wi-csv">Export CSV</button>
       </div>
     </section>
@@ -191,7 +191,7 @@ import "../../styles/admin.css";
       font-weight: 700; color: rgba(28,29,34,0.65); text-decoration: none; cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s;
     }
     #wi-notrack:hover, #wi-notrack-tme:hover, #wi-csv:hover { background: rgba(28,29,34,0.05); color: var(--ink); }
-    #wi-notrack.is-on { background: var(--english-violet); border-color: var(--english-violet); color: var(--paper); }
+    #wi-notrack.is-on, #wi-notrack-tme.is-on { background: var(--english-violet); border-color: var(--english-violet); color: var(--paper); }
     #wi-notrack:focus-visible, #wi-notrack-tme:focus-visible, #wi-csv:focus-visible, .enquiry-chip:focus-visible { outline: 2px solid var(--english-violet); outline-offset: 2px; }
 
     /* Double the air under the filter bar, so the controls read as one thing
@@ -603,6 +603,33 @@ import "../../styles/admin.css";
       syncNotrack();
     });
     syncNotrack();
+
+    /* The same for The Marketing Experts. A browser keeps this separately for
+       each website, so it has to be set over there: the button goes there and
+       comes straight back (track.js) with the answer, remembered here only so
+       the button can show it. */
+    const TME_KEY = "tmke-notrack-tme";
+    const tmeOff = () => { try { return localStorage.getItem(TME_KEY) === "1"; } catch (_) { return false; } };
+    (() => {
+      const u = new URL(location.href), c = u.searchParams.get("tme-count");
+      if (c !== "no" && c !== "yes") return;
+      try { c === "no" ? localStorage.setItem(TME_KEY, "1") : localStorage.removeItem(TME_KEY); } catch (_) {}
+      u.searchParams.delete("tme-count");
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    })();
+    const tmeBtn = el("wi-notrack-tme");
+    tmeBtn.textContent = tmeOff() ? "Not counted on The Marketing Experts" : "Don't count it on The Marketing Experts";
+    tmeBtn.classList.toggle("is-on", tmeOff());
+    tmeBtn.title = tmeOff()
+      ? "Nothing you do on themarketingexperts.co.uk from this browser is recorded. Click to start counting it again."
+      : "The Marketing Experts is a separate website, so it needs telling too. This takes a second and brings you back here.";
+    tmeBtn.addEventListener("click", () => {
+      tmeBtn.disabled = true;
+      tmeBtn.textContent = "One moment";
+      location.href = `https://www.themarketingexperts.co.uk/?count=${tmeOff() ? "yes" : "no"}`;
+    });
+    // Pressing Back lands on this page as it was left, mid-press.
+    window.addEventListener("pageshow", (e) => { if (e.persisted && tmeBtn.disabled) location.reload(); });
 
     // One button per table, revealing the rest of that table only.
     document.addEventListener("click", (ev) => {

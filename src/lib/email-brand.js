@@ -19,13 +19,30 @@ const OLD_MAILBOX = /\bhello@tmke\.co\.uk\b/gi;
 const LOGO = (tone) => `https://tmke.co.uk/email/tme-logo-${tone}.png`;
 const LOGO_W = 230, LOGO_H = 11;
 const APOS = "(?:'|’|&rsquo;|&#39;|&#x27;|&apos;)";
-const ARTICLE = "the|a|your|our|my|this|new|free";
+const ARTICLE = "the|a|your|our|my|their|his|her|this|every|each|new|free";
+
+/* Marketing emails (campaigns, one-off sends, marketing automations). They go
+   through Resend, so they don't wait on Ian's mailbox the way the built-in ones
+   do, and have their own switch. true = they go out as The Marketing Experts
+   from info@, and every preview in the admin centre shows them that way. Read by
+   the Worker AND the admin pages, so flip it here and deploy both. A test from
+   the admin centre always goes the new way, whatever this says. */
+export const MARKETING_TME = false;
+export const MARKETING_FROM = "The Marketing Experts <info@themarketingexperts.co.uk>";
+export const MARKETING_REPLY_TO = "info@themarketingexperts.co.uk";
+// The TMKE logo as uploaded in the email editor: dark wine, on a light ground.
+const UPLOADED_LOGOS = /<img\b[^>]*\/email-uploads\/(?:1783806112701-xcq7tu|1792761862420-o3p6sq)\.png[^>]*>/gi;
 
 /* Plain words: a subject line, or one run of text in an email. `before` is the
    text just ahead of it, so "the <strong>TMKE portal</strong>" reads properly. */
 export function tmeWords(text, before = "") {
   let t = String(text ?? "");
   if (!/tmke/i.test(t)) return t;
+  // Written in capitals ("BOOK YOUR TMKE STUDIO SESSION"): stays in capitals.
+  if (!/[a-z]/.test(t.replace(/&#?\w+;/g, "")) && (/[A-Z]{2,}/.test(t.replace(/TMKE/g, "")) || /^\W*(WWW\.)?TMKE\.CO\.UK\W*$/.test(t))) {
+    const low = t.toLowerCase().replace(/\btmke\b(?!\.co)/g, "TMKE").replace(/\bTMKE studio\b/g, "TMKE Studio");
+    return tmeWords(low, before).replace(/&#?\w+;|[a-z]+/g, (m) => (m[0] === "&" ? m : m.toUpperCase()));
+  }
   if (new RegExp(`(?:^|\\s)(?:${ARTICLE})\\s+$`, "i").test(before)) t = t.replace(/^TMKE(?=\s+[A-Za-z])/, "Marketing Experts");
   return t
     .replace(OLD_MAILBOX, MAILBOX)
@@ -33,10 +50,12 @@ export function tmeWords(text, before = "") {
     .replace(/\bTMKE\s*(?:—|–|&mdash;|&ndash;|-|:)\s*The Marketing Experts\b/g, NAME)
     .replace(/The Marketing Experts\s*\(TMKE\)/g, NAME)
     // The Studio is just the Studio.
-    .replace(/\b(in|to|on) TMKE Studio\b/g, "$1 the Studio")
-    .replace(new RegExp(`\\b(${ARTICLE}) TMKE Studio\\b`, "gi"), "$1 Studio")
+    .replace(/\b(in|to|on|of|with|from) TMKE Studio\b/g, "$1 the Studio")
+    .replace(/(^|[.!?]\s+)TMKE Studio\b/g, "$1The Studio")
+    .replace(new RegExp(`\\b(${ARTICLE}) TMKE (Design )?Studio\\b`, "gi"), (m, a, d) => `${a} ${d || ""}${/studio$/.test(m) ? "studio" : "Studio"}`)
     // "interest in TMKE videography" reads as ours.
-    .replace(/\b(in|about|for) TMKE (social media|videography|photography)/g, "$1 our $2")
+    .replace(/\b(in|about|for|of) TMKE (social media|videography|photography)/g, "$1 our $2")
+    .replace(/\bTMKE (?=(?:members?|clients?|shoots?|templates?)\b)/g, "Marketing Experts ")
     .replace(new RegExp(`\\bTMKE${APOS}s\\b`, "g"), (m) => `${NAME}${m.slice(4, -1)}`)
     // Describing something: "your TMKE account", "the TMKE team".
     .replace(new RegExp(`\\b(${ARTICLE})(\\s+)TMKE\\b(?=\\s+[A-Za-z])`, "gi"), "$1$2Marketing Experts")
@@ -98,3 +117,29 @@ export function tmeEmail({ subject, html }) {
   out.html = h;
   return out;
 }
+
+/* A marketing email, as designed in the admin centre. The same pass, with what a
+   campaign needs on top: the uploaded TMKE logo, a name signed off in bold, and
+   the ways in to the Studio, which is still at tmke.co.uk, left as they are. */
+export function tmeMarketing({ subject, html }) {
+  let h = String(html ?? "");
+  h = h.replace(UPLOADED_LOGOS, (m, at, all) => {
+    const near = [...all.slice(Math.max(0, at - 1500), at).matchAll(/text-align:\s*(left|center|right)/g)].pop();
+    return logoImg("dark", false).replace("display:inline-block", near && near[1] === "center" ? "display:block;margin:0 auto" : "display:inline-block");
+  });
+  // "Thanks, TMKE" in bold is a name, not a logo.
+  h = h.replace(/(<(b|strong)\b[^>]*>\s*)TMKE(\s*<\/\2>)/g, `$1${NAME}$3`);
+  // "Create your account" goes to tmke.co.uk's front page, where that happens.
+  // Only the logo, an icon or the address itself moves to the new website.
+  h = h.replace(/<a\b[^>]*href=["']https?:\/\/(?:www\.)?tmke\.co\.uk\/?["'][^>]*>([\s\S]*?)<\/a>/gi, (m, inner) => {
+    const said = inner.replace(/<[^>]+>/g, "").trim();
+    return !said || /^\W*(www\.)?tmke\.co\.uk\W*$/i.test(said) ? m : m.replace(/(tmke\.co\.uk)\/?(["'])/i, "$1/#keep$2");
+  });
+  h = h.replace(/\b(visit|go to|head to|log ?in at|sign ?in at)((?:\s|&nbsp;|<[^>]+>)+(?:www\.)?tmke)\.co\.uk/gi,
+    (m, verb, rest) => `${verb}${rest.replace(/(tmke\.co\.uk)\/?(?=["'])/gi, "$1/#keep")}.co.uk/#keep`);
+  const out = tmeEmail({ subject, html: h });
+  out.html = out.html.replace(/(tmke\.co\.uk)\/#keep/gi, "$1");
+  return out;
+}
+// What a marketing email looks like as it will go out today.
+export const marketingLook = (m) => (MARKETING_TME ? tmeMarketing(m) : m);

@@ -547,6 +547,7 @@ const brandFonts = [{ key: "", label: "Default" }, ...FONT_STACKS];
       spacingDefaults, resolvePad, resolveMargin, normalizeRichHtml, resolveParaGap,
       columnGapPx,
     } from "../../../lib/email-render.js";
+    import { marketingLook } from "../../../lib/email-brand.js";
 
     const DEV = import.meta.env.DEV;
     const WORKER_URL = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
@@ -1734,7 +1735,7 @@ const brandFonts = [{ key: "", label: "Default" }, ...FONT_STACKS];
     /* ─────────── preview modal ─────────── */
     $("#eb-preview").addEventListener("click", ()=>{
       const brand=renderBrand();
-      const {subject,html}=renderTemplate(state,{brand,mergeCtx:mergeContextFor(SAMPLE_RECIPIENT,brand)});
+      const {subject,html}=marketingLook(renderTemplate(state,{brand,mergeCtx:mergeContextFor(SAMPLE_RECIPIENT,brand)}));
       $("#eb-pv-subject").textContent=subject||"—";
       // Swap in a FRESH iframe each time — re-setting srcdoc on an already-loaded
       // (and currently hidden) iframe renders blank on the 2nd+ open.
@@ -1903,7 +1904,7 @@ const brandFonts = [{ key: "", label: "Default" }, ...FONT_STACKS];
     $("#eb-copyhtml").addEventListener("click", async ()=>{
       const brand=renderBrand();
       const ctx=mergeContextFor(SAMPLE_RECIPIENT,brand);
-      const {html}=renderTemplate(state,{brand,mergeCtx:ctx});
+      const {html}=marketingLook(renderTemplate(state,{brand,mergeCtx:ctx}));
       try{ await navigator.clipboard.writeText(html); toast("HTML copied \u2014 paste it into the checker"); }
       catch(_){
         // Clipboard refused (it does, on some setups): show it to be copied by hand.
@@ -1923,7 +1924,7 @@ const brandFonts = [{ key: "", label: "Default" }, ...FONT_STACKS];
       toast("Sending test…");
       try{
         const {data:{session:s}}=await supabase.auth.getSession();
-        const res=await fetch(`${WORKER_URL}/email/send`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${s&&s.access_token}`},body:JSON.stringify({to,subject,html})});
+        const res=await fetch(`${WORKER_URL}/email/send`,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${s&&s.access_token}`},body:JSON.stringify({marketing:true,to,subject,html})});
         const j=await res.json().catch(()=>({}));
         if(!res.ok){ toast(`Send failed: ${j.error||res.status}`); return; }
         toast(`Test sent to ${to} ✓`);

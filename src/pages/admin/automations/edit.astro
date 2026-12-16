@@ -287,6 +287,8 @@ import "../../../styles/admin.css";
     import { supabase } from "../../../lib/supabase.js";
     import { TRIGGERS, NODE_TYPES, NODE_LABELS, emptyGraph } from "../../../lib/automations.js";
     import { kindOf } from "../../../lib/email-campaigns.js";
+    import { MARKETING_TME, MARKETING_REPLY_TO } from "../../../lib/email-brand.js";
+    const MKT_FROM = MARKETING_TME ? MARKETING_REPLY_TO : "hello@tmke.co.uk";
     import { TAG_GROUPS, TAG_NOTES, loadPackTagGroup, withPackTags, tagLabel } from "../../../lib/contact-tags.js";
 
     const DEV = import.meta.env.DEV;
@@ -480,7 +482,7 @@ import "../../../styles/admin.css";
     }
     async function updateSetupNote() {
       const bits = [];
-      if (kindVal() === "marketing") bits.push("Marketing: sends from hello@tmke.co.uk with an unsubscribe link — only contacts with marketing opt-in receive it, everyone else is skipped and logged.");
+      if (kindVal() === "marketing") bits.push("Marketing: sends from " + MKT_FROM + " with an unsubscribe link — only contacts with marketing opt-in receive it, everyone else is skipped and logged.");
       else bits.push("Service: sends from the TMKE mailbox with no unsubscribe footer — for emails the contact expects. Not blocked by a marketing opt-out.");
       if ($("af-trigger").value === "manual") {
         const n = chosenList().length;
@@ -750,7 +752,7 @@ import "../../../styles/admin.css";
           + field("At (optional, UK time)", `<select data-c="send_at"><option value="">— any time</option>${slots.map((s) => `<option value="${s}" ${c.send_at === s ? "selected" : ""}>${s}</option>`).join("")}</select>`)
           + `<p class="af-hint">Templates come from <a href="/admin/email" target="_blank">Email Studio</a>; merge fields fill in automatically. <strong>Send on</strong> holds this email until that date (great for funnels built in advance) — with no time chosen it goes at 09:00. A time on its own means "the next time the clock hits it", so "wait 3 days" then "at 09:30" lands on the right morning.</p>`
           + (kindVal() === "marketing"
-            ? `<p class="af-hint">This is a <strong>marketing</strong> funnel — this email sends from hello@tmke.co.uk with an unsubscribe link, to opted-in contacts only (skips are logged in the audit).</p>`
+            ? `<p class="af-hint">This is a <strong>marketing</strong> funnel — this email sends from ${MKT_FROM} with an unsubscribe link, to opted-in contacts only (skips are logged in the audit).</p>`
             : `<p class="af-hint">This is a <strong>service</strong> funnel — this email sends from the TMKE mailbox with no unsubscribe footer. Switch the funnel to Marketing in the bar above if it's promotional.</p>`);
       } else if (n.type === "wait") {
         body = field("Wait", `<input type="number" min="1" data-c="amount" value="${esc(c.amount || 1)}" />`)

@@ -19,7 +19,7 @@
 // bundle into the Worker.)
 import { renderTemplate, mergeContextFor, defaultBrand } from "../../src/lib/email-render.js";
 import { EMAIL_STYLE_DEFAULTS, emailStyleStrings, styleEmailContent, tableEmailButtons } from "../../src/lib/email-styles.js";
-import { tmeEmail } from "../../src/lib/email-brand.js";
+import { tmeEmail, tmeMarketing, marketingLook, MARKETING_TME, MARKETING_FROM, MARKETING_REPLY_TO } from "../../src/lib/email-brand.js";
 import { clientEmailBody, emailMeta, stripEmailMeta } from "../../src/lib/email-client.js";
 import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft, isBrandShoot } from "../../src/lib/videography-config.js";
 // Invoice PDF: reuse the same pure renderer the admin preview uses, then print
@@ -4551,7 +4551,7 @@ function unsubPage({ email, state, resubToken, token }) {
     : state === "resubscribed"
       ? `<p class="u-lede"><strong>${email || "Your address"}</strong> is back on the list. Good to have you.</p>`
       : `<p class="u-lede">That link doesn't look right - it may have been cut in half by your email app.</p>
-         <p class="u-note">Email <a href="mailto:hello@tmke.co.uk">hello@tmke.co.uk</a> and we'll take care of it by hand.</p>`;
+         <p class="u-note">Email <a href="mailto:${MARKETING_TME ? MARKETING_REPLY_TO : "hello@tmke.co.uk"}">${MARKETING_TME ? MARKETING_REPLY_TO : "hello@tmke.co.uk"}</a> and we'll take care of it by hand.</p>`;
   const undo = gone && resubToken
     ? `<form method="POST" action="/unsubscribe/resubscribe?t=${encodeURIComponent(resubToken)}">
          <button type="submit" class="u-btn">Actually, that was a mistake - resubscribe me</button>
@@ -4560,7 +4560,7 @@ function unsubPage({ email, state, resubToken, token }) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${title} - TMKE</title>
+<title>${title} - ${MARKETING_TME ? "The Marketing Experts" : "TMKE"}</title>
 <style>
   /* Brand colours, kept in step with src/styles/global.css:
      --english-violet #371e28 (the wine) · --accent #B9826A · --paper #f4f2f1
@@ -4594,7 +4594,7 @@ function unsubPage({ email, state, resubToken, token }) {
   a { color:var(--wine); }
 </style></head><body>
   <main class="u-card">
-    <p class="u-mark">TMKE</p>
+    <p class="u-mark">${MARKETING_TME ? "The Marketing Experts" : "TMKE"}</p>
     <h1>${title}</h1>
     ${body}
     ${undo}
@@ -5116,7 +5116,10 @@ function sameTimeTomorrow(node) {
   return new Date(t).toISOString();
 }
 
-async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo }) {
+// MARKETING_TME (src/lib/email-brand.js) moves these to The Marketing Experts;
+// `tme` sends one that way before then, for a test.
+async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo, tme }) {
+  const moved = MARKETING_TME || tme;
   if (!env.RESEND_API_KEY) return { ok: false, error: "Resend isn't configured on the Worker (RESEND_API_KEY)." };
   if (!to) return { ok: false, error: "No recipient." };
   const headers = {};
@@ -5131,8 +5134,8 @@ async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo })
       body: JSON.stringify({
         // Marketing comes from an address a human reads, not the posts@ mailbox
         // used for the scheduled-post reminders.
-        from: env.MARKETING_MAIL_FROM || "TMKE <hello@tmke.co.uk>",
-        reply_to: replyTo || env.MAIL_REPLY_TO || "hello@tmke.co.uk",
+        from: moved ? MARKETING_FROM : (env.MARKETING_MAIL_FROM || "TMKE <hello@tmke.co.uk>"),
+        reply_to: replyTo || (moved ? MARKETING_REPLY_TO : env.MAIL_REPLY_TO || "hello@tmke.co.uk"),
         to: Array.isArray(to) ? to : [to],
         subject,
         html,
@@ -6591,12 +6594,12 @@ async function autoExecAction(env, node, contact, ctx) {
         ? await unsubUrlFor(env, contact.email, { automationId: ctx && ctx.automationId, nodeId: ctx && ctx.nodeId })
         : null;
       if (unsubUrl) { recipient.unsubscribeUrl = unsubUrl; recipient.unsubscribe_url = unsubUrl; }
-      const { subject, html } = renderTemplate(
+      const { subject, html } = (sendKind === "marketing" ? marketingLook : (m) => m)(renderTemplate(
         // The step can override the template's subject — one template, four
         // sends with different subject lines, no duplicate templates.
         { subject: (c.subject && String(c.subject).trim()) || t.subject, preheader: t.preheader, mode: t.mode, blocks: t.blocks, customHtml: t.custom_html, branding: t.branding },
         { brand, mergeCtx: mergeContextFor(recipient, brand) }
-      );
+      ));
       // Deliver to the secondary address too when there is one — a TEG new
       // starter is on file under a work email they often can't read until their
       // first day. Funnel/automation email only: marketing keeps to `email`.
@@ -15931,10 +15934,10 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         Object.assign(recipient, await agentFunnelContext(env, contact));
         const unsubUrl = sendKind === "marketing" ? await unsubUrlFor(env, contact.email) : null;
         if (unsubUrl) { recipient.unsubscribeUrl = unsubUrl; recipient.unsubscribe_url = unsubUrl; }
-        const { subject, html } = renderTemplate(
+        const { subject, html } = (sendKind === "marketing" ? marketingLook : (m) => m)(renderTemplate(
           { subject: (b.subject && String(b.subject).trim()) || t.subject, preheader: t.preheader, mode: t.mode, blocks: t.blocks, customHtml: t.custom_html, branding: t.branding },
           { brand, mergeCtx: mergeContextFor(recipient, brand) }
-        );
+        ));
         let htmlOut = html, m365Id = null;
         if (sendKind !== "marketing") {
           m365Id = "m365-" + crypto.randomUUID();
@@ -16729,7 +16732,11 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // the automated/transactional emails use, so a Studio test matches the real
         // send and isn't limited to your own address (as the Resend sandbox is until
         // its domain is verified).
-        const result = await sendEmail(env, { to, subject, html, fromName: fromName || undefined });
+        // A test of a campaign or one-off send goes the way the real one will:
+        // Resend, as The Marketing Experts, so what lands is what people will get.
+        const result = body && body.marketing
+          ? await sendMarketingEmail(env, { to, ...tmeMarketing({ subject, html }), tme: true })
+          : await sendEmail(env, { to, subject, html, fromName: fromName || undefined });
         if (!result.ok) return json({ error: result.error || "Send failed." }, 502, request, env);
         return json({ ok: true }, 200, request, env);
       }

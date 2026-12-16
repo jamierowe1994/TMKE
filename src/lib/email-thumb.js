@@ -10,6 +10,7 @@
 // The frame styles are in src/components/admin/EmailTabs.astro (.em-thumb).
 // ============================================================================
 import { renderTemplate, mergeContextFor, defaultBrand, SAMPLE_RECIPIENT } from "./email-render.js";
+import { marketingLook } from "./email-brand.js";
 
 const COLS = "id, subject, preheader, mode, blocks, custom_html, branding";
 const EMAIL_WIDTH = 640;        // the width an email is drawn at before it is shrunk
@@ -17,10 +18,10 @@ const HTML = new Map();         // email id -> its HTML ("" when it couldn't be 
 
 export function emailHtml(row) {
   const brand = { ...defaultBrand(), ...(row.branding || {}) };
-  return renderTemplate(
+  return marketingLook(renderTemplate(
     { subject: row.subject, preheader: row.preheader, mode: row.mode, blocks: row.blocks, customHtml: row.custom_html, branding: row.branding },
     { brand, mergeCtx: mergeContextFor(SAMPLE_RECIPIENT, brand) },
-  ).html;
+  )).html;
 }
 
 // After an email has been edited, so its picture is drawn again.

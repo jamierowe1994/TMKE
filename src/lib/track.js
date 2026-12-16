@@ -29,21 +29,16 @@ const onTme = () => typeof document !== 'undefined' && document.documentElement.
 const siteMark = () => (onTme() ? { site: 'tme' } : {});
 
 // "Don't count this browser" is kept per website, and the button for it is in the
-// admin centre on tmke.co.uk. So for The Marketing Experts, Insights links here
-// with ?count=no (or yes), and this sets it and says so.
+// admin centre on tmke.co.uk. So for The Marketing Experts, Insights comes here
+// with ?count=no (or yes); this sets it and goes straight back, where the button
+// shows it's done (Danielle, 16 Dec: staying here looked like it hadn't worked).
+// Always back to that one address, never one from the link.
 if (onTme()) {
   try {
-    const u = new URL(location.href), c = u.searchParams.get('count');
+    const c = new URLSearchParams(location.search).get('count');
     if (c === 'no' || c === 'yes') {
       if (c === 'no') localStorage.setItem(OFF_KEY, '1'); else localStorage.removeItem(OFF_KEY);
-      u.searchParams.delete('count');
-      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
-      const n = document.createElement('div');
-      n.setAttribute('role', 'status');
-      n.textContent = c === 'no' ? "This browser isn't counted on The Marketing Experts website." : 'This browser is counted on The Marketing Experts website again.';
-      n.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2147483000;background:#1c1d22;color:#f4f2f1;padding:14px 20px;border-radius:4px;font-size:15px;line-height:1.4;max-width:calc(100vw - 40px);box-sizing:border-box';
-      document.body.appendChild(n);
-      setTimeout(() => n.remove(), 8000);
+      location.replace(`https://tmke.co.uk/admin/insights?tme-count=${c}`);
     }
   } catch (_) { /* best-effort */ }
 }
