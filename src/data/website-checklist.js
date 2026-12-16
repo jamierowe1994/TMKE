@@ -57,6 +57,7 @@ export const CHECK_PAGES = [
   ["Explore our services →","Scrolls to the services."],
   ["Service cards (4)","Photography, Videography, The Agent | On Location, The Content Studio each open the right one."],
   ["What's included / Packages & pricing","Open and close; prices match the rate card."],
+  ["Book under Packages & pricing (4)","Open Packages & pricing on each service: Book a shoot (Book a session on The Content Studio) opens the booking already on that service: Photography, Property Videography, Agent / Location Shoots, Content Studio."],
   ["Book a shoot → (all three)","Opens the shoot booking at the package choice."],
   ["Get started: FAQs →","Swaps to the questions and back; the section stays the same height."],
   ["Download a Brochure (row)","Opens the brochure form."],

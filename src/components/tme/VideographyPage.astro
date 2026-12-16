@@ -39,7 +39,7 @@ const work = [
 // The services, in Danielle's order: photography, then the three kinds of video.
 const services = [
   {
-    id: "vp-photo", title: "Property Photography", caption: ["Every room at its best.", "Drone on every package."],
+    id: "vp-photo", book: "photography", bookLabel: "Book a shoot", title: "Property Photography", caption: ["Every room at its best.", "Drone on every package."],
     img: "/images/tme-videography/property-photo-exterior.webp", hoverImg: "/images/tme-videography/property-photo-garden-room.webp",
     paras: [
       "Professional photography that captures your properties at their best, from the wider spaces to the smaller details that make a home unique.",
@@ -54,7 +54,7 @@ const services = [
     ],
   },
   {
-    id: "vp-property", title: "Property Videography", caption: ["Tours that sell the home,", "and the agent behind it."], dark: true,
+    id: "vp-property", book: "property", bookLabel: "Book a shoot", title: "Property Videography", caption: ["Tours that sell the home,", "and the agent behind it."], dark: true,
     img: "/images/tme-videography/property-video-aerial.webp", hoverVideo: A + "Property/MainVideo%20(1).mp4",
     paras: [
       "Bring your listings to life with professional video content that gives potential buyers a genuine feel for a property before they step through the door.",
@@ -67,7 +67,7 @@ const services = [
     ],
   },
   {
-    id: "vp-agent", title: "The Agent | On Location", caption: ["Introduce yourself", "before you've even met."],
+    id: "vp-agent", book: "agent", bookLabel: "Book a shoot", title: "The Agent | On Location", caption: ["Introduce yourself", "before you've even met."],
     img: await pic(A + "Agent/AM-40.jpg", 1200, 800), hoverVideo: A + "Agent/IntroVideoWide.mp4",
     paras: [
       "Professional photography and videography built around you, your business and your local area.",
@@ -77,7 +77,7 @@ const services = [
     rows: [["Agent Photography & Videography", "From £295 + VAT", "On location personal branding shoot"]],
   },
   {
-    id: "vp-studio", title: "The Content Studio", caption: ["A month of content", "in a single session."], dark: true,
+    id: "vp-studio", book: "content-studio", bookLabel: "Book a session", title: "The Content Studio", caption: ["A month of content", "in a single session."], dark: true,
     img: await pic(A + "Content%20Studio/1.png", 1200, 800), hoverImg: await pic(A + "Content%20Studio/5.png", 1200, 800),
     paras: [
       "Our purpose-built filming studio in Rugby, designed specifically for agents across The Experts Group.",
@@ -250,6 +250,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
                         </li>
                       ))}
                     </ul>
+                    <button type="button" class="vp-plain-link vp-acc-book" data-vbook={s.book}>{s.bookLabel} <span aria-hidden="true">&rarr;</span></button>
                   </div></div>
                 </div>
               </div>
@@ -504,6 +505,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   .vp-acc-item.is-open .vp-acc-body { grid-template-rows: 1fr; }
   .vp-acc-body > div { overflow: hidden; }
   .vp-acc .vp-rows { margin: 0; }
+  /* Book, under the prices: opens the booking at this service (Danielle, 16 Dec). */
+  .vp-acc-book { appearance: none; background: none; border: 0; padding: 0; margin: 14px 0 4px; font-family: inherit; line-height: 1.5; cursor: pointer; }
+  .vp-acc-book:hover { gap: 20px; }
   .vp-acc .vp-rows li { padding: 6px 0; }
   .vp-rows li.has-note { align-items: flex-start; }
   .vp-row-note { display: block; margin-top: 2px; font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; color: rgba(28,29,34,0.5); }
