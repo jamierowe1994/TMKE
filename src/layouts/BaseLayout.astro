@@ -196,7 +196,6 @@ const publishRev = process.env.PUBLISH_REV || "";
     {
       enableTransition && (
         <>
-          <link rel="preload" as="image" href="/images/loading-tmke.webp" fetchpriority="low" />
           {/* Pre-cover: runs before the body paints. If we arrived via a
               transition, pin the panels over the screen so the new page never
               flashes before page-transition.js plays the reveal-out. */}
@@ -232,7 +231,8 @@ const publishRev = process.env.PUBLISH_REV || "";
                a phone scales the mark down rather than cropping it in half. */
             .pt__veil {
               position: absolute; inset: 0; opacity: 0;
-              background: #371e28 url("/images/loading-tmke.webp") center / cover no-repeat;
+              /* Flat wine (Danielle, 16 Dec): the TMKE artwork that was here is gone. */
+              background: #371e28;
             }
             @media (max-aspect-ratio: 16 / 9) {
               .pt__veil { background-size: contain; }
@@ -511,6 +511,7 @@ const publishRev = process.env.PUBLISH_REV || "";
              14 Oct); the small TMKE would be too small to read, so it goes. */
           /* The opening look (readyGateLook="intro"): as the website's opening. */
           html.tmke-gated.tmke-gate-intro { background: #f4f2f1; }
+          html.tmke-gated.tmke-gate-soft, html.tmke-gate-soft .tmke-gate { background: #f4f2f1; }
           .tmke-gate--intro { background: #f4f2f1; display: block; }
           html.tmke-gate-lifting .tmke-gate--intro { transition: opacity .4s ease; }
           .tg-card { position: absolute; left: 50%; top: 50%; width: clamp(180px, 16vw, 300px); transform: translate(-50%, -50%); }
@@ -544,6 +545,9 @@ const publishRev = process.env.PUBLISH_REV || "";
             try { if (gateIf && !new RegExp(gateIf).test(location.search)) return; } catch (_) { return; }
             root.classList.add("tmke-gated", "tmke-gate-page");
             if (gateLook === "intro") root.classList.add("tmke-gate-intro");
+            /* Straight after the sign-in screen (the Studio's opening, on paper): this
+               cover is plain paper too, so there's no flash of wine between them. */
+            try { if (sessionStorage.getItem("tmke-after-splash")) { sessionStorage.removeItem("tmke-after-splash"); root.classList.add("tmke-gate-soft"); } } catch (_) {}
             var waits = {}, holds = 0, opened = false, opening = false, domDone = false, after = [];
             function pending() { var out = []; for (var k in waits) if (!waits[k]) out.push(k); return out; }
             function open(timedOut) {
@@ -671,11 +675,7 @@ const publishRev = process.env.PUBLISH_REV || "";
             <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="shade" /><feMergeNode in="lit" /></feMerge>
           </filter>
         </svg>
-        <div class="tmke-gate-words">
-          <span class="tmke-gate-mark">The Studio</span>
-          <span class="tmke-gate-sub">TMKE</span>
-        </div>
-        <div class="tmke-gate-paper"></div>
+        {/* Flat wine, no words (Danielle, 16 Dec): "The Studio / TMKE" pressed in was here. */}
       </div>
     )}
     {readyGate && readyGateLook === "intro" && (
@@ -772,152 +772,70 @@ const publishRev = process.env.PUBLISH_REV || "";
          never intercepts clicks. -->
     <div class="site-grain" aria-hidden="true"></div>
 
-    <!-- Sign-in screen -- fired by window.tmkeSplash(destination). The board,
-         "The Studio" pressed in, and a design from the packs riding with the
-         cursor (styles: global.css, Sign-in splash). Dani, 14 Oct. -->
-    <div class="tsplash" id="tmke-splash" aria-hidden="true">
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <filter id="tsplash-press" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
-          <feOffset in="SourceAlpha" dx="1.6" dy="2" result="dn" /><feGaussianBlur in="dn" stdDeviation="1" result="dnb" />
-          <feComposite in="SourceAlpha" in2="dnb" operator="out" result="topWall" /><feFlood flood-color="#000" flood-opacity="0.52" /><feComposite in2="topWall" operator="in" result="shade" />
-          <feOffset in="SourceAlpha" dx="-1.2" dy="-1.5" result="up" /><feGaussianBlur in="up" stdDeviation="0.9" result="upb" />
-          <feComposite in="SourceAlpha" in2="upb" operator="out" result="lowWall" /><feFlood flood-color="#fff" flood-opacity="0.14" /><feComposite in2="lowWall" operator="in" result="lit" />
-          <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="shade" /><feMergeNode in="lit" /></feMerge>
-        </filter>
-        <filter id="tsplash-press-sm" x="-10%" y="-30%" width="120%" height="160%" color-interpolation-filters="sRGB">
-          <feOffset in="SourceAlpha" dx="1" dy="1.2" result="dn" /><feGaussianBlur in="dn" stdDeviation="0.6" result="dnb" />
-          <feComposite in="SourceAlpha" in2="dnb" operator="out" result="topWall" /><feFlood flood-color="#000" flood-opacity="0.6" /><feComposite in2="topWall" operator="in" result="shade" />
-          <feOffset in="SourceAlpha" dx="-0.8" dy="-1" result="up" /><feGaussianBlur in="up" stdDeviation="0.5" result="upb" />
-          <feComposite in="SourceAlpha" in2="upb" operator="out" result="lowWall" /><feFlood flood-color="#fff" flood-opacity="0.2" /><feComposite in2="lowWall" operator="in" result="lit" />
-          <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="shade" /><feMergeNode in="lit" /></feMerge>
-        </filter>
-      </svg>
-      <div class="tsplash-words"><div class="tsplash-lockup"><span class="tsplash-mark">The Studio</span><span class="tsplash-sub">TMKE</span></div></div>
-      <div class="tsplash-card"><img alt="" /></div>
-      <div class="tsplash-paper"></div>
-      <div class="tsplash-dot"></div>
+    <!-- Sign-in screen -- fired by window.tmkeSplash(destination). The Studio's
+         opening, as the website's own (Danielle, 16 Dec): paper, "The Studio" and
+         a count, one picture rising and flicking through the photos, for 4
+         seconds, then the dashboard. It was a wine board with "The Studio /
+         TMKE" pressed into it. Styles: global.css, Sign-in screen. -->
+    <div class="tsplash tsplash--intro" id="tmke-splash" aria-hidden="true">
+      <div class="tg-card">
+        <div class="tg-label"><span>The Studio</span><span class="tg-count">0</span></div>
+        <div class="tg-pic">
+          <div class="tg-drift">
+            {["c", "b", "a", "d", "ci", "bi", "ai"].map((l) => `/assets/tme-home/ch3-${l}-dec26.webp`).concat(["/assets/tme-home/hero-camera-dec26.webp"]).map((src, i) => <img data-src={src} alt="" class={i === 0 ? "is-on" : ""} />)}
+          </div>
+        </div>
+      </div>
     </div>
 
-    <script is:inline define:vars={{ sbUrl: import.meta.env.PUBLIC_SUPABASE_URL || "", sbKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY || "" }}>
+    <script is:inline>
       (function () {
-        var MIN_HOLD = 3000;
-
-        /* The designs: social posts only (1080 x 1440 -- no reels, nothing
-           print), two from each pack in turn, round and round. The seasonal
-           pack first, then the property pack, then the rest in the order they
-           were made; the demo pack is left out (it repeats the others). Read
-           with the public key: these are the shop's own active designs. */
-        var list = null, loading = null;
-        function designs() {
-          if (list) return Promise.resolve(list);
-          if (loading) return loading;
-          if (!sbUrl || !sbKey) return Promise.resolve([]);
-          var h = { apikey: sbKey, Authorization: "Bearer " + sbKey };
-          var get = function (q) { return fetch(sbUrl + "/rest/v1/" + q, { headers: h }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; }); };
-          loading = Promise.all([
-            get("packs?select=id,category,created_at,demo,kind&status=eq.active&order=created_at.asc"),
-            get("templates?select=pack_id,thumb_url,canvas,sort_order&status=eq.active&thumb_url=not.is.null&order=sort_order.asc&limit=1000"),
-          ]).then(function (res) {
-            var packs = (res[0] || []).filter(function (p) { return !p.demo && p.kind !== "print"; });
-            var rank = function (p) { var c = String(p.category || "").toLowerCase(); return c.indexOf("season") >= 0 ? 0 : (c.indexOf("market") >= 0 || c.indexOf("property") >= 0) ? 1 : 2; };
-            packs.sort(function (a, b) { return rank(a) - rank(b) || String(a.created_at).localeCompare(String(b.created_at)); });
-            var by = {};
-            (res[1] || []).forEach(function (t) {
-              var c = t.canvas || {};
-              if (c.width !== 1080 || c.height !== 1440 || !t.thumb_url || !t.pack_id) return;
-              (by[t.pack_id] = by[t.pack_id] || []).push(t.thumb_url);
-            });
-            var queues = packs.map(function (p) { return (by[p.id] || []).slice(); }).filter(function (q) { return q.length; });
-            var out = [];
-            while (queues.some(function (q) { return q.length; })) {
-              queues.forEach(function (q) { out.push.apply(out, q.splice(0, 2)); });
-            }
-            list = out;
-            return list;
-          });
-          return loading;
-        }
-        // The sign-in pages ask early, so the designs are ready at sign-in.
-        if (/^\/(login|join|reset-password|auth\/callback|demo)(\/|$)/.test(location.pathname)) {
-          var early = function () { designs().then(function (l) { l.slice(0, 8).forEach(function (u) { var i = new Image(); i.src = u; }); }); };
-          if ("requestIdleCallback" in window) requestIdleCallback(early, { timeout: 2000 }); else setTimeout(early, 600);
-        }
-
+        var HOLD_MIN = 4000;
         window.tmkeSplash = function (destination, opts) {
           opts = opts || {};
-          var HOLD = Math.max(MIN_HOLD, opts.duration || 0);
+          var HOLD = Math.max(HOLD_MIN, opts.duration || 0);
           var el = document.getElementById("tmke-splash");
           if (!el) { window.location.href = destination; return; }
-          // Into the Studio: straight there, so its own loading screen (The Studio,
-          // the count and the pictures) is the one you see, not this board first (Danielle, 16 Dec).
+          // Into the Studio: straight there, so its own loading screen (the same
+          // opening) is the one you see, not this one first (Danielle, 16 Dec).
           try {
             if (/^\/account\/studio\/?$/.test(new URL(destination, location.href).pathname)) { window.location.href = destination; return; }
           } catch (_) {}
-          var card = el.querySelector(".tsplash-card"), img = card.querySelector("img"), dot = el.querySelector(".tsplash-dot");
-          var phone = false;
-          try { phone = window.matchMedia("(hover: none)").matches; } catch (_) {}
-          el.classList.toggle("is-phone", phone);
+          // The next page's own cover starts on paper, not wine, so the hand-over is seamless.
+          try { sessionStorage.setItem("tmke-after-splash", "1"); } catch (_) {}
+          var imgs = el.querySelectorAll(".tg-pic img"), count = el.querySelector(".tg-count");
+          [].forEach.call(imgs, function (im) { if (!im.src) im.src = im.getAttribute("data-src"); });
           el.classList.add("is-on");
           document.documentElement.style.overflow = "hidden";
-
-          // The words wait for the brand serif, so they never show in a stand-in.
-          var tries = 0;
-          (function type() {
-            var ok = false;
-            try { document.fonts.forEach(function (f) { if (String(f.family).replace(/["']/g, "") === "The Seasons" && f.status === "loaded") ok = true; }); } catch (_) { ok = true; }
-            if (ok || ++tries > 20) { el.classList.add("has-type"); return; }
-            try { document.fonts.load('400 40px "The Seasons"'); } catch (_) {}
-            setTimeout(type, 60);
-          })();
-
-          // Only pictures that have arrived are shown, so a change is instant.
-          var ready = [], at = 0;
-          var show = function (n) { if (!ready.length) return; at = (n + ready.length) % ready.length; img.src = ready[at]; };
-          designs().then(function (l) {
-            l.forEach(function (u, i) {
-              var im = new Image();
-              im.onload = function () { ready.push(u); if (ready.length === 1) { img.src = u; card.classList.add("is-ready"); } };
-              im.src = u;
-            });
+          var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var ready = function (img) {
+            var got = img.complete ? Promise.resolve() : new Promise(function (r) { img.onload = img.onerror = r; });
+            return got.then(function () { return img.decode ? img.decode().catch(function () {}) : null; });
+          };
+          var t0 = performance.now();
+          Promise.race([
+            Promise.all([].slice.call(imgs, 0, 3).map(ready)),
+            new Promise(function (r) { setTimeout(r, 600); }),
+          ]).then(function () {
+            el.classList.add("is-label");
+            setTimeout(function () { el.classList.add("is-up"); }, 120);
+            var s0 = performance.now(), i = 0, span = Math.max(1000, HOLD - (s0 - t0));
+            (function tick(t) {
+              var k = Math.min(1, (t - s0) / span);
+              // Quick at first, easing into 100 as it leaves.
+              count.textContent = String(Math.round(100 * (1 - Math.pow(1 - k, 2))));
+              if (!still) {
+                var want = Math.floor((t - s0) / 400) % imgs.length;
+                if (want !== i) {
+                  for (var n = 0; n < imgs.length; n++) imgs[n].classList.remove("was-on");
+                  imgs[i].classList.remove("is-on"); imgs[i].classList.add("was-on");
+                  i = want; imgs[i].classList.add("is-on");
+                }
+              }
+              if (k < 1) requestAnimationFrame(tick);
+            })(s0);
           });
-
-          // The card waits in the middle until the cursor arrives.
-          var centre = function () { return { x: innerWidth / 2 - card.offsetWidth / 2, y: innerHeight / 2 - card.offsetHeight / 2 }; };
-          var c0 = centre(), cx = c0.x, cy = c0.y, ctx = cx, cty = cy, tx = 0, ty = 0, x = 0, y = 0, raf = null;
-          var place = function () { card.style.transform = "translate(" + cx + "px," + cy + "px)"; };
-          place();
-          var follow = function () {
-            x += (tx - x) * 0.3; y += (ty - y) * 0.3; cx += (ctx - cx) * 0.16; cy += (cty - cy) * 0.16;
-            dot.style.transform = "translate(" + x + "px," + y + "px)"; place();
-            raf = (Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(ctx - cx) + Math.abs(cty - cy) > 0.3) ? requestAnimationFrame(follow) : null;
-          };
-          var BAND = 30, lastBand = null;
-          var move = function (e) {
-            if (phone || e.pointerType === "touch") return;
-            tx = e.clientX; ty = e.clientY;
-            // The circle on the card's left edge, halfway down.
-            ctx = tx + 24; cty = ty - card.offsetHeight / 2;
-            if (!raf) raf = requestAnimationFrame(follow);
-            el.classList.add("is-over");
-            var b = Math.floor(ty / BAND);
-            if (lastBand !== null && b !== lastBand) show(at + (b > lastBand ? 1 : -1));
-            lastBand = b;
-          };
-          el.addEventListener("pointermove", move);
-
-          // A phone: "The Studio" for about a second, then the designs flash.
-          var flash = null;
-          if (phone) {
-            setTimeout(function () {
-              el.classList.add("is-flashing");
-              flash = setInterval(function () { show(at + 1); }, 140);
-            }, 1250);
-          }
-
-          setTimeout(function () {
-            if (flash) clearInterval(flash);
-            window.location.href = destination;
-          }, HOLD);
+          setTimeout(function () { window.location.href = destination; }, HOLD);
         };
       })();
     </script>
