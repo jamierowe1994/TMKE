@@ -1,18 +1,22 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE } from "../data/site-brand.mjs";
 
-// Controller details (Companies House). ICO registration to be added once the
-// data-protection fee is paid — see the TODO below.
+// Both sites share this page; each uses its own name and contact address
+// (Danielle, 16 Dec 2026). One company behind both (Companies House details).
+// ICO_NO: the ICO registration number. The line only shows once it's filled in.
+const ICO_NO = "";
+const TRADING_AS = SITE.key === "tme" ? "The Marketing Experts and TMKE" : "TMKE";
 const ENTITY = "THE MARKETING EXPERTS (NATIONWIDE) LTD";
 const COMPANY_NO = "15221860";
 const ADDRESS = "5 Regent Street, Rugby, Warwickshire, CV21 2PE, United Kingdom";
-const EMAIL = "hello@tmke.co.uk";
-const UPDATED = "29 November 2026";
+const EMAIL = SITE.email;
+const UPDATED = "16 December 2026";
 ---
 
 <BaseLayout
-  title="Privacy Policy — TMKE"
-  description="How TMKE (The Marketing Experts (Nationwide) Ltd) collects, uses and protects your personal data."
+  title={`Privacy Policy — ${SITE.name}`}
+  description={`How ${SITE.name} (The Marketing Experts (Nationwide) Ltd) collects, uses and protects your personal data.`}
   noindex
 >
   <main class="legal">
@@ -22,7 +26,7 @@ const UPDATED = "29 November 2026";
       <p class="legal-updated">Last updated: {UPDATED}</p>
 
       <p>
-        This policy explains how <strong>{ENTITY}</strong> (“TMKE”, “we”, “us”) collects, uses and
+        This policy explains how <strong>{ENTITY}</strong> (“{SITE.name}”, “we”, “us”) collects, uses and
         protects your personal data when you use our website, enquire about or buy our services, or
         otherwise deal with us. We are the “controller” of your personal data under the UK GDPR and the
         Data Protection Act 2018.
@@ -30,11 +34,11 @@ const UPDATED = "29 November 2026";
 
       <h2>1. Who we are</h2>
       <ul>
-        <li><strong>Company:</strong> {ENTITY} (trading as TMKE)</li>
+        <li><strong>Company:</strong> {ENTITY} (trading as {TRADING_AS})</li>
         <li><strong>Registered in England &amp; Wales, company no.</strong> {COMPANY_NO}</li>
         <li><strong>Registered office:</strong> {ADDRESS}</li>
         <li><strong>Contact for data matters:</strong> <a href={`mailto:${EMAIL}`}>{EMAIL}</a></li>
-        <li><strong>ICO registration:</strong> [to be confirmed — registration in progress]</li>
+        {ICO_NO && <li><strong>ICO registration:</strong> {ICO_NO}</li>}
       </ul>
 
       <h2>2. The information we collect</h2>
@@ -124,7 +128,6 @@ const UPDATED = "29 November 2026";
         <li><strong>Analytics data:</strong> retained for a limited period and then aggregated or deleted.</li>
         <li><strong>Member Hub activity:</strong> up to 24 months, then deleted. It’s deleted with your account.</li>
       </ul>
-      <p class="legal-note">(These periods are our standard defaults and may be confirmed/adjusted following legal review.)</p>
 
       <h2>8. Your rights</h2>
       <p>Under UK data protection law you have the right to:</p>
@@ -167,7 +170,7 @@ const UPDATED = "29 November 2026";
         helpline 0303 123 1113.
       </p>
 
-      <p class="legal-foot"><a href="/">&larr; Back to TMKE</a></p>
+      <p class="legal-foot"><a href="/">&larr; Back to {SITE.name}</a></p>
     </div>
   </main>
 </BaseLayout>
