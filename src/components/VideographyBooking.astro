@@ -543,10 +543,17 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     // Service chooser (the generic "Book a Shoot" entry).
     function renderServices() {
       const wrap = $("vb-services"); if (!wrap) return;
-      const subs = { "content-studio": "Studio sessions", "property": "Property packages", "agent": "Agent / location shoots" };
-      wrap.innerHTML = ["content-studio", "property", "agent"].map((k) => {
+      // The Marketing Experts: all four services, in the page's order, each
+      // with a line on what it is (Danielle, 16 Dec). TMKE keeps its three.
+      const tme = document.documentElement.dataset.site === "tme";
+      const keys = tme ? ["photography", "property", "agent", "content-studio"] : ["content-studio", "property", "agent"];
+      const names = tme ? { "photography": "Property Photography" } : {};
+      const subs = tme
+        ? { "photography": "Interior, exterior and drone photos", "property": "Tours, drone and social video", "agent": "You on camera, on location", "content-studio": "A month of content in one session" }
+        : { "content-studio": "Studio sessions", "property": "Property packages", "agent": "Agent / location shoots" };
+      wrap.innerHTML = keys.map((k) => {
         const s = SERVICES[k];
-        return `<button type="button" class="dc-choice" data-svc="${k}"><span class="dc-choice-name" style="font-size:16px">${s.name}</span><span class="dc-choice-meta">${subs[k]}</span></button>`;
+        return `<button type="button" class="dc-choice" data-svc="${k}"><span class="dc-choice-name" style="font-size:16px">${names[k] || s.name}</span><span class="dc-choice-meta">${subs[k]}</span></button>`;
       }).join("");
       wrap.querySelectorAll("[data-svc]").forEach((b) => b.addEventListener("click", () => {
         svc = SERVICES[b.dataset.svc]; eyebrow.textContent = `TMKE — ${svc.name}`; goTo("email");
