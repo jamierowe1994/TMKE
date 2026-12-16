@@ -141,5 +141,7 @@ export function tmeMarketing({ subject, html }) {
   out.html = out.html.replace(/(tmke\.co\.uk)\/#keep/gi, "$1");
   return out;
 }
-// What a marketing email looks like as it will go out today.
-export const marketingLook = (m) => (MARKETING_TME ? tmeMarketing(m) : m);
+// What a marketing email looks like as it will go out today. Before the switch,
+// /admin/email?look=tme shows every saved email the new way (pictures only).
+const trying = () => typeof document !== "undefined" && new URLSearchParams(location.search).get("look") === "tme";
+export const marketingLook = (m) => (MARKETING_TME || trying() ? tmeMarketing(m) : m);
