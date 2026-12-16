@@ -1,0 +1,259 @@
+---
+// Admin › System › Website Checklist (Danielle, 16 Dec 2026).
+//
+// The test list for The Marketing Experts website, shared by Danielle and Sam:
+// every button, link and form page by page, and each booking and enquiry traced
+// to whoever should get it. The checks are in src/data/website-checklist.js;
+// owner, Tested, Works?, why and Checked are kept in public.website_checks
+// (supabase/website_checks.sql). Temporary: remove the page, the data file,
+// the sidebar entry and the table once the site is tested.
+import AdminShell from "../../components/admin/AdminShell.astro";
+import "../../styles/admin.css";
+import { CHECK_ALL } from "../../data/website-checklist.js";
+
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+const GROUPS = CHECK_ALL.map((g) => ({
+  page: g.p, note: g.note || "",
+  rows: g.rows.map((r) => ({ id: `${slug(g.p)}--${slug(r[0])}`, item: r[0], check: r[1], tip: r[2] || "" })),
+}));
+const OWNERS = ["Danielle", "Sam"];
+---
+
+<AdminShell active="website-checklist" title="Website Checklist">
+  <div class="page-header">
+    <div class="page-header-top">
+      <div class="page-header-left">
+        <div>
+          <div class="page-header-title">Website Checklist</div>
+          <div class="page-header-sub wc-sub">Every button, link and form on The Marketing Experts website, page by page, with the bookings and enquiries traced to whoever should receive them. Take an owner each, test, say whether it works, and tick Fixed once anything that didn't work has been fixed and tested again.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wc">
+    <div class="wc-stats" id="wc-stats"></div>
+
+    <p class="wc-how"><b>How to use it:</b> pick yourself as <b>Owner</b>. When you've tried it, tick <b>Tested</b> and press <b>Yes</b> or <b>No</b> under Works. If it's No, say why. Once it's been fixed, test it again and tick <b>Fixed</b>. Test on the preview address unless a row says otherwise, and use your own test details, not a real client's.</p>
+
+    <div class="wc-tools">
+      <select id="wc-page" aria-label="Page"><option value="">All pages</option>{GROUPS.map((g) => <option>{g.page}</option>)}</select>
+      <select id="wc-owner" aria-label="Owner"><option value="">Everyone</option>{OWNERS.map((o) => <option>{o}</option>)}<option value="-">No owner yet</option></select>
+      <select id="wc-state" aria-label="Status"><option value="">Any status</option><option value="todo">Not tested</option><option value="no">Doesn't work</option><option value="unfixed">Not fixed yet</option><option value="done">Fixed</option></select>
+      <input id="wc-q" type="search" placeholder="Search items" aria-label="Search" />
+      <button type="button" class="wc-btn" id="wc-split">Split pages between us</button>
+      <span class="wc-status" id="wc-status">Loading…</span>
+    </div>
+
+    {GROUPS.map((g) => (
+      <section class="wc-group" data-page={g.page}>
+        <h2 class="wc-h">{g.page} <small data-count></small></h2>
+        {g.note && <p class="wc-note">{g.note}</p>}
+        <table class="wc-table">
+          <thead><tr><th>Item</th><th>Check</th><th>Owner</th><th>Tested</th><th>Works?</th><th>If not, why?</th><th>Fixed</th></tr></thead>
+          <tbody>
+            {g.rows.map((r) => (
+              <tr data-id={r.id} data-text={`${r.item} ${r.check} ${r.tip}`.toLowerCase()}>
+                <td class="wc-item">{r.item}</td>
+                <td class="wc-check" data-l="Check">{r.check}{r.tip && <em>{r.tip}</em>}</td>
+                <td data-l="Owner"><select data-f="owner" aria-label="Owner"><option value="">—</option>{OWNERS.map((o) => <option>{o}</option>)}</select></td>
+                <td data-l="Tested"><label class="wc-tick"><input type="checkbox" data-f="tested" /> Tested</label></td>
+                <td data-l="Works?"><span class="wc-yn"><button type="button" class="y" data-v="yes">Yes</button><button type="button" class="n" data-v="no">No</button></span></td>
+                <td class="wc-why" data-l="If not, why?"><textarea data-f="why" rows="1" placeholder="What happened"></textarea></td>
+                <td data-l="Fixed"><label class="wc-tick"><input type="checkbox" data-f="checked" /> Fixed</label></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    ))}
+    <p class="wc-empty" id="wc-empty" hidden>Nothing matches these filters.</p>
+  </div>
+
+  <style>
+    .wc-sub { max-width: 80%; }
+    .wc { padding: 0 0 60px; font-size: 13px; color: #1c1d22; }
+    .wc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+    :global(.wc-stat) { background: #371e28; color: #eae5e1; border-radius: 4px; padding: 14px 16px; }
+    :global(.wc-stat b) { display: block; font-family: var(--heading, Fraunces, Georgia, serif); font-weight: 300; font-size: 28px; line-height: 1; color: #fff; }
+    :global(.wc-stat span) { font-size: 12px; color: #c9bcb7; }
+    :global(.wc-bar) { height: 5px; background: rgba(234,229,225,.15); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+    :global(.wc-bar i) { display: block; height: 100%; background: #c9bcb7; }
+    .wc-how { margin: 0 0 14px; color: #7e6765; font-size: 13px; max-width: 80%; }
+    .wc-how b { color: #1c1d22; font-weight: 600; }
+    .wc-tools { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: var(--paper-grad, #f4f2f1); background-attachment: fixed; border-bottom: 1px solid #eae5e1; }
+    .wc-tools select, .wc-tools input { height: 34px; border: 1px solid #eae5e1; background: #fff; border-radius: 4px; padding: 0 10px; font: inherit; font-size: 13px; color: #1c1d22; }
+    .wc-tools input { flex: 1 1 200px; }
+    .wc-btn { height: 34px; border: 1px solid #371e28; background: #371e28; color: #eae5e1; border-radius: 4px; padding: 0 14px; font: inherit; font-size: 13px; cursor: pointer; }
+    .wc-btn:hover { background: #4a2a37; }
+    .wc-status { margin-left: auto; font-size: 12px; color: #7e6765; }
+    .wc-group { margin-top: 26px; }
+    .wc-h { font-family: var(--heading, Fraunces, Georgia, serif); font-weight: 300; font-size: 22px; line-height: 1.15; margin: 0 0 4px; color: #1c1d22; }
+    .wc-h small { font-family: var(--sans); font-size: 12px; color: #7e6765; margin-left: 8px; }
+    .wc-note { margin: 0 0 8px; color: #7e6765; font-size: 13px; }
+    .wc-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 4px; overflow: hidden; }
+    .wc-table th { text-align: left; font-size: 12px; font-weight: 600; color: #7e6765; padding: 9px 10px; border-bottom: 1px solid #eae5e1; background: #eae5e1; }
+    .wc-table td { padding: 9px 10px; border-bottom: 1px solid #eae5e1; vertical-align: top; font-size: 13px; }
+    .wc-table tr:last-child td { border-bottom: 0; }
+    .wc-item { font-weight: 600; width: 17%; }
+    .wc-check { width: 30%; }
+    .wc-check em { display: block; font-style: normal; color: #7e6765; margin-top: 3px; }
+    .wc-why { width: 22%; }
+    .wc-table select { height: 30px; border: 1px solid #eae5e1; background: #fff; border-radius: 4px; padding: 0 6px; font: inherit; font-size: 13px; width: 100%; max-width: 110px; }
+    .wc-tick { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 30px; }
+    .wc-tick input { width: 16px; height: 16px; margin: 0; accent-color: #371e28; }
+    .wc-yn { display: inline-flex; border: 1px solid #eae5e1; border-radius: 4px; overflow: hidden; }
+    .wc-yn button { border: 0; background: #fff; padding: 0 11px; height: 30px; cursor: pointer; font: inherit; font-size: 13px; color: #1c1d22; }
+    .wc-yn button + button { border-left: 1px solid #eae5e1; }
+    .wc-yn button[aria-pressed="true"].y { background: #7e6765; color: #fff; }
+    .wc-yn button[aria-pressed="true"].n { background: #371e28; color: #fff; }
+    .wc-table textarea { width: 100%; min-height: 30px; border: 1px solid #eae5e1; background: #fff; border-radius: 4px; padding: 5px 8px; font: inherit; font-size: 13px; resize: vertical; }
+    .wc-table tr.is-bad td { background: #f4f2f1; }
+    .wc-table tr.is-bad td.wc-item { box-shadow: inset 3px 0 0 #371e28; }
+    .wc-table tr.is-done td.wc-item::before { content: "✓ "; color: #7e6765; }
+    .wc-empty { padding: 30px; text-align: center; color: #7e6765; }
+    @media (max-width: 900px) {
+      .wc-sub, .wc-how { max-width: none; }
+      .wc-table thead { display: none; }
+      .wc-table tr { display: grid; padding: 8px 0; border-bottom: 1px solid #eae5e1; }
+      .wc-table td { border: 0; padding: 4px 12px; width: auto; }
+      .wc-table td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: #7e6765; }
+    }
+  </style>
+
+  <script>
+    import { supabase } from "../../lib/supabase.js";
+    import { requireAdmin } from "../../lib/admin-gate.js";
+
+    const $ = (s) => document.querySelector(s);
+    const rows = [...document.querySelectorAll(".wc-table tr[data-id]")];
+    const ids = rows.map((r) => r.dataset.id);
+    const state = {};            // id -> { owner, tested, works, why, checked }
+    const st = (id) => state[id] || {};
+    let me = "";
+    let canSave = false;
+    const status = (t) => { $("#wc-status").textContent = t; };
+
+    function paint(tr) {
+      const s = st(tr.dataset.id);
+      const o = tr.querySelector('[data-f="owner"]'); if (document.activeElement !== o) o.value = s.owner || "";
+      tr.querySelector('[data-f="tested"]').checked = !!s.tested;
+      tr.querySelector('[data-f="checked"]').checked = !!s.checked;
+      const w = tr.querySelector('[data-f="why"]'); if (document.activeElement !== w) w.value = s.why || "";
+      tr.querySelectorAll(".wc-yn button").forEach((b) => b.setAttribute("aria-pressed", String(s.works === b.dataset.v)));
+      tr.classList.toggle("is-bad", s.works === "no" && !s.checked);
+      tr.classList.toggle("is-done", s.works === "yes" || !!s.checked);
+    }
+    function filter() {
+      const fp = $("#wc-page").value, fo = $("#wc-owner").value, fs = $("#wc-state").value, q = $("#wc-q").value.trim().toLowerCase();
+      let any = false;
+      document.querySelectorAll(".wc-group").forEach((g) => {
+        let shown = 0;
+        g.querySelectorAll("tr[data-id]").forEach((tr) => {
+          const s = st(tr.dataset.id);
+          let ok = !fp || g.dataset.page === fp;
+          if (ok && fo) ok = fo === "-" ? !s.owner : s.owner === fo;
+          if (ok && fs === "todo") ok = !s.tested;
+          if (ok && fs === "no") ok = s.works === "no";
+          if (ok && fs === "unfixed") ok = s.works === "no" && !s.checked;
+          if (ok && fs === "done") ok = !!s.checked;
+          if (ok && q) ok = (tr.dataset.text + " " + (s.why || "")).toLowerCase().includes(q);
+          tr.hidden = !ok; if (ok) shown++;
+        });
+        g.hidden = !shown; if (shown) any = true;
+      });
+      $("#wc-empty").hidden = any;
+    }
+    function stats() {
+      const n = ids.length, c = (f) => ids.filter(f).length;
+      const tested = c((i) => st(i).tested), bad = c((i) => st(i).works === "no" && !st(i).checked), fixed = c((i) => st(i).checked);
+      const own = (who) => { const m = ids.filter((i) => st(i).owner === who); return [m.length, m.filter((i) => st(i).tested).length]; };
+      const [dn, dt] = own("Danielle"), [sn, stt] = own("Sam");
+      const box = (big, label, pct) => `<div class="wc-stat"><b>${big}</b><span>${label}</span>${pct != null ? `<div class="wc-bar"><i style="width:${pct}%"></i></div>` : ""}</div>`;
+      $("#wc-stats").innerHTML = box(`${tested}/${n}`, "tested", Math.round(tested / n * 100))
+        + box(bad, bad === 1 ? "thing that doesn't work yet" : "things that don't work yet")
+        + box(fixed, fixed === 1 ? "thing fixed" : "things fixed")
+        + box(`${dt}/${dn}`, "Danielle's tested", dn ? Math.round(dt / dn * 100) : 0)
+        + box(`${stt}/${sn}`, "Sam's tested", sn ? Math.round(stt / sn * 100) : 0);
+      document.querySelectorAll(".wc-group").forEach((g) => {
+        const its = [...g.querySelectorAll("tr[data-id]")].map((t) => t.dataset.id);
+        g.querySelector("[data-count]").textContent = `${its.filter((i) => st(i).tested).length} of ${its.length} tested`;
+      });
+    }
+    const refresh = () => { rows.forEach(paint); stats(); };
+
+    const timers = {};
+    function save(id, patch, delay = 0) {
+      state[id] = { ...st(id), ...patch };
+      paint(rows.find((r) => r.dataset.id === id)); stats();
+      if (!canSave) { status("Not saved: the table isn't set up yet (website_checks.sql)"); return; }
+      clearTimeout(timers[id]);
+      timers[id] = setTimeout(async () => {
+        status("Saving…");
+        const s = state[id];
+        const { error } = await supabase.from("website_checks").upsert({
+          id, owner: s.owner || null, tested: !!s.tested, works: s.works || null, why: s.why || null,
+          checked: !!s.checked, updated_by: me, updated_at: new Date().toISOString(),
+        });
+        status(error ? "Couldn't save that: try again" : "Saved");
+      }, delay);
+    }
+
+    document.querySelector(".wc").addEventListener("change", (e) => {
+      const tr = e.target.closest("tr[data-id]"); if (!tr) return;
+      const f = e.target.dataset.f;
+      if (f === "owner") save(tr.dataset.id, { owner: e.target.value });
+      if (f === "tested") save(tr.dataset.id, { tested: e.target.checked });
+      if (f === "checked") save(tr.dataset.id, { checked: e.target.checked });
+    });
+    document.querySelector(".wc").addEventListener("input", (e) => {
+      const tr = e.target.closest("tr[data-id]");
+      if (tr && e.target.dataset.f === "why") save(tr.dataset.id, { why: e.target.value }, 800);
+    });
+    document.querySelector(".wc").addEventListener("click", (e) => {
+      const b = e.target.closest(".wc-yn button"); if (!b) return;
+      const id = b.closest("tr").dataset.id;
+      save(id, { works: st(id).works === b.dataset.v ? "" : b.dataset.v, tested: true });
+    });
+    ["#wc-page", "#wc-owner", "#wc-state"].forEach((k) => $(k).addEventListener("change", filter));
+    $("#wc-q").addEventListener("input", filter);
+
+    // Hands out whole pages with no owner yet, biggest first, to whoever has fewer.
+    $("#wc-split").addEventListener("click", () => {
+      const load = { Danielle: ids.filter((i) => st(i).owner === "Danielle").length, Sam: ids.filter((i) => st(i).owner === "Sam").length };
+      const groups = [...document.querySelectorAll(".wc-group")]
+        .map((g) => [...g.querySelectorAll("tr[data-id]")].map((t) => t.dataset.id).filter((i) => !st(i).owner))
+        .filter((a) => a.length).sort((a, b) => b.length - a.length);
+      if (!groups.length) { status("Everything already has an owner"); return; }
+      groups.forEach((its) => { const who = load.Danielle <= load.Sam ? "Danielle" : "Sam"; load[who] += its.length; its.forEach((i) => save(i, { owner: who })); });
+      filter();
+    });
+
+    async function load() {
+      const { data, error } = await supabase.from("website_checks").select("id, owner, tested, works, why, checked").limit(1000);
+      if (error) {
+        canSave = false;
+        status(/website_checks|relation|schema cache/i.test(error.message || "") ? "Ticks can't be saved until website_checks.sql has run" : "Couldn't load the saved ticks");
+        refresh(); return;
+      }
+      canSave = true;
+      (data || []).forEach((r) => {
+        if (timers[r.id] && document.activeElement?.closest?.(`tr[data-id="${r.id}"]`)) return;
+        state[r.id] = { owner: r.owner || "", tested: r.tested, works: r.works || "", why: r.why || "", checked: r.checked };
+      });
+      refresh(); filter();
+      status("Saved and shared");
+    }
+
+    (async () => {
+      refresh();
+      const session = await requireAdmin("/admin/login");
+      if (!session) return;
+      me = session.user?.email || "";
+      await load();
+      // The other person's ticks come in when you come back to the tab, and every 30 seconds.
+      setInterval(() => { if (!document.hidden) load(); }, 30000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+    })();
+  </script>
+</AdminShell>
