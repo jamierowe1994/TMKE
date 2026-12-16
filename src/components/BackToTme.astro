@@ -27,6 +27,8 @@ const isTme = SITE.key === "tme";
           var u = new URL(a.href);
           if (!/(^|\.)tmke\.co\.uk$/.test(u.hostname) || u.searchParams.get("from") === "tme") return;
           u.searchParams.set("from", "tme");
+          // Which copy of the site to come back to (the preview or the real one).
+          u.searchParams.set("back", location.origin);
           a.href = u.toString();
         } catch (_) {}
       }
@@ -37,16 +39,20 @@ const isTme = SITE.key === "tme";
 ) : (
   <script is:inline define:vars={{ TME_NAV, TME_SITE }}>
     (function () {
-      var OK = /^https:\/\/(www\.)?themarketingexperts\.co\.uk$|^https:\/\/amusing-victory-production-26525ced\.up\.railway\.app$|^http:\/\/localhost:\d+$/;
+      // The real address, and the Railway preview (renamed 15 Dec; the older names too).
+      var OK = /^https:\/\/(www\.)?themarketingexperts\.co\.uk$|^https:\/\/(themarketingexperts|amusing-victory-production-26525ced|the-marketing-experts-preview-production)\.up\.railway\.app$|^http:\/\/localhost:\d+$/;
       var KEY = "tmke.back-to-tme";
       var back = null;
       try {
         var ref = "";
         try { ref = document.referrer ? new URL(document.referrer).origin : ""; } catch (_) {}
         if (ref === location.origin) ref = "";
-        var from = new URLSearchParams(location.search).get("from") === "tme";
-        if (ref && OK.test(ref)) back = ref;
-        else if (from) back = TME_SITE.replace(/\/+$/, "");
+        var qs = new URLSearchParams(location.search);
+        var from = qs.get("from") === "tme";
+        var sent = (qs.get("back") || "").replace(/\/+$/, "");
+        if (from && OK.test(sent)) back = sent;
+        else if (ref && OK.test(ref)) back = ref;
+        else if (from) back = sessionStorage.getItem(KEY) || TME_SITE.replace(/\/+$/, "");
         if (back) sessionStorage.setItem(KEY, back);
         else if (ref) sessionStorage.removeItem(KEY);   // came from somewhere else entirely
         else back = sessionStorage.getItem(KEY);
@@ -59,7 +65,7 @@ const isTme = SITE.key === "tme";
         document.querySelectorAll('a[href="/"]').forEach(function (a) { a.href = home; });
         document.querySelectorAll(".nav-logo, .nav-drawer-mark, .jn-top-mark, .login-mark").forEach(function (a) {
           a.textContent = "The Marketing Experts";
-          a.classList.add("site-mark-text", "is-tme-mark");
+          a.classList.add("site-mark-text", "tme-mark", "is-tme-mark");
           a.setAttribute("aria-label", "The Marketing Experts — home");
           a.href = home;
         });

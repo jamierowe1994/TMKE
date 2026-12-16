@@ -52,6 +52,33 @@ const faqs = [
 const canonical = new URL("/services", SITE.site || Astro.url).href;
 ---
 
+<script is:inline>
+  /* The left board's words are bottom-aligned, so drawing them in a stand-in
+     font and then the real one moved them (Danielle, 16 Dec). They wait for
+     Darker Grotesque, at most 2.5 seconds, and fade in where they stay. */
+  (function () {
+    var h = document.documentElement, done = function () { h.classList.add("vp-fonts"); };
+    try {
+      if (!document.fonts || !document.fonts.load) return done();
+      // The font's stylesheet may not have registered it yet, and a check for a
+      // font nobody has declared says yes at once, so look for the faces
+      // themselves, loaded, at both weights the board uses.
+      var t0 = Date.now();
+      (function poll() {
+        var got = { 400: false, 500: false };
+        document.fonts.forEach(function (f) {
+          if (f.family.replace(/["']/g, "") === "Darker Grotesque" && f.status === "loaded" && got[f.weight] === false) got[f.weight] = true;
+        });
+        if (got[400] && got[500]) return done();
+        if (Date.now() - t0 > 2500) return done();
+        document.fonts.load('500 48px "Darker Grotesque"'); document.fonts.load('400 17px "Darker Grotesque"');
+        setTimeout(poll, 40);
+      })();
+    } catch (_) { done(); }
+  })();
+</script>
+
+
 <BaseLayout
   title="Social Media Management — The Marketing Experts"
   description="Social media management for agents: Shot and Scheduled, Property Marketing Campaigns and Social Media Marketing, with one account manager and property first, always."
@@ -229,6 +256,10 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 </BaseLayout>
 
 <style>
+  /* Hidden until the font is in, so the words don't move (script above). */
+  :global(html:not(.vp-fonts)) .vp-board-body { opacity: 0; }
+  .vp-board-body { transition: opacity .3s ease; }
+
   /* Palette only: ink #1c1d22, wine #371e28, taupe #7e6765. White ground. */
   :global(body:has(.vp-work)), :global(body:has(.vp-work) .nav) { background: #fff !important; }
   :global(body:has(.vp-work) .site-grain) { display: none !important; }
