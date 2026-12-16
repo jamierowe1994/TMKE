@@ -1709,7 +1709,7 @@ const mgmtPackages = (management && management.packages) || [];
     import { renderInvoiceHtml } from "../../lib/invoice-render.js";
     import { invoiceEmail, payLine } from "../../lib/invoice-email.js";
     import { SOCIAL_SERVICES as PKG_SERVICES, SOCIAL_EXTRAS as SOCIAL_EXTRAS_C } from "../../lib/smm-config.js";
-    import { mergeFigures, priceOf, fitBudget, score, sell, PLANNING_STEPS, PLATFORM_STEPS, POST_TYPES, PLATFORMS as PC_PLATFORMS, MGMT_PACKAGES, SAS_PACKAGES } from "../../lib/smm-calc.js";
+    import { mergeFigures, priceOf, fitBudget, score, sell, r5, PLANNING_STEPS, PLATFORM_STEPS, POST_TYPES, PLATFORMS as PC_PLATFORMS, MGMT_PACKAGES, SAS_PACKAGES } from "../../lib/smm-calc.js";
     import { listVideoNotes, addVideoNote, setVideoNoteDone, deleteVideoNote, noteAuthor, VIDEO_NOTES_MISSING } from "../../lib/video-notes.js";
 
     const STAGES = [
@@ -6931,7 +6931,12 @@ const mgmtPackages = (management && management.packages) || [];
         const bare = { maker: pcS.maker, v: p.v, c: p.c, s: p.s, platforms: ["Instagram", "Facebook"].concat(us ? ["TikTok"] : []), stories: false, comments: false, pack: 0 };
         const withX = Object.assign({}, W, { v: p.v, c: p.c, s: p.s });
         const cov = Object.assign({}, W, { v: Math.min(p.v, W.v), c: Math.min(p.c, W.c), s: Math.min(p.s, W.s) });
-        return { name: p.name, p, sheet: p.sheet, worked: priceOf(bare, B, F).price, withX: priceOf(withX, B, F).price, score: score(cov), w: withX };
+        // A package is quoted at its rate card price, with anything extra they
+        // asked for priced on top from the figures (Danielle, 16 Dec 2026).
+        // With no rate card price for this buyer, the figures price all of it.
+        const worked = priceOf(bare, B, F).price, extras = priceOf(withX, B, F).price - worked;
+        const set = typeof p.sheet === "number" && p.sheet > 0;
+        return { name: p.name, p, sheet: p.sheet, worked, withX: set ? r5(p.sheet + extras) : worked + extras, score: score(cov), w: withX };
       });
       pcEl("pc-pk-title").textContent = us ? "Against Shot and Scheduled" : "Against Social Media Management";
 
@@ -6978,7 +6983,7 @@ const mgmtPackages = (management && management.packages) || [];
         const posts = pcList([p.p.v && p.p.v + (p.p.v === 1 ? " reel" : " reels"), p.p.c && p.p.c + (p.p.c === 1 ? " carousel" : " carousels"), p.p.s && p.p.s + (p.p.s === 1 ? " static" : " statics")].filter(Boolean));
         return `<tr${pick && pick.kind === "pkg" && pick.name === p.name ? ' class="is-pick"' : ""}><td>${esc(p.name)}</td><td>${esc(posts)}</td><td class="pc-num">${pcGbp(p.sheet)}</td><td class="pc-num">${us ? pcGbp(p.sheet) : pcGbp(p.worked)}</td><td class="pc-num">${pcGbp(p.withX)}</td><td>${tag}</td></tr>`;
       }).join("");
-      pcEl("pc-pk-sheet-h").textContent = us ? "Rate card" : "On the sheet";
+      pcEl("pc-pk-sheet-h").textContent = "Rate card";
 
       // The working for "everything they asked for".
       const costLines = full.lines.filter((l) => !l.sold);
