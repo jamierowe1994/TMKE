@@ -13,15 +13,17 @@ import SMMForms from "../SMMForms.astro";
 import { COPY, SOCIAL_OFFER } from "../../lib/smm-config.js";
 
 const R2 = (n) => `https://assets.tmke.co.uk/${n}.webp`;
-// The current Social Media page's pictures, until Danielle's photos come in.
-const MKTG = (await getImage({ src: "https://assets.tmke.co.uk/TMKE%20SMM/Slide%202%20-%20Social%20Media%20Marketing.png", inferSize: true, width: 1600, quality: 78, format: "webp" })).src;
 const WIDE = (await getImage({ src: "https://assets.tmke.co.uk/TMKE%20SMM/SMM%20Background%202.png", width: 2560, height: 1440, quality: 82, format: "webp" })).src;
-const IMGS = [MKTG, R2("white-2"), R2("table")];
+// Danielle's photos for the three cards (16 Dec), in SOCIAL_OFFER's order.
+const SOC = (n) => `/assets/tme-social/${n}-dec26.webp`;
+const IMGS = [SOC("shot-and-scheduled"), SOC("property-campaigns"), SOC("social-media-marketing")];
+// Where each portrait photo sits in the landscape card (her face stays in).
+const POS = ["center", "center 45%", "center 35%"];
 const first = (t) => t.split(/(?<=\.) /)[0];
 
 // The three services, their prices and wording: smm-config.js, shared with the hub.
 const services = SOCIAL_OFFER.map((t, i) => ({
-  ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i],
+  ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i], pos: POS[i],
   // "From £525 + VAT / month"; a set price reads "£175 + VAT" (Danielle, 16 Dec).
   rows: t.packages.map(([name, pence, note]) => [name, t.fixedPrice ? `£${(pence / 100).toLocaleString("en-GB")} + VAT` : `From £${(pence / 100).toLocaleString("en-GB")} + VAT / ${t.unit}`, note]),
 }));
@@ -87,7 +89,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
                 <div class="sm-slot">
                   <span class="vp-eyebrow">{s.eyebrow}</span>
                   <a class="vp-card" role="button" tabindex="0" data-pop={i}>
-                    <span class="vp-card-img"><img src={s.img} alt="" loading={i === 0 ? "eager" : "lazy"} /></span>
+                    <span class="vp-card-img"><img src={s.img} alt="" loading={i === 0 ? "eager" : "lazy"} style={`object-position:${s.pos}`} /></span>
                     <span class="vp-card-title">{s.name}</span>
                     <span class="vp-card-foot">
                       <span class="vp-card-text">{s.text}</span>
