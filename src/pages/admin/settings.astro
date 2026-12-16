@@ -1,354 +1,324 @@
 ---
+// Settings, in the look Email, Invoicing and Revenue share (Danielle, 16 Dec 2026).
 import AdminShell from "../../components/admin/AdminShell.astro";
+import "../../styles/money-os.css";
 ---
 
 <AdminShell active="settings" title="Settings" skin="hub">
-  <div class="page-header">
-    <div class="page-header-top">
-      <div class="page-header-left">
+  <div class="ash-panel ash-page">
+    <div class="mo" id="st">
+      <section class="mo-head">
         <div>
-          <div class="page-header-title">Settings</div>
-          <div class="page-header-sub">Your profile, and how this admin centre works for you.</div>
+          <p class="mo-eye">System</p>
+          <div class="mo-title">Settings</div>
+          <p class="mo-sub">Your profile, who can sign in, and the brand kit and reports everyone shares.</p>
+        </div>
+      </section>
+
+      <!-- Everyone has Your profile; the rest are the owners' (server-enforced too). -->
+      <nav class="st-tabs" id="st-tabs" role="tablist" aria-label="Settings" hidden>
+        <button type="button" role="tab" data-tab="profile" aria-controls="st-profile" aria-selected="true">Your profile</button>
+        <button type="button" role="tab" data-tab="people" aria-controls="st-people" aria-selected="false">People</button>
+        <button type="button" role="tab" data-tab="brand" aria-controls="st-brand" aria-selected="false">Brand and reports</button>
+        <button type="button" role="tab" data-tab="email" aria-controls="st-email" aria-selected="false">Email</button>
+      </nav>
+
+      <!-- ============ Your profile ============ -->
+      <div class="st-panel" id="st-profile" role="tabpanel">
+        <section class="section">
+          <div class="strip"><span class="strip-t">Your profile</span></div>
+          <div class="st-box st-me">
+            <div class="st-photo">
+              <span class="set-avatar" id="set-avatar">·</span>
+              <label class="mbtn">
+                <input type="file" id="set-avatar-input" accept="image/png,image/jpeg,image/webp" hidden />
+                <span id="set-upload-label">Change photo</span>
+              </label>
+              <p class="st-note">JPG, PNG or WebP, up to 3 MB</p>
+            </div>
+            <form id="set-form" class="st-form">
+              <div class="st-two">
+                <label class="field"><span>Full name</span><input name="full_name" autocomplete="name" placeholder="e.g. Mark Johnson" /></label>
+                <label class="field"><span>Role</span><input name="role" placeholder="e.g. Marketing Manager" /></label>
+                <label class="field"><span>Email (what you sign in with)</span><input name="email" type="email" readonly /></label>
+                <label class="field"><span>Phone (optional)</span><input name="phone" type="tel" autocomplete="tel" /></label>
+              </div>
+              <p class="set-msg" id="set-msg" hidden></p>
+              <div class="st-foot"><button type="submit" class="mbtn primary" id="set-save">Save changes</button></div>
+            </form>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="strip"><span class="strip-t">Preferences</span></div>
+          <div class="st-box">
+            <label class="st-tick"><input type="checkbox" id="pref-collapsed" /><span>Start with the sidebar folded away</span></label>
+            <p class="st-note">Saves as you tick it, for this browser.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ People ============ -->
+      <div class="st-panel" id="st-people" role="tabpanel" hidden>
+        <section class="section">
+          <div class="strip"><span class="strip-t">Admin access</span></div>
+          <div class="st-box">
+            <p class="st-say">Anyone with an <strong>@tmke.co.uk</strong> email can sign in already. Add anyone else here and we email them their login. Management also see invoices, month end and revenue. Removing someone takes their access away straight away.</p>
+            <form id="team-form" class="st-add">
+              <label class="field"><span>Full name</span><input name="full_name" placeholder="e.g. Abbie Taylor" autocomplete="off" /></label>
+              <label class="field"><span>Email</span><input name="email" type="email" placeholder="name@example.com" autocomplete="off" /></label>
+              <button type="submit" class="mbtn primary" id="team-add">Give access</button>
+            </form>
+            <p class="set-msg" id="team-msg" hidden></p>
+          </div>
+          <div class="tablewrap" id="team-list"><p class="st-none">Loading the team…</p></div>
+        </section>
+
+        <!-- Brand designers (Danielle, 24 Nov 2026): a brand's own marketing
+             person who makes that brand's designs. Not an admin: the Catalogue
+             and the Design studio only, for the brands ticked, and nothing they
+             make goes live until one of us publishes it. supabase/designers.sql. -->
+        <section class="section" id="set-designers">
+          <div class="strip"><span class="strip-t">Brand designers</span></div>
+          <div class="st-box">
+            <p class="st-say">For someone on a brand's own marketing team who makes that brand's designs. They get the <strong>Catalogue</strong> and the <strong>Design studio</strong> and nothing else in the admin centre. They can only make packs for the brands you tick, their packs never go in the shop, and they can't put one live: they send it for approval, and it goes live when one of us publishes it from the Catalogue.</p>
+            <form id="des-form" class="st-add">
+              <label class="field"><span>Full name</span><input name="full_name" placeholder="e.g. Alex Morgan" autocomplete="off" /></label>
+              <label class="field"><span>Email</span><input name="email" type="email" placeholder="name@example.com" autocomplete="off" /></label>
+              <div class="st-brands"><span class="st-lbl">Brands they can design for</span><div class="des-brands" id="des-brands" role="group" aria-label="Brands they can design for"></div></div>
+              <button type="submit" class="mbtn primary" id="des-add">Add designer</button>
+            </form>
+            <p class="set-msg" id="des-msg" hidden></p>
+          </div>
+          <div class="tablewrap" id="des-list"><p class="st-none">Loading designers…</p></div>
+        </section>
+      </div>
+
+      <!-- ============ Brand and reports ============ -->
+      <div class="st-panel" id="st-brand" role="tabpanel" hidden>
+        <div class="st-cards">
+          <section class="section">
+            <div class="strip"><span class="strip-t">Brand kit</span></div>
+            <div class="st-box st-card">
+              <p class="st-say">The colours, fonts, logos and social links used across the admin centre. The email editor picks them up from here.</p>
+              <div class="brand-colors brand-colors--mini" id="brand-colors-mini"></div>
+              <div class="st-foot"><button type="button" class="mbtn" data-pop-open="pop-brand">Edit brand kit</button></div>
+            </div>
+          </section>
+          <section class="section">
+            <div class="strip"><span class="strip-t">Client reports</span></div>
+            <div class="st-box st-card">
+              <p class="st-say">What clients see in their monthly social media report. Anything you untick stays with us.</p>
+              <p class="st-fig" id="report-status">Loading…</p>
+              <div class="st-foot"><button type="button" class="mbtn" data-pop-open="pop-report">Choose what they see</button></div>
+            </div>
+          </section>
         </div>
       </div>
-    </div>
-  </div>
-  <div class="set-wrap">
-    <div class="ash-card set-card">
-      <div class="ash-card-head"><div class="ash-card-title">Your profile</div></div>
-      <div class="ash-card-body">
-        <div class="set-avatar-row">
-          <span class="set-avatar" id="set-avatar">·</span>
-          <div class="set-avatar-actions">
-            <label class="set-upload">
-              <input type="file" id="set-avatar-input" accept="image/png,image/jpeg,image/webp" hidden />
-              <span id="set-upload-label">Change headshot</span>
-            </label>
-            <p class="set-hint">JPG, PNG or WebP, up to ~3 MB.</p>
+
+      <!-- ============ Email ============
+           Sending from The Marketing Experts mailbox (Danielle, 15 Dec 2026): whether
+           Ian's Microsoft 365 values are in and work, and a test to yourself.
+           docs/two-sites-plan.md, step 4. -->
+      <div class="st-panel" id="st-email" role="tabpanel" hidden>
+        <section class="section" id="set-tme-mail">
+          <div class="strip"><span class="strip-t">The Marketing Experts email</span></div>
+          <div class="st-box">
+            <p class="st-say" id="tme-mail-say">Checking…</p>
+            <p class="set-msg" id="tme-mail-msg" hidden></p>
+            <div class="st-foot"><button type="button" class="mbtn primary" id="tme-mail-test" disabled>Send me a test</button></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ============ Pop-out: what clients see in reports ============ -->
+      <div class="scrim set-pop" id="pop-report" hidden aria-hidden="true">
+        <div class="pop wide" role="dialog" aria-modal="true" aria-labelledby="pop-report-t">
+          <div class="pop-h">
+            <div><p class="mo-eye">Settings</p><div class="pop-title" id="pop-report-t">Client reports</div><p class="st-note">Ticked figures show in every client's monthly report.</p></div>
+            <button type="button" class="x" data-pop-close aria-label="Close">&times;</button>
+          </div>
+          <div class="pop-b"><div class="report-groups" id="report-groups"></div></div>
+          <div class="pop-f">
+            <p class="set-msg" id="report-msg" hidden></p>
+            <button type="button" class="mbtn" id="report-reset">Back to the defaults</button>
+            <button type="button" class="mbtn primary" id="report-save">Save</button>
           </div>
         </div>
+      </div>
 
-        <form id="set-form" class="set-form">
-          <label class="set-field"><span>Full name</span><input name="full_name" autocomplete="name" placeholder="e.g. Mark Johnson" /></label>
-          <div class="set-row">
-            <label class="set-field"><span>Role / title</span><input name="role" placeholder="e.g. Marketing Manager" /></label>
-            <label class="set-field"><span>Phone</span><input name="phone" type="tel" autocomplete="tel" placeholder="Optional" /></label>
+      <!-- ============ Pop-out: brand kit ============ -->
+      <div class="scrim set-pop" id="pop-brand" hidden aria-hidden="true">
+        <div class="pop wide" role="dialog" aria-modal="true" aria-labelledby="pop-brand-t">
+          <div class="pop-h">
+            <div><p class="mo-eye">Settings</p><div class="pop-title" id="pop-brand-t">Brand kit</div><p class="st-note">Shared across the whole admin centre.</p></div>
+            <button type="button" class="x" data-pop-close aria-label="Close">&times;</button>
           </div>
-          <label class="set-field"><span>Email</span><input name="email" type="email" readonly /></label>
-          <p class="set-msg" id="set-msg" hidden></p>
-          <button type="submit" class="set-save" id="set-save">Save changes</button>
-        </form>
-      </div>
-    </div>
-
-    <div class="set-col">
-      <div class="ash-card set-card">
-        <div class="ash-card-head"><div class="ash-card-title">Preferences</div></div>
-        <div class="ash-card-body">
-          <label class="set-toggle"><input type="checkbox" id="pref-collapsed" /><span>Start with the sidebar collapsed</span></label>
-          <p class="set-hint" style="margin-top:14px">More workspace preferences will live here as we flesh out the CRM.</p>
-        </div>
-      </div>
-
-      <!-- Client report settings (super-admin) — compact card, opens a pop-out -->
-      <div class="ash-card set-card set-card--report" id="report-card" hidden>
-        <div class="ash-card-head"><div class="ash-card-title">Client report settings</div></div>
-        <div class="ash-card-body">
-          <p class="set-hint" style="margin:0 0 14px">Choose exactly what your clients see in their monthly social report. Hide anything internal; show the metrics that tell the story.</p>
-          <p class="pop-status" id="report-status">Loading…</p>
-          <button type="button" class="set-pop-open" data-pop-open="pop-report">Choose visible fields</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- TMKE Brand kit — compact card (palette inline), full editor in a pop-out -->
-    <div class="ash-card set-card set-card--brand" id="brand-card">
-      <div class="ash-card-head"><div class="ash-card-title">TMKE Brand kit</div></div>
-      <div class="ash-card-body">
-        <p class="set-hint" style="margin:0 0 16px">Shared across the whole admin centre — the one place for TMKE's colours, fonts and logos. The Email Studio pulls these automatically.</p>
-        <div class="brand-colors brand-colors--mini" id="brand-colors-mini"></div>
-        <button type="button" class="set-pop-open" data-pop-open="pop-brand">Edit brand kit</button>
-      </div>
-    </div>
-
-    <section class="set-team">
-      <h2 class="set-team-h">Admin access</h2>
-      <p class="set-team-intro">Anyone with an <strong>@tmke.co.uk</strong> email can sign in automatically. Grant access below to anyone else who needs the admin centre — they'll get their own login, emailed to them. Removing someone revokes their admin access straight away.</p>
-
-      <form id="team-form" class="set-team-form">
-        <label class="set-field"><span>Full name</span><input name="full_name" placeholder="e.g. Abbie Taylor" autocomplete="off" /></label>
-        <label class="set-field"><span>Email</span><input name="email" type="email" placeholder="name@example.com" autocomplete="off" /></label>
-        <button type="submit" class="set-save" id="team-add">Grant access</button>
-      </form>
-      <p class="set-msg" id="team-msg" hidden></p>
-
-      <div class="set-team-list" id="team-list">
-        <p class="set-team-empty" id="team-empty">Loading team…</p>
-      </div>
-    </section>
-
-    <!-- Sending from The Marketing Experts mailbox (Danielle, 15 Dec 2026): whether
-         Ian's Microsoft 365 values are in and work, and a test to yourself.
-         docs/two-sites-plan.md, step 4. -->
-    <section class="set-team" id="set-tme-mail">
-      <h2 class="set-team-h">The Marketing Experts email</h2>
-      <p class="set-team-intro" id="tme-mail-say">Checking…</p>
-      <button type="button" class="set-save" id="tme-mail-test" style="margin:0 0 14px" disabled>Send me a test</button>
-      <p class="set-msg" id="tme-mail-msg" hidden></p>
-    </section>
-
-    <!-- Brand designers (Danielle, 24 Nov 2026): a brand's own marketing
-         person who makes that brand's designs. Not an admin: the Catalogue
-         and the Design studio only, for the brands ticked, and nothing they
-         make goes live until one of us publishes it. supabase/designers.sql. -->
-    <section class="set-team" id="set-designers">
-      <h2 class="set-team-h">Brand designers</h2>
-      <p class="set-team-intro">For someone on a brand's own marketing team who makes that brand's designs. They get the <strong>Catalogue</strong> and the <strong>Design studio</strong> and nothing else in the admin centre. They can only make packs for the brands you tick, their packs never go in the shop, and they can't put one live: they send it for approval, and it goes live when one of us publishes it from the Catalogue.</p>
-
-      <form id="des-form" class="set-team-form">
-        <label class="set-field"><span>Full name</span><input name="full_name" placeholder="e.g. Alex Morgan" autocomplete="off" /></label>
-        <label class="set-field"><span>Email</span><input name="email" type="email" placeholder="name@example.com" autocomplete="off" /></label>
-        <button type="submit" class="set-save" id="des-add">Add designer</button>
-        <div class="des-brands" id="des-brands" role="group" aria-label="Brands they can design for"></div>
-      </form>
-      <p class="set-msg" id="des-msg" hidden></p>
-
-      <div class="set-team-list" id="des-list">
-        <p class="set-team-empty">Loading designers…</p>
-      </div>
-    </section>
-  </div>
-
-  <!-- ============ Pop-out: Client report settings ============ -->
-  <div class="set-pop" id="pop-report" hidden aria-hidden="true">
-    <div class="set-pop-scrim" data-pop-close></div>
-    <div class="set-pop-panel" role="dialog" aria-modal="true" aria-label="Client report settings">
-      <div class="set-pop-head">
-        <div>
-          <h2 class="set-pop-h">Client report settings</h2>
-          <p class="set-pop-sub">Tick what appears in every client's monthly report. Unticked fields stay internal to TMKE.</p>
-        </div>
-        <button type="button" class="set-pop-x" data-pop-close aria-label="Close">&times;</button>
-      </div>
-      <div class="set-pop-body">
-        <div class="report-groups" id="report-groups"></div>
-      </div>
-      <div class="set-pop-foot">
-        <p class="set-msg" id="report-msg" hidden></p>
-        <div class="set-pop-actions">
-          <button type="button" class="set-mini" id="report-reset">Reset to defaults</button>
-          <button type="button" class="set-save" id="report-save">Save settings</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============ Pop-out: TMKE Brand kit (full editor) ============ -->
-  <div class="set-pop" id="pop-brand" hidden aria-hidden="true">
-    <div class="set-pop-scrim" data-pop-close></div>
-    <div class="set-pop-panel" role="dialog" aria-modal="true" aria-label="TMKE Brand kit">
-      <div class="set-pop-head">
-        <div>
-          <h2 class="set-pop-h">TMKE Brand kit</h2>
-          <p class="set-pop-sub">Colours, fonts, logos &amp; social links — shared across the whole admin centre.</p>
-        </div>
-        <button type="button" class="set-pop-x" data-pop-close aria-label="Close">&times;</button>
-      </div>
-      <div class="set-pop-body">
-        <h3 class="set-h">Colours</h3>
-        <p class="set-hint" style="margin:-4px 0 12px">These become preset swatches in the Email Studio colour picker.</p>
-        <div class="brand-colors" id="brand-colors"></div>
-        <div class="brand-add">
-          <input type="color" id="brand-color-pick" value="#371E28" />
-          <input type="text" id="brand-color-hex" class="brand-hex" placeholder="#371E28" />
-          <button type="button" class="set-mini" id="brand-color-add">Add colour</button>
-        </div>
-
-        <h3 class="set-h">Fonts</h3>
-        <p class="set-hint" style="margin:-4px 0 12px">Stored for reference and on-site use. Emails keep their Outlook-safe fonts, so these don't affect email designs.</p>
-        <label class="set-field"><span>Heading font</span><input id="brand-heading-font" placeholder="Helios, Helvetica, Arial, sans-serif" /></label>
-        <label class="set-field"><span>Sub-heading font</span><input id="brand-subheading-font" /></label>
-        <label class="set-field"><span>Body font</span><input id="brand-body-font" /></label>
-
-        <h3 class="set-h">Logos</h3>
-        <div class="brand-logos">
-          <div class="brand-logo">
-            <span class="set-field-lbl">Primary logo</span>
-            <div class="brand-logo-box"><img id="brand-logo-preview" alt="" hidden /></div>
-            <div class="brand-logo-row">
-              <input id="brand-logo-url" class="brand-url" placeholder="Paste a URL, or upload →" />
-              <label class="set-upload"><input type="file" id="brand-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden /><span id="brand-logo-lbl">Upload</span></label>
+          <div class="pop-b">
+            <div class="st-group">
+              <h3 class="st-h">Colours</h3>
+              <p class="st-note">These are the ready-made swatches in the email editor.</p>
+              <div class="brand-colors" id="brand-colors"></div>
+              <div class="brand-add">
+                <input type="color" id="brand-color-pick" value="#371E28" aria-label="Pick a colour" />
+                <input type="text" id="brand-color-hex" placeholder="#371E28" aria-label="Colour code" />
+                <button type="button" class="mbtn" id="brand-color-add">Add colour</button>
+              </div>
+            </div>
+            <div class="st-group">
+              <h3 class="st-h">Fonts</h3>
+              <p class="st-note">For reference. Emails keep to fonts that work in Outlook, so these don't change them.</p>
+              <div class="st-three">
+                <label class="field"><span>Headings</span><input id="brand-heading-font" placeholder="Helios, Helvetica, Arial, sans-serif" /></label>
+                <label class="field"><span>Sub-headings</span><input id="brand-subheading-font" /></label>
+                <label class="field"><span>Body</span><input id="brand-body-font" /></label>
+              </div>
+            </div>
+            <div class="st-group">
+              <h3 class="st-h">Logos</h3>
+              <div class="st-two">
+                <div class="brand-logo">
+                  <span class="st-lbl">Main logo</span>
+                  <div class="brand-logo-box"><img id="brand-logo-preview" alt="" hidden /></div>
+                  <div class="brand-logo-row">
+                    <input id="brand-logo-url" placeholder="Paste a link, or upload" aria-label="Main logo link" />
+                    <label class="mbtn"><input type="file" id="brand-logo-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden /><span id="brand-logo-lbl">Upload</span></label>
+                  </div>
+                </div>
+                <div class="brand-logo">
+                  <span class="st-lbl">Footer or banner</span>
+                  <div class="brand-logo-box"><img id="brand-footer-preview" alt="" hidden /></div>
+                  <div class="brand-logo-row">
+                    <input id="brand-footer-url" placeholder="Paste a link, or upload" aria-label="Footer image link" />
+                    <label class="mbtn"><input type="file" id="brand-footer-file" accept="image/png,image/jpeg,image/webp" hidden /><span id="brand-footer-lbl">Upload</span></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="st-group">
+              <h3 class="st-h">Social links</h3>
+              <p class="st-note">Every email's icons and footer use these. Leave one blank to hide it.</p>
+              <div class="st-two">
+                <label class="field"><span>Website</span><input id="brand-social-website" type="text" inputmode="url" spellcheck="false" placeholder="https://tmke.co.uk" /></label>
+                <label class="field"><span>LinkedIn</span><input id="brand-social-linkedin" type="text" inputmode="url" spellcheck="false" placeholder="https://linkedin.com/company/…" /></label>
+                <label class="field"><span>Instagram</span><input id="brand-social-instagram" type="text" inputmode="url" spellcheck="false" placeholder="https://instagram.com/…" /></label>
+                <label class="field"><span>Facebook</span><input id="brand-social-facebook" type="text" inputmode="url" spellcheck="false" placeholder="https://facebook.com/…" /></label>
+                <label class="field"><span>X</span><input id="brand-social-twitter" type="text" inputmode="url" spellcheck="false" placeholder="https://x.com/…" /></label>
+                <label class="field"><span>YouTube</span><input id="brand-social-youtube" type="text" inputmode="url" spellcheck="false" placeholder="https://youtube.com/@…" /></label>
+              </div>
             </div>
           </div>
-          <div class="brand-logo">
-            <span class="set-field-lbl">Footer / banner</span>
-            <div class="brand-logo-box"><img id="brand-footer-preview" alt="" hidden /></div>
-            <div class="brand-logo-row">
-              <input id="brand-footer-url" class="brand-url" placeholder="Paste a URL, or upload →" />
-              <label class="set-upload"><input type="file" id="brand-footer-file" accept="image/png,image/jpeg,image/webp" hidden /><span id="brand-footer-lbl">Upload</span></label>
-            </div>
+          <div class="pop-f">
+            <p class="set-msg" id="brand-msg" hidden></p>
+            <button type="button" class="mbtn primary" id="brand-save">Save brand kit</button>
           </div>
         </div>
-
-        <h3 class="set-h">Social links</h3>
-        <p class="set-hint" style="margin:-4px 0 12px">The master social URLs. Every email's social icons &amp; footer pull from here — set once, they flow everywhere. Leave a field blank to hide that network.</p>
-        <div class="brand-socials">
-          <label class="set-field"><span>Website</span><input id="brand-social-website" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://tmke.co.uk" /></label>
-          <label class="set-field"><span>LinkedIn</span><input id="brand-social-linkedin" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://linkedin.com/company/…" /></label>
-          <label class="set-field"><span>Instagram</span><input id="brand-social-instagram" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://instagram.com/…" /></label>
-          <label class="set-field"><span>Facebook</span><input id="brand-social-facebook" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://facebook.com/…" /></label>
-          <label class="set-field"><span>X / Twitter</span><input id="brand-social-twitter" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://x.com/…" /></label>
-          <label class="set-field"><span>YouTube</span><input id="brand-social-youtube" class="brand-url" type="text" inputmode="url" spellcheck="false" placeholder="https://youtube.com/@…" /></label>
-        </div>
-      </div>
-      <div class="set-pop-foot">
-        <p class="set-msg" id="brand-msg" hidden></p>
-        <div class="set-pop-actions"><button type="button" class="set-save" id="brand-save">Save brand kit</button></div>
       </div>
     </div>
   </div>
 
   <style is:global>
-    .set-wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: start; max-width: 1000px; }
-    @media (max-width: 900px) { .set-wrap { grid-template-columns: 1fr; } }
+    /* On top of money-os.css, the look Email, Invoicing and Revenue share. */
+    #st p { margin: 0; }
+    #st .mo-head { margin-bottom: 14px; }
+    #st .mo-head p.mo-eye { margin-bottom: 8px; }
+    #st .mo-head p.mo-sub { margin-top: 10px; }
+    #st .st-tabs { display: flex; gap: 26px; margin: 0 0 20px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--linen); }
+    #st .st-tabs button { flex: none; height: 34px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--tx); font-size: 14px; cursor: pointer; }
+    #st .st-tabs button:hover { color: var(--wine); }
+    #st .st-tabs button[aria-selected="true"] { color: var(--wine); border-bottom-color: var(--wine); }
+    #st .st-panel, #st .st-cards { display: grid; gap: 26px; }
+    #st .st-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    #st .section { margin: 0; align-content: start; }
+    #st .st-cards .section { grid-template-rows: auto 1fr; }
+    #st .st-box { display: grid; gap: 16px; align-content: start; padding: 20px 22px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
+    #st .st-card { display: flex; flex-direction: column; min-height: 190px; }
+    #st .st-foot { display: flex; justify-content: flex-start; }
+    #st .st-card .st-foot { margin-top: auto; }
+    #st .st-say { max-width: 75%; font-size: 15px; line-height: 1.5; color: var(--ink); }
+    #st .st-say strong { font-weight: 600; color: var(--wine); }
+    #st .st-note { font-size: 13px; color: var(--tx); }
+    #st .st-none { padding: 16px 12px; color: var(--tx); border-bottom: 1px solid var(--linen); }
+    #st .st-fig { font-size: 22px; line-height: 1.2; color: var(--wine); font-variant-numeric: lining-nums tabular-nums; }
+    #st .st-lbl { color: var(--tx); }
+    #st .st-h { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 19px; line-height: 1.15; letter-spacing: -0.04em; color: var(--ink); }
+    #st label.mbtn { margin: 0; }
+    #st label.mbtn span { font: inherit; letter-spacing: inherit; color: inherit; }
 
-    .set-avatar-row { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
-    .set-avatar { width: 84px; height: 84px; flex: none; border-radius: 50%; background: linear-gradient(135deg, var(--english-violet), #7e6765); display: inline-flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; color: #fff; text-transform: uppercase; background-size: cover; background-position: center; border: 1px solid rgba(28,29,34,0.08); }
-    .set-upload { display: inline-block; cursor: pointer; background: #fff; border: 1px solid rgba(28,29,34,0.14); border-radius: 9px; padding: 10px 16px; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--ink); transition: background 0.2s, border-color 0.2s; }
-    .set-upload:hover { background: var(--paper); border-color: rgba(28,29,34,0.24); }
-    .set-hint { font-family: var(--sans); font-size: 12.5px; color: rgba(28,29,34,0.5); margin: 8px 0 0; }
+    #st .field input { font-size: 15px; box-shadow: none; }
+    #st .field input:focus, #st .brand-logo-row input:focus, #st .brand-add input:focus { outline: 0; border-color: var(--wine); }
+    #st .field input[readonly] { background: var(--linen); border-color: var(--linen); color: var(--tx); cursor: default; }
+    #st input::placeholder { color: #a3928f; }
+    #st .st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+    #st .st-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
 
-    .set-form { display: flex; flex-direction: column; gap: 16px; }
-    .set-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 560px) { .set-row { grid-template-columns: 1fr; } }
-    .set-field { display: flex; flex-direction: column; gap: 7px; }
-    .set-field > span { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(28,29,34,0.55); }
-    .set-field input { font-family: var(--sans); font-size: 15px; padding: 12px 14px; border-radius: 9px; border: 1px solid rgba(28,29,34,0.14); background: #fff; color: var(--ink); transition: border-color 0.2s, box-shadow 0.2s; }
-    .set-field input::placeholder { color: rgba(28,29,34,0.4); }
-    .set-field input:focus { outline: none; border-color: var(--english-violet); box-shadow: 0 0 0 3px rgba(55,30,40,0.1); }
-    .set-field input[readonly] { background: var(--paper); color: rgba(28,29,34,0.6); cursor: not-allowed; }
-    .set-save { align-self: flex-start; margin-top: 6px; appearance: none; cursor: pointer; background: var(--english-violet); color: #fff; border: 0; border-radius: 9px; padding: 13px 26px; font-family: var(--sans); font-size: 12px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; transition: opacity 0.2s, transform 0.2s; }
-    .set-save:hover { opacity: 0.9; }
-    .set-save:disabled { opacity: 0.5; cursor: not-allowed; }
-    .set-msg { font-family: var(--sans); font-size: 13.5px; border-radius: 9px; padding: 11px 14px; margin: 0; }
-    .set-msg.is-ok { background: rgba(60,150,90,0.1); color: #2e6b40; border: 1px solid rgba(60,150,90,0.3); }
-    .set-msg.is-err { background: rgba(200,70,50,0.1); color: #a3372b; border: 1px solid rgba(200,70,50,0.3); }
-    .set-toggle { display: flex; align-items: center; gap: 11px; font-family: var(--sans); font-size: 14px; color: var(--ink); cursor: pointer; }
-    .set-toggle input { width: 18px; height: 18px; accent-color: var(--english-violet); }
+    #st .st-me { grid-template-columns: 170px minmax(0, 1fr); gap: 20px 34px; }
+    #st .st-photo { display: grid; justify-items: start; align-content: start; gap: 12px; }
+    #st .set-avatar { display: inline-flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; background: var(--wine) center / cover no-repeat; color: #fff; font-family: var(--serif); font-weight: 300; font-size: 40px; text-transform: uppercase; }
+    #st .st-form { display: grid; gap: 18px; align-content: start; }
 
-    /* ---- Compact "click to pop out" cards ---- */
-    .set-col { display: flex; flex-direction: column; gap: 16px; align-self: start; }
-    .set-card--brand { grid-column: 1 / -1; }
-    .pop-status { font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--english-violet); margin: 0 0 14px; }
-    .set-pop-open { appearance: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; background: #fff; border: 1px solid rgba(28,29,34,0.16); border-radius: 9px; padding: 11px 17px; font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--ink); transition: background 0.18s, border-color 0.18s, transform 0.18s; }
-    .set-pop-open::after { content: "→"; font-size: 14px; color: var(--english-violet); transition: transform 0.18s; }
-    .set-pop-open:hover { background: var(--paper); border-color: rgba(28,29,34,0.28); }
-    .set-pop-open:hover::after { transform: translateX(3px); }
+    #st .st-tick, #st .des-brands label, #st .des-edit label, #st .report-field { display: inline-flex; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink); cursor: pointer; }
+    #st input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; accent-color: var(--wine); cursor: pointer; }
 
-    /* ---- Pop-out drawer (right slide-in) ---- */
-    .set-pop { position: fixed; inset: 0; z-index: 200; }
-    .set-pop[hidden] { display: none; }
-    .set-pop-scrim { position: absolute; inset: 0; background: rgba(28,29,34,0.4); opacity: 0; transition: opacity 0.26s ease; }
-    .set-pop.is-open .set-pop-scrim { opacity: 1; }
-    .set-pop-panel { position: absolute; top: 0; right: 0; height: 100%; width: min(560px, 94vw); background: var(--paper, #f4f2f1); box-shadow: -18px 0 60px rgba(28,29,34,0.24); display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.28s cubic-bezier(0.22,0.61,0.36,1); }
-    .set-pop.is-open .set-pop-panel { transform: translateX(0); }
-    .set-pop-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 24px 16px; border-bottom: 1px solid rgba(28,29,34,0.1); background: #fff; }
-    .set-pop-h { font-family: var(--serif); font-size: 21px; font-weight: 500; color: var(--ink); margin: 0 0 5px; letter-spacing: -0.05em; }
-    .set-pop-sub { font-family: var(--sans); font-size: 13px; line-height: 1.5; color: rgba(28,29,34,0.6); margin: 0; max-width: 42ch; }
-    .set-pop-x { appearance: none; cursor: pointer; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(28,29,34,0.14); background: #fff; color: rgba(28,29,34,0.6); font-size: 22px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; transition: background 0.18s, color 0.18s; }
-    .set-pop-x:hover { background: var(--paper); color: var(--ink); }
-    .set-pop-body { flex: 1; overflow-y: auto; padding: 20px 24px 24px; }
-    .set-pop-body > .set-h:first-of-type { margin-top: 0; }
-    .set-pop-foot { flex: none; padding: 14px 24px; border-top: 1px solid rgba(28,29,34,0.1); background: #fff; }
-    .set-pop-foot .set-msg { margin-bottom: 12px; }
-    .set-pop-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-    .set-pop-actions .set-save { margin-top: 0; }
+    #st .st-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 16px 20px; align-items: end; }
+    #st .st-add > .mbtn { height: 36px; }
+    #st #des-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #st #des-form > .mbtn { justify-self: start; height: 30px; }
+    #st .st-brands { grid-column: 1 / -1; display: grid; gap: 10px; }
+    #st .des-brands, #st .des-edit { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+    #st .des-edit { padding: 10px 0; white-space: normal; }
 
-    /* ---- Report field toggles ---- */
-    .report-group { margin-bottom: 22px; }
-    .report-group:last-child { margin-bottom: 0; }
-    .report-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-    .report-group-title { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(28,29,34,0.55); }
-    .report-group-all { appearance: none; cursor: pointer; background: none; border: 0; font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--english-violet); padding: 0; }
-    .report-group-all:hover { text-decoration: underline; }
-    .report-fields { display: flex; flex-direction: column; gap: 2px; }
-    .report-field { display: flex; align-items: center; gap: 12px; padding: 9px 11px; border-radius: 8px; background: #fff; border: 1px solid rgba(28,29,34,0.08); cursor: pointer; transition: border-color 0.15s; }
-    .report-field:hover { border-color: rgba(28,29,34,0.18); }
-    .report-field input { width: 18px; height: 18px; flex: none; accent-color: var(--english-violet); cursor: pointer; }
-    .report-field span { font-family: var(--sans); font-size: 13.5px; color: var(--ink); }
-    .report-field.is-off span { color: rgba(28,29,34,0.5); }
+    #st .tablewrap { padding: 0; }
+    #st td { height: 54px; font-size: 15px; line-height: 1.25; }
+    #st th:last-child, #st td:last-child { width: 1%; }
+    #st td small { font-size: 13px; color: var(--tx); }
+    #st td .team-edit-input { width: 100%; min-width: 180px; height: 32px; padding: 0 10px; border: 1px solid var(--wine); border-radius: 4px; }
+    #st td .mbtn { height: 26px; padding: 0 10px; }
+    #st select.team-level { appearance: none; -webkit-appearance: none; height: 30px; padding: 0 28px 0 10px; border: 1px solid var(--edge); border-radius: 4px; background-color: #fff; color: var(--ink); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; cursor: pointer; background-repeat: no-repeat; background-position: right 8px center;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23371e28' stroke-width='1.5'><path d='M2.5 4.5 6 8l3.5-3.5'/></svg>"); }
+    #st select.team-level:disabled { opacity: .55; cursor: default; }
 
-    /* ---- Brand kit ---- */
-    .set-h { font-family: var(--sans); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(28,29,34,0.55); margin: 24px 0 10px; }
-    .set-field-lbl { display: block; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(28,29,34,0.55); margin-bottom: 8px; }
-    .set-pop-body .set-field { margin-bottom: 12px; }
-    .brand-colors { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 16px; }
-    .brand-colors:empty { display: none; }
-    /* Read-only palette preview on the compact card. */
-    .brand-colors--mini { gap: 0; margin-bottom: 18px; }
-    .brand-colors--mini .brand-swatch { width: 34px; height: 34px; border-radius: 0; margin-right: -1px; box-shadow: none; }
-    .brand-colors--mini .brand-swatch:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
-    .brand-colors--mini .brand-swatch:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
-    .brand-colors--mini .brand-swatch .hex, .brand-colors--mini .brand-swatch button { display: none; }
-    .brand-swatch { position: relative; width: 46px; height: 46px; border-radius: 9px; border: 1px solid rgba(28,29,34,0.16); }
-    .brand-swatch .hex { position: absolute; bottom: -16px; left: 0; font-family: var(--sans); font-size: 9px; color: rgba(28,29,34,0.5); white-space: nowrap; }
-    .brand-swatch button { position: absolute; top: -7px; right: -7px; width: 19px; height: 19px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,0.28); color: #a3372b; font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 0.12s; }
-    .brand-swatch:hover button { opacity: 1; }
-    .brand-add { display: flex; align-items: center; gap: 8px; }
-    .brand-add input[type=color] { width: 44px; height: 40px; padding: 2px; border: 1px solid rgba(28,29,34,0.14); border-radius: 8px; background: #fff; cursor: pointer; }
-    .brand-hex { width: 130px; font-family: var(--sans); font-size: 14px; padding: 10px 12px; border: 1px solid rgba(28,29,34,0.14); border-radius: 8px; color: var(--ink); }
-    .set-mini { appearance: none; cursor: pointer; background: #fff; border: 1px solid rgba(28,29,34,0.16); border-radius: 8px; padding: 10px 15px; font-family: var(--sans); font-size: 12.5px; font-weight: 700; color: var(--english-violet); }
-    .set-mini:hover { background: var(--paper); }
-    .brand-logos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 560px) { .brand-logos { grid-template-columns: 1fr; } }
-    .brand-socials { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
-    @media (max-width: 560px) { .brand-socials { grid-template-columns: 1fr; } }
-    .brand-logo-box { background: var(--paper); border: 1px solid rgba(28,29,34,0.1); border-radius: 9px; min-height: 84px; display: flex; align-items: center; justify-content: center; padding: 10px; overflow: hidden; }
-    .brand-logo-box img { max-width: 100%; max-height: 90px; display: block; }
-    .brand-logo-box:has(img[hidden]) { color: rgba(28,29,34,0.3); }
-    .brand-logo-row { display: flex; gap: 8px; margin-top: 8px; }
-    .brand-url { flex: 1; min-width: 0; font-family: var(--sans); font-size: 13px; padding: 9px 11px; border: 1px solid rgba(28,29,34,0.14); border-radius: 8px; color: var(--ink); }
+    #st .set-msg { padding: 10px 14px; border-radius: 4px; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+    #st .set-msg.is-ok { background: var(--good-l); color: var(--good); }
+    #st .set-msg.is-err { background: var(--bad-l); color: var(--bad); }
+    #st .set-msg code { padding: 1px 7px; border-radius: 4px; background: #fff; font-family: ui-monospace, Menlo, monospace; }
+    #st .pop-f { align-items: center; }
+    #st .pop-f .set-msg { flex: 1 1 260px; }
+    #st .pop-h p.mo-eye { margin-bottom: 4px; }
+    #st .pop-b { gap: 26px; }
 
-    /* ---- Admin access (team) — a card-less section so the member cards sit
-       on the paper ground and read as individual wide cards, like the SMM list. ---- */
-    .set-team { grid-column: 1 / -1; margin-top: 6px; }
-    .set-team-h { font-family: var(--serif); font-size: 19px; font-weight: 500; color: var(--ink); margin: 0 0 8px; letter-spacing: -0.05em; }
-    .set-team-intro { font-family: var(--sans); font-size: 14px; line-height: 1.55; color: rgba(28,29,34,0.72); margin: 0 0 18px; max-width: 660px; }
-    .set-team-intro strong { color: var(--ink); }
-    .set-team-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; }
-    @media (max-width: 620px) { .set-team-form { grid-template-columns: 1fr; } }
-    .set-team-form .set-save { margin-top: 0; align-self: end; height: 46px; padding: 0 24px; }
-    @media (max-width: 620px) { .set-team-form .set-save { align-self: stretch; } }
-    #team-msg { margin-top: 14px; }
-    #team-msg code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; background: rgba(255,255,255,0.6); border: 1px solid rgba(28,29,34,0.14); border-radius: 6px; padding: 1px 7px; }
-    .set-team-list { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
-    .set-team-empty { font-family: var(--sans); font-size: 13.5px; color: rgba(28,29,34,0.5); margin: 0; }
-    .team-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #fff; border: 1px solid rgba(28,29,34,0.1); border-radius: 10px; }
-    .team-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
-    .team-name { font-family: var(--sans); font-size: 14.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .team-sub { font-family: var(--sans); font-size: 12.5px; color: rgba(28,29,34,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .team-edit-input { font-family: var(--sans); font-size: 14.5px; font-weight: 700; color: var(--ink); padding: 8px 11px; border-radius: 8px; border: 1px solid var(--english-violet); background: #fff; width: 100%; max-width: 320px; }
-    .team-edit-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(55,30,40,0.1); }
-    .team-btn, .team-remove { appearance: none; cursor: pointer; background: none; border: 1px solid rgba(28,29,34,0.16); border-radius: 8px; padding: 8px 14px; font-family: var(--sans); font-size: 12px; font-weight: 700; color: rgba(28,29,34,0.7); transition: background 0.2s, border-color 0.2s, color 0.2s; flex: none; }
-    .team-btn:hover { background: rgba(28,29,34,0.05); border-color: rgba(28,29,34,0.28); color: var(--ink); }
-    .team-level {
-      appearance: none; cursor: pointer; flex: none;
-      padding: 7px 26px 7px 11px; border: 1px solid rgba(28,29,34,0.16); border-radius: 9px;
-      background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='rgba(28,29,34,0.5)' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>") no-repeat right 8px center / 11px;
-      font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--ink);
+    #st .report-groups { display: grid; gap: 24px; }
+    #st .report-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--stone); }
+    #st .report-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+    #st .report-field { min-height: 40px; border-bottom: 1px solid var(--linen); }
+    #st .report-field.is-off span { color: var(--tx); }
+
+    #st .st-group { display: grid; gap: 12px; }
+    #st .brand-colors { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-bottom: 18px; }
+    #st .brand-colors:empty { display: none; }
+    #st .brand-swatch { position: relative; width: 46px; height: 46px; border: 1px solid var(--edge); border-radius: 4px; }
+    #st .brand-swatch .hex { position: absolute; top: calc(100% + 3px); left: 0; font-size: 11px; color: var(--tx); white-space: nowrap; }
+    #st .brand-swatch button { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; padding: 0; border: 1px solid var(--edge); border-radius: 50%; background: #fff; color: var(--bad); font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; }
+    #st .brand-swatch:hover button, #st .brand-swatch button:focus-visible { opacity: 1; }
+    #st .brand-colors--mini { gap: 0; padding: 0; }
+    #st .brand-colors--mini .brand-swatch { width: 44px; height: 36px; margin-right: -1px; border-radius: 0; }
+    #st .brand-add, #st .brand-logo-row { display: flex; gap: 8px; align-items: center; }
+    #st .brand-add input[type="color"] { width: 44px; height: 30px; padding: 2px; border: 1px solid var(--stone); border-radius: 4px; cursor: pointer; }
+    #st .brand-add input[type="text"], #st .brand-logo-row input:not([type="file"]) { height: 30px; min-height: 0; padding: 0 10px; border: 1px solid var(--stone); border-radius: 4px; font-size: 14px; }
+    #st .brand-add input[type="text"] { width: 130px; }
+    #st .brand-logo { display: grid; gap: 8px; min-width: 0; }
+    #st .brand-logo-row input:not([type="file"]) { flex: 1; min-width: 0; }
+    #st .brand-logo-box { display: flex; align-items: center; justify-content: center; height: 110px; padding: 12px; border-radius: 4px; background: var(--linen); overflow: hidden; }
+    #st .brand-logo-box img { display: block; max-width: 100%; max-height: 86px; }
+
+    @media (max-width: 900px) {
+      #st .st-cards { grid-template-columns: minmax(0, 1fr); }
+      #st .st-say { max-width: none; }
     }
-    .team-level:disabled { opacity: 0.55; cursor: default; }
-    .team-btn.team-save-name { background: var(--english-violet); border-color: var(--english-violet); color: #fff; }
-    .team-btn.team-save-name:hover { opacity: 0.9; }
-    .team-remove:hover { background: rgba(200,70,50,0.08); border-color: rgba(200,70,50,0.4); color: #a3372b; }
-    .team-remove:disabled, .team-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .des-brands { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; }
-    .des-brands label, .des-edit label { display: inline-flex; align-items: center; gap: 7px; font-family: var(--sans); font-size: 14px; color: var(--ink); cursor: pointer; }
-    .des-brands input, .des-edit input { accent-color: var(--english-violet); }
-    .des-edit { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
-    #des-msg { margin-top: 14px; }
-    #des-msg code { font-family: ui-monospace, Menlo, monospace; font-weight: 700; background: rgba(255,255,255,0.6); border: 1px solid rgba(28,29,34,0.14); border-radius: 6px; padding: 1px 7px; }
-    .team-you { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(28,29,34,0.4); flex: none; padding-right: 4px; }
+    @media (max-width: 680px) {
+      #st .st-me, #st .st-two, #st .st-three, #st .st-add, #st #des-form, #st .report-fields { grid-template-columns: minmax(0, 1fr); }
+      #st .st-add > .mbtn { justify-self: start; }
+    }
   </style>
 
   <script>
@@ -363,23 +333,49 @@ import AdminShell from "../../components/admin/AdminShell.astro";
     function openPop(id) {
       const p = $(id); if (!p) return;
       p.hidden = false; p.setAttribute("aria-hidden", "false");
-      requestAnimationFrame(() => p.classList.add("is-open"));
+      p.classList.add("is-open"); fitPop(); p.querySelector("[data-pop-close]")?.focus();
       document.body.style.overflow = "hidden";
     }
     function closePop(p) {
       if (!p) return;
       p.classList.remove("is-open"); p.setAttribute("aria-hidden", "true");
-      setTimeout(() => { p.hidden = true; }, 280);
+      p.hidden = true;
       document.body.style.overflow = "";
     }
     document.addEventListener("click", (e) => {
       const opener = e.target.closest("[data-pop-open]");
       if (opener) { openPop(opener.getAttribute("data-pop-open")); return; }
-      const closer = e.target.closest("[data-pop-close]");
-      if (closer) closePop(closer.closest(".set-pop"));
+      if (e.target.closest("[data-pop-close]") || e.target.classList.contains("set-pop")) closePop(e.target.closest(".set-pop"));
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") document.querySelectorAll(".set-pop.is-open").forEach(closePop);
+    });
+
+    // A pop-out covers the page, not the sidebar, so it sits in the middle of what you're reading.
+    function fitPop() {
+      const r = document.querySelector(".ash-content")?.getBoundingClientRect(); if (!r) return;
+      document.querySelectorAll("#st .scrim").forEach((x) => { x.style.left = `${Math.round(r.left)}px`; x.style.top = `${Math.round(r.top)}px`; });
+    }
+    window.addEventListener("resize", fitPop);
+
+    // ---- Tabs ----
+    const TABS = ["profile", "people", "brand", "email"];
+    function showTab(t) {
+      TABS.forEach((k) => {
+        $("st-" + k).hidden = k !== t;
+        document.querySelector(`#st-tabs [data-tab="${k}"]`)?.setAttribute("aria-selected", String(k === t));
+      });
+    }
+    $("st-tabs").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-tab]"); if (!b) return;
+      showTab(b.dataset.tab);
+      history.replaceState(history.state, "", b.dataset.tab === "profile" ? location.pathname : "#" + b.dataset.tab);
+    });
+    $("st-tabs").addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const all = [...$("st-tabs").querySelectorAll("[data-tab]")];
+      const next = all[(all.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
+      next.focus(); next.click();
     });
     function initials(s) { return (String(s || "A").trim()[0] || "A").toUpperCase(); }
     function showMsg(text, ok) { const m = $("set-msg"); m.textContent = text; m.className = "set-msg " + (ok ? "is-ok" : "is-err"); m.hidden = false; }
@@ -410,11 +406,10 @@ import AdminShell from "../../components/admin/AdminShell.astro";
       const OWNER_EMAILS = ["james@therecruitmentexperts.co.uk", "danielle@tmke.co.uk"];
       const isOwner = OWNER_EMAILS.includes(String(session.user.email || "").toLowerCase().trim());
       if (isOwner) {
-        loadTeam(); loadBrand(); loadReportSettings();
-        $("report-card")?.removeAttribute("hidden");
-      } else {
-        ["brand-card", "report-card", "pop-report", "pop-brand"].forEach((id) => $(id)?.setAttribute("hidden", ""));
-        document.querySelectorAll(".set-team").forEach((el) => el.setAttribute("hidden", ""));
+        loadTeam(); loadBrand(); loadReportSettings(); loadTmeMail();
+        $("st-tabs").hidden = false;
+        const fromLink = () => { const t = location.hash.slice(1); if (TABS.includes(t)) showTab(t); };
+        fromLink(); window.addEventListener("hashchange", fromLink);   // ⌘K and links go straight to a tab
       }
     });
 
@@ -471,14 +466,14 @@ import AdminShell from "../../components/admin/AdminShell.astro";
     $("brand-logo-file").addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0]; if (!file) return;
       const lbl = $("brand-logo-lbl"), prev = lbl.textContent; lbl.textContent = "Uploading…";
-      try { const url = await uploadBrandImage(file, "brand-logo"); $("brand-logo-url").value = url; setLogoPreview("brand-logo-preview", url); brandMsg("Logo uploaded — Save the brand kit to keep it.", true); }
+      try { const url = await uploadBrandImage(file, "brand-logo"); $("brand-logo-url").value = url; setLogoPreview("brand-logo-preview", url); brandMsg("Logo uploaded. Press Save brand kit to keep it.", true); }
       catch (err) { brandMsg(err.message || "Couldn't upload that image.", false); }
       finally { lbl.textContent = prev; e.target.value = ""; }
     });
     $("brand-footer-file").addEventListener("change", async (e) => {
       const file = e.target.files && e.target.files[0]; if (!file) return;
       const lbl = $("brand-footer-lbl"), prev = lbl.textContent; lbl.textContent = "Uploading…";
-      try { const url = await uploadBrandImage(file, "brand-footer"); $("brand-footer-url").value = url; setLogoPreview("brand-footer-preview", url); brandMsg("Footer image uploaded — Save the brand kit to keep it.", true); }
+      try { const url = await uploadBrandImage(file, "brand-footer"); $("brand-footer-url").value = url; setLogoPreview("brand-footer-preview", url); brandMsg("Image uploaded. Press Save brand kit to keep it.", true); }
       catch (err) { brandMsg(err.message || "Couldn't upload that image.", false); }
       finally { lbl.textContent = prev; e.target.value = ""; }
     });
@@ -504,7 +499,7 @@ import AdminShell from "../../components/admin/AdminShell.astro";
       const el = $("report-status"); if (!el) return;
       const total = REPORT_FIELD_KEYS.length;
       const on = REPORT_FIELD_KEYS.filter((k) => reportVis[k]).length;
-      el.textContent = `${on} of ${total} fields shown to clients`;
+      el.textContent = `${on} of ${total} figures shown to clients`;
     }
     function renderReportGroups() {
       const wrap = $("report-groups"); if (!wrap) return;
@@ -515,8 +510,8 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         }).join("");
         return `<div class="report-group">
           <div class="report-group-head">
-            <span class="report-group-title">${g.label}</span>
-            <button type="button" class="report-group-all" data-grp="${g.tab}">Toggle all</button>
+            <span class="st-h">${g.label}</span>
+            <button type="button" class="mbtn report-group-all" data-grp="${g.tab}">Tick all or none</button>
           </div>
           <div class="report-fields">${rows}</div>
         </div>`;
@@ -560,9 +555,9 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(j.error || "Couldn't save.");
-        reportMsg("Report settings saved — this is what your clients will see.", true);
+        reportMsg("Saved. This is what your clients will see.", true);
       } catch (err) { reportMsg(err.message, false); }
-      finally { btn.disabled = false; btn.textContent = "Save settings"; }
+      finally { btn.disabled = false; btn.textContent = "Save"; }
     });
 
     // ---------- Admin access (team) ----------
@@ -607,31 +602,17 @@ import AdminShell from "../../components/admin/AdminShell.astro";
       catch (err) { show(err.message, false); }
       finally { btn.disabled = false; btn.textContent = "Send me a test"; }
     });
-    loadTmeMail();
 
     let teamAdmins = [], editingId = null;
 
     function renderTeam() {
       const wrap = $("team-list");
-      if (!teamAdmins.length) { wrap.innerHTML = '<p class="set-team-empty">No one else has been granted access yet. Add someone above.</p>'; return; }
-      wrap.innerHTML = teamAdmins.map((a) => {
+      if (!teamAdmins.length) { wrap.innerHTML = '<p class="st-none">Nobody else has been given access yet.</p>'; return; }
+      const rows = teamAdmins.map((a) => {
         const name = a.full_name || (a.email || "").split("@")[0];
         const isSelf = a.user_id === selfId;
-        if (a.user_id === editingId) {
-          return `<div class="team-row">
-            <div class="team-meta">
-              <input class="team-edit-input" id="team-edit-input" value="${esc(a.full_name || "")}" placeholder="Full name" />
-              <div class="team-sub">${esc(a.email)}</div>
-            </div>
-            <button type="button" class="team-btn team-save-name" data-uid="${esc(a.user_id)}">Save</button>
-            <button type="button" class="team-btn team-cancel-name">Cancel</button>
-          </div>`;
-        }
         const when = a.created_at ? new Date(a.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-        const right = isSelf
-          ? '<span class="team-you">You</span>'
-          : `<button type="button" class="team-btn team-reset" data-uid="${esc(a.user_id)}" data-name="${esc(name)}">Reset password</button>
-             <button type="button" class="team-remove" data-uid="${esc(a.user_id)}" data-name="${esc(name)}">Remove</button>`;
+        const editing = a.user_id === editingId;
         // Level lives on the row it belongs to, so who sees the money is
         // answered in the same place as who has access at all — rather than in
         // the database, where it used to be the only way to set it.
@@ -639,22 +620,24 @@ import AdminShell from "../../components/admin/AdminShell.astro";
             <option value="admin"${a.is_management ? "" : " selected"}>Admin</option>
             <option value="management"${a.is_management ? " selected" : ""}>Management</option>
           </select>`;
-        return `<div class="team-row">
-          <div class="team-meta">
-            <div class="team-name">${esc(name)}${a.role ? ` · ${esc(a.role)}` : ""}</div>
-            <div class="team-sub">${esc(a.email)}${when ? ` — added ${when}` : ""}</div>
-          </div>
-          ${level}
-          <button type="button" class="team-btn team-edit" data-uid="${esc(a.user_id)}">Edit name</button>
-          ${right}
-        </div>`;
+        const acts = editing
+          ? `<button type="button" class="mbtn primary team-save-name" data-uid="${esc(a.user_id)}">Save</button><button type="button" class="mbtn team-cancel-name">Cancel</button>`
+          : `<button type="button" class="mbtn team-edit" data-uid="${esc(a.user_id)}">Edit name</button>${isSelf ? "" : `<button type="button" class="mbtn team-reset" data-uid="${esc(a.user_id)}" data-name="${esc(name)}">Reset password</button><button type="button" class="mbtn danger team-remove" data-uid="${esc(a.user_id)}" data-name="${esc(name)}">Remove</button>`}`;
+        return `<tr class="team-row">
+          <td>${editing ? `<input class="team-edit-input" id="team-edit-input" value="${esc(a.full_name || "")}" placeholder="Full name" aria-label="Full name" />` : `${esc(name)}${isSelf ? " <small>(you)</small>" : ""}${a.role && a.role !== "Admin" ? `<br><small>${esc(a.role)}</small>` : ""}`}</td>
+          <td class="tx">${esc(a.email)}</td>
+          <td class="tx">${esc(when)}</td>
+          <td>${level}</td>
+          <td><div class="row-acts">${acts}</div></td>
+        </tr>`;
       }).join("");
+      wrap.innerHTML = `<table><thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Access</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
       if (editingId) { const i = $("team-edit-input"); if (i) { i.focus(); i.select(); } }
     }
 
     async function loadTeam() {
       const wrap = $("team-list");
-      if (!WORKER) { wrap.innerHTML = '<p class="set-team-empty">Connect the Worker (PUBLIC_R2_WORKER_URL) to manage admin access.</p>'; $("team-add").disabled = true; return; }
+      if (!WORKER) { wrap.innerHTML = '<p class="st-none">Connect the Worker (PUBLIC_R2_WORKER_URL) to manage admin access.</p>'; $("team-add").disabled = true; return; }
       try {
         const token = await authToken();
         const res = await fetch(`${WORKER}/admin/team`, { headers: { Authorization: `Bearer ${token}` } });
@@ -667,7 +650,7 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         teamDesigners = Array.isArray(d.designers) ? d.designers : null;
         desEditing = null;
         renderDesigners();
-      } catch (err) { wrap.innerHTML = `<p class="set-team-empty">${esc(err.message || "Couldn't load the team.")}</p>`; }
+      } catch (err) { wrap.innerHTML = `<p class="st-none">${esc(err.message || "Couldn't load the team.")}</p>`; }
     }
 
     async function saveTeamName(userId, newName) {
@@ -695,33 +678,24 @@ import AdminShell from "../../components/admin/AdminShell.astro";
     function renderDesigners() {
       const wrap = $("des-list");
       if (!wrap) return;
-      if (teamDesigners === null) { wrap.innerHTML = '<p class="set-team-empty">Designers aren\'t set up on the database yet. Run <code>supabase/designers.sql</code> in the Supabase SQL editor, then reload this page.</p>'; return; }
-      if (!teamDesigners.length) { wrap.innerHTML = '<p class="set-team-empty">No designers yet. Add one above.</p>'; return; }
-      wrap.innerHTML = teamDesigners.map((a) => {
+      if (teamDesigners === null) { wrap.innerHTML = '<p class="st-none">Designers aren\'t set up on the database yet. Run <code>supabase/designers.sql</code> in the Supabase SQL editor, then reload this page.</p>'; return; }
+      if (!teamDesigners.length) { wrap.innerHTML = '<p class="st-none">No designers yet.</p>'; return; }
+      const rows = teamDesigners.map((a) => {
         const name = a.full_name || (a.email || "").split("@")[0];
         const brands = Array.isArray(a.brands) ? a.brands : [];
         const when = a.created_at ? new Date(a.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-        if (a.user_id === desEditing) {
-          return `<div class="team-row" data-des="${esc(a.user_id)}">
-            <div class="team-meta">
-              <div class="team-name">${esc(name)}</div>
-              <div class="des-edit">${brandTicks(brands)}</div>
-            </div>
-            <button type="button" class="team-btn team-save-name des-save">Save</button>
-            <button type="button" class="team-btn des-cancel">Cancel</button>
-          </div>`;
-        }
-        return `<div class="team-row" data-des="${esc(a.user_id)}">
-          <div class="team-meta">
-            <div class="team-name">${esc(name)} · Designer</div>
-            <div class="team-sub">${esc(a.email)}${when ? ` — added ${when}` : ""}</div>
-            <div class="team-sub">Designs for: ${esc(brands.join(", ") || "no brand")}</div>
-          </div>
-          <button type="button" class="team-btn des-brands-btn">Change brands</button>
-          <button type="button" class="team-btn des-reset" data-name="${esc(name)}">Reset password</button>
-          <button type="button" class="team-remove des-remove" data-name="${esc(name)}">Remove</button>
-        </div>`;
+        const editing = a.user_id === desEditing;
+        return `<tr class="team-row" data-des="${esc(a.user_id)}">
+          <td>${esc(name)}</td>
+          <td class="tx">${esc(a.email)}</td>
+          <td>${editing ? `<div class="des-edit">${brandTicks(brands)}</div>` : esc(brands.join(", ") || "No brand")}</td>
+          <td class="tx">${esc(when)}</td>
+          <td><div class="row-acts">${editing
+            ? `<button type="button" class="mbtn primary des-save">Save</button><button type="button" class="mbtn des-cancel">Cancel</button>`
+            : `<button type="button" class="mbtn des-brands-btn">Change brands</button><button type="button" class="mbtn des-reset" data-name="${esc(name)}">Reset password</button><button type="button" class="mbtn danger des-remove" data-name="${esc(name)}">Remove</button>`}</div></td>
+        </tr>`;
       }).join("");
+      wrap.innerHTML = `<table><thead><tr><th>Name</th><th>Email</th><th>Designs for</th><th>Added</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
     }
 
     $("des-form")?.addEventListener("submit", async (ev) => {
@@ -814,8 +788,8 @@ import AdminShell from "../../components/admin/AdminShell.astro";
       if (!WORKER) return;
       const f = ev.target; const btn = $("team-add");
       const email = f.email.value.trim(); const full_name = f.full_name.value.trim();
-      if (!email) { teamMsg("Enter an email address to grant access.", false); return; }
-      btn.disabled = true; btn.textContent = "Granting…";
+      if (!email) { teamMsg("Enter their email address.", false); return; }
+      btn.disabled = true; btn.textContent = "Adding…";
       try {
         const token = await authToken();
         const res = await fetch(`${WORKER}/admin/team`, {
@@ -825,14 +799,14 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         const d = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(d.error || "Couldn't grant access.");
         if (d.temp_password) {
-          teamMsg(`Access granted for <strong>${esc(email)}</strong>. We've emailed them how to sign in. Temporary password (share if the email doesn't arrive): <code>${esc(d.temp_password)}</code>`, true);
+          teamMsg(`<strong>${esc(email)}</strong> now has access. We've emailed them how to sign in. Temporary password (share if the email doesn't arrive): <code>${esc(d.temp_password)}</code>`, true);
         } else {
-          teamMsg(`Access granted for <strong>${esc(email)}</strong>. They can sign in with their existing password.`, true);
+          teamMsg(`<strong>${esc(email)}</strong> now has access. They can sign in with their existing password.`, true);
         }
         f.reset();
         loadTeam();
       } catch (err) { teamMsg(err.message || "Couldn't grant access.", false); }
-      finally { btn.disabled = false; btn.textContent = "Grant access"; }
+      finally { btn.disabled = false; btn.textContent = "Give access"; }
     });
 
     /* Change an access level. Saves on pick — there is no Save button on this
@@ -860,8 +834,8 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         if (row) row.is_management = want;
         const who = (row && (row.full_name || (row.email || "").split("@")[0])) || "That admin";
         teamMsg(want
-          ? `<strong>${esc(who)}</strong> is now Management — they can see invoices, month end and revenue.`
-          : `<strong>${esc(who)}</strong> is now Admin — invoices, month end and revenue are hidden from them.`, true);
+          ? `<strong>${esc(who)}</strong> is now Management. They can see invoices, month end and revenue.`
+          : `<strong>${esc(who)}</strong> is now Admin. Invoices, month end and revenue are hidden from them.`, true);
       } catch (err) {
         sel.value = was ? "management" : "admin";
         teamMsg(err.message || "Couldn't change that access level.", false);
@@ -947,7 +921,7 @@ import AdminShell from "../../components/admin/AdminShell.astro";
     $("set-avatar-input")?.addEventListener("change", async (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file || !uid) return;
-      if (file.size > 4 * 1024 * 1024) { showMsg("That image is a bit large — please keep it under ~3 MB.", false); return; }
+      if (file.size > 4 * 1024 * 1024) { showMsg("That photo is too big. Please keep it under 3 MB.", false); return; }
       const label = $("set-upload-label"); const prev = label.textContent; label.textContent = "Uploading…";
       try {
         const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -957,7 +931,7 @@ import AdminShell from "../../components/admin/AdminShell.astro";
         const { data } = supabase.storage.from("avatars").getPublicUrl(path);
         currentAvatar = `${data.publicUrl}?v=${Date.now()}`;
         paintAvatar(currentAvatar, $("set-form").full_name.value);
-        showMsg("Headshot updated — don't forget to Save changes.", true);
+        showMsg("Photo updated. Press Save changes to keep it.", true);
       } catch (err) { showMsg(err.message || "Couldn't upload that image.", false); }
       finally { label.textContent = prev; }
     });
