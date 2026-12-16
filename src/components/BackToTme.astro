@@ -13,6 +13,10 @@
 //    pages then send the logo, Back and home links to The Marketing Experts,
 //    show its name, and give the menu its six links. The member hub and
 //    admin are left as they are: they're the same for both sites.
+//  - An agent of The Experts Group or Fine & Country who has signed in to the
+//    member hub on this browser gets the same, however they arrived, signed
+//    out or not (src/lib/group-agent.js). For them tmke.co.uk's home page
+//    itself goes to The Marketing Experts (the top of BaseLayout).
 //
 // Only these addresses count as The Marketing Experts, so the link can't be
 // used to send someone anywhere else.
@@ -56,6 +60,7 @@ const isTme = SITE.key === "tme";
         if (back) sessionStorage.setItem(KEY, back);
         else if (ref) sessionStorage.removeItem(KEY);   // came from somewhere else entirely
         else back = sessionStorage.getItem(KEY);
+        if (!back && (JSON.parse(localStorage.getItem("tmke.group-agent") || "null") || {}).group) back = TME_SITE.replace(/\/+$/, "");
         if (back && !OK.test(back) && back !== TME_SITE.replace(/\/+$/, "")) back = null;
       } catch (_) {}
       if (!back || /^\/(account|admin|portal)(\/|$)/.test(location.pathname)) return;

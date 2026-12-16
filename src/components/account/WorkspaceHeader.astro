@@ -308,6 +308,7 @@ const HUB_NEWS_IMG = MENU_CARDS.news || HUB_NEWS.media;
   import { initTour } from "../../lib/tour.js";
   import { gateWait, gateReady } from "../../lib/ready-gate.js";
   import { demoUser } from "../../lib/demo.js";
+  import { rememberGroupAgent } from "../../lib/group-agent.js";
 
   wireInstallButton("ws-install");
   import { fitNavRow } from "../../lib/nav-fit.js";
@@ -369,6 +370,7 @@ const HUB_NEWS_IMG = MENU_CARDS.news || HUB_NEWS.media;
       const { data: { session } } = await supabase.auth.getSession();
       let fullName = "", email = "";
       if (session) {
+        rememberGroupAgent(supabase, session.user);   // where "back" goes once they've signed out
         email = session.user.email ?? "";
         const meta = (session.user.user_metadata ?? {}) as Record<string, any>;
         fullName = titleCase(meta.name || email.split("@")[0].replace(/[._]/g, " "));

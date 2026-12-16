@@ -8,7 +8,7 @@ import UpdateNotice from "../components/UpdateNotice.astro";
 import ResizeFallback from "../components/ResizeFallback.astro";
 import BackToTme from "../components/BackToTme.astro";
 import { DEMO_BRAND } from "../data/demo-brand.js";
-import { SITE } from "../data/site-brand.mjs";
+import { SITE, TME_SITE } from "../data/site-brand.mjs";
 import "../styles/global.css";
 
 interface Props {
@@ -125,6 +125,25 @@ const publishRev = process.env.PUBLISH_REV || "";
     <!-- Meta Business: proves tmke.co.uk is ours (Brand safety › Domains, 29 Nov 2026). -->
     {SITE.facebookDomainVerification && <meta name="facebook-domain-verification" content={SITE.facebookDomainVerification} />}
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    {/* An Experts Group or Fine & Country agent who has used the member hub on
+        this browser (src/lib/group-agent.js): TMKE's home page isn't theirs, so
+        it goes to The Marketing Experts (Danielle, 16 Dec 2026). Not for anyone
+        signed in to the admin centre here, who may need to see it. pageshow:
+        the browser's own Back can bring the page up without running it again. */}
+    {SITE.key === "tmke" && path === "/" && (
+      <script is:inline define:vars={{ TME_SITE }}>
+        (function () {
+          function go() {
+            try {
+              if (window.top !== window || localStorage.getItem("tmke-admin-auth")) return;
+              if ((JSON.parse(localStorage.getItem("tmke.group-agent") || "null") || {}).group) location.replace(TME_SITE);
+            } catch (_) {}
+          }
+          go();
+          window.addEventListener("pageshow", function (e) { if (e.persisted) go(); });
+        })();
+      </script>
+    )}
     <meta name="generator" content={Astro.generator} />
     <!-- Listening before the page's own code runs: "We've updated the site" -->
     <UpdateNotice />
