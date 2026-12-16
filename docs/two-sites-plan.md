@@ -111,6 +111,12 @@ To decide: the new name and address for the member area.
 
 ### 5. Go live (with Ian)
 
+**Switched 16 Dec 2026.** All five GoDaddy records are in, www shows the new site over https, and the address without www forwards to it. `TME_SITE_URL` is changed. Still to do:
+- `PUBLIC_SITE_LIVE=1` in Railway (Danielle), which takes off noindex and starts counting visits.
+- GoDaddy's forward only covers the home address: old page links without www (such as /tpe-home) give a 404 instead of reaching the new site. With Ian. The same links with www work.
+- Verify the domain in Resend.
+- HighLevel can be cancelled a month after the switch: about 16 Jan 2027.
+
 - Change `TME_SITE_URL` in `worker/wrangler.toml` to https://www.themarketingexperts.co.uk and deploy the Worker, so the monthly check reads the real address.
 - Check the site's own address setting (canonical links and sitemap) uses www too.
 - Send Ian the two website records Railway gives for www (a CNAME and a TXT).
