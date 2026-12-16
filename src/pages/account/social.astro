@@ -5,7 +5,7 @@ import HubFootBar from "../../components/account/HubFootBar.astro";
 import "../../styles/workspace.css";
 import "../../styles/ws-system.css";
 import "../../styles/account-sections.css";
-import { SOCIAL_SERVICES, SOCIAL_EXTRAS, PRICE_NOTE, BROCHURE_URL } from "../../lib/smm-config.js";
+import { SOCIAL_OFFER, SOCIAL_EXTRAS, PRICE_NOTE, BROCHURE_URL } from "../../lib/smm-config.js";
 import { gbpFromPence } from "../../lib/supabase.js";
 ---
 
@@ -59,7 +59,7 @@ import { gbpFromPence } from "../../lib/supabase.js";
                caption to the two services rather than as the thing to read
                first. -->
           <div class="soc-card soc-lede-card ws-rise" style="--i:0">
-            <p class="soc-lede"><strong>You&rsquo;re not on a social plan with us yet.</strong> There are two ways we run social for estate agents &mdash; one where we take the whole thing off your hands, and one where we handle the video.</p>
+            <p class="soc-lede"><strong>You&rsquo;re not on a social plan with us yet.</strong> There are three ways we can help: regular filming, a campaign for one property, or your social media as a whole.</p>
             <!-- The services brochure, opened in the browser's own PDF viewer
                  rather than saved: they're signed in, so no form, and from the
                  viewer they can read it or download it as they like. -->
@@ -78,23 +78,21 @@ import { gbpFromPence } from "../../lib/supabase.js";
             </header>
 
             <div class="soc-svc-grid">
-              {SOCIAL_SERVICES.map((sv) => (
+              {SOCIAL_OFFER.map((sv) => (
                 <article class="soc-svc">
-                  <p class="soc-svc-strap">{sv.strap}</p>
+                  <p class="soc-svc-strap">{sv.subtitle}</p>
                   <h3 class="soc-svc-name">{sv.name}</h3>
-                  <p class="soc-svc-sum">{sv.summary}</p>
                   <p class="soc-svc-blurb">{sv.blurb}</p>
                   <ul class="soc-svc-list">
-                    {sv.includes.map((it) => <li>{it}</li>)}
+                    {sv.features.map((it) => <li>{it}</li>)}
                   </ul>
-                  {sv.note && <p class="soc-svc-note">{sv.note}</p>}
                   {!sv.openToNewClients && (
-                    <p class="soc-svc-wait">We&rsquo;re not taking on new social media management clients right now. Join the waitlist and we&rsquo;ll be in touch when a space opens up.</p>
+                    <p class="soc-svc-wait">We&rsquo;re not taking on new {sv.name} clients right now. Join the waitlist and we&rsquo;ll be in touch when a space opens up.</p>
                   )}
                   <div class="soc-svc-foot">
                     <div class="soc-price">
                       <span class="soc-price-tag">Prices</span>
-                      <span class="soc-price-val">from {gbpFromPence(sv.from_pence)}</span>
+                      <span class="soc-price-val">from {gbpFromPence(sv.packages[0][1])}</span>
                       <span class="soc-price-unit">+VAT / {sv.unit}</span>
                     </div>
                     {sv.openToNewClients
@@ -111,7 +109,7 @@ import { gbpFromPence } from "../../lib/supabase.js";
               <h2 class="ws-block-h" id="soc-extra-h"><span class="ws-block-ch">Chapter 02</span>Also on social</h2>
             </header>
             <div class="soc-extra-grid">
-              {SOCIAL_EXTRAS.map((sv) => (
+              {SOCIAL_EXTRAS.filter((sv) => sv.key !== "property-marketing-campaign").map((sv) => (
                 <article class="soc-extra">
                   <h3 class="soc-extra-name">{sv.name}</h3>
                   <p class="soc-extra-sum">{sv.summary}</p>
@@ -197,7 +195,7 @@ import { gbpFromPence } from "../../lib/supabase.js";
       <button type="button" class="soc-wl-x" id="soc-wl-x" aria-label="Close">&times;</button>
       <p class="soc-wl-eyebrow">TMKE &mdash; Social Media</p>
       <h2 class="soc-wl-h" id="soc-wl-h">Join the waitlist.</h2>
-      <p class="soc-wl-lead">We&rsquo;re not taking on new social media management clients right now. We&rsquo;ll be in touch when a space opens up.</p>
+      <p class="soc-wl-lead">We&rsquo;re not taking on new Social Media Marketing clients right now. We&rsquo;ll be in touch when a space opens up.</p>
 
       <dl class="soc-wl-you" id="soc-wl-you"></dl>
       <p class="soc-wl-note">We&rsquo;ll use the details on your account. <a href="/account/profile">Update them &rarr;</a></p>
@@ -500,14 +498,16 @@ import { gbpFromPence } from "../../lib/supabase.js";
        strip above, as everywhere else in the hub. */
     #soc-noclient:not([hidden]) { display: flex; flex-direction: column; gap: clamp(26px, 3.4vh, 46px); }
     .soc-lede-card { border-left: 3px solid var(--ws-accent); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
-    .soc-lede-ctas { display: flex; gap: 10px; flex-wrap: wrap; flex: 0 0 auto; }
+    .soc-lede-ctas { display: flex; gap: 10px; flex-wrap: wrap; flex: 0 1 auto; }
+    .soc-lede-card .soc-lede { flex: 1 1 320px; max-width: none; }
+    @media (max-width: 560px) { .soc-lede-card .soc-lede { flex-basis: 100%; } }
     .soc-sample-note { border-left: 3px solid var(--ws-accent); display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
     .soc-sample-note[hidden] { display: none; }
     .soc-lede-cta { flex: 0 0 auto; white-space: nowrap; }
     .soc-lede { font-family: var(--sans); font-size: var(--ws-t-row); line-height: 1.6; color: var(--ws-tx); margin: 0; max-width: 78ch; }
     .soc-lede strong { color: var(--ws-ink); font-weight: 700; }
-    .soc-svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ws-gap); }
-    @media (max-width: 900px) { .soc-svc-grid { grid-template-columns: 1fr; } }
+    .soc-svc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ws-gap); }
+    @media (max-width: 1100px) { .soc-svc-grid { grid-template-columns: 1fr; } }
     .soc-svc {
       display: flex; flex-direction: column; padding: 24px 26px 22px;
       background: #fff; border: 1px solid var(--ws-line); border-radius: var(--ws-r);
@@ -523,7 +523,6 @@ import { gbpFromPence } from "../../lib/supabase.js";
        to The Seasons inside h3/h4, and this is an h3 — so the token would have
        quietly put back the exact font being removed. */
     .soc-svc-name { font-family: var(--serif); font-size: clamp(21px, 1.9vw, 26px); font-weight: 300; letter-spacing: -0.01em; line-height: 1.2; color: var(--ws-ink); margin: 0 0 10px; }
-    .soc-svc-sum { font-family: var(--sans); font-size: var(--ws-t-row); font-weight: 700; line-height: 1.5; color: var(--ws-ink); margin: 0 0 10px; }
     /* Running copy on this page is --ws-t-body (13px), the size Bookings and
        the rest of the hub use for theirs. It had been set at --ws-t-meta,
        one size down, which is for units and captions, not paragraphs. */
@@ -531,7 +530,6 @@ import { gbpFromPence } from "../../lib/supabase.js";
     .soc-svc-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .soc-svc-list li { position: relative; padding-left: 18px; font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.5; color: var(--ws-ink); }
     .soc-svc-list li::before { content: ""; position: absolute; left: 0; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--ws-accent); }
-    .soc-svc-note { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.5; color: var(--ws-faint); margin: 0 0 16px; }
     /* Said plainly rather than left for someone to find out after enquiring,
        and in the wine so it is the thing the eye lands on in that card. */
     .soc-svc-wait {
@@ -539,20 +537,21 @@ import { gbpFromPence } from "../../lib/supabase.js";
       color: var(--paper); margin: 0 0 16px; padding: 12px 14px;
       border-radius: var(--ws-r); background: rgb(var(--violet-rgb, 55,30,40));
     }
-    /* Pinned, so the two cards' buttons line up however long the lists are. */
-    .soc-svc-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--ws-line); display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+    /* Pinned, so the cards' buttons line up however long the lists are: the
+       price, then the button at the bottom left (the house card). */
+    .soc-svc-foot { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--ws-line); display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
     .soc-price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
     .soc-price-tag { font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ws-faint); }
     .soc-price-val { font-family: var(--serif); font-size: clamp(19px, 1.7vw, 23px); font-weight: 600; letter-spacing: -0.05em; color: var(--ws-ink); }
     .soc-price-unit { font-family: var(--sans); font-size: var(--ws-t-meta); color: var(--ws-tx); }
     .soc-price--sm .soc-price-val { font-size: var(--ws-t-row); }
 
-    .soc-extra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ws-gap); }
-    @media (max-width: 720px) { .soc-extra-grid { grid-template-columns: 1fr; } }
+    .soc-extra-grid { display: grid; gap: var(--ws-gap); }
     .soc-extra { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; background: #fff; border: 1px solid var(--ws-line); border-radius: var(--ws-r); }
     .soc-extra-name { font-family: var(--sans); font-size: var(--ws-t-row); font-weight: 700; color: var(--ws-ink); margin: 0; }
     .soc-extra-sum { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.5; color: var(--ws-tx); margin: 0; }
-    .soc-price-note { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.6; color: var(--ws-faint); margin: 4px 0 0; max-width: 78ch; }
+    .soc-price-note { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.6; color: var(--ws-faint); margin: 4px 0 0; max-width: 75%; }
+    @media (max-width: 720px) { .soc-price-note { max-width: none; } }
 
     /* ---- Chapter 03: the team ---- */
     .soc-contact { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

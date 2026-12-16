@@ -208,6 +208,38 @@ export const SOCIAL_SERVICES = [
   },
 ];
 
+/* The three services as clients see them, in Danielle's wording (16 Dec 2026):
+   The Marketing Experts' Social Media page and the member hub's Your SMM. The
+   TMKE website keeps its own wording until its social media page comes down.
+
+   The names moved. "Social Media Marketing" is now the fuller service, the one
+   called Social Media Management above; SOCIAL_SERVICES' "social-media-marketing"
+   is Shot and Scheduled. The admin centre and clients' files still use the names
+   above. Prices come from there, so they can't drift. */
+const pkgsOf = (key, notes) => SOCIAL_SERVICES.find((s) => s.key === key).packages.map((p, i) => [p.name, p.price_pence.teg, notes[i]]);
+export const SOCIAL_OFFER = [
+  {
+    key: "shot-and-scheduled", name: "Shot and Scheduled", subtitle: "Video Content Management", unit: "month", openToNewClients: true,
+    blurb: "Quarterly filming sessions with our in-house videographer, providing a consistent stream of video content for your social media. From filming and editing to writing captions and scheduling, our team takes care of everything, with content published weekly between your filming sessions.",
+    features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
+    packages: pkgsOf("social-media-marketing", ["24 videos a quarter · 2 posts a week", "36 videos a quarter · 3 posts a week", "60 videos a quarter · 5 posts a week"]),
+  },
+  {
+    key: "social-property-campaigns", name: "Property Marketing Campaigns", subtitle: "Listings, Handled", unit: "listing", openToNewClients: true,
+    blurb: "A dedicated social media campaign for your property, from coming soon through to the client testimonial. Our team creates, captions and schedules five or nine posts across up to three platforms, with a publishing schedule tailored to your property's marketing journey.",
+    features: ["One campaign for one property, start to finish", "Five or nine posts, created, captioned and scheduled for you", "Shared across up to three platforms", "A publishing schedule tailored to your property"],
+    packages: [["Gold", 17500, "5 posts: coming soon, new listing, video tour, sold and client testimonial"], ["Platinum", 28500, "9 posts: everything in Gold, 2 more videos, and an open house invitation and reminder"]],
+  },
+  {
+    key: "social-media-marketing", name: "Social Media Marketing", subtitle: "Social Media Management", unit: "month",
+    // Full, as the service has been since before the new name: waitlist only.
+    openToNewClients: SOCIAL_SERVICES.find((s) => s.key === "social-media-management").openToNewClients,
+    blurb: "A more comprehensive approach to your social media, combining your own video footage with professionally designed carousels and static posts. Our creative team takes care of content planning, video editing, design, captions, scheduling and publishing, building a consistent presence across your social media.",
+    features: ["Your own footage, professionally edited", "Branded carousels and static posts, designed not templated", "Planning, captions, scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
+    packages: pkgsOf("social-media-management", ["2 videos a week, from your own footage", "2 videos and a carousel a week", "2 videos, 2 carousels and a static a week"]),
+  },
+];
+
 /** Also social. Smaller, so shown smaller. Brochure p12. */
 export const SOCIAL_EXTRAS = [
   {

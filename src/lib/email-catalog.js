@@ -33,7 +33,7 @@ export const EMAIL_CATALOG = [
     sender: "hello@tmke.co.uk",
     subject: "You're on the list — TMKE Social Media Management",
     summary:
-      "Confirms they are on the waitlist and says plainly why there is one — we cap how many agencies we take. Then points at Social Media Marketing, which does have space, in case that is closer to what they need. Sent whichever funnel they came through: the website, the member hub, or a link in an email.",
+      "Confirms they are on the waitlist and says plainly why there is one — we cap how many agencies we take. Then points at Social Media Marketing, which does have space, in case that is closer to what they need. Sent whichever funnel they came through: the website, the member hub, or a link in an email. From the member hub it uses the new names: Social Media Marketing is full, Shot and Scheduled has space.",
     fields: ["name"],
   },
   {

@@ -10,7 +10,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
 import SMMForms from "../SMMForms.astro";
-import { COPY } from "../../lib/smm-config.js";
+import { COPY, SOCIAL_OFFER } from "../../lib/smm-config.js";
 
 const R2 = (n) => `https://assets.tmke.co.uk/${n}.webp`;
 // The current Social Media page's pictures, until Danielle's photos come in.
@@ -19,30 +19,11 @@ const WIDE = (await getImage({ src: "https://assets.tmke.co.uk/TMKE%20SMM/SMM%20
 const IMGS = [MKTG, R2("white-2"), R2("table")];
 const first = (t) => t.split(/(?<=\.) /)[0];
 
-// The three services, Danielle's wording (16 Dec 2026): the card shows the first
-// sentence, the pop-out all of it. Kept here, not in smm-config.js, as TMKE's
-// /services still shows its own three. Prices are The Experts Group's, shown as
-// "from" (Danielle, 16 Dec); features drawn from her wording and the packages.
-const services = [
-  {
-    name: "Shot and Scheduled", subtitle: "Video Content Management",
-    blurb: "Quarterly filming sessions with our in-house videographer, providing a consistent stream of video content for your social media. From filming and editing to writing captions and scheduling, our team takes care of everything, with content published weekly between your filming sessions.",
-    features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
-    rows: [["Social Starter", "From £525 + VAT a month", "24 videos a quarter · 2 posts a week"], ["Social Authority", "From £775 + VAT a month", "36 videos a quarter · 3 posts a week"], ["Social Leadership", "From £1,085 + VAT a month", "60 videos a quarter · 5 posts a week"]],
-  },
-  {
-    name: "Property Marketing Campaigns", subtitle: "Listings, Handled",
-    blurb: "A dedicated social media campaign for your property, from coming soon through to the client testimonial. Our team creates, captions and schedules five or nine posts across up to three platforms, with a publishing schedule tailored to your property's marketing journey.",
-    features: ["One campaign for one property, start to finish", "Five or nine posts, created, captioned and scheduled for you", "Shared across up to three platforms", "A publishing schedule tailored to your property"],
-    rows: [["Gold", "From £175 + VAT a listing", "5 posts: coming soon, new listing, video tour, sold and client testimonial"], ["Platinum", "From £285 + VAT a listing", "9 posts: everything in Gold, 2 more videos, and an open house invitation and reminder"]],
-  },
-  {
-    name: "Social Media Marketing", subtitle: "Social Media Management",
-    blurb: "A more comprehensive approach to your social media, combining your own video footage with professionally designed carousels and static posts. Our creative team takes care of content planning, video editing, design, captions, scheduling and publishing, building a consistent presence across your social media.",
-    features: ["Your own footage, professionally edited", "Branded carousels and static posts, designed not templated", "Planning, captions, scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
-    rows: [["Social Starter", "From £655 + VAT a month", "2 videos a week, from your own footage"], ["Social Authority", "From £915 + VAT a month", "2 videos and a carousel a week"], ["Social Leadership", "From £1,295 + VAT a month", "2 videos, 2 carousels and a static a week"]],
-  },
-].map((t, i) => ({ ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i] }));
+// The three services, their prices and wording: smm-config.js, shared with the hub.
+const services = SOCIAL_OFFER.map((t, i) => ({
+  ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i],
+  rows: t.packages.map(([name, pence, note]) => [name, `From £${(pence / 100).toLocaleString("en-GB")} + VAT a ${t.unit}`, note]),
+}));
 
 // Draft steps from Danielle's client process (5 Nov): call, proposal, onboarding.
 const steps = [

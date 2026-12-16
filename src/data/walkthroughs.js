@@ -177,7 +177,7 @@ export const WALKS = {
     steps: [
       { path: "/account/social", target: ".soc-hero", placement: "bottom",
         eyebrow: "Your SMM", title: "Managed Social Media",
-        body: "If we manage your social media, this is where you can view your plan and keep track of how it's performing. If we don't, you can explore our Social Media Management packages and see how TMKE can support you." },
+        body: "If we manage your social media, this is where you can view your plan and keep track of how it's performing. If we don't, you can explore our social media services and see how TMKE can support you." },
       { path: "/account/social", target: 'section[aria-labelledby="soc-svc-h"]', placement: "top", optional: true,
         eyebrow: "Your SMM", title: "What's Included",
         body: "The plans, what each covers, and the brochure. Ask us from here." },

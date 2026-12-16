@@ -82,7 +82,8 @@ About page (10 Dec):
 ### 3. Reshape TMKE
 
 - The home page leads with The Edit and the Content Calendar.
-- Videography and social media become enquiry only.
+- ~~Videography and social media become enquiry only.~~ **Changed 16 Dec (Danielle):** the social media and videography pages come off tmke.co.uk altogether. People reach them on themarketingexperts.co.uk and in the member area only. Not started; their wording on tmke.co.uk stays as it is until then. Their old addresses forward (see Go live).
+- When TMKE's social media page goes, the waiting list form and email can drop the old service names (`/smm/waitlist` in the Worker keeps them for the website only). The admin centre still calls the services Shot and Scheduled and Social Media Management, and reads a package called "Social Media Marketing" as Shot and Scheduled (`isShotAndScheduled`), so change that before using the new name on a client's file.
 - Inspiration saved for it (5 Dec): https://www.awwwards.com/inspiration/loading-studio-olimpo (a loading screen).
 
 ### 4. Email from two domains

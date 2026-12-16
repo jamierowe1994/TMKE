@@ -14794,18 +14794,20 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           body: smmEnquiryNote({ route: `the waitlist, via ${SOURCE_LABEL[source]}`, name: fullName, email, phone, business, message }),
         });
 
-        // To them.
+        // To them. The hub uses the services' new names (Danielle, 16 Dec 2026), the
+        // TMKE website its old ones until its social media page comes down.
+        const [fullSvc, openSvc] = source === "hub" ? ["Social Media Marketing", "Shot and Scheduled"] : ["Social Media Management", "Social Media Marketing"];
         await sendEmail(env, {
-          to: email, subject: "You're on the list - TMKE Social Media Management",
+          to: email, subject: `You're on the list - TMKE ${fullSvc}`,
           html: await wrapInBrandedBase(env, `
             <h1 style="${EM_H1}">You're on the list, ${esc(first_name)}</h1>
-            <p style="${EM_P}">Social Media Management is full at the moment - we cap how many agencies we take so the ones we have get the attention they pay for. You're on the waitlist now, and we'll come to you the moment a space opens.</p>
-            <p style="${EM_P}">In the meantime, our <strong>Social Media Marketing</strong> service does have space. It's a shoot day every quarter with our videographer, then we edit, caption and schedule everything across the three months. If that sounds closer to what you need, just reply and we'll talk it through.</p>`),
+            <p style="${EM_P}">${fullSvc} is full at the moment - we cap how many agencies we take so the ones we have get the attention they pay for. You're on the waitlist now, and we'll come to you the moment a space opens.</p>
+            <p style="${EM_P}">In the meantime, our <strong>${openSvc}</strong> service does have space. It's a shoot day every quarter with our videographer, then we edit, caption and schedule everything across the three months. If that sounds closer to what you need, just reply and we'll talk it through.</p>`),
         });
         await logBookingMessage(env, {
           booking_id: up.id, booking_source: "smm", account_user_id: accountUserId, client_email: email,
-          kind: "confirmation", subject: "You're on the list - TMKE Social Media Management",
-          body: `Auto-acknowledgement sent: confirmed ${first_name} is on the Social Media Management waitlist, and mentioned Social Media Marketing has space.`,
+          kind: "confirmation", subject: `You're on the list - TMKE ${fullSvc}`,
+          body: `Auto-acknowledgement sent: confirmed ${first_name} is on the ${fullSvc} waitlist, and mentioned ${openSvc} has space.`,
         });
 
         // To us — Sam runs social, so she is on this one by name rather than
