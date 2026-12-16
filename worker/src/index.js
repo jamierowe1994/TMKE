@@ -19,7 +19,7 @@
 // bundle into the Worker.)
 import { renderTemplate, mergeContextFor, defaultBrand } from "../../src/lib/email-render.js";
 import { EMAIL_STYLE_DEFAULTS, emailStyleStrings, styleEmailContent, tableEmailButtons } from "../../src/lib/email-styles.js";
-import { tmeEmail, tmeMarketing, marketingLook, MARKETING_TME, MARKETING_FROM, MARKETING_REPLY_TO } from "../../src/lib/email-brand.js";
+import { tmeEmail, tmeWords, tmeMarketing, marketingLook, MARKETING_TME, MARKETING_FROM, MARKETING_REPLY_TO } from "../../src/lib/email-brand.js";
 import { clientEmailBody, emailMeta, stripEmailMeta } from "../../src/lib/email-client.js";
 import { OFF_LOCATION_SERVICES, OFF_LOCATION_BUFFER_DAYS, BUFFERED_SERVICES, STUDIO_DAY_BUFFER_DAYS, AUTO_EDITING_DAYS, packageBrief, STUDIO_LOCATION, bookingInvoiceDraft, isBrandShoot } from "../../src/lib/videography-config.js";
 // Invoice PDF: reuse the same pure renderer the admin preview uses, then print
@@ -2999,6 +2999,7 @@ function tmeMailProblem(err) {
 async function graph(env, method, path, body) {
   const viaTme = path === tmeSendPath(env) && TME_MS_SECRETS.every((k) => env[k]);
   const token = viaTme ? await tmeMsToken(env) : await msToken(env);
+  body = tmeEvent(env, path, body);
   const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
     method,
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -4906,7 +4907,7 @@ function activityHtml(item) {
 async function resendLook(env, { subject, html }) {
   const from = env.MAIL_FROM || "TMKE <onboarding@resend.dev>";
   if (env.EMAIL_BRAND !== "tme") return { from, subject, html };
-  return { from: from.replace(/^[^<]*</, "The Marketing Experts <"), ...tmeEmail({ subject, html: await wrapInBrandedBase(env, html) }) };
+  return { from: MARKETING_FROM, reply_to: MARKETING_REPLY_TO, ...tmeEmail({ subject, html: await wrapInBrandedBase(env, html) }) };
 }
 async function sendActivityEmail(env, { email, item }) {
   const label = ACTIVITY_LABELS[item.activity] || "Marketing activity";
@@ -4918,7 +4919,7 @@ async function sendActivityEmail(env, { email, item }) {
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         ...mail,
-        reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
+        reply_to: mail.reply_to || env.MAIL_REPLY_TO || "hello@tmke.co.uk",
         to: email,
         text: htmlToText(mail.html),
       }),
@@ -5176,6 +5177,26 @@ async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo, t
   }
 }
 
+// A calendar invite attached to an email: the words a person reads, not its
+// ID or the organiser's address, which Outlook matches a change or cancel by.
+function tmeInvite(a) {
+  if (!/text\/calendar/i.test(String((a && a.contentType) || ""))) return a;
+  const text = new TextDecoder().decode(Uint8Array.from(atob(a.content), (c) => c.charCodeAt(0)));
+  const out = text.split("\r\n").map((l) =>
+    /^(SUMMARY|DESCRIPTION):/.test(l) ? l.replace(/^(\w+:)([\s\S]*)$/, (m, k, v) => k + v.split("\\n").map((x) => tmeWords(x)).join("\\n"))
+      : l.replace(/^ORGANIZER;CN=TMKE:/, "ORGANIZER;CN=The Marketing Experts:")).join("\r\n");
+  return { ...a, content: bufToBase64(new TextEncoder().encode(out).buffer) };
+}
+// The same for an event we put in an Outlook calendar, which is the invite the
+// client receives. The Studio Day block is found again by its title, so it stays.
+function tmeEvent(env, path, body) {
+  if (env.EMAIL_BRAND !== "tme" || !body || !/\/events(\/|$)/.test(path) || body.subject === NEW_STARTER_BLOCK_SUBJECT) return body;
+  const out = { ...body };
+  if (out.subject) out.subject = tmeWords(out.subject);
+  if (out.body && out.body.content) out.body = { ...out.body, content: /html/i.test(out.body.contentType) ? tmeEmail({ subject: "", html: out.body.content }).html : tmeWords(out.body.content) };
+  return out;
+}
+
 /* EMAIL_BRAND = "tme" (wrangler.toml) moves every everyday email to The Marketing
    Experts (Danielle, 15 Dec 2026): its logo, name and footer, sent from
    TME_MAIL_SENDER. Replies go to TME_REPLY_TO, or the mailbox that would have
@@ -5183,14 +5204,17 @@ async function sendMarketingEmail(env, { to, subject, html, unsubUrl, replyTo, t
    Microsoft refuses the new mailbox (its secret runs out, say), the email still
    goes, from the old one. `look: "tme"` gives one email the new look only, for
    the preview page's tests. */
-async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, fromName, look }) {
+// `as: "tme"` sends one email exactly as it will go after the switch, from
+// TME_MAIL_SENDER and all, for a test; a refusal is then an error, not a fallback.
+async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, fromName, look, as }) {
   if (!to) return { ok: false, error: "No recipient." };
   const sender = from || env.MAIL_SENDER || env.JACK_UPN;
   if (!sender) return { ok: false, error: "No sender mailbox configured." };
-  const moved = env.EMAIL_BRAND === "tme";
+  const moved = env.EMAIL_BRAND === "tme" || as === "tme";
   if (moved || look === "tme") {
     // Never lose an email over its looks.
     try { const b = tmeEmail({ subject, html }); subject = b.subject; html = b.html; } catch (e) { console.error("email brand:", String((e && e.message) || e)); }
+    try { attachments = attachments && attachments.map(tmeInvite); } catch (e) { console.error("invite brand:", String((e && e.message) || e)); }
   }
   // Split comma/semicolon-separated strings so a single field can hold several
   // addresses (e.g. the accounts-dept CC "a@x.com, b@y.com").
@@ -5227,7 +5251,7 @@ async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, f
     } catch (err) {
       const m = String((err && err.message) || err);
       // Only where Microsoft turned it away, so it can't have gone already.
-      if (!/Graph 40[134]\b|token request failed/.test(m)) { console.error("sendEmail (The Marketing Experts) failed:", m); return { ok: false, error: m }; }
+      if (as === "tme" || !/Graph 40[134]\b|token request failed/.test(m)) { console.error("sendEmail (The Marketing Experts) failed:", m); return { ok: false, error: m }; }
       console.error("sendEmail: The Marketing Experts mailbox refused, sent from the old one:", m);
     }
   }
@@ -5290,7 +5314,7 @@ async function sendPostEmail(env, { email, item, subject }) {
         // MAIL_FROM is posts@tmke.co.uk, which sends fine (the domain is
         // verified) but isn't a mailbox anyone reads. Point replies at a real
         // one so "please stop emailing me" reaches a human.
-        reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
+        reply_to: mail.reply_to || env.MAIL_REPLY_TO || "hello@tmke.co.uk",
         to: email,
         text: htmlToText(mail.html),
         attachments: attachments.length ? attachments : undefined,
@@ -11921,6 +11945,31 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           try { await tmeMsToken(env); } catch (e) { return json({ ok: true, ready: false, sender, missing: [], problem: tmeMailProblem(e && e.message) }, 200, request, env); }
           return json({ ok: true, ready: true, sender, missing: [], problem: null }, 200, request, env);
         }
+        // One of each main kind, exactly as they'll go after the switch, to the
+        // person who asked (Danielle, 16 Dec 2026: to check before anyone gets one).
+        if ((await request.json().catch(() => ({}))).examples) {
+          const done = [];
+          const list = [["Booking", "vid_booking_client"], ["Invoice", "invoice_sent"], ["Gallery", "delivery_paid"], ["Social media report", "smm_report_ready"]];
+          for (const [what, id] of list) {
+            try {
+              const s = emailPreviewSample(id);
+              const r = await sendEmail(env, { to: user.email, subject: `[Example] ${s.subject}`, html: await wrapAsSent(env, id, s.html), as: "tme" });
+              done.push({ what, ok: r.ok, error: r.ok ? null : tmeMailProblem(r.error) });
+            } catch (e) { done.push({ what, ok: false, error: String((e && e.message) || e).slice(0, 160) }); }
+          }
+          try {
+            const all = ((await sbGet(env, "email_templates", "select=*&order=updated_at.desc&limit=40")) || []).filter((t) => !/\bbase\b|halloween/i.test(String(t.name || "")));
+            const t = all.find((x) => /autumn edit/i.test(x.name)) || all[0];
+            if (t) {
+              const brand = { ...defaultBrand(), ...(t.branding || {}), ...(await brandMasterSocials(env)) };
+              const m = tmeMarketing(renderTemplate({ subject: t.subject, preheader: t.preheader, mode: t.mode, blocks: t.blocks, customHtml: t.custom_html, branding: t.branding },
+                { brand, mergeCtx: mergeContextFor({ name: "Alex Morgan", first_name: "Alex", email: user.email, company: "Acme Estates" }, brand) }));
+              const r = await sendMarketingEmail(env, { to: user.email, subject: `[Example] ${m.subject}`, html: m.html, tme: true });
+              done.push({ what: "Marketing", ok: r.ok, error: r.ok ? null : r.error });
+            } else done.push({ what: "Marketing", ok: false, error: "No saved email to send." });
+          } catch (e) { done.push({ what: "Marketing", ok: false, error: String((e && e.message) || e).slice(0, 160) }); }
+          return json({ ok: true, sent_to: user.email, done }, 200, request, env);
+        }
         const out = await sendEmail(env, {
           to: user.email, from: sender, fromName: "The Marketing Experts", subject: "Test from The Marketing Experts",
           html: "<p>This is a test from the admin centre. If you can read it, sending from The Marketing Experts mailbox is working.</p>",
@@ -16433,7 +16482,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // MAIL_FROM is posts@tmke.co.uk, which sends fine (the domain is
         // verified) but isn't a mailbox anyone reads. Point replies at a real
         // one so "please stop emailing me" reaches a human.
-        reply_to: env.MAIL_REPLY_TO || "hello@tmke.co.uk",
+        reply_to: mail.reply_to || env.MAIL_REPLY_TO || "hello@tmke.co.uk",
                 to: email,
               }),
             });
@@ -16778,7 +16827,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // unless it's one with a shell of its own.
         if (b && b.look === "tme") html = await wrapAsSent(env, id, html);
         else if (b && b.branded) html = await wrapInBrandedBase(env, html);
-        const sent = await sendEmail(env, { to, subject: `[Test] ${built.subject}`, html, look: b && b.look === "tme" ? "tme" : undefined });
+        const sent = await sendEmail(env, { to, subject: `[Test] ${built.subject}`, html, as: b && b.look === "tme" ? "tme" : undefined });
         return sent && sent.ok
           ? json({ ok: true, to }, 200, request, env)
           : json({ ok: false, error: (sent && sent.error) || "Couldn't send it." }, 200, request, env);

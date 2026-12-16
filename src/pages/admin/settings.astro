@@ -140,7 +140,10 @@ import "../../styles/money-os.css";
           <div class="st-box">
             <p class="st-say" id="tme-mail-say">Checking…</p>
             <p class="set-msg" id="tme-mail-msg" hidden></p>
-            <div class="st-foot"><button type="button" class="mbtn primary" id="tme-mail-test" disabled>Send me a test</button></div>
+            <div class="st-foot">
+              <button type="button" class="mbtn primary" id="tme-mail-examples" disabled>Send me five examples</button>
+              <button type="button" class="mbtn" id="tme-mail-test" disabled>Send me a test</button>
+            </div>
           </div>
         </section>
       </div>
@@ -649,9 +652,9 @@ import "../../styles/money-os.css";
     });
 
     // ---------- The Marketing Experts email ----------
-    async function tmeMail(method) {
+    async function tmeMail(method, body) {
       const token = await authToken();
-      const res = await fetch(`${WORKER}/admin/tme-mail`, { method, headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`${WORKER}/admin/tme-mail`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) throw new Error(d.error || "Couldn't check that just now.");
       return d;
@@ -661,12 +664,23 @@ import "../../styles/money-os.css";
       if (!say || !WORKER) return;
       try {
         const d = await tmeMail("GET");
-        btn.disabled = !d.ready;
-        say.innerHTML = d.ready ? `Set up, and Microsoft accepts it. Send yourself a test from <strong>${esc(d.sender)}</strong>. Everything else still sends from TMKE until we move it over.`
+        btn.disabled = $("tme-mail-examples").disabled = !d.ready;
+        say.innerHTML = d.ready ? `Set up, and Microsoft accepts it. The examples are a booking, an invoice, a gallery, a social media report and a marketing email, sent only to you from <strong>${esc(d.sender)}</strong>, just as clients will get them.`
           : d.problem ? `The values are in, but there's a problem: ${esc(d.problem)}`
           : `Not set up yet. Waiting for ${d.missing.length === 3 ? "Ian's three values" : esc(d.missing.join(" and "))} in Cloudflare.`;
       } catch (err) { say.textContent = err.message; btn.disabled = true; }
     }
+    $("tme-mail-examples")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget, m = $("tme-mail-msg");
+      const show = (text, ok) => { m.textContent = text; m.className = "set-msg " + (ok ? "is-ok" : "is-err"); m.hidden = false; };
+      btn.disabled = true; btn.textContent = "Sending…";
+      try {
+        const d = await tmeMail("POST", { examples: true }), bad = d.done.filter((x) => !x.ok);
+        show(bad.length ? `${d.done.length - bad.length} of ${d.done.length} sent to ${d.sent_to}. Not sent: ${bad.map((x) => `${x.what} (${x.error})`).join("; ")}`
+          : `All ${d.done.length} sent to ${d.sent_to}. Check your junk folder if any are missing.`, !bad.length);
+      } catch (err) { show(err.message, false); }
+      finally { btn.disabled = false; btn.textContent = "Send me five examples"; }
+    });
     $("tme-mail-test")?.addEventListener("click", async (ev) => {
       const btn = ev.currentTarget, m = $("tme-mail-msg");
       const show = (text, ok) => { m.textContent = text; m.className = "set-msg " + (ok ? "is-ok" : "is-err"); m.hidden = false; };
