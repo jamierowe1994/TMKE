@@ -848,6 +848,11 @@ const publishRev = process.env.PUBLISH_REV || "";
           var HOLD = Math.max(MIN_HOLD, opts.duration || 0);
           var el = document.getElementById("tmke-splash");
           if (!el) { window.location.href = destination; return; }
+          // Into the Studio: straight there, so its own loading screen (The Studio,
+          // the count and the pictures) is the one you see, not this board first (Danielle, 16 Dec).
+          try {
+            if (/^\/account\/studio\/?$/.test(new URL(destination, location.href).pathname)) { window.location.href = destination; return; }
+          } catch (_) {}
           var card = el.querySelector(".tsplash-card"), img = card.querySelector("img"), dot = el.querySelector(".tsplash-dot");
           var phone = false;
           try { phone = window.matchMedia("(hover: none)").matches; } catch (_) {}
