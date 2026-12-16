@@ -674,12 +674,20 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     document.querySelectorAll<HTMLElement>("[data-pop]").forEach((a) =>
       a.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPop(Number(a.dataset.pop)); } }));
     pop?.querySelectorAll("[data-pop-close]").forEach((b) => b.addEventListener("click", closePop));
-    // Key features and Pricing open and close on their own.
+    // Key features or Packages & pricing, never both, so the pop-out stays in
+    // its frame: opening one closes the other, closing one opens the other
+    // (Danielle, 16 Dec).
     pop?.querySelectorAll<HTMLElement>(".vp-acc-head").forEach((h) => h.addEventListener("click", () => {
-      const item = h.closest(".vp-acc-item");
-      const on = !item?.classList.contains("is-open");
-      item?.classList.toggle("is-open", on);
-      h.setAttribute("aria-expanded", String(on));
+      const item = h.closest<HTMLElement>(".vp-acc-item");
+      if (!item) return;
+      const items = [...(item.parentElement?.querySelectorAll<HTMLElement>(":scope > .vp-acc-item") ?? [])];
+      const opening = !item.classList.contains("is-open");
+      const target = opening ? item : items.find((x) => x !== item) ?? item;
+      items.forEach((x) => {
+        const on = x === target;
+        x.classList.toggle("is-open", on);
+        x.querySelector(".vp-acc-head")?.setAttribute("aria-expanded", String(on));
+      });
     }));
     // A form from the pop-out opens over the page, so the pop-out steps aside.
     pop?.querySelectorAll("[data-smm-form]").forEach((b) => b.addEventListener("click", closePop));
