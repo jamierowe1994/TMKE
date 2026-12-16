@@ -15,6 +15,7 @@
     window.__tmkeShareMenu = true;
     var menu = null, owner = null;
     var enc = encodeURIComponent;
+    var phone = window.matchMedia && matchMedia("(pointer: coarse)").matches;
     var ITEMS = [
       ["WhatsApp", function (u, t) { return "https://wa.me/?text=" + enc(t + " " + u); }],
       ["Microsoft Teams", function (u, t) { return "https://teams.microsoft.com/share?href=" + enc(u) + "&msgText=" + enc(t); }],
@@ -39,6 +40,21 @@
         a.className = "share-menu-item"; a.setAttribute("role", "menuitem");
         a.href = it[1](url, title); a.textContent = it[0];
         if (it[0] !== "Email") { a.target = "_blank"; a.rel = "noopener"; }
+        // WhatsApp on a computer: try the WhatsApp app first, and only if it
+        // doesn't open (nothing takes the focus) use WhatsApp's web page
+        // (Danielle, 16 Dec). On a phone wa.me opens the app by itself.
+        if (it[0] === "WhatsApp" && !phone) {
+          a.addEventListener("click", function (e) {
+            e.preventDefault(); close();
+            var web = a.href, left = false;
+            var gone = function () { left = true; };
+            addEventListener("blur", gone, { once: true });
+            location.href = "whatsapp://send?text=" + enc(title + " " + url);
+            setTimeout(function () { removeEventListener("blur", gone); if (!left && !document.hidden) window.open(web, "_blank", "noopener"); }, 1500);
+          });
+          menu.appendChild(a);
+          return;
+        }
         a.addEventListener("click", function () { setTimeout(close, 0); });
         menu.appendChild(a);
       });
