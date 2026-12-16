@@ -564,9 +564,13 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     function renderInterests() {
       const wrap = $("vb-interests"); if (!wrap || !svc.interests) return;
       selectedInterests = [];
-      wrap.innerHTML = svc.interests.map((it, i) => `<button type="button" class="dc-choice" data-int="${i}"><span class="dc-choice-check">✓</span><span class="dc-choice-name" style="font-size:16px">${it.name}</span></button>`).join("");
+      // The Marketing Experts (Danielle, 16 Dec): Property Photography is one of its four services, so it's asked about too.
+      const list = document.documentElement.dataset.site === "tme"
+        ? [{ name: "Content Studio" }, { name: "Property Photography" }, { name: "Property Videography" }, { name: "Agent / Location Shoots" }, { name: "Not sure yet / General enquiry" }]
+        : svc.interests;
+      wrap.innerHTML = list.map((it, i) => `<button type="button" class="dc-choice" data-int="${i}"><span class="dc-choice-check">✓</span><span class="dc-choice-name" style="font-size:16px">${it.name}</span></button>`).join("");
       wrap.querySelectorAll("[data-int]").forEach((b) => b.addEventListener("click", () => {
-        b.classList.toggle("is-active"); const name = svc.interests[+b.dataset.int].name;
+        b.classList.toggle("is-active"); const name = list[+b.dataset.int].name;
         if (b.classList.contains("is-active")) selectedInterests.push(name); else selectedInterests = selectedInterests.filter((x) => x !== name);
       }));
     }
