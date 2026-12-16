@@ -6193,7 +6193,7 @@ function tagMarketingLinks(html, { campaign, content } = {}) {
   const add = (url) => {
     try {
       const u = new URL(url);
-      if (!/(^|\.)tmke\.co\.uk$/i.test(u.hostname)) return url;
+      if (!/(^|\.)(tmke|themarketingexperts)\.co\.uk$/i.test(u.hostname)) return url; // either of our sites
       if (/\/unsubscribe/i.test(u.pathname)) return url;
       if (u.searchParams.get("utm_source")) return url;
       u.searchParams.set("utm_source", "email");

@@ -39,6 +39,14 @@ import "../../styles/admin.css";
         <span class="admin-bar-count" id="wi-count">Loading…</span>
       </div>
       <div class="admin-bar-actions">
+        <!-- Which website (16 Dec 2026): both write to the one log. -->
+        <div class="order-filters" id="wi-site" role="tablist" aria-label="Which website">
+          <button type="button" class="enquiry-chip is-active" data-site-pick="both">Both sites</button>
+          <button type="button" class="enquiry-chip" data-site-pick="tmke">TMKE</button>
+          <button type="button" class="enquiry-chip" data-site-pick="tme">The Marketing Experts</button>
+        </div>
+      </div>
+      <div class="admin-bar-actions">
         <div class="order-filters" id="wi-area" role="tablist">
           <button type="button" class="enquiry-chip is-active" data-area="site">Website</button>
           <button type="button" class="enquiry-chip" data-area="hub">Member hub</button>
@@ -50,6 +58,7 @@ import "../../styles/admin.css";
       </div>
       <div class="admin-bar-actions">
         <button type="button" class="admin-btn admin-btn-ghost" id="wi-notrack">…</button>
+        <a class="admin-btn admin-btn-ghost" id="wi-notrack-tme" href="https://www.themarketingexperts.co.uk/?count=no" target="_blank" rel="noopener" title="The Marketing Experts is a separate website, so it needs telling too. Opens it and stops counting this browser there.">Don't count it on The Marketing Experts</a>
         <button type="button" class="admin-btn admin-btn-ghost" id="wi-csv">Export CSV</button>
       </div>
     </section>
@@ -95,7 +104,7 @@ import "../../styles/admin.css";
     <section class="wi-card" id="wi-gsc" hidden>
       <div class="wi-card-head">
         <h2>Found in Google</h2>
-        <span id="wi-gsc-range">Search Console &mdash; real people, no bots</span>
+        <span id="wi-gsc-range">Search Console, tmke.co.uk &mdash; real people, no bots</span>
       </div>
       <p class="wi-cf-msg" id="wi-gsc-msg" hidden></p>
       <div id="wi-gsc-body" hidden>
@@ -123,7 +132,7 @@ import "../../styles/admin.css";
     <section class="wi-card" id="wi-cf" hidden>
       <div class="wi-card-head">
         <h2>Everything that touched the site</h2>
-        <span>Cloudflare, counted before the page loads &mdash; humans and machines together</span>
+        <span>Cloudflare, tmke.co.uk only, counted before the page loads &mdash; humans and machines together</span>
       </div>
       <p class="wi-cf-msg" id="wi-cf-msg" hidden></p>
       <div id="wi-cf-body" hidden>
@@ -162,6 +171,7 @@ import "../../styles/admin.css";
     .admin-bar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .admin-bar-count { font-family: var(--sans); font-size: 12px; color: rgba(28,29,34,0.55); white-space: nowrap; }
     .order-filters { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    .enquiry-chip[hidden] { display: none; }
     .enquiry-chip {
       display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;
       background: #fff; border: 1px solid rgba(var(--violet-rgb), 0.3);
@@ -244,13 +254,14 @@ import "../../styles/admin.css";
   <script>
     import { supabase } from "../../lib/supabase.js";
     import { requireAdmin } from "../../lib/admin-gate.js";
-    import { pageAll } from "../../lib/site-traffic.js";
+    import { pageAll, siteOf } from "../../lib/site-traffic.js";
     import { isMetaAd, metaPlacement } from "../../lib/track.js";
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const num = (n) => Number(n || 0).toLocaleString("en-GB");
-    let days = 30, area = "site", ALL = [], EVENTS = [];
+    let days = 30, area = "site", site = "both", ALL = [], EVENTS = [];
+    const SITE_NAME = { tmke: "TMKE", tme: "The Marketing Experts" };
     /* user_id -> the person, for naming who did a thing. Anonymous visitors
        stay anonymous: we hold a session id and nothing else, and guessing
        from it would be worse than saying so. */
@@ -314,7 +325,9 @@ import "../../styles/admin.css";
       if (!r) return "Direct / typed in";
       try {
         const h = new URL(r).hostname.replace(/^www\./, "");
-        if (/(^|\.)tmke\.co\.uk$/.test(h) || /themarketingexperts\.co\.uk$/.test(h)) return "Within the site";
+        const from = /(^|\.)tmke\.co\.uk$/.test(h) ? "tmke" : /(^|\.)themarketingexperts\.co\.uk$/.test(h) ? "tme" : null;
+        // From one of our sites to the other is worth knowing; within one isn't.
+        if (from) return ev && siteOf(ev) !== from ? `${SITE_NAME[from]} website` : "Within the site";
         if (/google\./.test(h)) return "Google";
         if (/bing\./.test(h)) return "Bing";
         if (/facebook\.|fb\./.test(h)) return "Facebook";
@@ -335,24 +348,35 @@ import "../../styles/admin.css";
     // that also means dropping whole visits that touched the admin centre:
     // that is a member of staff, and counting our own browsing as customer
     // traffic is how an insights page ends up lying to you.
+    const areaLabel = () => area === "site"
+      ? { both: "both public websites", tmke: "the TMKE website, tmke.co.uk", tme: "The Marketing Experts website, themarketingexperts.co.uk" }[site]
+      : AREA_LABEL[area] + (site === "both" || area === "hub" ? "" : `, on ${SITE_NAME[site]}`);
+
     function applyArea() {
       const staff = new Set(ALL.filter((e) => areaOf(e.path) === "admin").map((e) => e.session_id || e.id));
       // Whole visits, not single rows: someone who lands from an email and then
       // clicks about the site is one email visit throughout.
       const emailVisits = new Set(ALL.filter(fromEmail).map(who));
       const adVisits = new Set(ALL.filter(fromAd).map(who));
-      EVENTS = ALL.filter((e) => {
+      const inArea = (e) => {
         if (area === "email") return emailVisits.has(who(e));
         if (area === "ads") return adVisits.has(who(e));
         if (area === "all") return true;
         if (areaOf(e.path) !== area) return false;
         if (area === "site" && staff.has(e.session_id || e.id)) return false;
         return true;
+      };
+      const here = ALL.filter(inArea);
+      EVENTS = site === "both" ? here : here.filter((e) => siteOf(e) === site);
+      // Each site's visits on its own button, for what's being looked at.
+      el("wi-site").querySelectorAll("[data-site-pick]").forEach((b) => {
+        const k = b.getAttribute("data-site-pick");
+        if (k !== "both") b.textContent = `${SITE_NAME[k]} · ${num(new Set(here.filter((e) => siteOf(e) === k).map(who)).size)}`;
       });
       const scope = el("wi-scope");
       scope.hidden = false;
-      const dropped = area === "site" ? staff.size : 0;
-      scope.textContent = `Showing ${AREA_LABEL[area]}.` + (dropped
+      const dropped = area === "site" && site !== "tme" ? staff.size : 0;
+      scope.textContent = `Showing ${areaLabel()}.` + (dropped
         ? ` ${dropped} ${dropped === 1 ? "visit that" : "visits that"} also opened the admin centre ${dropped === 1 ? "is" : "are"} left out - that's us, not a customer.`
         : "");
     }
@@ -391,7 +415,8 @@ import "../../styles/admin.css";
       // Pages, by views, with how many separate visits saw each.
       const pages = new Map();
       views.forEach((e) => {
-        const p = e.path || "/";
+        // Both sites have an /about and a /contact, so together they say whose.
+        const p = (site === "both" && areaOf(e.path) === "site" ? SITE_NAME[siteOf(e)] + " " : "") + (e.path || "/");
         if (!pages.has(p)) pages.set(p, { n: 0, who: new Set() });
         const row = pages.get(p); row.n++; row.who.add(e.session_id || e.id);
       });
@@ -400,13 +425,14 @@ import "../../styles/admin.css";
 
       // Sources, counted once per visit.
       const srcSeen = new Map();
-      EVENTS.forEach((e) => {
+      // Oldest first, so it's where they arrived from, not the last page they clicked.
+      [...EVENTS].reverse().forEach((e) => {
         const sid = e.session_id || e.id;
         // A visit that carries a campaign tag anywhere in it came from the
         // email, whatever its first page happened to say.
         if (fromEmail(e)) { srcSeen.set(sid, "Our emails"); return; }
         if (fromAd(e)) { srcSeen.set(sid, "Meta ads"); return; }
-        if (!srcSeen.has(sid)) srcSeen.set(sid, sourceOf(e.referrer));
+        if (!srcSeen.has(sid)) srcSeen.set(sid, sourceOf(e.referrer, e));
       });
       const srcCount = new Map();
       srcSeen.forEach((src) => srcCount.set(src, (srcCount.get(src) || 0) + 1));
@@ -500,6 +526,8 @@ import "../../styles/admin.css";
         : "";
     }
 
+    const nothingHere = () => `Nothing recorded for ${areaLabel()} in this period. ` + (site === "tme" ? "It went live on 16 December 2026, so there's nothing before then. Only visitors who accept cookies are counted." : "Try another area or a longer range.");
+
     async function load() {
       el("wi-empty").hidden = true;
       el("wi-count").textContent = "Loading…";
@@ -535,10 +563,11 @@ import "../../styles/admin.css";
       } catch (_) { PEOPLE = new Map(); }
       applyArea();
       if (!EVENTS.length && ALL.length) {
+        loadCloudflare().then(loadSearch);
         el("wi-body").hidden = true;
         el("wi-count").textContent = "Nothing here";
         el("wi-empty").hidden = false;
-        el("wi-empty").textContent = `Nothing recorded for ${AREA_LABEL[area]} in this period. Try another area or a longer range.`;
+        el("wi-empty").textContent = nothingHere();
         return;
       }
       if (!EVENTS.length) {
@@ -585,8 +614,8 @@ import "../../styles/admin.css";
     });
 
     el("wi-csv").addEventListener("click", () => {
-      const head = "when,event,path,source,visit,member\n";
-      const body = EVENTS.map((e) => [e.created_at, e.name, e.path || "", sourceOf(e.referrer, e), e.session_id || "", e.user_id ? "yes" : "no"]
+      const head = "when,site,event,path,source,visit,member\n";
+      const body = EVENTS.map((e) => [e.created_at, SITE_NAME[siteOf(e)], e.name, e.path || "", sourceOf(e.referrer, e), e.session_id || "", e.user_id ? "yes" : "no"]
         .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const url = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
       const a = document.createElement("a");
@@ -599,17 +628,37 @@ import "../../styles/admin.css";
       el("wi-area").querySelectorAll(".enquiry-chip").forEach((x) => x.classList.remove("is-active"));
       b.classList.add("is-active");
       area = b.getAttribute("data-area") || "site";
+      redraw();
+    });
+
+    // Which website. The member hub is tmke.co.uk's alone.
+    el("wi-site").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-site-pick]"); if (!b) return;
+      el("wi-site").querySelectorAll(".enquiry-chip").forEach((x) => x.classList.remove("is-active"));
+      b.classList.add("is-active");
+      site = b.getAttribute("data-site-pick") || "both";
+      const hub = el("wi-area").querySelector('[data-area="hub"]');
+      hub.hidden = site === "tme";
+      if (site === "tme" && area === "hub") {
+        area = "site";
+        el("wi-area").querySelectorAll(".enquiry-chip").forEach((x) => x.classList.toggle("is-active", x.getAttribute("data-area") === "site"));
+      }
+      redraw();
+      if (ALL.length) loadCloudflare().then(loadSearch);
+    });
+
+    function redraw() {
       if (!ALL.length) { load(); return; }
       applyArea();
       if (!EVENTS.length) {
         el("wi-body").hidden = true; el("wi-empty").hidden = false;
         el("wi-count").textContent = "Nothing here";
-        el("wi-empty").textContent = `Nothing recorded for ${AREA_LABEL[area]} in this period. Try another area or a longer range.`;
+        el("wi-empty").textContent = nothingHere();
         return;
       }
       el("wi-empty").hidden = true; el("wi-body").hidden = false;
       render();
-    });
+    }
 
     // ---- Cloudflare ---------------------------------------------------------
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
@@ -618,6 +667,7 @@ import "../../styles/admin.css";
       if (!WORKER) return;
       card.hidden = false;
       msg.hidden = false; body.hidden = true;
+      if (site === "tme") { msg.textContent = "This only covers tmke.co.uk. The Marketing Experts website doesn't go through Cloudflare, so it has no figures here."; return; }
       msg.textContent = "Asking Cloudflare…";
       try {
         const { data: sess } = await supabase.auth.getSession();
@@ -626,6 +676,7 @@ import "../../styles/admin.css";
           headers: { Authorization: token ? "Bearer " + token : "" },
         });
         const d = await r.json().catch(() => ({}));
+        if (site === "tme") return; // switched sites while it was answering
         if (!d.ok) {
           msg.innerHTML = d.configured === false
             ? "Not connected yet. It needs a read-only Cloudflare token and the zone id on the Worker (<code>CF_ANALYTICS_TOKEN</code> and <code>CF_ZONE_ID</code>)."
@@ -642,7 +693,7 @@ import "../../styles/admin.css";
         // one visit per session per day - or the share is nonsense.
         const seen = new Set();
         let ours = 0;
-        ALL.filter((e) => areaOf(e.path) !== "admin").forEach((e) => {
+        ALL.filter((e) => areaOf(e.path) !== "admin" && siteOf(e) === "tmke").forEach((e) => {
           const k = (e.session_id || e.id) + "|" + String(e.created_at).slice(0, 10);
           if (!seen.has(k)) { seen.add(k); ours++; }
         });
@@ -665,12 +716,14 @@ import "../../styles/admin.css";
       const card = el("wi-gsc"), msg = el("wi-gsc-msg"), body = el("wi-gsc-body");
       if (!WORKER) return;
       card.hidden = false; msg.hidden = false; body.hidden = true;
+      if (site === "tme") { el("wi-gsc-range").textContent = "Search Console"; msg.textContent = "Not connected yet for The Marketing Experts. It needs adding to Google Search Console first."; return; }
       msg.textContent = "Asking Google…";
       try {
         const { data: sess } = await supabase.auth.getSession();
         const token = sess?.session?.access_token;
         const r = await fetch(`${WORKER}/admin/insights/search?days=${days}`, { headers: { Authorization: token ? "Bearer " + token : "" } });
         const d = await r.json().catch(() => ({}));
+        if (site === "tme") return;
         if (!d.ok) {
           // The one that actually happens: the property hasn't been shared with
           // the account yet. Give the address to add, and where to add it.
@@ -689,7 +742,7 @@ import "../../styles/admin.css";
         el("wi-gsc-clicks").textContent = num(d.clicks);
         el("wi-gsc-impr").textContent = num(d.impressions);
         el("wi-gsc-pos").textContent = d.position != null ? d.position.toFixed(1) : "—";
-        el("wi-gsc-range").textContent = `Search Console · ${d.start} to ${d.end}`;
+        el("wi-gsc-range").textContent = `Search Console, tmke.co.uk · ${d.start} to ${d.end}`;
         const rowsD = d.days || [];
         const peak = Math.max(1, ...rowsD.map((x) => x.clicks || 0));
         el("wi-gsc-chart").innerHTML = rowsD.map((x) =>

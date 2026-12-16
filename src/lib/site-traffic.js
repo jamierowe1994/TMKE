@@ -7,6 +7,11 @@
 export const areaOf = (path) => /^\/admin(\/|$)/.test(path || "") ? "admin"
   : /^\/account(\/|$)/.test(path || "") ? "hub" : "site";
 
+// Which website a row is from: 'tme' (themarketingexperts.co.uk) or 'tmke'. The
+// tracker marks The Marketing Experts' own (track.js); everything else is TMKE's.
+// Takes a whole row, or one read with `site:props->>site`.
+export const siteOf = (e) => ((e.site || (e.props || {}).site) === "tme" ? "tme" : "tmke");
+
 /* Every row, not the first thousand: Supabase returns 1,000 rows at most per
    request whatever the limit asks for. `count` is the total (from a head
    query with the same filters); `page(from, to)` makes one ranged request,

@@ -22,6 +22,32 @@ function trackingOff() {
   try { return localStorage.getItem(OFF_KEY) === '1'; } catch (_) { return false; }
 }
 
+// Both sites write to the one log (16 Dec 2026, when The Marketing Experts went
+// live). Its rows carry props.site = 'tme'; a row without it is tmke.co.uk's.
+// Read back by siteOf() in site-traffic.js.
+const onTme = () => typeof document !== 'undefined' && document.documentElement.getAttribute('data-site') === 'tme';
+const siteMark = () => (onTme() ? { site: 'tme' } : {});
+
+// "Don't count this browser" is kept per website, and the button for it is in the
+// admin centre on tmke.co.uk. So for The Marketing Experts, Insights links here
+// with ?count=no (or yes), and this sets it and says so.
+if (onTme()) {
+  try {
+    const u = new URL(location.href), c = u.searchParams.get('count');
+    if (c === 'no' || c === 'yes') {
+      if (c === 'no') localStorage.setItem(OFF_KEY, '1'); else localStorage.removeItem(OFF_KEY);
+      u.searchParams.delete('count');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+      const n = document.createElement('div');
+      n.setAttribute('role', 'status');
+      n.textContent = c === 'no' ? "This browser isn't counted on The Marketing Experts website." : 'This browser is counted on The Marketing Experts website again.';
+      n.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2147483000;background:#1c1d22;color:#f4f2f1;padding:14px 20px;border-radius:4px;font-size:15px;line-height:1.4;max-width:calc(100vw - 40px);box-sizing:border-box';
+      document.body.appendChild(n);
+      setTimeout(() => n.remove(), 8000);
+    }
+  } catch (_) { /* best-effort */ }
+}
+
 // Where this visit came from, when the link said so. Marketing emails carry
 // ?utm_source=email&utm_campaign=... (added by the Worker as each one is sent),
 // so a visit that starts on one of those links can be credited to it - for the
@@ -132,7 +158,7 @@ export async function track(name, props = {}) {
       path: typeof location !== 'undefined' ? location.pathname : null,
       session_id: sessionId(),
       user_id: userId,
-      props: { ...(props && typeof props === 'object' ? props : {}), ...(campaign() ? { from: campaign() } : {}) },
+      props: { ...(props && typeof props === 'object' ? props : {}), ...(campaign() ? { from: campaign() } : {}), ...siteMark() },
       referrer: typeof document !== 'undefined' ? (document.referrer || null) : null,
     });
   } catch (_) {
@@ -249,6 +275,7 @@ export async function countEmailArrival() {
           content: (q.get('utm_content') || '').slice(0, 80) || null,
         },
         anonymous: true,
+        ...siteMark(),
       },
     });
   } catch (_) { /* best-effort */ }
@@ -275,7 +302,7 @@ export async function countAdArrival() {
     };
     if (!isMetaAd(from)) return;
     emailArrivalCounted = true; // so a page view after "Accept all" here isn't a second visit
-    await supabase.from('site_events').insert({ name: 'ad_arrival', path: location.pathname, props: { from, anonymous: true } });
+    await supabase.from('site_events').insert({ name: 'ad_arrival', path: location.pathname, props: { from, anonymous: true, ...siteMark() } });
   } catch (_) { /* best-effort */ }
 }
 

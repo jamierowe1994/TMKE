@@ -174,7 +174,9 @@ import AdminShell from "../components/admin/AdminShell.astro";
         <span class="icon-btn" data-slide-hint data-base="Daily views &rarr;" data-alt="&larr; Back">Daily views &rarr;</span>
       </div>
       <ul class="dash-glance" data-slide="1">
-        <li><span>Views this month</span><b data-stat="site-views-month">0</b></li>
+        <li><span>Views this month, both sites</span><b data-stat="site-views-month">0</b></li>
+        <li><span>TMKE</span><b data-stat="site-views-tmke">0</b></li>
+        <li><span>The Marketing Experts</span><b data-stat="site-views-tme">0</b></li>
         <li><span>Visitors this month</span><b data-stat="site-visitors-month">0</b></li>
         <li><span>Views all time</span><b data-stat="site-views-total">0</b></li>
       </ul>
@@ -302,7 +304,7 @@ import AdminShell from "../components/admin/AdminShell.astro";
   <script>
     import { supabase, gbpFromPence } from "../lib/supabase.js";
     import { packageBrief } from "../lib/videography-config.js";
-    import { pageAll, publicSite } from "../lib/site-traffic.js";
+    import { pageAll, publicSite, siteOf } from "../lib/site-traffic.js";
 
     function setStat(key, value) { document.querySelectorAll(`[data-stat="${key}"]`).forEach((el) => { el.textContent = value; }); }
     function esc(s) { return String(s ?? "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c])); }
@@ -414,7 +416,7 @@ import AdminShell from "../components/admin/AdminShell.astro";
       const base = (sel, opts) => supabase.from("site_events").select(sel, opts).eq("name", "pageview");
       const { count, error } = await base("id", { count: "exact", head: true });
       if (error) return { data: null, error };
-      const r = await pageAll(count, (a, b) => base("id, path, session_id, created_at").order("created_at", { ascending: true }).order("id", { ascending: true }).range(a, b));
+      const r = await pageAll(count, (a, b) => base("id, path, session_id, created_at, site:props->>site").order("created_at", { ascending: true }).order("id", { ascending: true }).range(a, b));
       return r.error ? r : { data: publicSite(r.data), error: null };
     }
 
@@ -781,6 +783,8 @@ import AdminShell from "../components/admin/AdminShell.astro";
         const all = siteViews.data;
         const month = all.filter((r) => new Date(r.created_at) >= monthStart);
         setStat("site-views-month", String(month.length));
+        setStat("site-views-tmke", String(month.filter((r) => siteOf(r) === "tmke").length));
+        setStat("site-views-tme", String(month.filter((r) => siteOf(r) === "tme").length));
         setStat("site-views-total", String(all.length));
         setStat("site-visitors-month", String(new Set(month.map((r) => r.session_id || r.id)).size));
         const daysSoFar = now.getDate();
