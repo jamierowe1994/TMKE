@@ -341,7 +341,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 
 <style>
   /* Hidden until the font is in, so the words don't move (script above). */
-  :global(html:not(.vp-fonts)) .vp-board-body { opacity: 0; }
+  :global(html:not(.vp-fonts)) .vp-board-body, .vp-board-body:not(.is-set) { opacity: 0; }
   .vp-board-body { transition: opacity .3s ease; }
 
   /* Palette only: ink #1c1d22, wine #371e28, taupe #7e6765. White ground. */
@@ -731,9 +731,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
       const img = document.querySelector<HTMLElement>(".vp-feature .vp-card-img");
       const ex = document.querySelector<HTMLElement>(".vp-feature .vp-line-link");
       if (!link || !img || !ex) return;
-      if (mq.matches) { link.style.marginTop = ""; return; }
-      link.style.marginTop = `${Math.max(12, ex.getBoundingClientRect().top - img.getBoundingClientRect().bottom)}px`;
+      if (!mq.matches) link.style.marginTop = `${Math.max(12, ex.getBoundingClientRect().top - img.getBoundingClientRect().bottom)}px`;
+      else link.style.marginTop = "";
+      // The words show once they're in place (they're hidden until then; see the style).
+      link.closest(".vp-board-body")?.classList.add("is-set");
     };
+    // The card's words can change height when the font arrives: line up again then.
+    document.fonts?.ready.then(() => alignBoard());
 
     const size = () => {
       alignPanels();
