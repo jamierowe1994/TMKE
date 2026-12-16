@@ -37,6 +37,10 @@ interface Props {
       pattern (a RegExp source). The editor page is several pages in one: its
       pack and design library are gated, the canvas has a loader of its own. */
   readyGateIf?: string;
+  /** "intro": the gate drawn as the website's own opening (paper, "The
+      Studio" and a count to 100, the opening's photos flicking through)
+      in place of the burgundy board. The Studio uses it (Danielle, 16 Dec). */
+  readyGateLook?: "" | "intro";
 }
 
 // Installable apps. The admin centre and the member hub are each their own
@@ -65,6 +69,7 @@ const {
   pageTransition = undefined,
   readyGate = false,
   readyGateIf = "",
+  readyGateLook = "",
 } = Astro.props;
 
 // Front-end-only page transition. Back-end tools — /admin/* and /editor (the
@@ -504,19 +509,41 @@ const publishRev = process.env.PUBLISH_REV || "";
           .tmke-gate-sub { margin-top: 0.55em; font-size: 0.26em; letter-spacing: 0.16em; margin-right: 0.007em; }
           /* On a phone "The Studio" spans about 45% of the screen (Dani,
              14 Oct); the small TMKE would be too small to read, so it goes. */
+          /* The opening look (readyGateLook="intro"): as the website's opening. */
+          html.tmke-gated.tmke-gate-intro { background: #f4f2f1; }
+          .tmke-gate--intro { background: #f4f2f1; display: block; }
+          html.tmke-gate-lifting .tmke-gate--intro { transition: opacity .4s ease; }
+          .tg-card { position: absolute; left: 50%; top: 50%; width: clamp(180px, 16vw, 300px); transform: translate(-50%, -50%); }
+          .tg-label { position: absolute; left: 0; right: 0; bottom: calc(100% + 12px); display: flex; justify-content: space-between; gap: 24px;
+            font-family: var(--sans); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #1c1d22;
+            white-space: nowrap; opacity: 0; transition: opacity 0.4s ease; }
+          .tg-count { font-variant-numeric: tabular-nums; }
+          .tmke-gate--intro.is-label .tg-label { opacity: 1; }
+          .tg-pic { position: relative; aspect-ratio: 4 / 5; overflow: hidden; clip-path: inset(100% 0 0 0);
+            transition: clip-path 0.9s cubic-bezier(0.76, 0, 0.24, 1); }
+          .tmke-gate--intro.is-up .tg-pic { clip-path: inset(0 0 0 0); }
+          .tg-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; z-index: 0;
+            transition: opacity 0.15s linear; will-change: opacity; backface-visibility: hidden; }
+          .tg-pic img.was-on { opacity: 1; z-index: 1; transition: none; }
+          .tg-pic img.is-on { opacity: 1; z-index: 2; }
+          .tg-drift { position: absolute; inset: 0; transform: scale(1.12); will-change: transform; }
+          .tmke-gate--intro.is-up .tg-drift { transform: scale(1); transition: transform 3.1s cubic-bezier(0.25, 0.6, 0.3, 1); }
           @media (max-width: 640px) { .tmke-gate-words { font-size: 9.5vw; } .tmke-gate-mark { filter: url(#tmke-gate-press-sm); color: #3e2330; } .tmke-gate-sub { display: none; } }
         </style>
-        <script is:inline define:vars={{ gateIf: readyGateIf }}>
+        <script is:inline define:vars={{ gateIf: readyGateIf, gateLook: readyGateLook }}>
           (function () {
             var GATE_MAX = 12000;
             /* Shown for at least a second from the start of the page, so a
                quick load reads as a deliberate moment rather than a flash of
                burgundy (Dani, 14 Oct). The page is finished behind it either
                way; this only decides when the cover lifts. */
-            var MIN_SHOW = 1000;
+            /* The opening look shows long enough for the picture to rise
+               and flick through a few photos, as the website's does. */
+            var MIN_SHOW = gateLook === "intro" ? 2000 : 1000;
             var root = document.documentElement;
             try { if (gateIf && !new RegExp(gateIf).test(location.search)) return; } catch (_) { return; }
             root.classList.add("tmke-gated", "tmke-gate-page");
+            if (gateLook === "intro") root.classList.add("tmke-gate-intro");
             var waits = {}, holds = 0, opened = false, opening = false, domDone = false, after = [];
             function pending() { var out = []; for (var k in waits) if (!waits[k]) out.push(k); return out; }
             function open(timedOut) {
@@ -536,11 +563,16 @@ const publishRev = process.env.PUBLISH_REV || "";
                 try { console.warn("[ready gate] opened without:", left.join(", ")); } catch (_) {}
               }
               try { document.body.removeAttribute("aria-busy"); } catch (_) {}
-              root.classList.add("tmke-gate-lifting");
-              root.classList.remove("tmke-gated");
-              setTimeout(function () { root.classList.remove("tmke-gate-lifting"); }, 320);
-              after.forEach(function (f) { try { f(!!timedOut); } catch (_) {} });
-              after = [];
+              function lift() {
+                root.classList.add("tmke-gate-lifting");
+                root.classList.remove("tmke-gated");
+                setTimeout(function () { root.classList.remove("tmke-gate-lifting"); }, 420);
+                after.forEach(function (f) { try { f(!!timedOut); } catch (_) {} });
+                after = [];
+              }
+              /* The opening look counts on to 100 first, then lifts. */
+              if (gateLook === "intro") { try { document.dispatchEvent(new Event("tmke-gate-done")); } catch (_) {} setTimeout(lift, 380); }
+              else lift();
             }
             function check() { if (!opened && domDone && holds === 0 && pending().length === 0) open(false); }
             /* A section's pictures count as part of it: "loaded" with its
@@ -593,7 +625,19 @@ const publishRev = process.env.PUBLISH_REV || "";
     )}
   </head>
   <body data-dashboard={dashboard ? "" : undefined} data-hub={/^\/account(\/|$)/.test(path) ? "" : undefined}>
-    {readyGate && (
+    {readyGate && readyGateLook === "intro" && (
+      <div class="tmke-gate tmke-gate--intro" aria-hidden="true">
+        <div class="tg-card">
+          <div class="tg-label"><span>The Studio</span><span class="tg-count" id="tg-count">0</span></div>
+          <div class="tg-pic" id="tg-pic">
+            <div class="tg-drift">
+              {["c", "b", "a", "d", "ci", "bi", "ai"].map((l) => `/assets/tme-home/ch3-${l}-dec26.webp`).concat(["/assets/tme-home/hero-camera-dec26.webp"]).map((src, i) => <img src={src} alt="" class={i === 0 ? "is-on" : ""} />)}
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+    {readyGate && readyGateLook !== "intro" && (
       <div class="tmke-gate" aria-hidden="true">
         <svg width="0" height="0" style="position:absolute">
           {/* Pressed into the board, lit from the top left: the upper-left
@@ -634,7 +678,59 @@ const publishRev = process.env.PUBLISH_REV || "";
         <div class="tmke-gate-paper"></div>
       </div>
     )}
-    {readyGate && (
+    {readyGate && readyGateLook === "intro" && (
+      <script is:inline>
+        /* The Studio's opening (Danielle, 16 Dec): the website's own opening
+           (src/components/tme/HomeIntro.astro) as the Studio's loading screen.
+           Paper, "The Studio" and a count, one small picture rising from the
+           bottom and flicking through the opening's photos while the Studio
+           gets ready; the count reaches 100 as it lifts. */
+        (function () {
+          var root = document.documentElement;
+          var g = document.querySelector(".tmke-gate--intro");
+          if (!g || !root.classList.contains("tmke-gated")) return;
+          var count = document.getElementById("tg-count");
+          var imgs = g.querySelectorAll(".tg-pic img");
+          var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var done = false, t0 = performance.now();
+          document.addEventListener("tmke-gate-done", function () {
+            done = true; g.classList.add("is-done");
+            /* The last stretch to 100 runs quickly rather than jumping. */
+            var from = parseInt(count.textContent, 10) || 0, c0 = performance.now();
+            (function run(t) { var k = Math.min(1, (t - c0) / 300); count.textContent = String(Math.round(from + (100 - from) * k)); if (k < 1) requestAnimationFrame(run); })(c0);
+          });
+          function ready(img) {
+            var got = img.complete ? Promise.resolve() : new Promise(function (r) { img.onload = img.onerror = r; });
+            return got.then(function () { return img.decode ? img.decode().catch(function () {}) : null; });
+          }
+          /* The first few photos in before the picture rises, so none arrives late (at most 0.6s). */
+          Promise.race([
+            Promise.all([].slice.call(imgs, 0, 3).map(ready)),
+            new Promise(function (r) { setTimeout(r, 600); }),
+          ]).then(function () {
+            if (done) return;
+            g.classList.add("is-label");
+            setTimeout(function () { g.classList.add("is-up"); }, 120);
+            var s0 = performance.now(), i = 0;
+            (function tick(t) {
+              if (done) return;
+              /* Counts towards 100 without reaching it until the Studio is ready. */
+              count.textContent = String(Math.min(99, Math.round(100 * (1 - Math.exp(-(t - s0) / 1400)))));
+              if (!still) {
+                var want = Math.floor((t - s0) / 400) % imgs.length;
+                if (want !== i) {
+                  for (var k = 0; k < imgs.length; k++) imgs[k].classList.remove("was-on");
+                  imgs[i].classList.remove("is-on"); imgs[i].classList.add("was-on");
+                  i = want; imgs[i].classList.add("is-on");
+                }
+              }
+              requestAnimationFrame(tick);
+            })(s0);
+          });
+        })();
+      </script>
+    )}
+    {readyGate && readyGateLook !== "intro" && (
       <script is:inline>
         (function () {
           var g = document.querySelector(".tmke-gate"), tries = 0;
