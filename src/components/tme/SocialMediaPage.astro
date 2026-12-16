@@ -28,11 +28,12 @@ const services = SOCIAL_OFFER.map((t, i) => ({
   rows: t.packages.map(([name, pence, note]) => [name, t.fixedPrice ? `£${(pence / 100).toLocaleString("en-GB")} + VAT` : `From £${(pence / 100).toLocaleString("en-GB")} + VAT / ${t.unit}`, note]),
 }));
 
-// Draft steps from Danielle's client process (5 Nov): call, proposal, onboarding.
+// The right support for you: one service per column, in Danielle's words (16 Dec).
+// Titles break where she wants them, so all three sit on two lines.
 const steps = [
-  { t: "Call", d: "A discovery call to find out where your social media is now and what you want from it." },
-  { t: "Plan", d: "We put together a proposal built around your agency, then talk the pricing through with you." },
-  { t: "Post", d: "We link your accounts, agree how approvals work, and your content starts going out." },
+  { l: "Shot and Scheduled", t: ["Build Your", "Presence."], d: "You want to show up consistently on video without having to film, edit and manage new content every week." },
+  { l: "Property Marketing", t: ["Maximise Your", "Listings."], d: "You want to give your properties greater exposure with a dedicated social media campaign that goes beyond the initial launch." },
+  { l: "Social Media Management", t: ["Take a", "Step Back."], d: "You want a consistent, professionally managed social media presence without the day-to-day responsibility of planning, creating and publishing content." },
 ];
 
 const ways = [
@@ -105,18 +106,18 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     </div>
   </section>
 
-  <!-- How it works: the three steps come in one at a time. -->
+  <!-- The right support for you: the three services come in one at a time. -->
   <section class="vp-proc" data-pin="proc">
     <div class="vp-proc-stage">
-      <div class="vp-label vp-proc-label vp-slide">Our process</div>
+      <div class="vp-label vp-proc-label vp-slide">Our services</div>
       <div class="vp-proc-main">
-        <h2 class="vp-big vp-big--xl vp-slide">How it works</h2>
-        <p class="vp-proc-sub vp-slide">Three steps from the first call to your first post.</p>
+        <h2 class="vp-big vp-big--xl vp-slide">The right support for you</h2>
+        <p class="vp-proc-sub vp-slide">Different marketing priorities, different levels of support. Find the service that works for your business.</p>
         <div class="vp-steps">
           {steps.map((s, i) => (
             <div class="vp-step" data-step={i}>
-              <div class="vp-label">Step {String(i + 1).padStart(2, "0")}</div>
-              <h3 class="vp-step-title">{s.t}</h3>
+              <div class="vp-label">{s.l}</div>
+              <h3 class="vp-step-title">{s.t[0]}<br />{s.t[1]}</h3>
               <p class="vp-step-text">{s.d}</p>
             </div>
           ))}
