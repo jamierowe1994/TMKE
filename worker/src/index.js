@@ -2935,7 +2935,9 @@ async function msToken(env) {
    inbox reading and every other mailbox stay on TMKE's (Danielle, 15 Dec;
    docs/two-sites-plan.md). Errors carry Microsoft's own code (AADSTS…). */
 const TME_MS_SECRETS = ["TME_MS_TENANT_ID", "TME_MS_CLIENT_ID", "TME_MS_CLIENT_SECRET"];
-const tmeSendPath = (env) => (env.TME_MAIL_SENDER ? `/users/${encodeURIComponent(env.TME_MAIL_SENDER)}/sendMail` : "");
+// By the mailbox's own ID, not its address: its sign-in name is different from its
+// address, so the address can't be relied on to find it (Ian, 16 Dec 2026).
+const tmeSendPath = (env) => (env.TME_MAIL_SENDER ? `/users/${encodeURIComponent(env.TME_MAIL_USER_ID || env.TME_MAIL_SENDER)}/sendMail` : "");
 let _tmeMsToken = null;
 async function tmeMsToken(env) {
   if (_tmeMsToken && _tmeMsToken.exp > Date.now() + 60000) return _tmeMsToken.token;
@@ -2994,6 +2996,11 @@ async function graph(env, method, path, body) {
       if (code) why += ` [${code}]`;
       if (app) why += ` {app ${app}}`;
       _tmeMsToken = null; // a permission granted since only shows in a new sign-in
+    }
+    if (viaTme) {
+      // What Microsoft needs to trace one attempt: its request ID and the time.
+      const id = res.headers.get("request-id") || (data && data.error && data.error.innerError && data.error.innerError["request-id"]);
+      if (id) why += ` {request ${id} at ${new Date().toISOString().slice(0, 19)}Z}`;
     }
     throw new Error("Graph " + res.status + why + ": " + (data && data.error ? data.error.message : text));
   }
@@ -5202,7 +5209,7 @@ async function sendEmail(env, { to, cc, bcc, subject, html, attachments, from, f
     }
   }
   try {
-    await graph(env, "POST", `/users/${encodeURIComponent(sender)}/sendMail`, { message, saveToSentItems: true });
+    await graph(env, "POST", env.TME_MAIL_SENDER && sender === env.TME_MAIL_SENDER ? tmeSendPath(env) : `/users/${encodeURIComponent(sender)}/sendMail`, { message, saveToSentItems: true });
     return { ok: true };
   } catch (err) {
     const msg = err && err.message ? err.message : String(err);
@@ -11886,7 +11893,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           const raw = String(out.error || ""), at = raw.indexOf(": ");
           const said = /^Graph 403/.test(raw) && at > 0 ? raw.slice(at + 2, at + 302) : "";
           const code = (/\[(\w+)\]/.exec(raw.slice(0, at)) || [])[1], app = (/\{app (\w+)\}/.exec(raw.slice(0, at)) || [])[1];
-          return json({ ok: false, error: tmeMailProblem(raw) + (said ? ` Microsoft said: "${[code, said].filter(Boolean).join(": ")}"` : "") + (app ? ` App ID starts ${app}.` : "") }, 502, request, env);
+          const trace = /\{request (\S+) at (\S+)\}/.exec(raw.slice(0, at));
+          return json({ ok: false, error: tmeMailProblem(raw) + (said ? ` Microsoft said: "${[code, said].filter(Boolean).join(": ")}"` : "") + (app ? ` App ID starts ${app}.` : "") + (trace ? ` Request ID ${trace[1]}, UTC time ${trace[2]}.` : "") }, 502, request, env);
         }
         return json({ ok: true, sent_to: user.email }, 200, request, env);
       }
