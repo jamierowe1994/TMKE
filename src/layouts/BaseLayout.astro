@@ -850,7 +850,23 @@ const publishRev = process.env.PUBLISH_REV || "";
           var focused = false;
           function words(el) {
             var v = el.validity;
-            if (v.valueMissing) return el.type === "checkbox" ? "Please tick this to carry on." : (el.tagName === "SELECT" ? "Please choose one." : "Please fill this in.");
+            if (v.valueMissing) {
+              if (el.type === "checkbox") return "Please tick this to carry on.";
+              if (el.tagName === "SELECT") return "Please choose one.";
+              /* Worded for the field (Danielle, 16 Dec), from its name, type or label. */
+              var lab = (el.labels && el.labels[0] ? el.labels[0].textContent : "") || el.getAttribute("aria-label") || "";
+              var key = ((el.name || "") + " " + el.type + " " + lab).toLowerCase();
+              if (el.type === "email" || /email/.test(key)) return "Please include your email address.";
+              if (el.type === "tel" || /phone/.test(key)) return "Please include your phone number.";
+              if (/first/.test(key)) return "Please include your first name.";
+              if (/last/.test(key)) return "Please include your last name.";
+              if (/agency|brand|company/.test(key)) return "Please include the agency or brand you work with.";
+              if (/business/.test(key)) return "Please include your business name.";
+              if (/name/.test(key)) return "Please include your full name.";
+              if (el.tagName === "TEXTAREA" || /message/.test(key)) return "Please include a short message regarding your query.";
+              if (el.type === "password") return /confirm/.test(key) ? "Please confirm your password." : "Please include your password.";
+              return "Please fill this in.";
+            }
             if (v.typeMismatch && el.type === "email") return "Please enter a full email address.";
             if (v.typeMismatch) return "Please check this.";
             return el.validationMessage || "Please check this.";
