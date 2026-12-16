@@ -10,49 +10,291 @@
 // happened and where to go.
 //
 // The Marketing Experts (Danielle, 16 Dec): full screen, no footer. "Off the
-// market." over a quiet street of terraced houses, drawn in layers that shift
-// with the mouse, where a little figure walks up and down looking for number
-// 404, which is an empty plot with an agent's board. Click the street and they
-// walk there.
+// market." over a street of Victorian terraces in muted tones (brick and
+// painted fronts, bay windows, sash windows, panelled doors, slate roofs),
+// drawn in layers that shift with the mouse. A person in a camel coat walks up
+// and down looking for number 404, an empty plot with an agent's board. Click
+// the street and they walk there. Drawn at build time, the same every visit.
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { SITE } from "../data/site-brand.mjs";
 const TME = SITE.key === "tme";
 
-/* ---- The street, drawn once at build time (same every visit). ---- */
+const INK = "#1c1d22", WINE = "#371e28", TAUPE = "#7e6765", STONE = "#c9bcb7", LINEN = "#eae5e1", PAPER = "#f4f2f1";
 let seed = 404;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const PAVE = 360, PLOT = [720, 880];
-const houses = [];
-// Outwards from the empty plot, so 404 is always mid-screen.
-for (let x = PLOT[0], n = 402; x > -200; n -= 2) { const w = 140 + Math.round(rnd() * 40); x -= w; houses.push({ x, w, n }); }
-for (let x = PLOT[1], n = 406; x < 1800; n += 2) { const w = 140 + Math.round(rnd() * 40); houses.push({ x, w, n }); x += w; }
-const house = (h) => {
-  const tall = 190 + Math.round(rnd() * 60), top = PAVE - tall, pitched = rnd() > 0.45;
-  const fill = rnd() > 0.5 ? "#eae5e1" : "#e4ddd9";
-  let s = `<g class="h">`;
-  if (pitched) {
-    const peak = top - 38 - Math.round(rnd() * 14);
-    s += `<path d="M${h.x} ${top}L${h.x + h.w / 2} ${peak}L${h.x + h.w} ${top}Z" class="h-roof"/>`;
-    if (rnd() > 0.4) { const cx = h.x + h.w * (rnd() > 0.5 ? 0.72 : 0.2); s += `<rect x="${cx}" y="${peak + 2}" width="14" height="30" class="h-chim"/>`; }
-  } else s += `<rect x="${h.x - 2}" y="${top - 12}" width="${h.w + 4}" height="12" class="h-roof"/>`;
-  s += `<rect x="${h.x}" y="${top}" width="${h.w}" height="${tall}" fill="${fill}" class="h-wall"/>`;
-  const left = rnd() > 0.5, dw = 34, dx = left ? h.x + 22 : h.x + h.w - 22 - dw, dh = 70;
-  s += `<path d="M${dx} ${PAVE}V${PAVE - dh + 17}a17 17 0 0 1 ${dw} 0V${PAVE}Z" class="h-door${rnd() > 0.6 ? " is-wine" : ""}"/>`;
-  s += `<text x="${dx + dw / 2}" y="${PAVE - dh - 8}" class="h-num">${h.n}</text>`;
-  const wx = left ? dx + dw + 18 : h.x + 18, ww = h.w - dw - 58;
-  s += `<rect x="${wx}" y="${PAVE - 84}" width="${ww}" height="58" class="h-win"/><path d="M${wx + ww / 2} ${PAVE - 84}V${PAVE - 26}" class="h-bar"/>`;
-  for (let y = PAVE - 150; y > top + 14; y -= 70) {
-    const w2 = (h.w - 54) / 2;
-    s += `<rect x="${h.x + 18}" y="${y - 34}" width="${w2}" height="52" class="h-win"/><rect x="${h.x + 36 + w2}" y="${y - 34}" width="${w2}" height="52" class="h-win"/>`;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const B = 400, PLOT = [720, 880], L = -1500, R = 3100;
+const f = (n) => (+n).toFixed(1);
+const r = (x, y, w, h, fill, extra = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" ${extra}/>`;
+const op = (o) => `fill-opacity="${o}"`;
+
+/* Light comes from the upper left: lit faces get a little paper, shaded ones a little ink. */
+const defs = `<defs>
+  <pattern id="lb-brick-a" width="24" height="8" patternUnits="userSpaceOnUse"><rect width="24" height="8" fill="${TAUPE}"/><path d="M0 0.4H24M0 4.4H24M0.4 0V4M12.4 4V8" stroke="${LINEN}" stroke-opacity=".5" stroke-width=".8"/></pattern>
+  <pattern id="lb-brick-b" width="24" height="8" patternUnits="userSpaceOnUse"><rect width="24" height="8" fill="${STONE}"/><path d="M0 0.4H24M0 4.4H24M0.4 0V4M12.4 4V8" stroke="${PAPER}" stroke-opacity=".6" stroke-width=".8"/></pattern>
+  <pattern id="lb-slate" width="14" height="6" patternUnits="userSpaceOnUse"><rect width="14" height="6" fill="${INK}" fill-opacity=".56"/><path d="M0 .4H14M7 0V6" stroke="${PAPER}" stroke-opacity=".13" stroke-width=".7"/></pattern>
+  <pattern id="lb-rust" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 .5H10" stroke="${TAUPE}" stroke-opacity=".22" stroke-width=".8"/></pattern>
+  <linearGradient id="lb-glass" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="${STONE}"/><stop offset=".38" stop-color="${TAUPE}" stop-opacity=".9"/><stop offset="1" stop-color="${INK}" stop-opacity=".88"/></linearGradient>
+  <linearGradient id="lb-face" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${PAPER}" stop-opacity=".16"/><stop offset=".55" stop-color="${PAPER}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity=".08"/></linearGradient>
+  <linearGradient id="lb-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${PAPER}" stop-opacity=".1"/><stop offset="1" stop-color="${INK}" stop-opacity=".1"/></linearGradient>
+  <linearGradient id="lb-roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${PAPER}" stop-opacity=".2"/><stop offset="1" stop-color="${INK}" stop-opacity=".22"/></linearGradient>
+  <linearGradient id="lb-drop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity=".26"/><stop offset="1" stop-color="${INK}" stop-opacity="0"/></linearGradient>
+  <linearGradient id="lb-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${INK}" stop-opacity=".95"/><stop offset=".3" stop-color="${TAUPE}"/><stop offset=".6" stop-color="${INK}" stop-opacity=".92"/><stop offset="1" stop-color="${INK}"/></linearGradient>
+  <linearGradient id="lb-pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${TAUPE}"/><stop offset=".35" stop-color="${STONE}"/><stop offset="1" stop-color="${TAUPE}"/></linearGradient>
+  <linearGradient id="lb-wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${STONE}"/><stop offset=".5" stop-color="${TAUPE}"/><stop offset="1" stop-color="${TAUPE}"/></linearGradient>
+  <radialGradient id="lb-ball" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="${STONE}"/><stop offset="1" stop-color="${TAUPE}"/></radialGradient>
+  <radialGradient id="lb-leaf" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="${LINEN}"/><stop offset=".5" stop-color="${STONE}"/><stop offset="1" stop-color="${TAUPE}" stop-opacity=".9"/></radialGradient>
+  <linearGradient id="lb-pave" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${INK}" stop-opacity=".1"/><stop offset=".45" stop-color="${INK}" stop-opacity="0"/></linearGradient>
+  <linearGradient id="lb-road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${TAUPE}" stop-opacity=".3"/><stop offset="1" stop-color="${TAUPE}" stop-opacity=".14"/></linearGradient>
+  <linearGradient id="lb-cloth" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${PAPER}" stop-opacity=".26"/><stop offset=".5" stop-color="${PAPER}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity=".28"/></linearGradient>
+  <linearGradient id="lb-cloth-d" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${PAPER}" stop-opacity=".14"/><stop offset=".5" stop-color="${PAPER}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity=".35"/></linearGradient>
+  <radialGradient id="lb-skin" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="${PAPER}" stop-opacity=".5"/><stop offset=".6" stop-color="${PAPER}" stop-opacity="0"/><stop offset="1" stop-color="${INK}" stop-opacity=".18"/></radialGradient>
+  <linearGradient id="lb-col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${LINEN}"/><stop offset=".35" stop-color="${PAPER}"/><stop offset="1" stop-color="${STONE}"/></linearGradient>
+  <radialGradient id="lb-cypress" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="${STONE}"/><stop offset=".55" stop-color="${TAUPE}" stop-opacity=".85"/><stop offset="1" stop-color="${INK}" stop-opacity=".7"/></radialGradient>
+  <filter id="lb-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+</defs>`;
+
+// A sash window set into the wall: reveal shadow, reflective glass, maybe curtains.
+const sash = (x, y, w, h, bars = true, curtain = false) => {
+  let s = r(x - 1, y - 1, w + 2, h + 2, INK, op(".18")) + r(x, y, w, h, PAPER) + r(x + 2.4, y + 2.4, w - 4.8, h - 4.8, "url(#lb-glass)");
+  if (curtain) {
+    const gx = x + 2.4, gy = y + 2.4, gw = w - 4.8, gh = h - 4.8, tie = gy + gh * 0.55;
+    s += `<path d="M${f(gx)} ${f(gy)}H${f(gx + gw * 0.3)}Q${f(gx + gw * 0.18)} ${f(tie - 6)} ${f(gx + gw * 0.12)} ${f(tie)}Q${f(gx + gw * 0.22)} ${f(gy + gh)} ${f(gx + gw * 0.2)} ${f(gy + gh)}H${f(gx)}Z" fill="${LINEN}"/>`;
+    s += `<path d="M${f(gx + gw)} ${f(gy)}H${f(gx + gw * 0.7)}Q${f(gx + gw * 0.82)} ${f(tie - 6)} ${f(gx + gw * 0.88)} ${f(tie)}Q${f(gx + gw * 0.78)} ${f(gy + gh)} ${f(gx + gw * 0.8)} ${f(gy + gh)}H${f(gx + gw)}Z" fill="${LINEN}"/>`;
+    s += `<path d="M${f(gx + gw * 0.08)} ${f(gy + 2)}V${f(gy + gh)}M${f(gx + gw * 0.92)} ${f(gy + 2)}V${f(gy + gh)}" stroke="${TAUPE}" stroke-opacity=".3" stroke-width=".8"/>`;
+  }
+  s += r(x + 2.4, y + 2.4, w - 4.8, 2.4, INK, op(".3")) + r(x + 2.4, y + 2.4, 2.2, h - 4.8, INK, op(".22"));
+  s += `<path d="M${f(x + 4)} ${f(y + h * 0.5)}L${f(x + w * 0.45)} ${f(y + 4)}" stroke="${PAPER}" stroke-opacity=".16" stroke-width="${f(w * 0.16)}"/>`;
+  s += r(x, y + h / 2 - 1.4, w, 2.8, PAPER) + r(x, y + h / 2 + 1.4, w, 1, INK, op(".2")) + (bars ? r(x + w / 2 - 0.7, y, 1.4, h, PAPER) : "");
+  return s;
+};
+// A ledge or band: lit top, shadow below.
+const ledge = (x, y, w, h, drop = 5) => r(x, y, w, h, LINEN) + r(x, y, w, 0.9, PAPER, op(".9")) + r(x + 1, y + h, w - 2, drop, "url(#lb-drop)");
+
+// A British townhouse: stucco ground floor raised up a flight of steps, a
+// portico, brick or painted floors above with tall sashes and iron
+// balconettes, a parapet with a cornice; two-storey ones have a slate mansard
+// with dormers behind the parapet.
+const iron = (x0, y0, w, h) => {
+  let d = `M${f(x0)} ${f(y0)}H${f(x0 + w)}M${f(x0)} ${f(y0 + h)}H${f(x0 + w)}`;
+  for (let px = x0; px <= x0 + w + 0.1; px += 3.2) d += `M${f(px)} ${f(y0)}V${f(y0 + h)}`;
+  let curls = "";
+  for (let px = x0 + 6; px < x0 + w - 4; px += 9.6) curls += `<circle cx="${f(px)}" cy="${f(y0 + h * 0.55)}" r="2" fill="none" stroke="${INK}" stroke-opacity=".75" stroke-width=".8"/>`;
+  return `<path d="${d}" stroke="${INK}" stroke-opacity=".78" stroke-width="1.1"/>${curls}`;
+};
+const house = ({ x, w, n, doorSide }) => {
+  const storeys = (n / 2) % 3 === 0 ? 2 : 3, style = pick(["brick-a", "brick-a", "brick-b", "stucco"]);
+  const upper = style === "stucco" ? PAPER : `url(#lb-${style})`, brick = style !== "stucco";
+  const gl = B - 26, H = 26 + storeys * 92, top = B - H;
+  const cols = [x + w * 0.2, x + w * 0.5, x + w * 0.8], doorCol = doorSide === "left" ? 0 : doorSide === "right" ? 2 : pick([0, 2]);
+  let s = `<g>`;
+  // Behind the parapet: a mansard with dormers on two-storey houses; chimney stacks on the party wall.
+  if (storeys === 2) {
+    s += `<path d="M${x} ${top - 16}L${x + 10} ${top - 62}H${x + w - 10}L${x + w} ${top - 16}Z" fill="${PAPER}"/><path d="M${x} ${top - 16}L${x + 10} ${top - 62}H${x + w - 10}L${x + w} ${top - 16}Z" fill="url(#lb-slate)"/><path d="M${x} ${top - 16}L${x + 10} ${top - 62}H${x + w - 10}L${x + w} ${top - 16}Z" fill="url(#lb-roof)"/>`;
+    for (const cx of [cols[0], cols[2]]) {
+      s += r(cx - 13, top - 56, 26, 40, PAPER) + r(cx - 13, top - 56, 26, 40, "url(#lb-face)") + `<path d="M${f(cx - 16)} ${top - 56}L${f(cx)} ${top - 66}L${f(cx + 16)} ${top - 56}Z" fill="${LINEN}"/>` + r(cx - 15, top - 57, 30, 2, INK, op(".2"));
+      s += sash(cx - 9, top - 51, 18, 30, false);
+    }
+  }
+  const ch = storeys === 2 ? x + w / 2 : x === PLOT[1] ? x + w : x;
+  s += r(ch - 13, top - 64, 26, 50, "url(#lb-brick-a)") + r(ch - 13, top - 64, 26, 50, PAPER, op(".26")) + r(ch + 5, top - 64, 8, 50, INK, op(".2"));
+  s += ledge(ch - 15, top - 69, 30, 5, 4);
+  for (let i = 0; i < 3; i++) s += r(ch - 11 + i * 8, top - 80 + (i % 2) * 2, 6, 11 - (i % 2) * 2, "url(#lb-pot)") + r(ch - 11.6 + i * 8, top - 81 + (i % 2) * 2, 7.2, 1.8, TAUPE);
+  // The front: brick or painted above, stucco below with rustication.
+  s += r(x, top - 16, w, H + 16, upper);
+  if (brick) s += r(x, top - 16, w, H + 16, PAPER, op(".3"));
+  s += r(x, gl - 92, w, 92 + 26, PAPER) + r(x, gl - 92, w, 92, "url(#lb-rust)");
+  s += r(x, top - 16, w, H + 16, "url(#lb-shade)") + r(x, top - 16, w, H + 16, "url(#lb-face)");
+  // Parapet coping, main cornice with dentils, band over the ground floor, plinth.
+  s += ledge(x - 1, top - 20, w + 2, 4, 3);
+  s += r(x - 2, top - 2, w + 4, 9, LINEN) + r(x - 2, top - 2, w + 4, 1.2, PAPER) + r(x, top + 7, w, 8, "url(#lb-drop)");
+  for (let dx = x + 2; dx < x + w - 2; dx += 6) s += r(dx, top + 7, 3, 3, LINEN);
+  s += ledge(x, gl - 95, w, 5, 5) + r(x, gl - 4, w, 30, LINEN) + r(x, gl - 4, w, 1, PAPER);
+  // Drainpipe.
+  s += r(x + w - 5.4, top, 3.2, H - 2, "url(#lb-metal)", op(".45"));
+  // Upper floors: tall first-floor windows with hoods and balconettes; shorter ones above.
+  for (const cx of cols) {
+    const y1 = gl - 92;
+    s += ledge(cx - 19, y1 - 86, 38, 5, 4) + sash(cx - 14, y1 - 80, 28, 68, true, rnd() > 0.55) + ledge(cx - 17, y1 - 12, 34, 3, 3);
+    s += iron(cx - 18, y1 - 24, 36, 14);
+    if (storeys === 3) s += r(cx - 16.5, y1 - 92 - 64, 33, 54, LINEN) + sash(cx - 13, y1 - 92 - 60, 26, 48, true, rnd() > 0.65) + ledge(cx - 17, y1 - 92 - 12, 34, 3, 3);
+  }
+  // Ground floor: tall sashes in stucco surrounds, and the door under its portico.
+  for (let i = 0; i < 3; i++) {
+    const cx = cols[i];
+    if (i === doorCol) continue;
+    s += r(cx - 18, gl - 84, 36, 74, LINEN) + sash(cx - 14, gl - 80, 28, 64, true, rnd() > 0.5) + ledge(cx - 19, gl - 12, 38, 3, 3);
+  }
+  const dc = cols[doorCol], door = pick([WINE, WINE, INK, TAUPE, STONE]);
+  s += r(dc - 15, gl - 74, 30, 74, INK, op(".35"));
+  s += `<path d="M${f(dc - 14)} ${gl - 72}a14 12 0 0 1 28 0Z" fill="url(#lb-glass)"/><path d="M${f(dc - 14)} ${gl - 72}a14 12 0 0 1 28 0" fill="none" stroke="${PAPER}" stroke-width="1.4"/>`;
+  s += `<path d="M${f(dc)} ${gl - 84}V${gl - 72}M${f(dc - 9)} ${gl - 81}L${f(dc)} ${gl - 72}L${f(dc + 9)} ${gl - 81}" stroke="${PAPER}" stroke-width=".8"/>`;
+  s += r(dc - 13, gl - 72, 26, 70, door) + r(dc - 13, gl - 72, 26, 70, "url(#lb-cloth)");
+  for (const [px, py, ph] of [[3, 66, 24], [15, 66, 24], [3, 36, 28], [15, 36, 28]]) s += r(dc - 13 + px, gl - py, 8, ph, INK, op(".16")) + r(dc - 13 + px, gl - py + ph - 1, 8, 1, PAPER, op(".2"));
+  s += `<circle cx="${f(dc)}" cy="${gl - 40}" r="1.8" fill="${STONE}"/><text x="${f(dc)}" y="${gl - 47}" font-size="5.5" font-weight="700" fill="${STONE}" text-anchor="middle" font-family="var(--sans)">${n}</text>`;
+  // Portico: two columns and an entablature, lit from the left.
+  s += r(dc - 24, gl - 88, 6, 86, "url(#lb-col)") + r(dc + 18, gl - 88, 6, 86, "url(#lb-col)") + r(dc - 25, gl - 90, 8, 3, LINEN) + r(dc + 17, gl - 90, 8, 3, LINEN);
+  s += ledge(dc - 29, gl - 100, 58, 10, 6) + ledge(dc - 31, gl - 104, 62, 4, 0);
+  // Wall lantern.
+  const lx = doorCol === 0 ? dc + 32 : dc - 32;
+  s += r(lx - 3, gl - 64, 6, 9, PAPER, `fill-opacity=".9" stroke="${INK}" stroke-width=".8"`) + `<path d="M${lx - 4} ${gl - 64}L${lx} ${gl - 68}L${lx + 4} ${gl - 64}Z" fill="${INK}"/>`;
+  // Steps up to the door with black handrails.
+  for (let i = 0; i < 4; i++) {
+    const sw = 34 + (3 - i) * 4, sy = B - (i + 1) * 6.5;
+    s += r(dc - sw / 2, sy, sw, 6.5, STONE) + r(dc - sw / 2, sy, sw, 1.1, PAPER, op(".8")) + r(dc - sw / 2, sy + 5.5, sw, 1, INK, op(".1"));
+  }
+  s += `<path d="M${f(dc - 25)} ${B - 4}L${f(dc - 21)} ${gl - 30}M${f(dc + 25)} ${B - 4}L${f(dc + 21)} ${gl - 30}M${f(dc - 25)} ${B}V${B - 30}M${f(dc + 25)} ${B}V${B - 30}" stroke="${INK}" stroke-opacity=".8" stroke-width="1.6" stroke-linecap="round"/>`;
+  // Now and then: a climbing rose round the door, or a slim cypress.
+  if (rnd() > 0.55) {
+    const rx0 = doorCol === 0 ? dc + 36 : dc - 36;
+    s += `<path d="M${rx0} ${B - 4}C${rx0 - 4} ${B - 60} ${rx0 + 5} ${B - 110} ${rx0 - 2} ${B - 160}" stroke="${TAUPE}" stroke-width="1.2" fill="none"/>`;
+    for (let i = 0; i < 110; i++) {
+      const t = Math.pow(rnd(), 0.8), spread = 4 + t * 14, lx2 = rx0 + Math.sin(t * 7) * 4 + (rnd() - 0.5) * spread * 2, ly = B - 8 - t * 156;
+      s += `<ellipse cx="${f(lx2)}" cy="${f(ly)}" rx="${f(1.5 + rnd() * 1.2)}" ry="${f(1 + rnd() * 0.8)}" fill="${pick([TAUPE, TAUPE, STONE, INK])}" fill-opacity="${pick([".55", ".7", ".85"])}" transform="rotate(${Math.round(rnd() * 180)} ${f(lx2)} ${f(ly)})"/>`;
+      if (rnd() > 0.82) s += `<circle cx="${f(lx2 + 1)}" cy="${f(ly - 1)}" r="${f(1 + rnd() * 0.6)}" fill="${LINEN}"/>`;
+    }
+  } else if (rnd() > 0.5) {
+    const tx = cols[doorCol === 0 ? 2 : 0] + (rnd() - 0.5) * 20;
+    s += `<ellipse cx="${f(tx)}" cy="${B - 62}" rx="11" ry="62" fill="url(#lb-cypress)"/>`;
+  }
+  // Area railings along the front, broken at the steps.
+  let rail = "";
+  for (let px = x + 3; px < x + w - 1; px += 4.4) if (Math.abs(px - dc) > 26) rail += `M${f(px)} ${B}V${B - 28}M${f(px - 1)} ${B - 27}L${f(px)} ${B - 31}L${f(px + 1)} ${B - 27}`;
+  s += `<path d="${rail}" stroke="${INK}" stroke-opacity=".75" stroke-width="1.1"/>`;
+  s += `<path d="M${x + 1} ${B - 24}H${f(dc - 26)}M${f(dc + 26)} ${B - 24}H${x + w - 1}M${x + 1} ${B - 5}H${f(dc - 26)}M${f(dc + 26)} ${B - 5}H${x + w - 1}" stroke="${INK}" stroke-opacity=".75" stroke-width="1.3"/>`;
+  // A clipped bay tree in a pot at the foot of the steps, sometimes.
+  if (rnd() > 0.55) {
+    const tx = doorCol === 0 ? dc + 34 : dc - 34;
+    s += `<path d="M${tx - 6} ${B - 12}L${tx - 4.6} ${B}H${tx + 4.6}L${tx + 6} ${B - 12}Z" fill="url(#lb-pot)"/>` + r(tx - 0.7, B - 28, 1.4, 16, TAUPE) + `<circle cx="${tx}" cy="${B - 32}" r="8" fill="url(#lb-leaf)"/>`;
   }
   return s + `</g>`;
 };
-const houseSvg = houses.map(house).join("");
-// Rooftops further back.
-let far = `M-200 ${PAVE}`;
-for (let x = -200; x < 1800; ) { const w = 90 + rnd() * 120, y = 120 + rnd() * 70; far += `L${x.toFixed(0)} ${y.toFixed(0)}L${(x + w).toFixed(0)} ${y.toFixed(0)}`; x += w; }
-far += `L1800 ${PAVE}Z`;
-const lamps = [140, 600, 1080, 1520];
+
+const houses = [];
+for (let x = PLOT[0], n = 402; x > L; n -= 2) { const w = 176 + Math.round(rnd() * 22); x -= w; houses.push({ x, w, n }); }
+for (let x = PLOT[1], n = 406; x < R; n += 2) { const w = 176 + Math.round(rnd() * 22); houses.push({ x, w, n }); x += w; }
+// The street name sits on the line between 400 and 402, with both doors away from it.
+houses[0].doorSide = "right"; houses[1].doorSide = "left";
+const SIGN_X = houses[0].x;
+
+// The empty plot at 404: a tree behind, bare ground, an old picket fence, the agent's board.
+let plot = `<path d="M801 ${B - 4}C799 ${B - 70} 804 ${B - 130} 797 ${B - 190}M799 ${B - 120}L770 ${B - 170}M801 ${B - 140}L830 ${B - 186}" stroke="url(#lb-wood)" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+// A loose canopy: many overlapping clumps, darker ones behind, lighter in front.
+const clumps = [];
+for (let i = 0; i < 60; i++) { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()); clumps.push([801 + Math.cos(a) * d * 64, 222 + Math.sin(a) * d * 56, 9 + rnd() * 10]); }
+clumps.sort((p, q) => q[1] - p[1]);
+for (const [cx, cy, rr] of clumps) plot += `<circle cx="${f(cx + 3)}" cy="${f(B - cy + 4)}" r="${f(rr + 1)}" fill="${TAUPE}" fill-opacity=".55"/>`;
+for (const [cx, cy, rr] of clumps) plot += `<circle cx="${f(cx)}" cy="${f(B - cy)}" r="${f(rr)}" fill="${STONE}"/><circle cx="${f(cx - rr * 0.3)}" cy="${f(B - cy - rr * 0.3)}" r="${f(rr * 0.55)}" fill="${LINEN}" fill-opacity=".55"/>`;
+for (let i = 0; i < 260; i++) { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()), lx = 801 + Math.cos(a) * d * 72, ly = B - 222 - Math.sin(a) * d * 62; plot += `<ellipse cx="${f(lx)}" cy="${f(ly)}" rx="${f(1.6 + rnd() * 1.4)}" ry="${f(1 + rnd())}" fill="${pick([TAUPE, STONE, LINEN, PAPER])}" fill-opacity="${pick([".35", ".55", ".75"])}" transform="rotate(${Math.round(rnd() * 180)} ${f(lx)} ${f(ly)})"/>`; }
+plot += r(PLOT[0], B - 8, PLOT[1] - PLOT[0], 8, TAUPE, op(".22"));
+for (let i = 0; i < 30; i++) { const gx = PLOT[0] + 6 + rnd() * 148, gh = 3 + rnd() * 7; plot += `<path d="M${f(gx)} ${B - 6}l${f(-1.5 + rnd() * 3)} ${f(-gh)}" stroke="${TAUPE}" stroke-opacity=".55" stroke-width="1.1"/>`; }
+for (let i = 0; i < 15; i++) plot += `<path d="M${f(PLOT[0] + 9 + i * 10.4)} ${B}V${B - 22}l2 -3l2 3V${B}Z" fill="${LINEN}" stroke="${STONE}" stroke-width=".8" ${i === 9 ? `transform="rotate(9 ${f(PLOT[0] + 11 + i * 10.4)} ${B})"` : ""}/>`;
+plot += r(PLOT[0] + 6, B - 17, 150, 3, LINEN, `stroke="${STONE}" stroke-width=".6"`);
+plot += `<ellipse cx="${PLOT[0] + 100}" cy="${B - 1}" rx="40" ry="3" fill="${INK}" fill-opacity=".16" filter="url(#lb-soft)"/>`;
+plot += `<g transform="rotate(-4 ${PLOT[0] + 108} ${B})">` + r(PLOT[0] + 105, B - 126, 5.5, 126, "url(#lb-wood)") +
+  r(PLOT[0] + 55, B - 181, 112, 66, INK, `fill-opacity=".2" filter="url(#lb-soft)"`) +
+  r(PLOT[0] + 52, B - 184, 112, 66, WINE) + r(PLOT[0] + 52, B - 184, 112, 66, "url(#lb-cloth)") + r(PLOT[0] + 56, B - 180, 104, 58, "none", `stroke="${LINEN}" stroke-opacity=".5" stroke-width=".8"`) +
+  `<g font-family="var(--sans)" text-anchor="middle"><text x="${PLOT[0] + 108}" y="${B - 158}" font-size="11" font-weight="700" letter-spacing="1.8" fill="${PAPER}">OFF THE</text><text x="${PLOT[0] + 108}" y="${B - 143}" font-size="11" font-weight="700" letter-spacing="1.8" fill="${PAPER}">MARKET</text><text x="${PLOT[0] + 108}" y="${B - 128}" font-size="7.5" font-weight="600" letter-spacing="1.6" fill="${STONE}">NO. 404</text></g></g>`;
+
+// Rooftops of the next street, further back (none behind the plot).
+let far = `M${L} ${B}`;
+for (let x = L; x < R; ) {
+  const w = 110 + rnd() * 140, y = B - 330 + rnd() * 40;
+  if (x + w > 640 && x < 960) { far += `L${f(x)} ${B}L${f(x + w)} ${B}`; x += w; continue; }
+  far += `L${f(x)} ${f(y + 22)}L${f(x + 12)} ${f(y)}H${f(x + w - 12)}L${f(x + w)} ${f(y + 22)}`;
+  x += w;
+}
+far += `L${R} ${B}Z`;
+let chimneys = "";
+for (let x = L + 60; x < R; x += 130 + rnd() * 160) { if (x > 600 && x < 980) continue; const y = B - 338 + rnd() * 30; chimneys += r(x, y, 18, 40, STONE, op(".42")) + r(x + 3, y - 7, 4, 7, STONE, op(".42")) + r(x + 10, y - 6, 4, 6, STONE, op(".42")); }
+
+// Ground: paving slabs in two tones, kerb with a lit edge, the road.
+let ground = r(L, B, R - L, 30, LINEN);
+for (let x = L, i = 0; x < R; x += 46, i++) ground += (i % 3 === 0 ? r(x, B, 46, 15, PAPER, op(".5")) : "") + (i % 4 === 1 ? r(x - 2, B + 15, 46, 15, PAPER, op(".4")) : "") + `<path d="M${x} ${B}l-3 30" stroke="${STONE}" stroke-width=".8"/>`;
+ground += r(L, B, R - L, 30, "url(#lb-pave)") + `<path d="M${L} ${B + 15}H${R}" stroke="${STONE}" stroke-width=".6"/>`;
+ground += r(L, B + 30, R - L, 7, STONE) + r(L, B + 30, R - L, 1.2, PAPER) + r(L, B + 37, R - L, 140, "url(#lb-road)");
+const lamp = (x) => `<ellipse cx="${x + 4}" cy="${B + 30}" rx="16" ry="3" fill="${INK}" fill-opacity=".2" filter="url(#lb-soft)"/>` +
+  `<path d="M${x - 7} ${B + 30}L${x - 5} ${B + 6}H${x + 5}L${x + 7} ${B + 30}Z" fill="url(#lb-metal)"/>` + r(x - 2.6, B - 196, 5.2, 204, "url(#lb-metal)") +
+  r(x - 4.2, B - 120, 8.4, 3.4, "url(#lb-metal)") + r(x - 9, B - 199, 18, 3.4, "url(#lb-metal)") +
+  `<path d="M${x - 7} ${B - 199}L${x - 9} ${B - 222}H${x + 9}L${x + 7} ${B - 199}Z" fill="${PAPER}" fill-opacity=".85" stroke="${INK}" stroke-width="1.4"/>` +
+  `<path d="M${x - 6} ${B - 200}L${x - 7.6} ${B - 220}H${x - 2}L${x - 1.6} ${B - 200}Z" fill="${LINEN}"/>` +
+  `<path d="M${x - 12} ${B - 222}L${x} ${B - 233}L${x + 12} ${B - 222}Z" fill="url(#lb-metal)"/>` + r(x - 1.3, B - 239, 2.6, 7, INK);
+let front = "";
+for (let x = L + 140; x < R; x += 470) front += lamp(x);
+// The street name: a low plate on two short posts at the back of the pavement,
+// on the line between two houses. The walker passes in front of it, behind the lamps.
+const sx = SIGN_X;
+ground += `<ellipse cx="${sx + 4}" cy="${B + 5}" rx="48" ry="2.6" fill="${INK}" fill-opacity=".14" filter="url(#lb-soft)"/>` +
+  r(sx - 42, B - 40, 2.8, 45, "url(#lb-metal)") + r(sx + 39.2, B - 40, 2.8, 45, "url(#lb-metal)") +
+  r(sx - 48, B - 48, 96, 20, PAPER, `stroke="${INK}" stroke-width="1.2"`) + r(sx - 47, B - 31.4, 94, 2.4, INK, op(".08")) + r(sx - 45.5, B - 45.5, 91, 15, "none", `stroke="${INK}" stroke-width=".45"`) +
+  `<text x="${sx}" y="${B - 35.2}" font-family="var(--sans)" font-size="7.4" font-weight="700" letter-spacing="1" fill="${INK}" text-anchor="middle">NOWHERE LANE</text>`;
+
+// The walker, side-on: jointed legs and arms the page moves. Camel coat with
+// light down one side, wine scarf, dark trousers, stone face and hands.
+const TROUS = "#2a2b30", SLEEVE_BACK = "#6a5654";
+const limb = (cls, hip, len1, len2, stroke, width, edge) => {
+  const seg = (d, w) => (edge ? `<path d="${d}" stroke="${INK}" stroke-opacity=".28" stroke-width="${w + 1.1}" stroke-linecap="round"/>` : "") + `<path d="${d}" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round"/>` +
+    (edge ? `<path d="${d}" stroke="${PAPER}" stroke-opacity=".16" stroke-width="${w * 0.35}" stroke-linecap="round" transform="translate(-${w * 0.22} 0)"/>` : "");
+  const foot = hip + len1 + len2;
+  const end = cls.includes("leg")
+    ? `<path d="M-1.7 ${foot + 1}V${foot - 1.6}H3.4C5.4 ${foot - 1.4} 6.2 ${foot - 0.4} 6.2 ${foot + 1}Z" fill="${INK}" fill-opacity=".92"/><path d="M-1 ${foot - 1.2}H3" stroke="${PAPER}" stroke-opacity=".2" stroke-width=".6"/>`
+    : `<ellipse cx="0.4" cy="${foot + 1.3}" rx="1.6" ry="2" fill="${STONE}"/><ellipse cx="0.4" cy="${foot + 1.3}" rx="1.6" ry="2" fill="url(#lb-skin)"/>`;
+  return `<g class="${cls}">${seg(`M0 ${hip}V${hip + len1}`, width)}<g>${seg(`M0 ${hip + len1}V${foot}`, width - 0.7)}${end}</g></g>`;
+};
+const COAT = "M-4.3 -50.6C-6.9 -50.4 -8 -48.6 -8.1 -45.4L-8.4 -33L-9.6 -19.6H8.6L7.8 -33L7.5 -45.4C7.4 -48.6 6.3 -50.4 4.3 -50.6Z";
+const side = `<g class="lw-fig">
+    ${limb("lw-arm lw-arm-b", -46.5, 11, 10, SLEEVE_BACK, 4, false)}
+    ${limb("lw-leg lw-leg-b", -28, 14, 13, TROUS, 4.6, false)}
+    ${limb("lw-leg lw-leg-a", -28, 14, 13, TROUS, 4.6, false)}
+    <path d="${COAT}" fill="${TAUPE}"/><path d="${COAT}" fill="url(#lb-cloth)"/>
+    <path d="M4.8 -47L7.7 -20M-8.3 -33.4H7.9M1.6 -28.4H6.4" stroke="${INK}" stroke-opacity=".22" stroke-width=".9" fill="none"/>
+    <path d="M4.4 -48.2L2.2 -44.4L4.9 -43Z" fill="${PAPER}" fill-opacity=".14"/>
+    ${r(-9.6, -21.2, 18.2, 1.6, INK, op(".14"))}
+    <path d="M-4.4 -50.8Q0 -53 4.6 -50.8L4 -47Q0 -48.6 -3.8 -47Z M2.4 -47.6L4.4 -39.8L2.8 -39.4L1.2 -47.2Z" fill="${WINE}"/>
+    <path d="M-4.4 -50.8Q0 -53 4.6 -50.8" stroke="${PAPER}" stroke-opacity=".2" stroke-width=".7" fill="none"/>
+    ${limb("lw-arm lw-arm-a", -46.5, 11, 10, TAUPE, 4, true)}
+    <g class="lw-head">
+      ${r(-1.4, -53.8, 2.8, 3.6, STONE)}${r(-1.4, -53.8, 2.8, 3.6, INK, op(".12"))}
+      <ellipse cx="0.9" cy="-57.3" rx="4" ry="4.8" fill="${STONE}"/>
+      <path d="M4.5 -58.2L5.9 -56L4.7 -55.6Z" fill="${STONE}"/>
+      <ellipse cx="0.9" cy="-57.3" rx="4" ry="4.8" fill="url(#lb-skin)"/>
+      <ellipse cx="-0.3" cy="-56.8" rx=".9" ry="1.3" fill="${TAUPE}" fill-opacity=".55"/>
+      <path d="M-3.4 -55.6C-4 -60.4 -1.6 -62.7 1.2 -62.6C3.7 -62.5 5.2 -61.1 5 -59.1C3.6 -59.9 2 -59.7 0.9 -58.7C0.3 -57.6 0.1 -56.2 -0.8 -55.2C-1.7 -54.3 -2.8 -54.5 -3.4 -55.6Z" fill="${INK}" fill-opacity=".9"/>
+      <path d="M-1.8 -61.2Q0.6 -62.4 3 -61.6" stroke="${PAPER}" stroke-opacity=".22" stroke-width=".8" fill="none"/>
+    </g>
+  </g>`;
+// From behind, at number 404: looking at the board, scratching their head.
+const BCOAT = "M-7.4 -50.4C-8.4 -49 -8.6 -47 -8.6 -45L-9 -32L-10 -19.6H10L9 -32L8.6 -45C8.6 -47 8.4 -49 7.4 -50.4Q0 -52 -7.4 -50.4Z";
+const sleeve = (d, w) => `<path d="${d}" stroke="${INK}" stroke-opacity=".28" stroke-width="${w + 1.1}" stroke-linecap="round" fill="none"/><path d="${d}" stroke="${TAUPE}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const back = `<g class="lw-back" style="display:none">
+    <path d="M-2.8 -28V-1.6" stroke="${TROUS}" stroke-width="4.6" stroke-linecap="round"/><path d="M2.8 -28V-1.6" stroke="${TROUS}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M-3.8 -27V-2" stroke="${PAPER}" stroke-opacity=".12" stroke-width="1.2"/>
+    <ellipse cx="-3" cy="-0.9" rx="2.4" ry="1.4" fill="${INK}" fill-opacity=".92"/><ellipse cx="3" cy="-0.9" rx="2.4" ry="1.4" fill="${INK}" fill-opacity=".92"/>
+    <path d="${BCOAT}" fill="${TAUPE}"/><path d="${BCOAT}" fill="url(#lb-cloth)"/>
+    <path d="M0 -30V-19.6M-8.8 -33.4H8.8" stroke="${INK}" stroke-opacity=".22" stroke-width=".9"/>
+    ${r(-10, -21.2, 20, 1.6, INK, op(".14"))}
+    ${sleeve("M-7.6 -47.4Q-9.6 -38 -9.2 -27.6", 4)}
+    <ellipse cx="-9.2" cy="-25.8" rx="1.6" ry="2" fill="${STONE}"/>
+    <path d="M-4.8 -51.2Q0 -53.2 4.8 -51.2L4.3 -48.4Q0 -49.8 -4.3 -48.4Z" fill="${WINE}"/>
+    ${r(-1.5, -54, 3, 3.6, STONE)}${r(-1.5, -54, 3, 3.6, INK, op(".14"))}
+    <ellipse cx="-4.2" cy="-57" rx="1" ry="1.5" fill="${STONE}"/><ellipse cx="4.2" cy="-57" rx="1" ry="1.5" fill="${STONE}"/>
+    <ellipse cx="0" cy="-57.6" rx="4.3" ry="5.2" fill="${INK}" fill-opacity=".9"/>
+    <path d="M-2.6 -61.4Q0 -62.8 2.4 -61.6" stroke="${PAPER}" stroke-opacity=".2" stroke-width=".8" fill="none"/>
+    ${sleeve("M7.4 -47.4L10.8 -55", 4)}
+    <g class="lw-fore">
+      ${sleeve("M10.8 -55L5 -60.6", 3.5)}
+      <ellipse cx="4" cy="-61.4" rx="1.8" ry="1.6" fill="${STONE}"/>
+    </g>
+  </g>`;
+const walker = `<g class="ls-walker" transform="translate(300 ${B + 28})">
+  <ellipse cx="1" cy="0" rx="12" ry="2.6" fill="${INK}" fill-opacity=".22" filter="url(#lb-soft)"/>
+  ${side}${back}
+  <text x="0" y="-72" class="lw-q">?</text>
+</g>`;
+
+const street = `${defs}
+<g data-depth="0.6">${houses.map(house).join("")}${plot}</g>
+<g data-depth="1">${ground}${walker}${front}</g>`;
 ---
 
 <BaseLayout
@@ -79,54 +321,7 @@ const lamps = [140, 600, 1080, 1520];
         <p class="nf-links"><a href="/">Go to The Marketing Experts</a> <a href="/contact">Contact us</a></p>
       </div>
       <div class="lost-street" aria-hidden="true">
-        <svg viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
-          <g class="ls-far" data-depth="0.25"><path d={far} /></g>
-          <g class="ls-mid" data-depth="0.6">
-            <Fragment set:html={houseSvg} />
-            <g class="ls-plot">
-              <path d={`M${PLOT[0] + 6} ${PAVE}H${PLOT[1] - 6}`} class="ls-grass" />
-              {Array.from({ length: 15 }, (_, i) => <path d={`M${PLOT[0] + 10 + i * 10} ${PAVE}V${PAVE - 22}`} class="ls-picket" />)}
-              <path d={`M${PLOT[0] + 8} ${PAVE - 15}H${PLOT[0] + 152}`} class="ls-picket" />
-              <g class="ls-board" transform={`rotate(-4 ${PLOT[0] + 108} ${PAVE})`}>
-                <path d={`M${PLOT[0] + 108} ${PAVE}V${PAVE - 120}`} class="ls-post" />
-                <rect x={PLOT[0] + 54} y={PAVE - 176} width="108" height="62" class="ls-sign" />
-                <text x={PLOT[0] + 108} y={PAVE - 150} class="ls-sign-t">Off the</text>
-                <text x={PLOT[0] + 108} y={PAVE - 134} class="ls-sign-t">market</text>
-                <text x={PLOT[0] + 108} y={PAVE - 120} class="ls-sign-n">No. 404</text>
-              </g>
-            </g>
-            <g class="ls-walker" transform="translate(300 386)">
-              <ellipse cx="0" cy="1" rx="11" ry="2.5" class="lw-shadow" />
-              <g class="lw-body">
-                <g class="lw-leg lw-leg-a"><path d="M0 -18L0 0" /></g>
-                <g class="lw-leg lw-leg-b"><path d="M0 -18L0 0" /></g>
-                <path d="M0 -38L0 -18" class="lw-torso" />
-                <g class="lw-arm lw-arm-a"><path d="M0 -34L0 -20" /></g>
-                <g class="lw-arm lw-arm-b"><path d="M0 -34L0 -20" /></g>
-                <circle cx="0" cy="-44" r="5.5" class="lw-head" />
-              </g>
-              <text x="0" y="-58" class="lw-q">?</text>
-            </g>
-          </g>
-          <g class="ls-near" data-depth="1">
-            <rect x="-300" y={PAVE + 30} width="2200" height="140" class="ls-road" />
-            <path d={`M-300 ${PAVE}H1900`} class="ls-line" />
-            <path d={`M-300 ${PAVE + 30}H1900`} class="ls-line" />
-            {lamps.map((x, i) => (
-              <g class="ls-lamp">
-                <path d={`M${x} ${PAVE + 30}V${PAVE - 210}`} />
-                <path d={`M${x} ${PAVE - 210}q0 -14 16 -14h10`} />
-                <rect x={x + 22} y={PAVE - 226} width="16" height="8" />
-                {i === 1 && (
-                  <g class="ls-street-sign">
-                    <rect x={x - 62} y={PAVE - 128} width="124" height="30" />
-                    <text x={x} y={PAVE - 108}>Nowhere Lane</text>
-                  </g>
-                )}
-              </g>
-            ))}
-          </g>
-        </svg>
+        <svg viewBox="0 0 1600 460" preserveAspectRatio="xMidYMax slice"><Fragment set:html={street} /></svg>
       </div>
     </main>
   ) : (
@@ -156,117 +351,104 @@ const lamps = [140, 600, 1080, 1520];
     .lost-copy { position: relative; z-index: 2; width: min(1180px, 100% - 80px); margin: 0 auto; padding-top: clamp(96px, 15vh, 150px); }
     .lost-copy .legal-title { margin-top: 8px; }
     .lost-lede { margin-top: 16px; max-width: 470px; color: rgba(28,29,34,0.78); }
-    .lost-street { position: relative; margin-top: auto; height: clamp(230px, 40vh, 360px); cursor: pointer; }
+    .lost-street { position: relative; margin-top: auto; height: clamp(250px, 44vh, 400px); cursor: pointer; }
     .lost-street svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: block; }
-    .lost-street g[data-depth] { transition: transform .9s cubic-bezier(.2,.7,.2,1); }
-
     @media (max-width: 700px) {
       .lost { min-height: 560px; }
       .lost-copy { width: calc(100% - 48px); padding-top: 96px; }
-      .lost-street { height: 250px; }
+      .lost-street { height: 270px; }
     }
   </style>
   <style is:global>
-    /* The street's drawing (part of it comes in as HTML, which scoped styles miss). */
-    .ls-far path { fill: #c9bcb7; opacity: 0.32; }
-    .h-wall { stroke: #7e6765; stroke-width: 1.4; }
-    .h-roof { fill: #c9bcb7; stroke: #7e6765; stroke-width: 1.4; stroke-linejoin: round; }
-    .h-chim { fill: #c9bcb7; stroke: #7e6765; stroke-width: 1.2; }
-    .h-win { fill: #f4f2f1; stroke: #7e6765; stroke-width: 1.2; }
-    .h-bar { stroke: #7e6765; stroke-width: 1; }
-    .h-door { fill: #f4f2f1; stroke: #7e6765; stroke-width: 1.4; }
-    .h-door.is-wine { fill: #371e28; stroke: #371e28; }
-    .h-num { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; fill: #7e6765; text-anchor: middle; }
-    .ls-grass { stroke: #7e6765; stroke-width: 1.4; }
-    .ls-picket { stroke: #c9bcb7; stroke-width: 2; }
-    .ls-post { stroke: #7e6765; stroke-width: 3; }
-    .ls-sign { fill: #371e28; }
-    .ls-sign-t { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; fill: #f4f2f1; text-anchor: middle; }
-    .ls-sign-n { font-family: var(--sans); font-size: 8px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; fill: #c9bcb7; text-anchor: middle; }
-    .ls-road { fill: #eae5e1; }
-    .ls-line { stroke: #7e6765; stroke-width: 1.4; }
-    .ls-lamp path { fill: none; stroke: #1c1d22; stroke-width: 3.4; opacity: 0.78; }
-    .ls-lamp > rect { fill: #1c1d22; opacity: 0.78; }
-    .ls-street-sign rect { fill: #1c1d22; opacity: 0.86; }
-    .ls-street-sign text { font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; fill: #f4f2f1; text-anchor: middle; }
-
-    .lw-shadow { fill: #1c1d22; opacity: 0.12; }
-    .lw-body path { stroke: #371e28; stroke-width: 3.2; stroke-linecap: round; fill: none; }
-    .lw-head { fill: #371e28; }
-    .lw-leg, .lw-arm { transform-box: view-box; }
-    .lw-leg { transform-origin: 0 -18px; }
-    .lw-arm { transform-origin: 0 -34px; }
-    .ls-walker.is-walking .lw-leg-a { animation: lw-swing .62s ease-in-out infinite alternate; }
-    .ls-walker.is-walking .lw-leg-b { animation: lw-swing .62s ease-in-out infinite alternate-reverse; }
-    .ls-walker.is-walking .lw-arm-a { animation: lw-arm .62s ease-in-out infinite alternate-reverse; }
-    .ls-walker.is-walking .lw-arm-b { animation: lw-arm .62s ease-in-out infinite alternate; }
-    .ls-walker.is-walking .lw-body { animation: lw-bob .31s ease-in-out infinite alternate; }
-    @keyframes lw-swing { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
-    @keyframes lw-arm { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
-    @keyframes lw-bob { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
-    .lw-q { font-family: var(--serif); font-size: 18px; fill: #371e28; text-anchor: middle; opacity: 0; transition: opacity .35s ease; }
+    .lost-street g[data-depth] { transition: transform .9s cubic-bezier(.2,.7,.2,1); }
+    .lw-q { font-family: var(--serif); font-size: 20px; fill: #371e28; text-anchor: middle; opacity: 0; transition: opacity .35s ease; }
     .ls-walker.is-puzzled .lw-q { opacity: 1; }
-
   </style>
   {TME && (
     <script is:inline>
       (function () {
         var svg = document.querySelector(".lost-street svg"); if (!svg) return;
         var walker = svg.querySelector(".ls-walker"), layers = svg.querySelectorAll("g[data-depth]");
-        var PLOT = 800, Y = 386, still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var x = 300, dir = 1, target = null, waitUntil = 0, last = 0, stopAt404 = true, SPEED = 62;
-        function draw() { walker.setAttribute("transform", "translate(" + x.toFixed(1) + " " + Y + ") scale(" + dir + " 1)"); }
-        // The part of the street on screen, in the drawing's own units.
-        function span() {
-          var r = svg.getBoundingClientRect(), k = Math.max(r.width / 1600, r.height / 420), seen = r.width / k;
-          return [800 - seen / 2 + 40, 800 + seen / 2 - 40];
+        var fig = walker.querySelector(".lw-fig"), backFig = walker.querySelector(".lw-back"), fore = walker.querySelector(".lw-fore");
+        var parts = {};
+        ["lw-leg-a", "lw-leg-b", "lw-arm-a", "lw-arm-b"].forEach(function (c) { var g = walker.querySelector("." + c); parts[c] = [g, g.querySelector("g")]; });
+        var PLOT = 800, Y = 428, still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var x = 300, dir = 1, target = null, waitUntil = 0, last = 0, stopAt404 = true, SPEED = 46;
+        var phase = 0, amp = 0, backFrom = 0, backTo = 0;
+        // Always scaled to the street's height, so roofs are never cut off: a
+        // wide screen shows more houses, a narrow one fewer.
+        function fit() {
+          var b = svg.getBoundingClientRect();
+          svg.setAttribute("preserveAspectRatio", b.width / b.height > 1600 / 460 ? "xMidYMax meet" : "xMidYMax slice");
         }
-        function puzzled(ms) {
-          walker.classList.remove("is-walking"); walker.classList.add("is-puzzled");
-          waitUntil = performance.now() + ms;
-          setTimeout(function () { walker.classList.remove("is-puzzled"); }, ms - 200);
+        fit(); addEventListener("resize", fit);
+        function span() {
+          var b = svg.getBoundingClientRect(), seen = b.width / (b.height / 460);
+          return [800 - seen / 2 + 50, 800 + seen / 2 - 50];
+        }
+        function joint(c, hipDeg, kneeDeg, hipY, kneeY) {
+          parts[c][0].setAttribute("transform", "rotate(" + hipDeg.toFixed(2) + " 0 " + hipY + ")");
+          parts[c][1].setAttribute("transform", "rotate(" + kneeDeg.toFixed(2) + " 0 " + kneeY + ")");
+        }
+        // The stride, scaled by how far into walking they are (0 standing, 1 walking),
+        // so starting and stopping ease rather than snap.
+        function pose(p, a) {
+          var s = Math.sin(p), c = Math.cos(p);
+          joint("lw-leg-a", -22 * s * a, a * (3 + 38 * Math.pow(Math.max(0, c), 1.5)), -28, -14);
+          joint("lw-leg-b", 22 * s * a, a * (3 + 38 * Math.pow(Math.max(0, -c), 1.5)), -28, -14);
+          joint("lw-arm-a", 18 * s * a, -(5 + 12 * Math.max(0, -s) * a), -46.5, -35.5);
+          joint("lw-arm-b", -18 * s * a, -(5 + 12 * Math.max(0, s) * a), -46.5, -35.5);
+          fig.setAttribute("transform", "translate(0 " + (-1.4 * a * (1 - Math.abs(s))).toFixed(2) + ")");
+        }
+        function draw() { walker.setAttribute("transform", "translate(" + x.toFixed(1) + " " + Y + ") scale(" + dir + " 1)"); }
+        function showBack(on) {
+          backFig.style.display = on ? "" : "none"; fig.style.display = on ? "none" : "";
+          walker.classList.toggle("is-puzzled", on);
         }
         function next() {
-          var s = span();
-          // Off to the other end of the street, mostly; now and then a shorter turn.
-          var far = dir > 0 ? s[0] : s[1], near = x + (dir > 0 ? -1 : 1) * (120 + Math.random() * 260);
+          var s = span(), far = dir > 0 ? s[0] : s[1], near = x + (dir > 0 ? -1 : 1) * (140 + Math.random() * 260);
           target = Math.random() < 0.65 ? far + (dir > 0 ? 1 : -1) * Math.random() * 80 : Math.max(s[0], Math.min(s[1], near));
           stopAt404 = true;
         }
-        x = span()[0] + 60; draw();
-        if (still) { x = PLOT - 40; draw(); walker.classList.add("is-puzzled"); return; }
+        x = span()[0] + 80; draw(); pose(0, 0);
+        if (still) { x = PLOT; draw(); showBack(true); return; }
         function frame(now) {
           var dt = last ? Math.min(0.05, (now - last) / 1000) : 0; last = now;
+          var moving = false;
           if (now >= waitUntil) {
             if (target === null) next();
             var d = target - x;
-            if (Math.abs(d) < 1) { // arrived: look around, then turn
-              walker.classList.remove("is-walking"); target = null;
-              waitUntil = now + 700 + Math.random() * 900;
-            } else {
-              var step = Math.sign(d) * Math.min(Math.abs(d), SPEED * dt), before = x;
-              if (Math.sign(d) !== dir) dir = Math.sign(d);
-              x += step; walker.classList.add("is-walking");
-              // Passing number 404: stop and look at the board.
-              if (stopAt404 && (before - PLOT) * (x - PLOT) <= 0 && before !== x) { stopAt404 = false; x = PLOT; puzzled(1900); }
-              draw();
+            if (Math.abs(d) < 1) { target = null; waitUntil = now + 900 + Math.random() * 1100; }
+            else {
+              // Ease off as they arrive, rather than stopping dead.
+              var v = SPEED * Math.min(1, Math.abs(d) / 14 + 0.25), step = Math.sign(d) * Math.min(Math.abs(d), v * dt), before = x;
+              dir = Math.sign(d); x += step; phase += Math.abs(step) / 34 * Math.PI * 2; moving = true;
+              if (stopAt404 && (before - PLOT) * (x - PLOT) <= 0 && before !== x) {
+                // Number 404: stop, turn to the board, scratch their head, carry on.
+                stopAt404 = false; x = PLOT; moving = false;
+                backFrom = now + 450; backTo = now + 3300; waitUntil = now + 3800;
+              }
             }
           }
+          var b = now >= backFrom && now < backTo;
+          if (b !== walker.classList.contains("is-puzzled")) showBack(b);
+          if (b) fore.setAttribute("transform", "rotate(" + (9 * Math.sin(now / 55)).toFixed(1) + " 10.8 -55)");
+          amp += ((moving ? 1 : 0) - amp) * Math.min(1, dt * 7);
+          if (amp < 0.01) { amp = 0; phase = 0; }
+          pose(phase, amp); draw();
           requestAnimationFrame(frame);
         }
         requestAnimationFrame(frame);
-        // Click the street: they walk there.
         svg.parentNode.addEventListener("click", function (e) {
-          var r = svg.getBoundingClientRect(), k = Math.max(r.width / 1600, r.height / 420);
-          var px = 800 + (e.clientX - (r.left + r.width / 2)) / k, s = span();
-          target = Math.max(s[0], Math.min(s[1], px)); stopAt404 = true; waitUntil = 0;
+          var bb = svg.getBoundingClientRect(), k = bb.height / 460, s = span();
+          target = Math.max(s[0], Math.min(s[1], 800 + (e.clientX - (bb.left + bb.width / 2)) / k));
+          stopAt404 = true; waitUntil = 0; backFrom = backTo = 0;
         });
-        // Depth: nearer layers move further with the mouse.
         addEventListener("pointermove", function (e) {
           var mx = e.clientX / innerWidth - 0.5, my = e.clientY / innerHeight - 0.5;
           layers.forEach(function (g) {
             var d = +g.getAttribute("data-depth");
-            g.style.transform = "translate(" + (-mx * 46 * d).toFixed(1) + "px," + (-my * 10 * d).toFixed(1) + "px)";
+            g.style.transform = "translate(" + (-mx * 46 * d).toFixed(1) + "px," + (-my * 8 * d).toFixed(1) + "px)";
           });
         }, { passive: true });
       })();
