@@ -702,7 +702,11 @@ const featMeta = featured
     .reader-frame {
       width: min(1060px, 94vw); height: 88vh;
       display: grid; grid-template-columns: minmax(0, 0.74fr) minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr); gap: clamp(26px, 3vw, 56px);
+      /* The text sits dead centre between the picture and the scroll bar
+         (Danielle, 16 Dec): half the old gap on the left, the other half as
+         room before the scroll bar. */
+      --reader-gap: clamp(26px, 3vw, 56px);
+      grid-template-rows: minmax(0, 1fr); gap: calc(var(--reader-gap) / 2);
       background: var(--paper, #fff); border-radius: 6px; padding: clamp(22px, 2.6vw, 44px);
       box-shadow: 0 50px 130px -36px rgba(0,0,0,0.5); overflow: hidden;
       opacity: 0; transform: scale(0.58); transform-origin: 26% 46%;
@@ -712,7 +716,7 @@ const featMeta = featured
     .reader-hero { height: 100%; overflow: hidden; border-radius: 4px; background: rgba(28,29,34,0.06); }
     .reader-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .reader-col {
-      min-width: 0; min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px;
+      min-width: 0; min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-right: calc(var(--reader-gap) / 2);
       opacity: 0; transform: translateY(10px);
       transition: opacity 0.5s ease 0.2s, transform 0.6s cubic-bezier(.2,.7,.2,1) 0.2s;
     }
@@ -772,6 +776,7 @@ const featMeta = featured
     }
     @media (max-width: 760px) {
       .reader-frame { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); height: auto; max-height: 90vh; gap: 20px; }
+      .reader-col { padding-right: 6px; }
       .reader-hero { height: auto; aspect-ratio: 16 / 10; }
     }
     @media (prefers-reduced-motion: reduce) {
