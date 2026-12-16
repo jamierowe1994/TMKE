@@ -1,5 +1,9 @@
 # Supabase auth email templates
 
+**Not used any more (checked 16 Dec 2026).** The Worker sends the sign-up,
+password and invite emails itself (`/auth/signup`, `/auth/reset-link`), as The
+Marketing Experts. These are only what Supabase would send if something asked it to.
+
 The two transactional emails Supabase sends on our behalf. They are **not** in
 this repo at run time — Supabase stores them, and they are edited at
 **Supabase → Authentication → Email Templates**. They are kept here so the

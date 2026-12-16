@@ -20490,7 +20490,12 @@ ${transcript}`;
             headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json" },
             body: JSON.stringify({ type: "recovery", email, options: { redirect_to: `${site}/reset-password` } }),
           });
-          if (gl.ok) { const gj = await gl.json().catch(() => ({})); actionLink = (gj && (gj.action_link || (gj.properties && gj.properties.action_link))) || actionLink; }
+          // Our own link, as /auth/reset-link: Supabase's is used up by a mail scanner.
+          if (gl.ok) {
+            const gj = await gl.json().catch(() => ({}));
+            const hashed = (gj && (gj.hashed_token || (gj.properties && gj.properties.hashed_token))) || "";
+            if (hashed) actionLink = `${site}/auth/callback?token_hash=${encodeURIComponent(hashed)}&type=recovery`;
+          }
         } catch (_) {}
         const content = `
           <h1 style="${EM_H1}">Welcome to your TMKE member hub</h1>
