@@ -36,6 +36,11 @@ export function blogFlowCss(styles, scope, force) {
     `${scope} > :last-child{margin-bottom:0 !important}`,
     // A blank line is one line of body text, whatever it sits between.
     `${scope} > p:empty{min-height:1lh}`,
+    // One text colour for every article (Danielle, 16 Dec): a colour pasted in
+    // from Word (black on every span) gives way to the site's own, headings
+    // included. Links keep theirs.
+    `${scope} :not(a)[style*="color"]{color:inherit !important}`,
+    `${scope} :is(h1,h2,h3,h4,h5,h6,strong,b,blockquote){color:inherit !important}`,
   ].join("\n");
 }
 
