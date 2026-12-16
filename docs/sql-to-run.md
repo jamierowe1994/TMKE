@@ -4,6 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
+- [ ] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/website_checks.sql (16 Dec): Admin › System › Website Checklist, the test list for The Marketing Experts website that you and Sam share. Keeps each check's owner, Tested, Works?, why not, and Fixed. Until it runs, the page shows the list but says ticks can't be saved yet. Changes nothing that exists. Sends nothing. Drop it once the site is tested.
 - [ ] supabase/dfy_plan_email.sql (15 Dec): the month's plan email in Admin › Done For You › The 10. Keeps when a subscriber's plan was emailed, who sent it and the address it went to. Until it runs, Send to <client> says it needs this file and nothing is sent. Changes nothing that exists. Sends nothing. It ends by listing three columns: plan_sent_at, plan_sent_by, plan_sent_to.
 - [ ] supabase/designers.sql (24 Nov): brand designers. Lets you add someone from a brand's own marketing team in Settings › Access, who gets the Catalogue and the Design studio only, makes packs for the brands you tick, and can't put anything live. Also closes an old gap: until it runs, any signed-in account could change designs through the database's own address (no screen allowed it). Until it runs, Settings says designers aren't set up and nobody can be added. It ends by listing the rules on designs and packs: send Claude that list.

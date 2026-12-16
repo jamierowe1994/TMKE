@@ -1,0 +1,23 @@
+---
+// Where Microsoft sends someone back to after they approve linking their calendar
+// (worker/src/calendar-links.js). It hands what Microsoft sent to Settings and
+// moves on: Settings' own sign-in would otherwise read the address as its own.
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Linking your calendar…</title>
+    <script is:inline>
+      (function () {
+        var q = new URLSearchParams(location.search), back = {};
+        ["code", "state", "error"].forEach(function (k) { if (q.get(k)) back[k] = q.get(k); });
+        try { sessionStorage.setItem("tmke-calendar-link", JSON.stringify(back)); } catch (_) {}
+        location.replace("/admin/settings");
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

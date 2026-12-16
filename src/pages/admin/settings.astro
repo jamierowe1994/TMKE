@@ -49,6 +49,20 @@ import "../../styles/money-os.css";
           </div>
         </section>
 
+        <!-- Link your own Outlook calendar (Danielle, 16 Dec 2026): worker/src/calendar-links.js. -->
+        <section class="section" id="set-cal" hidden>
+          <div class="strip"><span class="strip-t">Your calendar</span></div>
+          <div class="st-box">
+            <p class="st-say" id="cal-say">Checking…</p>
+            <p class="set-msg" id="cal-msg" hidden></p>
+            <div class="st-foot">
+              <button type="button" class="mbtn primary" id="cal-link" hidden>Link my calendar</button>
+              <button type="button" class="mbtn" id="cal-unlink" hidden>Unlink</button>
+            </div>
+            <div class="st-cals" id="cal-others" hidden></div>
+          </div>
+        </section>
+
         <section class="section">
           <div class="strip"><span class="strip-t">Preferences</span></div>
           <div class="st-box">
@@ -233,7 +247,8 @@ import "../../styles/money-os.css";
     #st .st-cards .section { grid-template-rows: auto 1fr; }
     #st .st-box { display: grid; gap: 16px; align-content: start; padding: 20px 22px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; }
     #st .st-card { display: flex; flex-direction: column; min-height: 190px; }
-    #st .st-foot { display: flex; justify-content: flex-start; }
+    #st .st-foot { display: flex; justify-content: flex-start; gap: 10px; }
+    #st .st-cals { display: grid; gap: 4px; font-size: 14px; color: var(--ink); }
     #st .st-card .st-foot { margin-top: auto; }
     #st .st-say { max-width: 75%; font-size: 15px; line-height: 1.5; color: var(--ink); }
     #st .st-say strong { font-weight: 600; color: var(--wine); }
@@ -401,6 +416,7 @@ import "../../styles/money-os.css";
       }
       paintAvatar(currentAvatar, (profile && profile.full_name) || (session.user.email || ""));
       $("pref-collapsed").checked = localStorage.getItem("tmke-admin-collapsed") === "1";
+      loadCalendar();
       // The Brand kit, Client report settings + Admin access are owner-only
       // (server-enforced too). Other admins can fully operate the site but don't
       // see or manage these.
@@ -575,6 +591,62 @@ import "../../styles/money-os.css";
         return (s && s.access_token) || "";
       } catch (_) { return ""; }
     }
+
+    // ---------- Your calendar ----------
+    const CAL_USE = {
+      videography: "Videography bookings check it too, so nobody can book over something in it. Shoots still go in the TMKE calendar.",
+      social: "Social media calls are only offered when you're free, and go straight into it with a Teams link.",
+    };
+    const calMsg = (text, ok) => { const m = $("cal-msg"); m.textContent = text; m.className = "set-msg " + (ok ? "is-ok" : "is-err"); m.hidden = false; };
+    async function calendar(body) {
+      const token = await authToken();
+      const res = await fetch(`${WORKER}/admin/calendar`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error(d.error || "Couldn't reach your calendar link just now.");
+      return d;
+    }
+    function drawCalendar(d) {
+      $("set-cal").hidden = !d.ready;
+      if (!d.ready) return;
+      const uses = ((d.mine && d.mine.uses) || d.uses || []).map((u) => CAL_USE[u]).join(" ");
+      $("cal-say").innerHTML = d.mine
+        ? `<strong>${esc(d.mine.mailbox)}</strong> is linked. ${d.mine.problem ? "Microsoft has signed it out, so please link it again." : esc(uses || "No bookings use it yet.")}`
+        : `Link your Outlook calendar by signing in with Microsoft. ${esc(uses || "No bookings use it yet.")} We only read when you're busy, never what your appointments are.`;
+      $("cal-link").hidden = !!(d.mine && !d.mine.problem);
+      $("cal-link").textContent = d.mine ? "Link it again" : "Link my calendar";
+      $("cal-unlink").hidden = !d.mine;
+      const o = $("cal-others");
+      o.hidden = !(d.others && d.others.length);
+      o.innerHTML = d.others && d.others.length ? `<span class="st-lbl">Also linked</span>` + d.others.map((c) => `<span>${esc(c.name || c.mailbox)}: ${esc(c.mailbox)}${c.problem ? " (needs linking again)" : ""}</span>`).join("") : "";
+    }
+    async function loadCalendar() {
+      if (!WORKER) return;
+      // Back from Microsoft (calendar-link.astro).
+      let back = null;
+      try { back = JSON.parse(sessionStorage.getItem("tmke-calendar-link") || "null"); sessionStorage.removeItem("tmke-calendar-link"); } catch (_) {}
+      try {
+        if (back && back.code) {
+          $("set-cal").hidden = false; $("cal-say").textContent = "Linking your calendar…";
+          try { drawCalendar(await calendar({ action: "finish", code: back.code, state: back.state })); calMsg("Your calendar is linked.", true); return; }
+          catch (err) { drawCalendar(await calendar()); calMsg(err.message, false); return; }
+        }
+        drawCalendar(await calendar());
+        if (back && back.error) calMsg(back.error === "access_denied" ? "Nothing was linked, as the Microsoft sign-in was cancelled or not approved." : "Microsoft couldn't finish that. Please try again.", false);
+      } catch (_) { $("set-cal").hidden = true; }
+    }
+    $("cal-link").addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget, was = btn.textContent;
+      btn.disabled = true; btn.textContent = "Opening Microsoft…";
+      try { location.href = (await calendar({ action: "start" })).url; }
+      catch (err) { calMsg(err.message, false); btn.disabled = false; btn.textContent = was; }
+    });
+    $("cal-unlink").addEventListener("click", async (ev) => {
+      if (!confirm("Unlink your calendar? Bookings will stop using it straight away.")) return;
+      const btn = ev.currentTarget; btn.disabled = true;
+      try { drawCalendar(await calendar({ action: "remove" })); calMsg("Your calendar is unlinked.", true); }
+      catch (err) { calMsg(err.message, false); }
+      finally { btn.disabled = false; }
+    });
 
     // ---------- The Marketing Experts email ----------
     async function tmeMail(method) {

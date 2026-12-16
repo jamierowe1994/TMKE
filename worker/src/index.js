@@ -41,6 +41,7 @@ import { syncDfyCalendar } from "./dfy-calendar.js";
 import { storyAnswered as dfyStoryAnswered } from "../../src/lib/dfy-story.js";
 import { shootChange } from "./shoot-change.js";
 import { submitHours } from "./brand-hours.js";
+import { calendarConfigured, calendarRows, usesOf, linkStart, linkFinish, linkRemove, linkedFor, linkedGraph, linkedBusy, linkedRef, readRef, refGraph, scheduleWith, onCalendarProblem } from "./calendar-links.js";
 
 const PART_PREFIX = "deliverables";
 
@@ -1708,6 +1709,25 @@ async function nsCalendar(env, dates) {
       if (a.ymd > d || b.ymd < d || (b.ymd === d && b.min === 0 && a.ymd < d)) continue;
       const lo = a.ymd < d ? 0 : a.min, hi = b.ymd > d ? 1440 : b.min;
       if (hi > lo) (out.busy[d] = out.busy[d] || []).push([lo, hi]);
+    }
+  }
+  const linked = await linkedDays(env, dates);
+  for (const d of Object.keys(linked)) (out.busy[d] = out.busy[d] || []).push(...linked[d]);
+  return out;
+}
+// Busy times in Jack's linked Marketing Experts calendar, as minutes of each
+// London day: { "YYYY-MM-DD": [[from, to], …] }.
+async function linkedDays(env, dates) {
+  const out = {};
+  if (!dates.length) return out;
+  const sorted = dates.slice().sort();
+  const busy = await linkedBusy(env, "videography", Date.parse(`${sorted[0]}T00:00:00Z`) - 3600000, Date.parse(`${sorted[sorted.length - 1]}T00:00:00Z`) + 90000000);
+  for (const [from, to] of busy) {
+    const a = londonParts(new Date(from).toISOString()), b = londonParts(new Date(to).toISOString());
+    for (const d of dates) {
+      if (a.ymd > d || b.ymd < d) continue;
+      const lo = a.ymd < d ? 0 : a.min, hi = b.ymd > d ? 1440 : b.min;
+      if (hi > lo) (out[d] = out[d] || []).push([lo, hi]);
     }
   }
   return out;
@@ -5925,7 +5945,15 @@ async function notifyAdmins(env, { area, event, title, body = null, href = null,
   } catch (_) { return false; }
 }
 
-/* ── New members' genders, checked once a month (4 Dec 2026) ────────────────
+// A linked calendar Microsoft has signed out: the person and Danielle are told once a day.
+onCalendarProblem((env, row) => notifyAdmins(env, {
+  area: "problem", event: "calendar_unlinked", key: `calendar_unlinked:${row.user_id}:${new Date().toISOString().slice(0, 10)}`,
+  title: "A linked calendar needs signing in again",
+  body: `${row.mailbox_name || row.mailbox}'s calendar can't be read, so bookings aren't checking it. They can link it again in Settings.`,
+  href: "/admin/settings", also: [row.login_email],
+}));
+
+/* ── New members' genders, checked once a month (4 Dec 2026)────────────────
    Gender is guessed from first names (supabase/contact_gender.sql) so Studio
    reporting can split Studio use by it. On the 1st, from 9am UK, the hub gets
    one notification about the members who joined the month before, linking to
@@ -6037,6 +6065,12 @@ async function runContactReviewAlerts(env) {
    the old social inbox so nothing goes unheard before the secret is set. */
 function smmNewBusiness(env) {
   return env.SMM_NEW_BUSINESS || env.SMM_NOTIFY || env.MAIL_SENDER || null;
+}
+
+// A new social media call or Contact page enquiry: Sam (new business) and
+// Abigail (whose call it is).
+function smmCallTeam(env) {
+  return [...new Set([env.SMM_NEW_BUSINESS, env.SMM_NOTIFY].filter(Boolean))].join(",") || null;
 }
 
 async function smmManagerEmail(env, managerName) {
@@ -11902,6 +11936,33 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         return json({ ok: true, sent_to: user.email }, 200, request, env);
       }
 
+      /* ---- Linking your own Outlook calendar (Settings > Your profile) ----
+         GET: yours, what it's used for, and for an owner who else has linked.
+         POST action start (gives Microsoft's sign-in address), finish (the code
+         Microsoft sent back), remove. Always the signed-in person's own. */
+      if (path.endsWith("/admin/calendar") && (request.method === "GET" || request.method === "POST")) {
+        const user = await getUser(request, env);
+        if (!user) return json({ error: "Sign in again." }, 401, request, env);
+        if (!isAdminEmail(user)) return json({ error: "Not authorised." }, 403, request, env);
+        if (!calendarConfigured(env)) return json({ ok: true, ready: false }, 200, request, env);
+        if (request.method === "POST") {
+          const b = await request.json().catch(() => ({}));
+          if (b.action === "start") return json({ ok: true, url: await linkStart(env, user) }, 200, request, env);
+          if (b.action === "finish") {
+            const out = await linkFinish(env, user, b.code, b.state);
+            if (!out.ok) return json({ error: out.error }, 400, request, env);
+          } else if (b.action === "remove") {
+            if (!(await linkRemove(env, user))) return json({ error: "Couldn't unlink it just now. Please try again." }, 502, request, env);
+          } else return json({ error: "Nothing to do." }, 400, request, env);
+        }
+        const rows = await calendarRows(env);
+        const show = (r) => ({ mailbox: r.mailbox, name: r.mailbox_name, problem: r.problem || null, uses: usesOf(env, r) });
+        const mine = rows.find((r) => r.user_id === user.id);
+        const owner = OWNER_EMAILS.includes(String(user.email || "").toLowerCase());
+        return json({ ok: true, ready: true, mine: mine ? show(mine) : null, uses: usesOf(env, { login_email: user.email }),
+          others: owner ? rows.filter((r) => r.user_id !== user.id).map(show) : [] }, 200, request, env);
+      }
+
       if (path.endsWith("/admin/upload") && request.method === "POST") {
         const user = await getUser(request, env);
         if (!user) return json({ error: "Sign in to upload." }, 401, request, env);
@@ -13852,7 +13913,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const iso = (ms) => new Date(ms).toISOString().slice(0, 19);
         let view = "";
         try {
-          const sched = await graph(env, "POST", `/users/${encodeURIComponent(env.JACK_UPN)}/calendar/getSchedule`, {
+          const sched = await scheduleWith(env, graph, "videography", env.JACK_UPN, {
             schedules: [env.JACK_UPN], startTime: { dateTime: iso(t0), timeZone: "UTC" }, endTime: { dateTime: iso(t1), timeZone: "UTC" },
             availabilityViewInterval: STEP,
           });
@@ -13943,6 +14004,9 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             }
           }
         } catch (e) { calError = "Jack's calendar couldn't be read, so his own appointments aren't shown."; }
+        // His linked Marketing Experts calendar: the time only, never what it is.
+        const linkedB = await linkedDays(env, dates);
+        for (const d of Object.keys(linkedB)) linkedB[d].forEach(([x, y]) => (busy[d] = busy[d] || []).push([x, y, "Busy (Marketing Experts calendar)"]));
 
         // New-starter Studio Days for each month the range touches.
         const starter = {};
@@ -14153,7 +14217,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const dur = parseInt(duration || "60", 10);
         const endHm = minToHm(hmToMin(start) + dur);
         // Re-check the slot is still free (guards against double-booking)
-        const check = await graph(env, "POST", `/users/${encodeURIComponent(env.JACK_UPN)}/calendar/getSchedule`, {
+        const check = await scheduleWith(env, graph, "videography", env.JACK_UPN, {
           schedules: [env.JACK_UPN],
           startTime: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
@@ -14202,7 +14266,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const endHm = minToHm(hmToMin(start) + dur);
 
         // 1) Re-check the slot is still free (guards against double-booking).
-        const check = await graph(env, "POST", `/users/${encodeURIComponent(env.JACK_UPN)}/calendar/getSchedule`, {
+        const check = await scheduleWith(env, graph, "videography", env.JACK_UPN, {
           schedules: [env.JACK_UPN],
           startTime: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
@@ -15000,7 +15064,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const dayStartMin = Math.min(...hours) * 60;
         const dayEndMin = (Math.max(...hours) + 1) * 60;
         const need = Math.max(1, Math.ceil(duration / STEP));
-        const sched = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/calendar/getSchedule`, {
+        const sched = await scheduleWith(env, graph, "social", cal, {
           schedules: [cal],
           startTime: { dateTime: `${date}T${minToHm(dayStartMin)}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${minToHm(dayEndMin)}:00`, timeZone: "Europe/London" },
@@ -15043,7 +15107,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const endHm = minToHm(hmToMin(start) + dur);
 
         // Slot still free?
-        const check = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/calendar/getSchedule`, {
+        const check = await scheduleWith(env, graph, "social", cal, {
           schedules: [cal],
           startTime: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
@@ -15068,11 +15132,29 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           }
         } catch (_) { /* account is best-effort; the booking still proceeds */ }
 
-        const ev = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/events`, {
+        const callEvent = {
           subject: `Discovery Call - ${fullName}`,
           body: { contentType: "text", content: [business && `Business: ${business}`, phone && `Phone: ${phone}`].filter(Boolean).join("\n") },
           start: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           end: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
+        };
+        // Abigail's own calendar once it's linked (calendar-links.js): Outlook
+        // sends the invite, Teams link and all, with hello@ a guest so its
+        // calendar still has every call. Otherwise hello@'s, as it was.
+        let ev = null, inLinked = null, joinUrl = "";
+        const linkedCal = await linkedFor(env, "social");
+        if (linkedCal) {
+          try {
+            const made = await linkedGraph(env, linkedCal, "POST", "/me/events", {
+              ...callEvent, isOnlineMeeting: true, onlineMeetingProvider: "teamsForBusiness",
+              attendees: [{ emailAddress: { address: email, name: fullName }, type: "required" }, { emailAddress: { address: cal, name: "The Marketing Experts" }, type: "optional" }],
+            });
+            ev = { id: linkedRef(linkedCal, made.id) }; inLinked = linkedCal;
+            joinUrl = (made.onlineMeeting && made.onlineMeeting.joinUrl) || "";
+          } catch (e) { console.error("social call in the linked calendar:", String((e && e.message) || e)); }
+        }
+        if (!ev) ev = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/events`, {
+          ...callEvent,
           attendees: [
             { emailAddress: { address: email, name: fullName }, type: "required" },
             // The SMM manager (Abigail) — gets the invite in her own calendar even
@@ -15096,6 +15178,8 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         });
         const smmDiscoveryId = up.id;
         if (!smmDiscoveryId) console.error("smm discovery upsert failed", up.error || "");  // calendar event still created - don't fake failure
+        // The file knows it's a Teams call and has its link, as one booked from the file does.
+        else if (joinUrl) { try { await sbPatch(env, "smm_leads", `id=eq.${encodeURIComponent(smmDiscoveryId)}`, { meeting_how: "teams", meeting_link: joinUrl }); } catch (_) {} }
 
         const dateNice = (() => { try { return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); } catch (_) { return date; } })();
         const ics = buildICS({ uid: `${ev.id || token}@tmke.co.uk`, date, start, endHm, summary: "Discovery Call - TMKE Social Media", description: "A call with TMKE to talk through your social media.", location: "Online / phone", organizer: cal, attendeeEmail: email, attendeeName: fullName });
@@ -15105,10 +15189,12 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           to: email, subject: `Your call is booked - ${dateNice}`,
           html: await wrapInBrandedBase(env, `
             <h1 style="${EM_H1}">Your call is booked</h1>
-            <p style="${EM_P}">Hi ${esc(first_name)}, your call with the TMKE team is confirmed for <strong>${esc(dateNice)} at ${esc(start)}</strong>. We've attached a calendar invite - no prep needed, just bring your questions.</p>
+            <p style="${EM_P}">Hi ${esc(first_name)}, your call with the TMKE team is confirmed for <strong>${esc(dateNice)} at ${esc(start)}</strong>. ${inLinked ? "A calendar invite is on its way to you separately" : "We've attached a calendar invite"} - no prep needed, just bring your questions.</p>
+            ${joinUrl ? `<p style="${EM_P}">We'll meet on Microsoft Teams: <a href="${esc(joinUrl)}" style="color:#371e28">join the call</a>.</p>` : ""}
             ${accountCreated ? `<p style="${EM_P}">We've created your TMKE account so your call details, documents, and future bookings live in one place - sign in any time at <a href="https://tmke.co.uk/login" style="color:#371e28">tmke.co.uk/login</a>.</p>` : ""}
             <p style="${EM_P}">Need to change it? Just reply to this email or contact <a href="mailto:hello@tmke.co.uk" style="color:#371e28">hello@tmke.co.uk</a>.</p>`),
-          attachments: [{ filename: "discovery-call.ics", content: icsB64, contentType: "text/calendar" }],
+          // Outlook's own invite is enough; a second one would put the call in their diary twice.
+          attachments: inLinked ? undefined : [{ filename: "discovery-call.ics", content: icsB64, contentType: "text/calendar" }],
         });
         await logBookingMessage(env, {
           booking_id: smmDiscoveryId, booking_source: "smm",
@@ -15118,7 +15204,8 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         });
         await logBookingMessage(env, { booking_id: smmDiscoveryId, booking_source: "smm", account_user_id: accountUserId, client_email: email, channel: "note", kind: "note", subject: "Enquiry received", body: smmEnquiryNote({ route: "a discovery call booking on the website", name: fullName, email, phone, business, extra: `Discovery call booked for ${dateNice} at ${start}.` }) });
         await sendEmail(env, {
-          to: smmNewBusiness(env) || env.JACK_NOTIFY, subject: `New discovery call - Social Media - ${fullName} - ${dateNice} ${start}`,
+          // Sam and Abigail both, as the call is Abigail's; Danielle's copy goes to info@ (16 Dec 2026).
+          to: smmCallTeam(env) || env.JACK_NOTIFY, cc: env.OVERSIGHT_CC, subject: `New discovery call - Social Media - ${fullName} - ${dateNice} ${start}`,
           html: `<div style="${EM_WRAP}">
             <h1 style="${EM_H1}">Discovery call booked (Social Media)</h1>
             <div style="${EM_QUOTE}">
@@ -16042,7 +16129,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         } catch (_) { /* account is best-effort; the call still books */ }
         const dur = parseInt(duration || "30", 10);
         const endHm = minToHm(hmToMin(start) + dur);
-        const check = await graph(env, "POST", `/users/${encodeURIComponent(env.JACK_UPN)}/calendar/getSchedule`, {
+        const check = await scheduleWith(env, graph, "videography", env.JACK_UPN, {
           schedules: [env.JACK_UPN],
           startTime: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
@@ -16253,7 +16340,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         if (!(dur > 0)) dur = 60;
         const endHm = minToHm(hmToMin(start) + dur);
         // Re-check the new slot is free (the existing event sits at the old time).
-        const check = await graph(env, "POST", `/users/${encodeURIComponent(env.JACK_UPN)}/calendar/getSchedule`, {
+        const check = await scheduleWith(env, graph, "videography", env.JACK_UPN, {
           schedules: [env.JACK_UPN],
           startTime: { dateTime: `${date}T${start}:00`, timeZone: "Europe/London" },
           endTime: { dateTime: `${date}T${endHm}:00`, timeZone: "Europe/London" },
@@ -16483,11 +16570,20 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
 
         // 3. Alert to the team. An internal admin email, so it goes via the
         //    Worker rather than an automation, same as Jack's booking alert.
+        //    The Marketing Experts' Videography form goes to Jack and its Social
+        //    Media form to Sam and Abigail, each with OVERSIGHT_CC copied in
+        //    (Danielle, 16 Dec 2026). Everything else lands in ENQUIRY_NOTIFY.
+        const route = ({
+          videography_contact: { to: env.JACK_NOTIFY || env.JACK_UPN, about: "Videography" },
+          contact_social_media: { to: smmCallTeam(env), about: "Social Media" },
+        })[String(b.source || "")];
+        const routed = route && route.to ? route : null;
         let notifyError = null;
         try {
           if (!reserved) await sendEmail(env, {
-            to: env.ENQUIRY_NOTIFY || env.SMM_MANAGER_UPN || "hello@tmke.co.uk",
-            subject: `New contact enquiry - ${fullName}`,
+            to: routed ? routed.to : env.ENQUIRY_NOTIFY || env.SMM_MANAGER_UPN || "hello@tmke.co.uk",
+            cc: routed ? env.OVERSIGHT_CC : undefined,
+            subject: `New contact enquiry${routed ? ` - ${routed.about}` : ""} - ${fullName}`,
             html: `<div style="${EM_WRAP}">
               <h1 style="${EM_H1}">New contact enquiry</h1>
               <div style="${EM_QUOTE}">
@@ -19978,7 +20074,10 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // hello@ can't make Teams links (no licence), so the link is added later
         // from the file and the invite updated (Danielle, 5 Nov 2026). Set before
         // the invite's wording, which reads it.
-        const autoTeams = !!env.SMM_MEETING_UPN;
+        // Abigail's linked calendar can, so once it's linked the call goes there
+        // with its link already on it (16 Dec 2026, calendar-links.js).
+        const linkedCal = await linkedFor(env, "social");
+        const autoTeams = !!linkedCal || !!env.SMM_MEETING_UPN;
         // What the invite says (Danielle, 5 Nov 2026; wording by the copywriter):
         // which call it is, how we'll meet, how to move it.
         const callKind = ["discovery", "pricing", "onboarding"].includes(b.call) ? b.call : "meeting";
@@ -20008,8 +20107,10 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // Meetings booked from the file are organised from a mailbox with Teams
         // (Danielle, 5 Nov 2026: hello@ has no Teams licence), with hello@ as a
         // guest so its calendar still has every call.
-        const cal = env.SMM_MEETING_UPN || env.SMM_MANAGER_UPN;
+        const cal = (linkedCal && linkedCal.mailbox) || env.SMM_MEETING_UPN || env.SMM_MANAGER_UPN;
         const hello = env.SMM_MANAGER_UPN;
+        const inCal = (method, sub, body) => linkedCal ? linkedGraph(env, linkedCal, method, `/me${sub}`, body) : graph(env, method, `/users/${encodeURIComponent(cal)}${sub}`, body);
+        const oldRef = readRef(lead.ms_event_id);   // set when it's in a linked calendar
 
         const dur = parseInt(b.duration || "30", 10);
         const endHm = minToHm(hmToMin(start) + dur);
@@ -20047,30 +20148,40 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             // updated, so everyone's diary moves it rather than getting a second
             // one. If it can't be updated, the old one is cancelled first.
             if (moving) {
-              try { made = await graph(env, "PATCH", `/users/${encodeURIComponent(cal)}/events/${encodeURIComponent(lead.ms_event_id)}`, event); moved = true; }
+              try {
+                if (!!oldRef !== !!linkedCal || (oldRef && oldRef.user_id !== linkedCal.user_id)) throw new Error("in another calendar");
+                const at = `/events/${encodeURIComponent(oldRef ? oldRef.id : lead.ms_event_id)}`;
+                // Microsoft keeps the Teams joining details in the invite's own words,
+                // so a Teams call that only moves keeps the words it has.
+                const patch = { ...event };
+                if (linkedCal && how === "teams" && ((await inCal("GET", `${at}?$select=isOnlineMeeting`)) || {}).isOnlineMeeting) delete patch.body;
+                made = await inCal("PATCH", at, patch); moved = true;
+              }
               catch (_) {
                 // Not this organiser's (booked from hello@ before the switch): cancel it there.
-                for (const box of [cal, hello].filter(Boolean)) { try { await graph(env, "POST", `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}/cancel`, { comment: "This call has moved; a new invite follows." }); break; } catch (_) {} }
+                if (oldRef) { try { await refGraph(env, lead.ms_event_id, "POST", "/cancel", { comment: "This call has moved; a new invite follows." }); } catch (_) {} }
+                else for (const box of [env.SMM_MEETING_UPN, hello].filter(Boolean)) { try { await graph(env, "POST", `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}/cancel`, { comment: "This call has moved; a new invite follows." }); break; } catch (_) {} }
               }
             }
             if (!made) {
-              try { made = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/events`, event); }
+              try { made = await inCal("POST", "/events", event); }
               catch (e) {
                 // A mailbox that can't host Teams still gets the meeting, just without the link.
                 if (how !== "teams") throw e;
                 teamsFailed = true;
                 const plain = { ...event, isOnlineMeeting: false }; delete plain.onlineMeetingProvider;
-                made = await graph(env, "POST", `/users/${encodeURIComponent(cal)}/events`, plain);
+                made = await inCal("POST", "/events", plain);
               }
             }
+            const eventRef = made && made.id ? (linkedCal ? linkedRef(linkedCal, made.id) : made.id) : null;
             // Kept, so the next move or cancel finds this meeting, and the file
             // knows a Teams link still needs adding (supabase/smm_meeting_link.sql).
             if (made && made.id) {
               const hdrs = { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "return=minimal" };
               const url = `${env.SUPABASE_URL}/rest/v1/smm_leads?id=eq.${encodeURIComponent(leadId)}`;
               try {
-                const r1 = await fetch(url, { method: "PATCH", headers: hdrs, body: JSON.stringify({ ms_event_id: made.id, meeting_how: how, meeting_link: (made.onlineMeeting && made.onlineMeeting.joinUrl) || null }) });
-                if (!r1.ok) await fetch(url, { method: "PATCH", headers: hdrs, body: JSON.stringify({ ms_event_id: made.id }) });
+                const r1 = await fetch(url, { method: "PATCH", headers: hdrs, body: JSON.stringify({ ms_event_id: eventRef, meeting_how: how, meeting_link: (made.onlineMeeting && made.onlineMeeting.joinUrl) || null }) });
+                if (!r1.ok) await fetch(url, { method: "PATCH", headers: hdrs, body: JSON.stringify({ ms_event_id: eventRef }) });
               } catch (_) {}
             }
             joinUrl = (made && made.onlineMeeting && made.onlineMeeting.joinUrl) || "";
@@ -20078,7 +20189,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             // calendar what it can host, so the note can say why.
             if (how === "teams" && autoTeams && !joinUrl && !teamsFailed) {
               teamsFailed = true;
-              try { const c = await graph(env, "GET", `/users/${encodeURIComponent(cal)}/calendar?$select=allowedOnlineMeetingProviders,defaultOnlineMeetingProvider`); teamsWhy = (c && Array.isArray(c.allowedOnlineMeetingProviders) && !c.allowedOnlineMeetingProviders.includes("teamsForBusiness")) ? ` ${cal} isn't set up for Teams meetings (it allows: ${c.allowedOnlineMeetingProviders.join(", ") || "none"}).` : ` Microsoft didn't say why; ${cal} may not have a Teams licence.`; } catch (_) { teamsWhy = ` Microsoft didn't say why; ${cal} may not have a Teams licence.`; }
+              try { const c = await inCal("GET", "/calendar?$select=allowedOnlineMeetingProviders,defaultOnlineMeetingProvider"); teamsWhy = (c && Array.isArray(c.allowedOnlineMeetingProviders) && !c.allowedOnlineMeetingProviders.includes("teamsForBusiness")) ? ` ${cal} isn't set up for Teams meetings (it allows: ${c.allowedOnlineMeetingProviders.join(", ") || "none"}).` : ` Microsoft didn't say why; ${cal} may not have a Teams licence.`; } catch (_) { teamsWhy = ` Microsoft didn't say why; ${cal} may not have a Teams licence.`; }
             }
             // The Outlook invite is all they get (Danielle, 5 Nov 2026): no
             // separate confirmation email alongside it.
@@ -20148,19 +20259,21 @@ ${transcript}`;
         if (!/^https:\/\/[^\s]*teams\.(microsoft|live)\.com\/\S+$/i.test(link)) return json({ error: "That doesn't look like a Teams link. It starts https://teams.microsoft.com/ or https://teams.live.com/." }, 400, request, env);
         const lead = (await sbGet(env, "smm_leads", `id=eq.${encodeURIComponent(String(b.lead_id || ""))}&select=id,email,account_user_id,ms_event_id,meeting_at`))?.[0];
         if (!lead || !lead.ms_event_id) return json({ error: "There's no booked meeting on this file to update. Book the call first." }, 400, request, env);
-        const boxes = [env.SMM_MEETING_UPN, env.SMM_MANAGER_UPN].filter((x, i, a) => x && a.indexOf(x) === i);
+        const boxes = readRef(lead.ms_event_id) ? ["linked"] : [env.SMM_MEETING_UPN, env.SMM_MANAGER_UPN].filter((x, i, a) => x && a.indexOf(x) === i);
+        const onEvent = (box, method, sub, body) => box === "linked" ? refGraph(env, lead.ms_event_id, method, sub, body)
+          : graph(env, method, `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}${sub}`, body);
         const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         // The link on a line of its own, with a gap above (Danielle, 5 Nov 2026).
         const joinHtml = `<p>We'll meet on Microsoft Teams.<br><br><a href="${esc(link)}">Join the meeting</a>, or use this link:<br>${esc(link)}</p>`;
         let done = false, lastErr = "";
         for (const box of boxes) {
           try {
-            const ev = await graph(env, "GET", `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}?$select=body`);
+            const ev = await onEvent(box, "GET", "?$select=body");
             let html = (ev && ev.body && ev.body.content) || "";
             // Swap the "link to follow" line for the link; otherwise add it at the top.
             const swapped = html.replace(/We'll meet on Microsoft Teams\. We'll update this invite with your joining link before the call\./, `We'll meet on Microsoft Teams.<br><br><a href="${esc(link)}">Join the meeting</a>, or use this link:<br>${esc(link)}`);
             html = swapped !== html ? swapped : (/<body[^>]*>/i.test(html) ? html.replace(/<body([^>]*)>/i, `<body$1>${joinHtml}`) : joinHtml + html);
-            await graph(env, "PATCH", `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}`, { body: { contentType: "HTML", content: html }, location: { displayName: "Microsoft Teams", locationUri: link } });
+            await onEvent(box, "PATCH", "", { body: { contentType: "HTML", content: html }, location: { displayName: "Microsoft Teams", locationUri: link } });
             done = true; break;
           } catch (e) { lastErr = String((e && e.message) || e).slice(0, 160); }
         }
@@ -20181,7 +20294,10 @@ ${transcript}`;
         if (!lead) return json({ error: "Lead not found." }, 404, request, env);
         const cal = env.SMM_MEETING_UPN || env.SMM_MANAGER_UPN;
         let cancelled = false;
-        if (lead.ms_event_id && cal) {
+        if (readRef(lead.ms_event_id)) {
+          try { await refGraph(env, lead.ms_event_id, "POST", "/cancel", { comment: "We've had to cancel this call. We'll be in touch to find another time." }); cancelled = true; }
+          catch (_) { try { await refGraph(env, lead.ms_event_id, "DELETE"); cancelled = true; } catch (_) {} }
+        } else if (lead.ms_event_id && cal) {
           // Whichever calendar organised it: the Teams mailbox, or hello@ (website bookings, and calls booked before 5 Nov).
           for (const box of [cal, env.SMM_MANAGER_UPN].filter((x, i, a) => x && a.indexOf(x) === i)) {
             try { await graph(env, "POST", `/users/${encodeURIComponent(box)}/events/${encodeURIComponent(lead.ms_event_id)}/cancel`, { comment: "We've had to cancel this call. We'll be in touch to find another time." }); cancelled = true; break; }
