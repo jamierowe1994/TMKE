@@ -1176,7 +1176,8 @@ async function rosterContext(env) {
     job_title: String(t.job_title || "").trim() || null,
     date_joined: joined(t),
     postcode: postcodeOf(t),
-    area: String(t.tre_location || t.location || "").trim() || null,
+    // The microsite's location first: the Team Hub's own two are often blank.
+    area: String(t.microsite_location || t.tre_location || t.location || "").trim() || null,
     email: lc(t.email) || null,
     phone: String(t.mobile || "").trim() || null,
   });
@@ -1226,7 +1227,7 @@ function rosterCompare(ctx, rows, today) {
   all.filter((t) => leaveDue(t) && !departed(t)).forEach((t) => conflicts.push({ name: nm(t), brand: brandsOf(t).join(", "), what: "Team Hub", ours: "", theirs: `${t.status || "No status"}, but a leave date of ${t.leave_date}`, why: match(t) ? "In our CRM: listed under leavers" : "Not in our CRM" }));
   all.filter(goneBy).forEach((t) => { if (!match(t)) unmatched.push(t); });
   const sameDay = (a, b) => String(a || "").slice(0, 10) === String(b || "").slice(0, 10);
-  const looseEq = (a, b) => { const x = lc(a).replace(/[^a-z0-9]/g, ""), y = lc(b).replace(/[^a-z0-9]/g, ""); return x === y || (x && y && (x.includes(y) || y.includes(x))); };
+  const looseEq = (a, b) => { const bare = (v) => lc(v).replace(/&/g, " and ").replace(/[^a-z0-9]/g, ""), x = bare(a), y = bare(b); return x === y || (x && y && (x.includes(y) || y.includes(x))); };
   for (const t of teg) {
     const name = nm(t);
     const brands = brandsOf(t);
@@ -1319,7 +1320,10 @@ function rosterCompare(ctx, rows, today) {
 async function tegRosterRows(env) {
   const FIELDS = ["id", "first_name", "last_name", "person_type", "active", "status", "job_title", "email", "business_mobile",
     "primary_brand_id", "sub_brands", "tre_location", "location_id", "date_signed", "date_compliant", "date_launched", "leave_date",
-    "compliance_checked_ok", "onboarding_training_complete", "home_address"];
+    "compliance_checked_ok", "onboarding_training_complete", "home_address",
+    // Their microsite profile, read for its location alone: the patch in words,
+    // e.g. "Brighton, Hove & Worthing" (Danielle, 16 Dec 2026).
+    "microsite_profile_data"];
   const [brands, locs] = await Promise.all([
     tegApi(env, "dbApi", { action: "list", entity: "Brand", limit: 500, fields: ["id", "name"] }),
     tegApi(env, "dbApi", { action: "list", entity: "Location", limit: 2000, fields: ["id", "name"] }),
@@ -1343,6 +1347,7 @@ async function tegRosterRows(env) {
       job_title: r.job_title || "", primary_brand: bn.get(r.primary_brand_id) || "",
       sub_brands: (Array.isArray(r.sub_brands) ? r.sub_brands : []).map((id) => bn.get(id)).filter(Boolean).join(";"),
       location: ln.get(r.location_id) || "", tre_location: r.tre_location || "", mobile: r.business_mobile || "",
+      microsite_location: String((r.microsite_profile_data && r.microsite_profile_data.location) || "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(),
       date_signed: d10(r.date_signed), date_compliant: d10(r.date_compliant), date_launched: d10(r.date_launched), leave_date: d10(r.leave_date),
       // Where an onboarding stands: the status doesn't say (their own notes:
       // compliance and training are separate fields).
