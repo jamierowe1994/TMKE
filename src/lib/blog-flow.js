@@ -41,6 +41,9 @@ export function blogFlowCss(styles, scope, force) {
     // included. Links keep theirs.
     `${scope} :not(a)[style*="color"]{color:inherit !important}`,
     `${scope} :is(h1,h2,h3,h4,h5,h6,strong,b,blockquote){color:inherit !important}`,
+    // The one colour, agreed 16 Dec: the site's ink #1C1D22 at 82%, the soft
+    // charcoal of the pop-out's "Why people are fed up". Every word, every page.
+    `${scope}{color:rgba(28,29,34,0.82) !important}`,
   ].join("\n");
 }
 
