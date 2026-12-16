@@ -26,7 +26,7 @@ export const CHECK_PAGES = [
  {p:"Home", rows:[
   ["Opening animation","Plays once and lands on the home page without a jump.","Try a slow connection too (phone on 4G)."],
   ["Chapter links: Videography, Social Media, The Studio","Each goes to its page."],
-  ["Discover more (4 buttons)","Each opens its pop-out; the button inside goes to the right place: Studio and Content Calendar → tmke.co.uk login; Videography → /videography; Social Media → /services."],
+  ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Get Started → tmke.co.uk login, then the Studio; Know What to Post → login, then this month's Content Calendar; Videography → /videography; Social Media → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there it's just the four stories changing as you scroll or press the round photos."],
   ["Four round photo buttons","Clicking each changes the panel to the right story."],
   ["December Content Calendar posts","Each post opens the tmke.co.uk login, then the December calendar once signed in."],
   ["Open your December templates","Same as above."],
