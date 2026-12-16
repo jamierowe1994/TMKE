@@ -1227,7 +1227,7 @@ function rosterCompare(ctx, rows, today) {
   all.filter((t) => leaveDue(t) && !departed(t)).forEach((t) => conflicts.push({ name: nm(t), brand: brandsOf(t).join(", "), what: "Team Hub", ours: "", theirs: `${t.status || "No status"}, but a leave date of ${t.leave_date}`, why: match(t) ? "In our CRM: listed under leavers" : "Not in our CRM" }));
   all.filter(goneBy).forEach((t) => { if (!match(t)) unmatched.push(t); });
   const sameDay = (a, b) => String(a || "").slice(0, 10) === String(b || "").slice(0, 10);
-  const looseEq = (a, b) => { const bare = (v) => lc(v).replace(/&/g, " and ").replace(/[^a-z0-9]/g, ""), x = bare(a), y = bare(b); return x === y || (x && y && (x.includes(y) || y.includes(x))); };
+  const looseEq = (a, b) => { const bare = (v) => lc(v).replace(/\band\b/g, "").replace(/[^a-z0-9]/g, ""), x = bare(a), y = bare(b); return x === y || (x && y && (x.includes(y) || y.includes(x))); };
   for (const t of teg) {
     const name = nm(t);
     const brands = brandsOf(t);
