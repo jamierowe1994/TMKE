@@ -841,6 +841,44 @@ const publishRev = process.env.PUBLISH_REV || "";
     </script>
 
     <script src="/scripts/app.js" is:inline></script>
+    {SITE.key === "tme" && (
+      <script is:inline>
+        /* Required fields (Danielle, 16 Dec): the browser's own warning bubble is
+           swapped for a quiet line under the field, in the form's own colour.
+           The form still won't send until it's filled in. */
+        (function () {
+          var focused = false;
+          function words(el) {
+            var v = el.validity;
+            if (v.valueMissing) return el.type === "checkbox" ? "Please tick this to carry on." : (el.tagName === "SELECT" ? "Please choose one." : "Please fill this in.");
+            if (v.typeMismatch && el.type === "email") return "Please enter a full email address.";
+            if (v.typeMismatch) return "Please check this.";
+            return el.validationMessage || "Please check this.";
+          }
+          function spot(el) { return (el.type === "checkbox" || el.type === "radio") ? (el.closest("label") || el) : el; }
+          function clear(el) {
+            el.classList.remove("is-invalid");
+            var m = el.__fieldMsg; if (m) { m.remove(); el.__fieldMsg = null; }
+          }
+          document.addEventListener("invalid", function (e) {
+            var el = e.target; if (!el || !el.validity) return;
+            e.preventDefault();
+            el.classList.add("is-invalid");
+            var m = el.__fieldMsg;
+            if (!m) {
+              m = document.createElement("span"); m.className = "field-msg"; m.setAttribute("role", "alert");
+              spot(el).insertAdjacentElement("afterend", m); el.__fieldMsg = m;
+            }
+            m.style.color = getComputedStyle(el).color;
+            m.textContent = words(el);
+            if (!focused) { focused = true; try { el.focus({ preventScroll: false }); } catch (_) {} setTimeout(function () { focused = false; }, 0); }
+          }, true);
+          function recheck(e) { var el = e.target; if (el && el.__fieldMsg && el.checkValidity && el.validity.valid) clear(el); }
+          document.addEventListener("input", recheck, true);
+          document.addEventListener("change", recheck, true);
+        })();
+      </script>
+    )}
     <!-- Link boxes (inputmode="url") are plain text boxes, so the browser's
          "Please enter a URL" never pops up. A web address typed without its
          https:// (www.tmke.co.uk) gets it on leaving the box; anything else
