@@ -109,7 +109,7 @@ const mgmtPackages = (management && management.packages) || [];
       <p class="smm-rate-note">
         Onboarding is {gbpFromPence(marketing.onboarding_pence)} one-off on every package. Prices exclude VAT.
         The three columns are <strong>who is buying</strong>, not what they get &mdash; the spec is identical across them.
-        Nothing client-facing picks a column: the website and the hub show &ldquo;from&rdquo; the lowest, because neither can tell who someone is.
+        The TEG column is Danielle&rsquo;s Experts Group prices from 16 Dec 2026; the website and the hub show it as &ldquo;from&rdquo;. Fine &amp; Country prices to come.
       </p>
 
       {mgmtPackages.length > 0 && (
@@ -143,7 +143,7 @@ const mgmtPackages = (management && management.packages) || [];
           <p class="smm-rate-note">
             Every package includes {management.packageIncludes.join(", ").replace(/, ([^,]*)$/, " and $1")}.
             Prices are a month, before VAT, with {gbpFromPence(management.onboarding_pence)} onboarding once.
-            TEG is {management.margins.teg}; standard and scaleable are priced so {management.margins.standard.replace(" margin", "")} and {management.margins.scaleable.replace(" margin", "")} of the price is margin.
+            TEG is Danielle&rsquo;s set price from 16 Dec 2026 (it was {management.margins.teg}); standard and scaleable are still the costing sheet&rsquo;s, priced so {management.margins.standard.replace(" margin", "")} and {management.margins.scaleable.replace(" margin", "")} of the price is margin.
           </p>
           {(management.addOns || []).map((ad) => (
             <>
@@ -175,6 +175,22 @@ const mgmtPackages = (management && management.packages) || [];
           </tbody>
         </table>
       </div>
+      {SOCIAL_EXTRAS.filter((sv) => sv.packages && sv.packages.length).map((sv) => (
+        <>
+          <h3 class="smm-rate-sub">{sv.name} &mdash; per listing</h3>
+          <div class="smm-rate-wrap">
+            <table class="smm-rate">
+              <thead><tr><th>Package</th><th>Posts</th><th>What&rsquo;s in it</th><th class="smm-rate-num">TEG brand / agent</th></tr></thead>
+              <tbody>
+                {sv.packages.map((pk) => (
+                  <tr><td><strong>{pk.name}</strong></td><td>{pk.posts}</td><td>{pk.includes.join(", ")}</td><td class="smm-rate-num">{gbpFromPence(pk.price_pence)} <span class="smm-rate-unit">+VAT / listing</span></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="smm-rate-note">Shared across up to 3 platforms. Prices exclude VAT.</p>
+        </>
+      ))}
       {SOCIAL_SERVICES.filter((sv) => sv.futurePackages && !(sv.packages && sv.packages.length)).map((sv) => (
         <p class="smm-rate-note">
           <strong>{sv.name}</strong> is one service at one price for now. It splits into {sv.futurePackages.join(", ")} once those are packaged and priced.

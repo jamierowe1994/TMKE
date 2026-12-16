@@ -6,10 +6,9 @@
 
 // ---- Service tiers (Slide 3 scroll box) ------------------------------------
 // The services section shows a "From £x" line when a tier has a price. The flag
-// is on (Dani, 7 Oct); every price_pence below is still null, so nothing shows
-// until the four figures are filled in. Deliberately left null rather than
-// guessed: the real prices live in SOCIAL_SERVICES further down, and they
-// describe two products, not these four tiers.
+// is on (Dani, 7 Oct). Shot and Scheduled and Planned and Posted carry the
+// Experts Group "from" prices since 16 Dec 2026, copied from SOCIAL_SERVICES
+// below; Managed and Moving has no price yet, so it shows none.
 export const SHOW_TIER_PRICES = true;
 
 export const SERVICE_TIERS = [
@@ -19,7 +18,7 @@ export const SERVICE_TIERS = [
     subtitle: "Video Content Management",
     blurb:
       "Regular filming sessions with our in-house videographer, with your content professionally edited, captioned and scheduled across your social media. Your non-property video content, handled from shoot to post.",
-    price_pence: null,
+    price_pence: 52500,   // Shot and Scheduled Social Starter, TEG, 16 Dec 2026
   },
   {
     key: "planned-and-posted",
@@ -27,7 +26,7 @@ export const SERVICE_TIERS = [
     subtitle: "Social Media Management",
     blurb:
       "Full social media management built around your agency and its objectives. We plan, create and post your content, from branded statics and carousels to platform-specific content designed to keep your agency consistently visible.",
-    price_pence: null,
+    price_pence: 65500,   // Social Media Management Social Starter, TEG, 16 Dec 2026
   },
   {
     key: "managed-and-moving",
@@ -95,16 +94,19 @@ export const SOCIAL_SERVICES = [
       "One marketing manager from start to finish",
       "Monthly reporting you can actually read",
     ],
-    from_pence: 64900,
+    // TEG brand/agent prices from Danielle's packages, 16 Dec 2026: the lowest
+    // is the "from". External columns are the 5 Nov costing sheet's, unchanged.
+    from_pence: 65500,
     unit: "month",
     /* No spaces at the moment, so this is not being sold. Kept visible because
        people ask what we do, not only what they can buy today. */
     openToNewClients: false,
     /* Priced and separated out later; listed so the intent is on the record. */
     futurePackages: ["Planned and Posted", "Present and Performing", "Managed and Moving"],
-    /* The three packages, from Danielle's costing sheet (5 Nov 2026). Names are
-       still to be decided, so name is null and the rate card says "Service one"
-       and so on. Internal only for now: nothing public reads this list.
+    /* The three packages, from Danielle's costing sheet (5 Nov 2026). Named
+       Social Starter, Social Authority and Social Leadership, with the TEG
+       prices £655 / £915 / £1,295 a month, on 16 Dec 2026 (Social Starter:
+       they film their own content, we edit and share it).
        Hours are per MONTH. Cost = content hours × £30 + management hours × £20
        + software. Selling prices: TEG is cost + 25%; standard and scaleable are
        cost ÷ (1 − 35%) and cost ÷ (1 − 45%), so 35% and 45% of the price is
@@ -121,25 +123,25 @@ export const SOCIAL_SERVICES = [
     margins: { teg: "25% on cost", standard: "35% margin", scaleable: "45% margin" },
     packages: [
       {
-        key: "mgmt-1", name: null, label: "Service one",
+        key: "mgmt-1", name: "Social Starter", label: "Service one",
         postsPerWeek: "2 videos", contentCreation: false, amends: "1 request",
         hours: { content: 0, management: 8 }, software_pence: 8500, cost_pence: 24500,
         maxClientsPerSmm: null,
-        price_pence: { teg: 30500, standard: 37500, scaleable: 45000 },
+        price_pence: { teg: 65500, standard: 37500, scaleable: 45000 },
       },
       {
-        key: "mgmt-2", name: null, label: "Service two",
+        key: "mgmt-2", name: "Social Authority", label: "Service two",
         postsPerWeek: "2 videos and 1 carousel", contentCreation: true, amends: "2 requests",
         hours: { content: 4, management: 12 }, software_pence: 9000, cost_pence: 45000,
         maxClientsPerSmm: null,
-        price_pence: { teg: 56500, standard: 69500, scaleable: 82500 },
+        price_pence: { teg: 91500, standard: 69500, scaleable: 82500 },
       },
       {
-        key: "mgmt-3", name: null, label: "Service three",
+        key: "mgmt-3", name: "Social Leadership", label: "Service three",
         postsPerWeek: "2 videos, 2 carousels and 1 static", contentCreation: true, amends: "Unlimited",
         hours: { content: 10, management: 18 }, software_pence: 9500, cost_pence: 75500,
         maxClientsPerSmm: null,
-        price_pence: { teg: 94500, standard: 116500, scaleable: 137500 },
+        price_pence: { teg: 129500, standard: 116500, scaleable: 137500 },
       },
     ],
     /* Optional on any of the three: sharing to Stories and up to 5 groups, at
@@ -170,11 +172,12 @@ export const SOCIAL_SERVICES = [
       "Monthly content planning and a videography brief",
       "A monthly insights report",
     ],
-    from_pence: 45500,
+    from_pence: 52500,   // TEG brand/agent Social Starter, 16 Dec 2026
     unit: "month",
     openToNewClients: true,
     note: "Built for agents who are happy managing their own listings but want a consistent video presence.",
-    /* The three it splits into, named by Danielle on 20 Oct 2026. Hours:
+    /* The three it splits into, named by Danielle on 20 Oct 2026; TEG prices
+       £525 / £775 / £1,085 a month from 16 Dec 2026 (external unchanged). Hours:
        videography, editing and brief are per QUARTER (one shoot a quarter);
        management is per MONTH. */
     packages: [
@@ -183,21 +186,21 @@ export const SOCIAL_SERVICES = [
         videos: 24, postsPerWeek: 2, amends: "1 request",
         hours: { videography: 3, editing: 3, brief: 3, management: 12 },
         maxClientsPerSmm: 12,
-        price_pence: { teg: 45500, standard: 67000, scaleable: 79500 },
+        price_pence: { teg: 52500, standard: 67000, scaleable: 79500 },
       },
       {
         key: "smm-2", name: "Social Authority", spec: "5 hrs quarterly",
         videos: 36, postsPerWeek: 3, amends: "2 requests",
         hours: { videography: 5, editing: 5, brief: 4, management: 18 },
         maxClientsPerSmm: 9,
-        price_pence: { teg: 65500, standard: 95000, scaleable: 112500 },
+        price_pence: { teg: 77500, standard: 95000, scaleable: 112500 },
       },
       {
         key: "smm-3", name: "Social Leadership", spec: "8 hrs quarterly",
         videos: 60, postsPerWeek: 5, amends: "Unlimited",
         hours: { videography: 8, editing: 8, brief: 5, management: 25 },
         maxClientsPerSmm: 6,
-        price_pence: { teg: 84500, standard: 134000, scaleable: 158000 },
+        price_pence: { teg: 108500, standard: 134000, scaleable: 158000 },
       },
     ],
     onboarding_pence: 11000,   // one-off, same on every package
@@ -211,7 +214,15 @@ export const SOCIAL_EXTRAS = [
     key: "property-marketing-campaign",
     name: "Property Marketing Campaign",
     summary: "A professionally planned social media campaign designed to maximise listing exposure.",
-    from_pence: 12500, unit: "month",
+    /* Per listing, TEG brand/agent, from 16 Dec 2026 (was from £125 a month):
+       the whole campaign for one listing, shared across up to 3 platforms. */
+    from_pence: 17500, unit: "listing",
+    packages: [
+      { key: "pm-gold", name: "Gold", price_pence: 17500, posts: 5,
+        includes: ["Coming soon", "New listing", "Video tour", "Successfully sold", "Client testimonial"] },
+      { key: "pm-platinum", name: "Platinum", price_pence: 28500, posts: 9,
+        includes: ["Coming soon", "New listing", "Video tour plus 2 additional videos", "Open house invitation and reminder", "Successfully sold", "Client testimonial"] },
+    ],
   },
   {
     key: "profile-optimisation",
