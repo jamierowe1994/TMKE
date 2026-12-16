@@ -71,11 +71,8 @@ for (const path of SITE.oldPages || []) {
   old++;
 }
 
-/* Any other address that doesn't exist goes home too. First, as on TMKE's own
-   "not found" page, a link with a stray bracket or full stop on the end goes to
-   the page it meant. */
-if (SITE.oldPages) {
-  await writeFile(join(DIST, "404.html"), toHome(`<meta name="robots" content="noindex"><script>(function(){var p=location.pathname;try{p=decodeURIComponent(p)}catch(e){}var c=p.replace(/[)\\]}>.,;:!'"\u2019\u201d]+$/,"")||"/";if(c===p||c.charAt(1)==="/")location.replace("/");else location.replace(c+location.search+location.hash)})()</script>`));
-}
+/* Any other address that doesn't exist shows the site's own "page not found"
+   page (src/pages/404.astro, built for this site), with a button home
+   (Danielle, 16 Dec). It used to forward home without a word. */
 
 console.log(`[site-brand] ${SITE.name}: kept ${kept} pages, ${moved} forward to ${MEMBER_ORIGIN}, ${old} old addresses forward home${SITE.preview ? " (preview: hidden from search)" : ""}`);

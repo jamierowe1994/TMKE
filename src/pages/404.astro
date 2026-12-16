@@ -9,11 +9,13 @@
 // page, before anything shows. Anything else gets a page that says what
 // happened and where to go.
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { SITE } from "../data/site-brand.mjs";
+const TME = SITE.key === "tme";
 ---
 
 <BaseLayout
-  title="Page not found · TMKE"
-  description="This page isn't here. Head to the TMKE home page or sign in to your account."
+  title={`Page not found · ${TME ? "The Marketing Experts" : "TMKE"}`}
+  description={TME ? "This page isn't here. Head to The Marketing Experts home page." : "This page isn't here. Head to the TMKE home page or sign in to your account."}
   noindex
 >
   <script is:inline>
@@ -30,11 +32,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <p class="legal-eyebrow">Page not found</p>
       <h1 class="legal-title">This page isn't here.</h1>
       <p>The link may be out of date, or a character may have slipped onto the end of it. Everything else on the site is where it should be.</p>
-      <p class="nf-links"><a href="/">Go to the home page</a> <a href="/account">Sign in to your account</a></p>
+      {TME
+        ? <p class="nf-links"><a href="/">Go to The Marketing Experts</a> <a href="/contact">Contact us</a></p>
+        : <p class="nf-links"><a href="/">Go to the home page</a> <a href="/account">Sign in to your account</a></p>}
     </div>
   </main>
   <style>
     .nf { min-height: 60vh; }
     .nf-links { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 18px; }
+    /* The Marketing Experts: home as the site's wine button, Contact us beside it (Danielle, 16 Dec). */
+    :global(html[data-site="tme"]) .nf-links { align-items: center; gap: 14px 30px; margin-top: 30px; }
+    :global(html[data-site="tme"]) .nf-links a { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; color: #1c1d22; }
+    :global(html[data-site="tme"]) .nf-links a:first-child { display: inline-flex; align-items: center; gap: 10px; padding: 16px 28px; background: #371e28; color: #f4f2f1; border-radius: 3px; transition: background .2s; }
+    :global(html[data-site="tme"]) .nf-links a:first-child::after { content: "\2192"; }
+    :global(html[data-site="tme"]) .nf-links a:first-child:hover { background: #1c1d22; }
+    :global(html[data-site="tme"]) .nf-links a:last-child { border-bottom: 1px solid transparent; padding: 4px 0; }
+    :global(html[data-site="tme"]) .nf-links a:last-child:hover { border-bottom-color: currentColor; }
   </style>
 </BaseLayout>
