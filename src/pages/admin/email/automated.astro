@@ -1,7 +1,10 @@
 ---
 import AdminShell from "../../../components/admin/AdminShell.astro";
 import "../../../styles/admin.css";
-import { EMAIL_CATALOG, EMAIL_GROUPS } from "../../../lib/email-catalog.js";
+import { EMAIL_CATALOG as CATALOG, EMAIL_GROUPS } from "../../../lib/email-catalog.js";
+import { tmeWords } from "../../../lib/email-brand.js";
+// Subjects as they go out: in The Marketing Experts' name.
+const EMAIL_CATALOG = CATALOG.map((e) => ({ ...e, subject: tmeWords(e.subject) }));
 
 const clientCount = EMAIL_CATALOG.filter((e) => e.audience === "client").length;
 const internalCount = EMAIL_CATALOG.filter((e) => e.audience === "internal").length;

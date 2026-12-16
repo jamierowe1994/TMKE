@@ -27,7 +27,7 @@ const ARTICLE = "the|a|your|our|my|their|his|her|this|every|each|new|free";
    from info@, and every preview in the admin centre shows them that way. Read by
    the Worker AND the admin pages, so flip it here and deploy both. A test from
    the admin centre always goes the new way, whatever this says. */
-export const MARKETING_TME = false;
+export const MARKETING_TME = true;   // switched 16 Dec 2026
 export const MARKETING_FROM = "The Marketing Experts <info@themarketingexperts.co.uk>";
 export const MARKETING_REPLY_TO = "info@themarketingexperts.co.uk";
 // The TMKE logo as uploaded in the email editor: dark wine, on a light ground.
