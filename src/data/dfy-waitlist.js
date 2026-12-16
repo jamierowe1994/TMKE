@@ -44,7 +44,7 @@ export const DFY = {
 
   panel: {
     heading: "Join the Done For You Waitlist",
-    sub: "Tell us who you are and which brand you're with. We'll email you from hello@tmke.co.uk to confirm your place.",
+    sub: "Tell us who you are and which brand you're with, and we'll email you with the next steps.",
     brand: "Your brand",
     submit: "Join the waitlist",
     privacy: "We'll only use your details to manage the waitlist and contact you about Done For You.",
