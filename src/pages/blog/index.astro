@@ -900,13 +900,19 @@ const featMeta = featured
       // The spacing rules (src/lib/blog-flow.js, blogFlowCss), which the full article page
       // already drew and this pop-out never did (Danielle, 16 Dec): the same gap after
       // every paragraph, title and quote, and a typed blank line one line high.
+      function liType(p) {
+        const safe = (x) => String(x || "").replace(/[;{}<>"]/g, "").trim();
+        return (p.size ? "font-size:" + safe(p.size) + " !important;" : "") + (p.lh ? "line-height:" + safe(p.lh) + " !important;" : "");
+      }
       function flowCss(st) {
         if (!st || !st.flow) return [];
         const p = st.p || {};
         const em = parseFloat(/^(0|\d(\.\d+)?em)$/.test(p.gap || "") ? p.gap : "0.7em") || 0;
         const gap = Math.round(em * (parseFloat(p.size) || 18) * 10) / 10 + "px";
         const blocks = "#reader-content > :is(p,h1,h2,h3,h4,blockquote,ul,ol,div,figure)";
-        return [blocks + "{margin:0 0 " + gap + " !important}", "#reader-content > :last-child{margin-bottom:0 !important}", "#reader-content > p:empty{min-height:1lh}", "#reader-content :not(a)[style*=\"color\"]{color:inherit !important}", "#reader-content :is(h1,h2,h3,h4,h5,h6,strong,b,blockquote){color:inherit !important}", "#reader-content{color:rgba(28,29,34,0.82) !important}"];
+        return [blocks + "{margin:0 0 " + gap + " !important}", "#reader-content > :last-child{margin-bottom:0 !important}", "#reader-content > p:empty{min-height:1lh}", "#reader-content :not(a)[style*=\"color\"]{color:inherit !important}", "#reader-content :is(h1,h2,h3,h4,h5,h6,strong,b,blockquote){color:inherit !important}", "#reader-content{color:rgba(28,29,34,0.82) !important}",
+          // Bullets follow the body text (16 Dec): its size, line height and gap.
+          "#reader-content :is(ul,ol) > li{margin:0 0 " + gap + " !important;" + liType(p) + "}", "#reader-content :is(ul,ol) > li:last-child{margin-bottom:0 !important}", "#reader-content :is(ul,ol){gap:0 !important;row-gap:0 !important}"];
       }
       let readerSlug = null;
       function populate(slug) {

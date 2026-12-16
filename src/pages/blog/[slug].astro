@@ -27,7 +27,11 @@ export async function getStaticPaths() {
 const { post, posts, preview } = Astro.props;
 // The article's own typography, scoped to its body so it cannot reach the rest
 // of the page. Inline styles from the editor toolbar sit above it.
-const bodyCss = blogStyleCss(post.styles, ".post-body", ".post-split-main .post-stand");
+// Strong enough to beat the page's own scoped .post-body p/h2/h3 rules, so the
+// editor's Styling panel decides the article's type (Danielle, 16 Dec). Until
+// then pasted 14px spans had been hiding that the page ignored it.
+const BODY_SCOPE = "html .post-body.post-body";
+const bodyCss = blogStyleCss(post.styles, BODY_SCOPE, ".post-split-main .post-stand");
 
 function fmtDate(iso) {
   const d = new Date(iso);
@@ -614,7 +618,7 @@ const related = posts
               if (v.size) d.push("font-size:" + safe(v.size));
               if (v.lh) d.push("line-height:" + safe(v.lh));
               if (k === "p" && !st.flow && /^(0|\d(\.\d+)?em)$/.test(v.gap || "")) d.push("margin:0 0 " + v.gap + " !important");
-              if (d.length) css.push((k === "stand" ? ".post-split-main .post-stand" : ".post-body " + map[k]) + "{" + d.join(";") + "}");
+              if (d.length) css.push((k === "stand" ? ".post-split-main .post-stand" : "html .post-body.post-body " + map[k]) + "{" + d.join(";") + "}");
             });
             // The spacing rules, as blogFlowCss in src/lib/blog-flow.js draws them.
             if (st.flow) {
@@ -628,6 +632,11 @@ const related = posts
               css.push(".post-body :is(h1,h2,h3,h4,h5,h6,strong,b,blockquote){color:inherit !important}");
               // The one colour (16 Dec): ink #1C1D22 at 82%, as the pop-out.
               css.push(".post-body{color:rgba(28,29,34,0.82) !important}");
+              // Bullets follow the body text (16 Dec): its size, line height and gap.
+              var lp = st.p || {}, sf = function (x) { return String(x || "").replace(/[;{}<>"]/g, "").trim(); };
+              css.push(".post-body :is(ul,ol) > li{margin:0 0 " + g + " !important;" + (lp.size ? "font-size:" + sf(lp.size) + " !important;" : "") + (lp.lh ? "line-height:" + sf(lp.lh) + " !important;" : "") + "}");
+              css.push(".post-body :is(ul,ol) > li:last-child{margin-bottom:0 !important}");
+              css.push(".post-body :is(ul,ol){gap:0 !important;row-gap:0 !important}");
             }
             var next = css.join("\n");
             if (styleEl.textContent !== next) styleEl.textContent = next;
@@ -702,7 +711,7 @@ const related = posts
         else { img.removeAttribute("src"); img.alt = ""; } // no cover yet: an empty space, not alt text
       }
       const style = q("#post-body-style");
-      if (style) style.textContent = blogStyleCss(post.styles, ".post-body", ".post-split-main .post-stand");
+      if (style) style.textContent = blogStyleCss(post.styles, "html .post-body.post-body", ".post-split-main .post-stand");
       const body = q(".post-body");
       if (body) body.innerHTML = post.body || "";
       document.title = "Preview: " + (post.title || "Untitled article");

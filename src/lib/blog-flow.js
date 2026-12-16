@@ -17,6 +17,13 @@ const GAP_OK = /^(0|\d(\.\d+)?em)$/;
 /* The gap in pixels, measured against the body text: "0.4em" written on a
    heading would be measured against the heading's bigger size, and the gap
    under it would come out larger than the rest. */
+// The body text's size and line height, for bullets.
+function liType(styles) {
+  const p = (styles && styles.p) || {};
+  const safe = (x) => String(x || "").replace(/[;{}<>"]/g, "").trim();
+  return (p.size ? `font-size:${safe(p.size)} !important;` : "") + (p.lh ? `line-height:${safe(p.lh)} !important;` : "");
+}
+
 export function flowGap(styles) {
   const g = styles && styles.p && styles.p.gap;
   const em = parseFloat(GAP_OK.test(g || "") ? g : FLOW_DEFAULT_GAP) || 0;
@@ -44,6 +51,11 @@ export function blogFlowCss(styles, scope, force) {
     // The one colour, agreed 16 Dec: the site's ink #1C1D22 at 82%, the soft
     // charcoal of the pop-out's "Why people are fed up". Every word, every page.
     `${scope}{color:rgba(28,29,34,0.82) !important}`,
+    // Bullets follow the body text (Danielle, 16 Dec): its size and line
+    // height, and the paragraph gap between one bullet and the next.
+    `${scope} :is(ul,ol) > li{margin:0 0 ${gap} !important;${liType(styles)}}`,
+    `${scope} :is(ul,ol) > li:last-child{margin-bottom:0 !important}`,
+    `${scope} :is(ul,ol){gap:0 !important;row-gap:0 !important}`,
   ].join("\n");
 }
 
