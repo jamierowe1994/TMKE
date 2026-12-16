@@ -145,6 +145,8 @@ const inside = [
        over the section above, laid out as the Edit page's half-and-half.
        Done For You leads, Content Calendar Plus second. Click one side and
        the other fades into its explanation. -->
+  <!-- Held in place for a short scroll once it's up, so there's time to see it and pick one (Danielle, 16 Dec). -->
+  <div class="sp-plus-hold">
   <section class="sp-plus" data-plus aria-label="Done For You and Content Calendar Plus">
     <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
     <div class="sp-plus-halves">
@@ -216,6 +218,7 @@ const inside = [
       </div>
     </div>
   </section>
+  </div>
 
   <section class="sp-sign">
     <div class="sp-glow" aria-hidden="true"><div class="sp-glow-in"><span></span><span></span><span></span></div></div>
@@ -364,6 +367,10 @@ const inside = [
   .sp-tail { position: relative; z-index: 2; margin-top: -100vh; }
   .sp-sign { position: sticky; top: 0; z-index: 1; height: 100vh; margin-top: -100vh; overflow: hidden; clip-path: inset(0); display: grid; place-items: center; background: #f2eeeb; }
   .sp-sign-hold { height: 100vh; }
+  /* Done For You / Content Calendar Plus stays still for about two wheel turns once it's in place,
+     then carries on up (Danielle, 16 Dec): it sticks at the top of a box 60vh taller than itself. */
+  .sp-plus-hold { position: relative; z-index: 2; height: calc(max(100vh, 560px) + 60vh); }
+  .sp-plus-hold > .sp-plus { position: sticky; top: 0; }
   .sp-sign-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 84px var(--page-gutter) 0; }
   .sp-sign-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: #371e28; }
   .sp-sign-h { margin: 18px 0 16px; font-family: var(--sans); font-weight: 500; font-size: clamp(36px, 3.4vw, 48px); line-height: 0.94; letter-spacing: -0.025em; color: #1c1d22; }
@@ -488,6 +495,8 @@ const inside = [
     .sp-cta-col { padding: 22px 0; }
     .sp-cta-col + .sp-cta-col { border-left: 0; border-top: 1px solid #c9bcb7; }
     .sp-plus { height: auto; min-height: 0; padding: 0; clip-path: none; }
+    .sp-plus-hold { height: auto; }
+    .sp-plus-hold > .sp-plus { position: relative; }
     .sp-plus-halves { grid-template-columns: 1fr; }
     .sp-half { aspect-ratio: 4 / 5; }
     .sp-grid9 { top: 36%; height: 46%; }
@@ -512,7 +521,9 @@ const inside = [
     const settle = () => {
       if (!sec || still.matches || snapping) return;
       const top = sec.getBoundingClientRect().top;
-      if (Math.abs(top) < 2 || Math.abs(top) > innerHeight / 3) return;
+      // Only on the way in (still below its place). On the way out it no longer
+      // pulls back down: it holds still for a moment instead (Danielle, 16 Dec).
+      if (top < 2 || top > innerHeight / 3) return;
       const L = (window as any).__lenis;
       const y = scrollY + top;
       snapping = true;
@@ -645,9 +656,11 @@ const inside = [
           el.style.transform = `translate3d(${innerWidth / 2 + q.x}px, ${innerHeight / 2 + q.y}px, ${q.z + 70 * h}px) translate(-50%, -50%) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
         });
       });
-      // The six: in from the edges, settling into the table (0.6 to 0.86).
+      // The six: in from the edges, settling into the table (0.66 to 0.865). All six
+      // have landed before the dividers come in at 0.88; the last one had been
+      // landing at 0.965, so stopping on the grid left Community out of line (Danielle, 16 Dec).
       boxes.forEach((el, i) => {
-        const k = out(clamp((p - 0.66 - i * 0.025) / 0.18));
+        const k = out(clamp((p - 0.66 - i * 0.015) / 0.13));
         const [fx, fy, fr] = FROM[i] || [0, 1, 0];
         el.style.opacity = String(clamp(k * 1.6));
         el.style.transform = k >= 1 ? "" : `translate3d(${(1 - k) * fx * vw * 0.6}px, ${(1 - k) * fy * innerHeight * 0.6}px, 0) rotate(${(1 - k) * fr}deg) scale(${0.75 + 0.25 * k})`;
