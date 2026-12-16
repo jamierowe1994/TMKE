@@ -20,7 +20,7 @@ export const CHECK_PAGES = [
   ["Footer: Admin","Goes to tmke.co.uk/admin.","Decide whether a public site should show an Admin link."],
   ["Footer: Cookie settings","Opens the cookie choices again."],
   ["Cookie banner","On a first visit (private window): Accept all and Reject non-essential both close it and it doesn't come back on the next page."],
-  ["Newsletter pop-up","Appears after a while on a first visit; × and Not now close it; subscribing with a test email shows a thank-you.","Check the email lands in the newsletter list."],
+  ["Newsletter pop-up (phones only)","On a phone, in a private window: after 90 seconds on the site it slides up; × and Not now close it; subscribing with a test email shows a thank-you.","It never shows on a laptop or desktop, nor on Insights, and once closed it stays away for a month on that phone. Check the email lands in Contacts."],
   ["Phone check","Open each page on a phone: nothing runs off the side, the menu works, buttons are easy to tap."],
  ]},
  {p:"Home", rows:[
