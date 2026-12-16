@@ -22,7 +22,8 @@ const first = (t) => t.split(/(?<=\.) /)[0];
 // The three services, their prices and wording: smm-config.js, shared with the hub.
 const services = SOCIAL_OFFER.map((t, i) => ({
   ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i],
-  rows: t.packages.map(([name, pence, note]) => [name, `From £${(pence / 100).toLocaleString("en-GB")} + VAT a ${t.unit}`, note]),
+  // "From £525 + VAT / month"; a set price reads "£175 + VAT" (Danielle, 16 Dec).
+  rows: t.packages.map(([name, pence, note]) => [name, t.fixedPrice ? `£${(pence / 100).toLocaleString("en-GB")} + VAT` : `From £${(pence / 100).toLocaleString("en-GB")} + VAT / ${t.unit}`, note]),
 }));
 
 // Draft steps from Danielle's client process (5 Nov): call, proposal, onboarding.
@@ -195,7 +196,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
             </div>
             <div class="vp-acc-item">
               <button type="button" class="vp-acc-head" aria-expanded="false">
-                <span class="vp-label vp-label--grey">Pricing</span><span class="vp-chev" aria-hidden="true"></span>
+                <span class="vp-label vp-label--grey">Packages &amp; pricing</span><span class="vp-chev" aria-hidden="true"></span>
               </button>
               <div class="vp-acc-body"><div>
                 <ul class="vp-rows">
@@ -205,6 +206,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
                     </li>
                   ))}
                 </ul>
+                {s.closing && <span class="sm-pricing-close">{s.closing}</span>}
               </div></div>
             </div>
           </div>
@@ -297,7 +299,8 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-card:hover .vp-card-foot .vp-line-link { gap: 20px; }
   .vp-card-title { display: block; font-size: clamp(22px, 2.1vw, 30px); font-weight: 500; letter-spacing: -0.015em; line-height: 1.08; }
   /* Card words and the What's included / package rows in Insights' standfirst style (Danielle, 10 Dec). */
-  .vp-card-text { display: block; max-width: 44ch; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
+  /* Runs to two-thirds of the card so the line sits on two lines (Danielle, 16 Dec). */
+  .vp-card-text { display: block; flex: 0 1 66%; max-width: 66%; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
   .vp-card { cursor: pointer; }
   /* The services' title: still, under the strip, uncovered as it leaves. */
   .vp-words { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: clamp(110px, 14vh, 130px) var(--page-gutter) 56px; box-sizing: border-box; }
@@ -415,6 +418,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-rows { list-style: none; margin: 10px 0 0; padding: 0; }
   .vp-rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 13px 0; border-bottom: 1px solid #c9c6cb; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; font-weight: 400; letter-spacing: normal; color: rgba(28,29,34,0.72); }
   .vp-rows li:last-child { border-bottom: 0; }
+  .sm-pop .sm-pop-copy .sm-pricing-close { display: block; margin: 6px 0 12px; font-family: var(--sans); font-size: clamp(12.5px, 1vw, 14px); line-height: 1.5; color: rgba(28,29,34,0.72); }
   .vp-price { flex: none; font-size: clamp(12.5px, 1vw, 14px); font-weight: 400; color: rgba(28,29,34,0.55); }
 
   /* ===== Phones, tablets and reduced motion: a plain page, nothing pinned ===== */
@@ -434,6 +438,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     .sm-slot { height: auto; padding: 32px 0; }
     .vp-card-img { flex: none; aspect-ratio: 16 / 11; }
     .vp-card-foot { flex-direction: column; align-items: flex-start; }
+    .vp-card-text { max-width: none; }
     .vp-words { position: static; padding: 72px var(--page-gutter); gap: 40px; }
     .vp-step, .vp-steps-line i { opacity: 1; transform: none; }
     .vp-steps-fill { transform: none; }

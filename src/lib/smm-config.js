@@ -221,22 +221,25 @@ export const SOCIAL_OFFER = [
   {
     key: "shot-and-scheduled", name: "Shot and Scheduled", subtitle: "Video Content Management", unit: "month", openToNewClients: true,
     blurb: "Quarterly filming sessions with our in-house videographer, providing a consistent stream of video content for your social media. From filming and editing to writing captions and scheduling, our team takes care of everything, with content published weekly between your filming sessions.",
-    features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
-    packages: pkgsOf("social-media-marketing", ["24 videos a quarter · 2 posts a week", "36 videos a quarter · 3 posts a week", "60 videos a quarter · 5 posts a week"]),
+    features: ["Quarterly strategy meeting, content planning and videography brief", "Quarterly filming session in our purpose-built Content Studio", "Professional video editing and personalised caption writing", "Weekly scheduling and publishing across Instagram, Facebook and TikTok", "Monthly social media insights and performance report"],
+    packages: pkgsOf("social-media-marketing", ["3-hour quarterly shoot · 24 videos per quarter · 2 posts per week", "5-hour quarterly shoot · 36 videos per quarter · 3 posts per week", "8-hour quarterly shoot · 60 videos per quarter · 5 posts per week"]),
   },
   {
     key: "social-property-campaigns", name: "Property Marketing Campaigns", subtitle: "Listings, Handled", unit: "listing", openToNewClients: true,
     blurb: "A dedicated social media campaign for your property, from coming soon through to the client testimonial. Our team creates, captions and schedules five or nine posts across up to three platforms, with a publishing schedule tailored to your property's marketing journey.",
-    features: ["One campaign for one property, start to finish", "Five or nine posts, created, captioned and scheduled for you", "Shared across up to three platforms", "A publishing schedule tailored to your property"],
-    packages: [["Gold", 17500, "5 posts: coming soon, new listing, video tour, sold and client testimonial"], ["Platinum", 28500, "9 posts: everything in Gold, 2 more videos, and an open house invitation and reminder"]],
+    features: ["A dedicated social media campaign for your individual listing", "Content planning aligned with your property's marketing timeline", "Professional artwork, video editing and tailored captions", "Content created using your existing property photography and videography", "Managed scheduling and publishing across up to three social media platforms"],
+    packages: [["Gold", 17500, "Five posts covering coming soon, new listing, video tour, successfully sold and client testimonial."], ["Platinum", 28500, "Nine posts, including everything in Gold, plus two additional videos, an open house invitation and reminder."]],
+    // A set price per listing, no "From" and no "/ listing" (Danielle, 16 Dec).
+    fixedPrice: true,
+    closing: "Already booked your property photography and videography with us? We'll use the content from your shoot to create and deliver your campaign.",
   },
   {
     key: "social-media-marketing", name: "Social Media Marketing", subtitle: "Social Media Management", unit: "month",
     // Full, as the service has been since before the new name: waitlist only.
     openToNewClients: SOCIAL_SERVICES.find((s) => s.key === "social-media-management").openToNewClients,
     blurb: "A more comprehensive approach to your social media, combining your own video footage with professionally designed carousels and static posts. Our creative team takes care of content planning, video editing, design, captions, scheduling and publishing, building a consistent presence across your social media.",
-    features: ["Your own footage, professionally edited", "Branded carousels and static posts, designed not templated", "Planning, captions, scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
-    packages: pkgsOf("social-media-management", ["2 videos a week, from your own footage", "2 videos and a carousel a week", "2 videos, 2 carousels and a static a week"]),
+    features: ["Quarterly strategy meetings and audience-focused content planning", "Monthly content calendars tailored to you and your business", "Professional video editing, bespoke artwork and caption writing", "Managed scheduling and publishing across Instagram and Facebook", "Monthly social media insights and performance report"],
+    packages: pkgsOf("social-media-management", ["2 posts per week · 2 videos", "3 posts per week · 2 videos and 1 carousel", "5 posts per week · 2 videos, 2 carousels and 1 static post"]),
   },
 ];
 
