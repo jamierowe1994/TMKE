@@ -26,8 +26,8 @@ export const CHECK_PAGES = [
  {p:"Home", rows:[
   ["Opening animation","Plays once and lands on the home page without a jump.","Try a slow connection too (phone on 4G)."],
   ["Chapter links: Videography, Social Media, The Studio","Each goes to its page."],
-  ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Everything You Need to Get Started → tmke.co.uk login, then the Studio; Know What to Post, and When → login, then this month's Content Calendar; Get in Front of the Camera → /videography; Leave the Marketing to Us → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there it's just the four stories changing as you scroll or press the round photos.","phone"],
-  ["Four round photo buttons","Clicking each changes the panel to the right story."],
+  ["Chapter 03 text boxes (phones only)","On a phone, tap each of the four Chapter 03 text boxes: a sheet slides up from the bottom, and its button goes to the right place: Everything You Need to Get Started → tmke.co.uk login, then the Studio; Know What to Post, and When → login, then this month's Content Calendar; Get in Front of the Camera → /videography; Leave the Marketing to Us → /services. Talk to us goes to /contact.","Nothing happens on a laptop: there the four stories change as you scroll.","phone"],
+  ["Chapter 03 round photos","On a phone, under the Chapter 03 picture: tapping each of the four round photos changes the picture and words to that story.","","phone"],
   ["December Content Calendar posts","Each post opens the tmke.co.uk login, then the December calendar once signed in."],
   ["Open your December templates","Same as above."],
   ["Member Hub card","Goes to tmke.co.uk/memberships."],
