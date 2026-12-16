@@ -14691,7 +14691,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           await notifyAdmins(env, {
             area: "social", event: "smm_enquiry",
             title: "Social media enquiry",
-            body: [fullName, email, company].filter(Boolean).join(" · "),
+            body: [fullName, email, business].filter(Boolean).join(" · "),
             href: "/admin/social",
             also: [smmNewBusiness(env)],
           });
@@ -16474,7 +16474,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           await notifyAdmins(env, {
             area: "hub", event: "contact_form",
             title: "Someone used the contact form",
-            body: [name, email, (message || "").slice(0, 120)].filter(Boolean).join(" · "),
+            body: [fullName, email, (message || "").slice(0, 120)].filter(Boolean).join(" · "),
             href: "/admin/enquiries",
           });
         } catch (_) {}
