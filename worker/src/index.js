@@ -2950,9 +2950,15 @@ async function tmeMsToken(env) {
 function tmeCanSend(token) {
   try { return (JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).roles || []).includes("Mail.Send"); } catch (_) { return null; }
 }
+// The start of the ID of the app that signed in, to compare with the one the
+// access policy was made for. Not a secret, and only shown to an admin.
+function tmeAppStart(token) {
+  try { return String(JSON.parse(atob(String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).appid || "").slice(0, 8); } catch (_) { return ""; }
+}
 // What went wrong, in words someone setting it up can act on.
 function tmeMailProblem(err) {
   const m = String(err || "");
+  if (/Graph 403[^:]*\[ErrorSendAsDenied\]/.test(m)) return "Microsoft let the app in, but won't let it send as this address. It may be a second address on that mailbox, not its main one.";
   if (/AADSTS(90002|900023|900021)/.test(m)) return "Microsoft doesn't recognise the tenant ID. Check TME_MS_TENANT_ID.";
   if (/AADSTS(700016|90013)/.test(m)) return "Microsoft doesn't recognise the client ID in that account. Check TME_MS_CLIENT_ID.";
   if (/AADSTS7000222/.test(m)) return "The client secret has expired. A new one is needed for TME_MS_CLIENT_SECRET.";
@@ -2979,6 +2985,9 @@ async function graph(env, method, path, body) {
     if (viaTme && res.status === 403) {
       const can = tmeCanSend(token);
       why = can === null ? "" : can ? " (has Mail.Send)" : " (no Mail.Send)";
+      const code = data && data.error && data.error.code, app = tmeAppStart(token);
+      if (code) why += ` [${code}]`;
+      if (app) why += ` {app ${app}}`;
       _tmeMsToken = null; // a permission granted since only shows in a new sign-in
     }
     throw new Error("Graph " + res.status + why + ": " + (data && data.error ? data.error.message : text));
@@ -11867,7 +11876,13 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           to: user.email, from: sender, fromName: "The Marketing Experts", subject: "Test from The Marketing Experts",
           html: "<p>This is a test from the admin centre. If you can read it, sending from The Marketing Experts mailbox is working.</p>",
         });
-        if (!out.ok) return json({ ok: false, error: tmeMailProblem(out.error) }, 502, request, env);
+        if (!out.ok) {
+          // Microsoft's own words too: several different refusals are all a 403.
+          const raw = String(out.error || ""), at = raw.indexOf(": ");
+          const said = /^Graph 403/.test(raw) && at > 0 ? raw.slice(at + 2, at + 302) : "";
+          const code = (/\[(\w+)\]/.exec(raw.slice(0, at)) || [])[1], app = (/\{app (\w+)\}/.exec(raw.slice(0, at)) || [])[1];
+          return json({ ok: false, error: tmeMailProblem(raw) + (said ? ` Microsoft said: "${[code, said].filter(Boolean).join(": ")}"` : "") + (app ? ` App ID starts ${app}.` : "") }, 502, request, env);
+        }
         return json({ ok: true, sent_to: user.email }, 200, request, env);
       }
 
