@@ -1,0 +1,88 @@
+---
+// The way back to The Marketing Experts (Danielle, 16 Dec 2026).
+//
+// The Marketing Experts sends people to tmke.co.uk for Login, Create account,
+// the waiting list and the like. Arriving there, its Back link, logo and menu
+// all led to tmke.co.uk. Now, for the rest of that browser tab:
+//
+//  - On The Marketing Experts site, every link to tmke.co.uk carries
+//    from=tme. (Buttons that move the page by script are caught by the
+//    referrer, which a browser sends as the site's address.)
+//  - On tmke.co.uk, a visit with from=tme, or arriving from a The Marketing
+//    Experts address, is remembered in the tab (sessionStorage). Its public
+//    pages then send the logo, Back and home links to The Marketing Experts,
+//    show its name, and give the menu its six links. The member hub and
+//    admin are left as they are: they're the same for both sites.
+//
+// Only these addresses count as The Marketing Experts, so the link can't be
+// used to send someone anywhere else.
+import { SITE, TME_NAV, TME_SITE } from "../data/site-brand.mjs";
+const isTme = SITE.key === "tme";
+---
+{isTme ? (
+  <script is:inline>
+    (function () {
+      function mark(a) {
+        try {
+          var u = new URL(a.href);
+          if (!/(^|\.)tmke\.co\.uk$/.test(u.hostname) || u.searchParams.get("from") === "tme") return;
+          u.searchParams.set("from", "tme");
+          a.href = u.toString();
+        } catch (_) {}
+      }
+      document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a) mark(a); }, true);
+      document.addEventListener("auxclick", function (e) { var a = e.target.closest && e.target.closest("a[href]"); if (a) mark(a); }, true);
+    })();
+  </script>
+) : (
+  <script is:inline define:vars={{ TME_NAV, TME_SITE }}>
+    (function () {
+      var OK = /^https:\/\/(www\.)?themarketingexperts\.co\.uk$|^https:\/\/amusing-victory-production-26525ced\.up\.railway\.app$|^http:\/\/localhost:\d+$/;
+      var KEY = "tmke.back-to-tme";
+      var back = null;
+      try {
+        var ref = "";
+        try { ref = document.referrer ? new URL(document.referrer).origin : ""; } catch (_) {}
+        if (ref === location.origin) ref = "";
+        var from = new URLSearchParams(location.search).get("from") === "tme";
+        if (ref && OK.test(ref)) back = ref;
+        else if (from) back = TME_SITE.replace(/\/+$/, "");
+        if (back) sessionStorage.setItem(KEY, back);
+        else if (ref) sessionStorage.removeItem(KEY);   // came from somewhere else entirely
+        else back = sessionStorage.getItem(KEY);
+        if (back && !OK.test(back) && back !== TME_SITE.replace(/\/+$/, "")) back = null;
+      } catch (_) {}
+      if (!back || /^\/(account|admin|portal)(\/|$)/.test(location.pathname)) return;
+
+      function apply() {
+        var home = back + "/";
+        document.querySelectorAll('a[href="/"]').forEach(function (a) { a.href = home; });
+        document.querySelectorAll(".nav-logo, .nav-drawer-mark, .jn-top-mark, .login-mark").forEach(function (a) {
+          a.textContent = "The Marketing Experts";
+          a.classList.add("site-mark-text", "is-tme-mark");
+          a.setAttribute("aria-label", "The Marketing Experts — home");
+          a.href = home;
+        });
+        var top = document.querySelectorAll(".nav-links .nav-link");
+        top.forEach(function (a, i) {
+          var l = TME_NAV[i];
+          if (!l) { a.remove(); return; }
+          a.textContent = l.label; a.href = back + l.href; a.classList.remove("is-active");
+        });
+        var side = document.querySelector(".nav-drawer-links");
+        if (side) {
+          side.innerHTML = "";
+          TME_NAV.forEach(function (l, i) {
+            var a = document.createElement("a");
+            a.className = "nav-drawer-link"; a.href = back + l.href;
+            var n = document.createElement("span"); n.className = "nav-drawer-link-num"; n.textContent = "0" + (i + 1);
+            var t = document.createElement("span"); t.className = "nav-drawer-link-label"; t.textContent = l.label;
+            var r = document.createElement("span"); r.className = "nav-drawer-link-arrow"; r.setAttribute("aria-hidden", "true"); r.textContent = "→";
+            a.append(n, t, r); side.appendChild(a);
+          });
+        }
+      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", apply); else apply();
+    })();
+  </script>
+)}

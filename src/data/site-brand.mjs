@@ -120,6 +120,11 @@ const BRANDS = {
   },
 };
 
+/* The Marketing Experts' menu and home, for tmke.co.uk's pages to lead back to
+   when a visitor came over from that site (src/components/BackToTme.astro). */
+export const TME_NAV = BRANDS.tme.nav;
+export const TME_SITE = BRANDS.tme.site;
+
 export const SITE = {
   ...BRANDS[KEY],
   /* Hidden from search, with analytics off: The Marketing Experts until it goes live. */
