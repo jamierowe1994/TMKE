@@ -1,0 +1,75 @@
+---
+/* Share, as a small menu of the places agents share to (Danielle, 16 Dec):
+   WhatsApp, Microsoft Teams, Facebook, LinkedIn and email, plus the phone's own
+   share sheet where there is one (that's the only way a website can reach
+   Instagram, which has no share link of its own).
+
+   Any button with data-share-menu opens it. The link and title come from
+   data-share-url / data-share-title on the button, or the page's own address
+   and title when they aren't set. Used by the Insights pop-out and the full
+   article page. */
+---
+<script is:inline>
+  (function () {
+    if (window.__tmkeShareMenu) return;
+    window.__tmkeShareMenu = true;
+    var menu = null, owner = null;
+    var enc = encodeURIComponent;
+    var ITEMS = [
+      ["WhatsApp", function (u, t) { return "https://wa.me/?text=" + enc(t + " " + u); }],
+      ["Microsoft Teams", function (u, t) { return "https://teams.microsoft.com/share?href=" + enc(u) + "&msgText=" + enc(t); }],
+      ["Facebook", function (u) { return "https://www.facebook.com/sharer/sharer.php?u=" + enc(u); }],
+      ["LinkedIn", function (u) { return "https://www.linkedin.com/sharing/share-offsite/?url=" + enc(u); }],
+      ["Email", function (u, t) { return "mailto:?subject=" + enc(t) + "&body=" + enc(t + "\n\n" + u); }],
+    ];
+    function close() {
+      if (!menu) return;
+      menu.remove(); menu = null;
+      if (owner) owner.setAttribute("aria-expanded", "false");
+      owner = null;
+    }
+    function open(btn) {
+      var url = btn.getAttribute("data-share-url") || location.href.split("#")[0];
+      var title = btn.getAttribute("data-share-title") || document.title;
+      menu = document.createElement("div");
+      menu.className = "share-menu";
+      menu.setAttribute("role", "menu");
+      ITEMS.forEach(function (it) {
+        var a = document.createElement("a");
+        a.className = "share-menu-item"; a.setAttribute("role", "menuitem");
+        a.href = it[1](url, title); a.textContent = it[0];
+        if (it[0] !== "Email") { a.target = "_blank"; a.rel = "noopener"; }
+        a.addEventListener("click", function () { setTimeout(close, 0); });
+        menu.appendChild(a);
+      });
+      if (navigator.share) {
+        var more = document.createElement("button");
+        more.type = "button"; more.className = "share-menu-item"; more.setAttribute("role", "menuitem");
+        more.textContent = "Instagram and more…";
+        more.addEventListener("click", function () { close(); navigator.share({ title: title, url: url }).catch(function () {}); });
+        menu.appendChild(more);
+      }
+      document.body.appendChild(menu);
+      var r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+      var left = Math.min(Math.max(8, r.right - w), innerWidth - w - 8);
+      var top = r.bottom + 8 + h > innerHeight - 8 ? Math.max(8, r.top - h - 8) : r.bottom + 8;
+      menu.style.left = left + "px"; menu.style.top = top + "px";
+      owner = btn; btn.setAttribute("aria-expanded", "true");
+    }
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest("[data-share-menu]");
+      if (btn) { e.preventDefault(); var was = owner === btn; close(); if (!was) open(btn); return; }
+      if (menu && !menu.contains(e.target)) close();
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+    addEventListener("scroll", close, { passive: true, capture: true });
+    addEventListener("resize", close);
+  })();
+</script>
+<style is:global>
+  .share-menu { position: fixed; z-index: 10050; min-width: 200px; padding: 6px 0; background: #f4f2f1; border: 1px solid rgba(28,29,34,0.12);
+    box-shadow: 0 14px 34px rgba(16,14,22,0.12); display: flex; flex-direction: column; }
+  .share-menu-item { all: unset; box-sizing: border-box; display: block; padding: 9px 18px; cursor: pointer;
+    font-family: var(--sans); font-size: 14px; font-weight: 500; line-height: 1.4; color: #1c1d22; }
+  .share-menu-item:hover, .share-menu-item:focus-visible { background: #eae5e1; color: #371e28; }
+</style>

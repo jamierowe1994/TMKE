@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ShareMenu from "../../components/ShareMenu.astro";
 import { getImage } from "astro:assets";
 import { getPublishedPosts, getMembersPosts } from "../../data/blog.js";
 import { SITE, memberHref } from "../../data/site-brand.mjs";
@@ -236,7 +237,7 @@ const featMeta = featured
           </div>
           <div class="reader-share">
             <button type="button" class="reader-share-btn" id="reader-copy">Copy link</button>
-            <button type="button" class="reader-share-btn" id="reader-share">Share</button>
+            <button type="button" class="reader-share-btn" id="reader-share" data-share-menu aria-haspopup="menu" aria-expanded="false">Share</button>
           </div>
         </div>
         <style is:inline id="reader-style"></style>
@@ -911,6 +912,9 @@ const featMeta = featured
         standEl.textContent = p.stand || "";
         dateEl.textContent = [p.date, p.readTime ? p.readTime + " min read" : ""].filter(Boolean).join(" · ");
         styleEl.textContent = readerCss(p.styles);
+        // Share's menu (ShareMenu.astro) shares this article, not the Insights page.
+        const shareBtn = document.getElementById("reader-share");
+        if (shareBtn) { shareBtn.setAttribute("data-share-url", location.origin + "/blog/" + slug); shareBtn.setAttribute("data-share-title", p.title); }
         heroImg.src = p.hero; heroImg.alt = p.title;
         contentEl.innerHTML = "";
         const tpl = document.querySelector('template[data-post="' + (window.CSS && CSS.escape ? CSS.escape(slug) : slug) + '"]');
@@ -943,20 +947,6 @@ const featMeta = featured
         navigator.clipboard.writeText(location.origin + "/blog/" + readerSlug).then(() => {
           btn.textContent = "Copied ✓";
           setTimeout(() => { btn.textContent = "Copy link"; }, 1800);
-        });
-      });
-      // Share (Danielle, 16 Dec): the phone's or browser's own share sheet, not X.
-      // Where there isn't one (most desktop browsers), it copies the link instead.
-      document.getElementById("reader-share").addEventListener("click", (e) => {
-        const btn = e.currentTarget;
-        if (!readerSlug) return;
-        const url = location.origin + "/blog/" + readerSlug;
-        const title = (data[readerSlug] && data[readerSlug].title) || document.title;
-        if (navigator.share) { navigator.share({ title, url }).catch(() => {}); return; }
-        if (!navigator.clipboard) return;
-        navigator.clipboard.writeText(url).then(() => {
-          btn.textContent = "Link copied ✓";
-          setTimeout(() => { btn.textContent = "Share"; }, 1800);
         });
       });
       function openReader(slug, imgEl) {
@@ -1124,4 +1114,5 @@ const featMeta = featured
       });
     }
   </script>
+  <ShareMenu />
 </BaseLayout>
