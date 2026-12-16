@@ -10,7 +10,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
 import SMMForms from "../SMMForms.astro";
-import { COPY, SERVICE_TIERS } from "../../lib/smm-config.js";
+import { COPY } from "../../lib/smm-config.js";
 
 const R2 = (n) => `https://assets.tmke.co.uk/${n}.webp`;
 // The current Social Media page's pictures, until Danielle's photos come in.
@@ -19,29 +19,30 @@ const WIDE = (await getImage({ src: "https://assets.tmke.co.uk/TMKE%20SMM/SMM%20
 const IMGS = [MKTG, R2("white-2"), R2("table")];
 const first = (t) => t.split(/(?<=\.) /)[0];
 
-// Pop-out words: overview, four key features, pricing. Drafted from
-// smm-config.js (SOCIAL_SERVICES) for Danielle to check, 10 Dec.
-const DETAIL = {
-  "shot-and-scheduled": {
+// The three services, Danielle's wording (16 Dec 2026): the card shows the first
+// sentence, the pop-out all of it. Kept here, not in smm-config.js, as TMKE's
+// /services still shows its own three. Prices are The Experts Group's, shown as
+// "from" (Danielle, 16 Dec); features drawn from her wording and the packages.
+const services = [
+  {
+    name: "Shot and Scheduled", subtitle: "Video Content Management",
+    blurb: "Quarterly filming sessions with our in-house videographer, providing a consistent stream of video content for your social media. From filming and editing to writing captions and scheduling, our team takes care of everything, with content published weekly between your filming sessions.",
     features: ["A studio shoot day every quarter with our videographer", "Every video edited, captioned and scheduled across the three months", "Instagram, Facebook and TikTok", "A quarterly strategy meeting and a monthly insights report"],
-    // The Experts Group prices, shown as "from" (Danielle, 16 Dec 2026).
     rows: [["Social Starter", "From £525 + VAT a month", "24 videos a quarter · 2 posts a week"], ["Social Authority", "From £775 + VAT a month", "36 videos a quarter · 3 posts a week"], ["Social Leadership", "From £1,085 + VAT a month", "60 videos a quarter · 5 posts a week"]],
   },
-  "planned-and-posted": {
-    features: ["A strategy built for your agency, your audience and your local market", "Branded statics and carousels, designed not templated", "Scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
-    // Social Media Management's three packages, Instagram and Facebook (Danielle, 16 Dec 2026).
+  {
+    name: "Property Marketing Campaigns", subtitle: "Listings, Handled",
+    blurb: "A dedicated social media campaign for your property, from coming soon through to the client testimonial. Our team creates, captions and schedules five or nine posts across up to three platforms, with a publishing schedule tailored to your property's marketing journey.",
+    features: ["One campaign for one property, start to finish", "Five or nine posts, created, captioned and scheduled for you", "Shared across up to three platforms", "A publishing schedule tailored to your property"],
+    rows: [["Gold", "From £175 + VAT a listing", "5 posts: coming soon, new listing, video tour, sold and client testimonial"], ["Platinum", "From £285 + VAT a listing", "9 posts: everything in Gold, 2 more videos, and an open house invitation and reminder"]],
+  },
+  {
+    name: "Social Media Marketing", subtitle: "Social Media Management",
+    blurb: "A more comprehensive approach to your social media, combining your own video footage with professionally designed carousels and static posts. Our creative team takes care of content planning, video editing, design, captions, scheduling and publishing, building a consistent presence across your social media.",
+    features: ["Your own footage, professionally edited", "Branded carousels and static posts, designed not templated", "Planning, captions, scheduling and publishing handled for you", "One account manager and a monthly report you can actually read"],
     rows: [["Social Starter", "From £655 + VAT a month", "2 videos a week, from your own footage"], ["Social Authority", "From £915 + VAT a month", "2 videos and a carousel a week"], ["Social Leadership", "From £1,295 + VAT a month", "2 videos, 2 carousels and a static a week"]],
   },
-  "managed-and-moving": {
-    features: ["Everything in Planned and Posted", "Regular filming sessions with our in-house videographer", "Every video edited, captioned and posted for you", "Community management and engagement"],
-    rows: [["Tailored to your agency", "On a call", "Book a call and we\u2019ll talk you through what fits."]],
-  },
-};
-const services = SERVICE_TIERS.map((t, i) => ({
-  eyebrow: `Service ${String(i + 1).padStart(2, "0")}`,
-  name: t.name, subtitle: t.subtitle, text: first(t.blurb), blurb: t.blurb, img: IMGS[i % IMGS.length],
-  features: DETAIL[t.key]?.features || [], rows: DETAIL[t.key]?.rows || [],
-}));
+].map((t, i) => ({ ...t, eyebrow: `Service ${String(i + 1).padStart(2, "0")}`, text: first(t.blurb), img: IMGS[i] }));
 
 // Draft steps from Danielle's client process (5 Nov): call, proposal, onboarding.
 const steps = [
@@ -60,7 +61,7 @@ const ways = [
 const faqs = [
   { q: "Do you only work with property businesses?", a: "Yes. We work exclusively in the property sector, so everything we create is built around property, your business and the people you want to reach." },
   { q: "Who will I be working with?", a: "One dedicated account manager who owns your strategy, content and account growth from day one, and gets to know your brand, your tone and your market." },
-  { q: "Do I keep control of my accounts?", a: "With Shot and Scheduled, yes: we make and schedule the content while you look after your accounts, replies and listings. With social media management, your account manager runs your accounts for you." },
+  { q: "Do I keep control of my accounts?", a: "With Shot and Scheduled, yes: we make and schedule the content while you look after your accounts, replies and listings. With Social Media Marketing, we also plan, schedule and publish your content for you." },
 ];
 
 const canonical = new URL("/services", SITE.site || Astro.url).href;
@@ -68,7 +69,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 
 <BaseLayout
   title="Social Media Management — The Marketing Experts"
-  description="Social media management for agents: Shot and Scheduled, Planned and Posted, and Managed and Moving, with one account manager and property first, always."
+  description="Social media management for agents: Shot and Scheduled, Property Marketing Campaigns and Social Media Marketing, with one account manager and property first, always."
   canonical={canonical}
 >
   <section class="vp-work" id="vp-work" data-pin="work">
