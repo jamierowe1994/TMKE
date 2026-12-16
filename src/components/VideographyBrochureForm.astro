@@ -7,7 +7,11 @@
 // backend endpoint is wired.
 import { PRIVACY_URL } from "../lib/smm-config.js";
 import { VIDEOGRAPHY_BROCHURE } from "../data/videography.js";
+import { SITE } from "../data/site-brand.mjs";
 const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
+// The Marketing Experts (Danielle, 16 Dec): one press for everyone, no
+// account check or second step. TMKE keeps its two steps.
+const ONE_STEP = SITE.key === "tme";
 ---
 
 <div class="vbf-scrim" id="vbf-scrim" hidden></div>
@@ -20,6 +24,7 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
   hidden
   data-worker={WORKER}
   data-brochure={VIDEOGRAPHY_BROCHURE.url}
+  data-one-step={ONE_STEP ? "" : undefined}
 >
   <button type="button" class="vbf-x" data-vbf-close aria-label="Close">&times;</button>
   <div class="vbf-scroll" data-lenis-prevent>
@@ -177,7 +182,14 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     // If they edit the email after the check, drop back to the "Continue" step
     // so the account status is re-checked against the new address.
     let checkedEmail = null;
-    if (emailInput) emailInput.addEventListener("input", () => {
+    const oneStep = modal.hasAttribute("data-one-step");
+    if (oneStep) {
+      // The newsletter tick box sits with the name and email; the button sends.
+      const optin = stage2.querySelector(".vbf-check"), hp = form.querySelector(".vbf-hp");
+      if (optin && hp) hp.before(optin);
+      submitBtn.dataset.stage = "send"; submitBtn.innerHTML = 'Email me the brochure <span aria-hidden="true">&rarr;</span>';
+    }
+    if (emailInput && !oneStep) emailInput.addEventListener("input", () => {
       if (checkedEmail !== null && emailInput.value.trim().toLowerCase() !== checkedEmail) {
         checkedEmail = null; stage2.hidden = true;
         submitBtn.dataset.stage = "check"; submitBtn.innerHTML = 'Continue <span aria-hidden="true">&rarr;</span>';

@@ -6,6 +6,10 @@
 // Spam protection: a hidden honeypot (always) + Cloudflare Turnstile (rendered
 // per form only when PUBLIC_TURNSTILE_SITE_KEY is set; the Worker verifies it).
 import { ACCOUNT_HELP, COPY, PRIVACY_URL, BROCHURE_URL } from "../lib/smm-config.js";
+import { SITE } from "../data/site-brand.mjs";
+// The Marketing Experts (Danielle, 16 Dec): the brochure is one press for
+// everyone, with no account check or second step. TMKE keeps its two steps.
+const BROCHURE_ONE_STEP = SITE.key === "tme";
 const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
 // Only a real key counts (they start 0x, or 1x to 3x for Cloudflare's test ones).
 // A placeholder left in the settings would otherwise ask for a spam check that
@@ -27,6 +31,7 @@ const { brochureLead = COPY.ctas.brochure.body } = Astro.props;
   data-worker={WORKER}
   data-turnstile={TURNSTILE_SITE}
   data-brochure={BROCHURE_URL}
+  data-brochure-one-step={BROCHURE_ONE_STEP ? "" : undefined}
 >
   <button type="button" class="smf-x" data-smf-close aria-label="Close">&times;</button>
   <div class="smf-scroll" data-lenis-prevent>
@@ -647,7 +652,18 @@ const { brochureLead = COPY.ctas.brochure.body } = Astro.props;
         form.__resetStage = toStep1;   // open() resets the pane to step 1
       }
 
-      if (form.dataset.kind === "brochure") {
+      if (form.dataset.kind === "brochure" && modal.hasAttribute("data-brochure-one-step")) {
+        // One press: the newsletter tick box sits with the name and email, and
+        // the button sends straight away, account or not.
+        const btn = form.querySelector(".smf-submit");
+        const optin = form.querySelector(".smf-stage2 .smf-check");
+        const hp = form.querySelector(".smf-hp");
+        if (optin && hp) hp.before(optin);
+        form.__resetStage = () => {
+          btn.dataset.stage = "send"; btn.innerHTML = 'Email me the brochure <span aria-hidden="true">&rarr;</span>';
+        };
+        form.__resetStage();
+      } else if (form.dataset.kind === "brochure") {
         const btn = form.querySelector(".smf-submit");
         const stage2 = form.querySelector(".smf-stage2");
         const newAcct = form.querySelector(".smf-newacct");
@@ -680,6 +696,11 @@ const { brochureLead = COPY.ctas.brochure.body } = Astro.props;
           const emailv = String(fd.get("email") || "").trim();
           if (!namev || !/.+@.+\..+/.test(emailv)) return showErr(form, "Please add your name and a valid email.");
           return runBrochureCheck(form, submitBtn, emailv);
+        }
+
+        // The one-press brochure checks its name and email here instead.
+        if (kind === "brochure" && modal.hasAttribute("data-brochure-one-step")) {
+          if (!String(fd.get("full_name") || "").trim() || !/.+@.+\..+/.test(String(fd.get("email") || "").trim())) return showErr(form, "Please add your name and a valid email.");
         }
 
         // The waitlist has one step: details in, done. Nothing to reveal, no
