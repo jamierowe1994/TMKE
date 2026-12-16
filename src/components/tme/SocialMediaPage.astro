@@ -423,7 +423,10 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   .vp-words-big span { transition: color .3s ease; }
   .vp-words-big span:hover { color: #7e6765; }
   .sm-pop-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid rgba(28,29,34,0.16); }
-  .sm-pop-close { position: absolute; left: 41px; top: var(--sm-close-top, auto); bottom: auto; margin: 0 !important; background: none; border: 0; cursor: pointer; }
+  /* A button doesn't take the page's font by itself: the same face, size,
+     weight and spacing as Explore our services (Danielle, 16 Dec). */
+  .sm-pop-close { position: absolute; left: 41px; top: var(--sm-close-top, auto); bottom: auto; margin: 0 !important; padding: 0; background: none; border: 0; cursor: pointer;
+    font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; line-height: inherit; }
   /* The words sit at the foot, the buttons' bottom level with the board's
      last line of text (set in the script). */
   .sm-pop-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: clamp(14px, 1.8vh, 22px) 0 var(--sm-pop-foot, clamp(36px, 5.5vh, 80px)); }
@@ -489,6 +492,15 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 </style>
 
 <script>
+  {
+    // A reload starts at the top, not part way down the services (Danielle, 16 Dec).
+    try { history.scrollRestoration = "manual"; } catch (_) {}
+    if (!location.hash) {
+      const toTop = () => { (window as any).__lenis?.scrollTo?.(0, { immediate: true, force: true }); scrollTo(0, 0); };
+      toTop();
+      addEventListener("load", toTop, { once: true });
+    }
+  }
   {
     const mq = matchMedia("(max-width: 980px), (prefers-reduced-motion: reduce)");
     const clamp = (v) => Math.max(0, Math.min(1, v));
