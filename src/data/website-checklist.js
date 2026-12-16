@@ -94,7 +94,7 @@ export const CHECK_PAGES = [
   ["Value-Add Social Media Content for Estate Agents","Opens; pictures load; ← All insights goes back."],
   ["How to Shoot Better Property Videos on Your Phone","Opens; pictures load; ← All insights goes back."],
   ["Article page: Copy link / Share","Copy link copies the address; Share opens a menu: WhatsApp, Microsoft Teams, Facebook, LinkedIn, Email."],
-  ["Article page: See how we work →","Goes to /services."],
+  ["Article page: See how we work →","Goes to the home page."],
   ["Article page: related articles (3)","Each opens its article."],
  ]},
  {p:"Contact", rows:[
