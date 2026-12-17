@@ -57,7 +57,10 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
      before the first paint so the page never shows underneath first. */
   (function () {
     try {
-      if (matchMedia("(max-width: 600px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
+      // This early the page's width can still read as a laptop's, so the
+      // phone's screen counts too.
+      var phone = matchMedia("(max-width: 600px)").matches || (screen && Math.min(screen.width, screen.height) <= 600);
+      if (phone && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
     } catch (_) {}
   })();
   /* The left board's words are bottom-aligned, so drawing them in a stand-in
@@ -954,7 +957,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
         if (root.classList.contains("vp-splash")) {
           if (!sw) root.classList.remove("vp-splash");
           else {
-            requestAnimationFrame(() => sw.classList.add("is-in"));
+            setTimeout(() => sw.classList.add("is-in"), 60);
             setTimeout(() => sw.classList.add("is-wine"), 1500);
             setTimeout(() => sw.classList.add("is-out"), 2400);
             setTimeout(() => { root.classList.remove("vp-splash"); sw.classList.remove("is-wine", "is-out"); }, 3350);

@@ -114,7 +114,10 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
      before the first paint so the page never shows underneath first. */
   (function () {
     try {
-      if (matchMedia("(max-width: 600px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
+      // This early the page's width can still read as a laptop's, so the
+      // phone's screen counts too.
+      var phone = matchMedia("(max-width: 600px)").matches || (screen && Math.min(screen.width, screen.height) <= 600);
+      if (phone && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
     } catch (_) {}
   })();
   /* The left board's words are bottom-aligned, so drawing them in a stand-in
@@ -228,7 +231,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
               the photo with its name over it; tapping opens the details below
               in place, instead of the cards above plus a second big picture. */}
           <button type="button" class="vp-box" aria-expanded="false" aria-controls={`${s.id}-more`}>
-            <img src={work[i].img} alt="" loading="lazy" />
+            {i === 1
+              ? <video class="vp-box-vid" poster={work[1].img} data-src={REEL} muted loop playsinline preload="none" aria-hidden="true"></video>
+              : <img src={work[i].img} alt="" loading="lazy" />}
             <span class="vp-box-text">
               <span class="vp-box-eyebrow">{work[i].eyebrow}</span>
               <span class="vp-box-title">{s.title}</span>
@@ -726,9 +731,9 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-panel-copy .vp-panel-title { display: none; }
     .vp-box { all: unset; box-sizing: border-box; position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 2px; cursor: pointer; color: #f4f2f1; -webkit-tap-highlight-color: transparent; }
     .vp-box:focus-visible { outline: 2px solid #371e28; outline-offset: -4px; }
-    .vp-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box img, .vp-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
     .vp-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(28,29,34,0) 38%, rgba(28,29,34,0.62) 100%); pointer-events: none; }
-    .vp-panel.is-open .vp-box img { transform: scale(1.04); }
+    .vp-panel.is-open .vp-box img, .vp-panel.is-open .vp-box video { transform: scale(1.04); }
     .vp-box-text { position: absolute; left: var(--page-gutter); right: 64px; bottom: 48px; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
     .vp-box-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
     .vp-box-title { font-family: var(--sans); font-size: 30px; line-height: 1.1; font-weight: 400; }
@@ -745,7 +750,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-reel .vp-reel-vid { clip-path: inset(0 50% 0 50%); transform: scale(1.15); transition: clip-path 1.3s cubic-bezier(.7,0,.2,1), transform 1.8s cubic-bezier(.2,.8,.2,1); }
     .vp-reel.is-in .vp-reel-vid { clip-path: inset(0 0 0 0); transform: none; }
     .vp-box { clip-path: inset(18% 0 0 0 round 2px); opacity: 0; transform: translate3d(0, 40px, 0); transition: clip-path 1.1s cubic-bezier(.2,.8,.2,1), opacity .7s ease, transform 1.1s cubic-bezier(.2,.8,.2,1); }
-    .vp-box img { scale: 1.18; transition: scale 1.6s cubic-bezier(.2,.8,.2,1), transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box img, .vp-box video { scale: 1.18; transition: scale 1.6s cubic-bezier(.2,.8,.2,1), transform 1.2s cubic-bezier(.2,.8,.2,1); }
     .vp-box-text > span, .vp-box-sign { opacity: 0; translate: 0 14px; transition: opacity .6s ease, translate .8s cubic-bezier(.2,.8,.2,1); }
     .vp-box.is-in { clip-path: inset(0 0 0 0 round 2px); opacity: 1; transform: none; }
     .vp-box.is-in img { scale: 1; }
@@ -761,7 +766,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-panel:first-child { padding-top: 0; }
     .vp-box { aspect-ratio: auto; overflow: visible; color: #1c1d22; border-radius: 0; container-type: inline-size; }
     .vp-box::after { display: none; }
-    .vp-box img { position: relative; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 2px; }
+    .vp-box img, .vp-box video { position: relative; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 2px; }
     .vp-box-text { position: static; display: flex; flex-direction: column; gap: 8px; padding: 20px 52px 0 0; }
     .vp-box-eyebrow { order: -1; margin-bottom: 4px; color: #371e28; }
     .vp-box-title { font-size: 26px; color: #1c1d22; }
@@ -784,10 +789,16 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     :global(html.vp-splash) .vp-words.is-wine .vp-words-big span { color: #f4f2f1; }
     :global(html.vp-splash) .vp-words.is-out { clip-path: inset(0 0 100% 0); }
   }
+  /* Phones (Danielle, 17 Dec): no separate showreel; the same film plays,
+     muted and on a loop, as Property Videography's picture. */
+  @media (max-width: 600px) {
+    .vp-reel { display: none !important; }
+    .vp-box video { background: #1c1d22; }
+  }
   @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
     .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
     .vp-reel .vp-reel-vid, .vp-box { clip-path: none; opacity: 1; transform: none; transition: none; }
-    .vp-reel .vp-reel-vid, .vp-box img { transform: none; scale: 1; transition: none; }
+    .vp-reel .vp-reel-vid, .vp-box img, .vp-box video { transform: none; scale: 1; transition: none; }
     .vp-box-text > span, .vp-box-sign { opacity: 1; translate: 0 0; transition: none; }
   }
 </style>
@@ -1006,6 +1017,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
       }), { threshold: 0.25 });
       [reelFig, ...document.querySelectorAll<HTMLElement>(".vp-box")].forEach((el) => el && io.observe(el));
+      // Property Videography's film loads when near and plays while on screen.
+      const boxVid = document.querySelector<HTMLVideoElement>(".vp-box-vid");
+      if (boxVid) new IntersectionObserver((es) => es.forEach((e) => {
+        if (!phoneMq.matches) return;
+        if (e.isIntersecting) { if (!boxVid.src) boxVid.src = boxVid.dataset.src || ""; boxVid.play().catch(() => {}); }
+        else boxVid.pause();
+      }), { rootMargin: "300px 0px" }).observe(boxVid);
       // The splash (phones): words in, wine up, wipe away, then the page.
       {
         const root = document.documentElement;
@@ -1013,7 +1031,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (root.classList.contains("vp-splash")) {
           if (!sw) root.classList.remove("vp-splash");
           else {
-            requestAnimationFrame(() => sw.classList.add("is-in"));
+            setTimeout(() => sw.classList.add("is-in"), 60);
             setTimeout(() => sw.classList.add("is-wine"), 1500);
             setTimeout(() => sw.classList.add("is-out"), 2400);
             setTimeout(() => { root.classList.remove("vp-splash"); sw.classList.remove("is-wine", "is-out"); }, 3350);
