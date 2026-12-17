@@ -5,7 +5,7 @@
    none of the hundred-odd places that write one needs its own version. It
    changes what a person reads: the logo, the name, the footer's website and
    address. It leaves alone anything that has to keep working: links into the
-   member area (tmke.co.uk/...), invoice numbers (TMKE1234), file addresses.
+   member area (tmke.co.uk/account...), invoice numbers (TMKE1234), file addresses.
 
    Used by the Worker, and by Email > Built-in emails for its preview. */
 
@@ -14,6 +14,12 @@ import { HEADING_SLOT, emailHeading, siteButtons } from "./email-client.js";
 const NAME = "The Marketing Experts";
 const SITE = "https://www.themarketingexperts.co.uk";
 const SITE_TEXT = "themarketingexperts.co.uk";
+/* tmke.co.uk's videography, social media and client pages moved to The
+   Marketing Experts (Danielle, 17 Dec 2026), so links to them go straight there.
+   The old addresses still forward (site-brand.mjs, movedPages). Not api. or
+   assets.tmke.co.uk, and not the member area. */
+const MOVED = /(?<![\w.@-])(https?:\/\/(?:www\.)?|www\.)?tmke\.co\.uk\/(portal|deliver|edits|manage|leave-a-review|videography|services)(?![\w-])/gi;
+const movedLinks = (t) => t.replace(MOVED, (m, web, page) => `${web ? SITE : SITE_TEXT}/${page}`);
 const MAILBOX = "info@themarketingexperts.co.uk";
 const OLD_MAILBOX = /\bhello@tmke\.co\.uk\b/gi;
 const LOGO = (tone) => `https://tmke.co.uk/email/tme-logo-${tone}.png`;
@@ -37,6 +43,7 @@ const UPLOADED_LOGOS = /<img\b[^>]*\/email-uploads\/(?:1783806112701-xcq7tu|1792
    text just ahead of it, so "the <strong>TMKE portal</strong>" reads properly. */
 export function tmeWords(text, before = "") {
   let t = String(text ?? "");
+  t = movedLinks(t);
   if (!/tmke/i.test(t)) return t;
   // Written in capitals ("BOOK YOUR TMKE STUDIO SESSION"): stays in capitals.
   if (!/[a-z]/.test(t.replace(/&#?\w+;/g, "")) && (/[A-Z]{2,}/.test(t.replace(/TMKE/g, "")) || /^\W*(WWW\.)?TMKE\.CO\.UK\W*$/.test(t))) {
@@ -104,7 +111,7 @@ export function tmeEmail({ subject, html }) {
       const tag = /^<(\/?)(style|script)\b/i.exec(part);
       if (tag) skip = tag[1] ? null : tag[2];
       if (/^<\/?(p|div|td|tr|table|h\d|li|ul|br|hr)\b/i.test(part)) before = "";
-      return part
+      return movedLinks(part)
         .replace(/(href=["']mailto:)hello@tmke\.co\.uk/gi, `$1${MAILBOX}`)
         .replace(/(href=["'])https?:\/\/(?:www\.)?tmke\.co\.uk\/?(["'])/gi, `$1${SITE}$2`)
         .replace(/(\balt=")([^"]*)(")/i, (m, a, v, z) => a + tmeWords(v) + z);
