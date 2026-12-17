@@ -115,6 +115,8 @@ export const CHECK_PAGES = [
  ]},
  {p:"Missing pages and old addresses", rows:[
   ["A made-up address","Type the preview address plus /nothing-here: the 404 page shows; Go to The Marketing Experts goes home."],
+  ["404 page: Contact us","Goes to the Contact page."],
+  ["404 page: the street","The street picture loads in full. The man walks along it, stops at the empty plot (404) with his back turned, then walks on. At each end he stops with his feet together and turns round. Clicking the street sends him to that spot.","Check on a phone too: the street fits the screen and he still walks."],
   ["Old site addresses","Try a few old addresses from the old site: each goes to the home page, not an error."],
   ["Pages not on this site","/memberships, /login, /join each go to the same page on tmke.co.uk."],
  ]},
