@@ -1177,8 +1177,11 @@ async function rosterContext(env) {
     job_title: String(t.job_title || "").trim() || null,
     date_joined: joined(t),
     postcode: postcodeOf(t),
-    // The microsite's location first: the Team Hub's own two are often blank.
-    area: String(t.microsite_location || t.tre_location || t.location || "").trim() || null,
+    /* Their microsite profile's location and nothing else (Danielle, 17 Dec
+       2026). The Team Hub's "TRE Location" had wrong areas in it, hidden on
+       their pages: Hertfordshire for a Herefordshire agent, which printed on
+       their designs. No microsite location means no area, for us to fill in. */
+    area: String(t.microsite_location || "").trim() || null,
     email: lc(t.email) || null,
     phone: String(t.mobile || "").trim() || null,
   });
@@ -1207,8 +1210,8 @@ async function rosterContext(env) {
 
 /* The comparison itself. `rows` are Team Hub people in one shape whether they
    came from the API or a CSV: first_name, last_name, email, person_type,
-   status, active, job_title, primary_brand, sub_brands, location,
-   tre_location, mobile, date_compliant, date_launched, leave_date,
+   status, active, job_title, primary_brand, sub_brands,
+   microsite_location, mobile, date_compliant, date_launched, leave_date,
    home_postcode. */
 function rosterCompare(ctx, rows, today) {
   const { FOCUS, lc, digits, brandsOf, wanted, contacts, profs, byId, match } = ctx;
@@ -1320,15 +1323,12 @@ function rosterCompare(ctx, rows, today) {
    kept or sent on. Paged, in case the roster outgrows one page. */
 async function tegRosterRows(env) {
   const FIELDS = ["id", "first_name", "last_name", "person_type", "active", "status", "job_title", "email", "business_mobile",
-    "primary_brand_id", "sub_brands", "tre_location", "location_id", "date_signed", "date_compliant", "date_launched", "leave_date",
+    "primary_brand_id", "sub_brands", "date_signed", "date_compliant", "date_launched", "leave_date",
     "compliance_checked_ok", "onboarding_training_complete", "home_address",
     // Their microsite profile, read for its location alone: the patch in words,
     // e.g. "Brighton, Hove & Worthing" (Danielle, 16 Dec 2026).
     "microsite_profile_data"];
-  const [brands, locs] = await Promise.all([
-    tegApi(env, "dbApi", { action: "list", entity: "Brand", limit: 500, fields: ["id", "name"] }),
-    tegApi(env, "dbApi", { action: "list", entity: "Location", limit: 2000, fields: ["id", "name"] }),
-  ]);
+  const brands = await tegApi(env, "dbApi", { action: "list", entity: "Brand", limit: 500, fields: ["id", "name"] });
   const people = [];
   for (let skip = 0; skip < 20000; skip += 1000) {
     const r = await tegApi(env, "dbApi", { action: "list", entity: "TeamMember", sort: "created_date", limit: 1000, skip, fields: FIELDS });
@@ -1338,7 +1338,6 @@ async function tegRosterRows(env) {
     if (page.length < 1000) break;
   }
   const bn = new Map((Array.isArray(brands.data) ? brands.data : []).map((b) => [b.id, b.name]));
-  const ln = new Map((Array.isArray(locs.data) ? locs.data : []).map((l) => [l.id, l.name]));
   const d10 = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || "")) ? String(v).slice(0, 10) : "");
   const rows = people.map((r) => {
     const pc = String(r.home_address || "").toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/);
@@ -1347,7 +1346,7 @@ async function tegRosterRows(env) {
       email: String(r.email || "").trim(), person_type: r.person_type || "", status: r.status || "", active: r.active !== false,
       job_title: r.job_title || "", primary_brand: bn.get(r.primary_brand_id) || "",
       sub_brands: (Array.isArray(r.sub_brands) ? r.sub_brands : []).map((id) => bn.get(id)).filter(Boolean).join(";"),
-      location: ln.get(r.location_id) || "", tre_location: r.tre_location || "", mobile: r.business_mobile || "",
+      mobile: r.business_mobile || "",
       microsite_location: String((r.microsite_profile_data && r.microsite_profile_data.location) || "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(),
       date_signed: d10(r.date_signed), date_compliant: d10(r.date_compliant), date_launched: d10(r.date_launched), leave_date: d10(r.leave_date),
       // Where an onboarding stands: the status doesn't say (their own notes:
