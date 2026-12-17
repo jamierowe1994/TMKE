@@ -54,7 +54,7 @@ const TAG_SYNONYM_OF = {
   "role": "job title",
   "location": "area", "town": "area",
   "strapline": "slogan", "tagline": "slogan",
-  "phone": "telephone",
+  "phone": "telephone", "phone number": "telephone", "email address": "email",
 };
 function hasTag(text) {
   if (!text || typeof text !== "string") return false;

@@ -14942,14 +14942,35 @@ import "./canvas-letter-spacing.js";
     return canvasGrad(ctx, grad, el.w, el.h);
   }
 
-  /* The area typed on this design, for someone whose kit has none (Danielle,
-     17 Dec 2026): the first box on their Edit list (areaRow). Kept on the
-     first page's canvas, so a saved copy has it, and it is the area for every
-     page: in a title, in a sentence and on its own under their name, on boxes
+  /* Details typed on this design because the kit has none (Danielle, 17 Dec
+     2026): the area, from the box at the top of their Edit list, and anything
+     else from the check before a download (fillGapsFirst). Kept on every
+     page's canvas, so a saved copy has them and deleting page 1 doesn't lose
+     them. They fill the design wherever the tag is, on every page and on boxes
      a print template has locked as well. */
-  function typedArea() {
-    const c = typeof state !== "undefined" && state.pages && state.pages[0] && state.pages[0].canvas;
-    return (c && typeof c.areaTyped === "string") ? c.areaTyped.trim() : "";
+  function typedTags() {
+    const out = {};
+    (typeof state !== "undefined" && state.pages || []).forEach(function (p) {
+      const c = p && p.canvas;
+      if (!c) return;
+      const all = Object.assign({}, c.tagsTyped, c.areaTyped ? { area: c.areaTyped } : null);
+      Object.keys(all).forEach(function (k) { const v = typeof all[k] === "string" ? all[k].trim() : ""; if (v && !out[k]) out[k] = v; });
+    });
+    return out;
+  }
+  function setTypedTags(vals) {
+    const now = Object.assign({}, typedTags(), vals);
+    Object.keys(now).forEach(function (k) { if (!String(now[k] || "").trim()) delete now[k]; });
+    (state.pages || []).forEach(function (p) {
+      if (!p || !p.canvas) return;
+      delete p.canvas.areaTyped;
+      if (Object.keys(now).length) p.canvas.tagsTyped = Object.assign({}, now); else delete p.canvas.tagsTyped;
+    });
+    fillTemplateMergeTags();
+    state.elements.forEach(function (el) { if (el.type === "text") fitTextHeight(el); });
+    fullRender();
+    if (typeof refreshPageThumbs === "function") refreshPageThumbs();
+    pushHistory();
   }
 
   // ---------- Merge tags ({brand name}, {company}, etc.) ----------
@@ -14959,7 +14980,10 @@ import "./canvas-letter-spacing.js";
   function mergeTagMap() {
     const m = {};
     const b = BRAND || {};
-    const company = (b.company || "").trim();
+    const typed = typedTags();
+    // Tags that aren't ours ({neighbourhood} on the Recently Sold cards).
+    Object.keys(typed).forEach(function (k) { if (KNOWN_TAGS.indexOf(k) === -1) m[k] = typed[k]; });
+    const company = (typed["company name"] || b.company || "").trim();
     if (company) {
       m["brand name"] = company;
       m["brand"]      = company;
@@ -14972,7 +14996,7 @@ import "./canvas-letter-spacing.js";
     // the pack — "We Know {location}", "A Day in {location}" — and it is the
     // same answer every time for a given agency. Overwritable like any other
     // text, for the post where it isn't.
-    const patch = typedArea() || b.location;
+    const patch = typed["area"] || b.location;
     if (patch) {
       m["location"] = patch;
       m["area"]     = patch;
@@ -14982,7 +15006,7 @@ import "./canvas-letter-spacing.js";
     // field to fill it, so it could never resolve — there is one now, and
     // {slogan} and {strapline} say the same thing. Older kits that stored a
     // tagline still work.
-    const slogan = (b.slogan || b.tagline || "").trim();
+    const slogan = (typed["slogan"] || b.slogan || b.tagline || "").trim();
     if (slogan) {
       m["slogan"] = slogan;
       m["strapline"] = slogan;
@@ -14993,7 +15017,7 @@ import "./canvas-letter-spacing.js";
     // keeps them under `about`; older kits put phone and email at the top, so
     // read either.
     const about = b.about || {};
-    const person = (about.name || "").trim();
+    const person = (typed["agent name"] || about.name || "").trim();
     if (person) {
       m["agent name"] = person;
       m["your name"]  = person;
@@ -15022,7 +15046,7 @@ import "./canvas-letter-spacing.js";
         m["last name"]     = surname;
       }
     }
-    const role = (about.role || "").trim();
+    const role = (typed["job title"] || about.role || "").trim();
     if (role) {
       m["job title"] = role;
       m["role"]      = role;
@@ -15036,14 +15060,16 @@ import "./canvas-letter-spacing.js";
       const area = (patch || "").trim();
       m["local expert"] = area ? "The " + area + " " + role : "Your local " + role;
     }
-    const email = (about.email || b.email || "").trim();
-    const phone = (about.phone || b.phone || "").trim();
-    if (email) m["email"] = email;
+    const email = (typed["email"] || about.email || b.email || "").trim();
+    const phone = (typed["telephone"] || about.phone || b.phone || "").trim();
+    if (email) m["email"] = m["email address"] = email;
     if (phone) {
+      m["phone number"] = phone;
       m["phone"]     = phone;
       m["telephone"] = phone;
     }
-    if (b.website) m["website"] = b.website;
+    const site = typed["website"] || b.website;
+    if (site) m["website"] = site;
     return m;
   }
   /* The dropdown offers ONE tag per brand-kit field, named the way the field
@@ -15058,7 +15084,9 @@ import "./canvas-letter-spacing.js";
      keep filling in. Never add one of these to TAG_MENU. */
   const TAG_ALIASES = ["brand name", "brand", "company",
     "your name", "name", "role", "first name", "surname", "last name",
-    "location", "town", "strapline", "tagline", "phone"];
+    "location", "town", "strapline", "tagline", "phone",
+    // Five canvassing cards were written with these, and they never filled (17 Dec 2026).
+    "phone number", "email address"];
 
   const KNOWN_TAGS = TAG_MENU.concat(TAG_ALIASES);
 
@@ -15073,7 +15101,7 @@ import "./canvas-letter-spacing.js";
     "role": "job title",
     "location": "area", "town": "area",
     "strapline": "slogan", "tagline": "slogan",
-    "phone": "telephone",
+    "phone": "telephone", "phone number": "telephone", "email address": "email",
   };
 
   /* Which menu tags a piece of text already carries, in the order they appear.
@@ -15128,7 +15156,7 @@ import "./canvas-letter-spacing.js";
     while ((m = pattern.exec(text)) !== null) {
       const paired = (m[1] === "{" && m[3] === "}") || (m[1] === "(" && m[3] === ")");
       const k = m[2].toLowerCase().replace(/\s+/g, " ").trim();
-      if (!paired || KNOWN_TAGS.indexOf(k) === -1) continue;
+      if (!paired || (KNOWN_TAGS.indexOf(k) === -1 && !map[k])) continue;
       let lead = text.slice(at, m.index);
       let val = map[k] || m[0];
       if (AREA_TAG.test(k) && titleFollows(text.slice(pattern.lastIndex))) {
@@ -15141,7 +15169,9 @@ import "./canvas-letter-spacing.js";
             : big ? "YOUR" : /^[A-Z]/.test(art) ? "Your" : "your";
           if (cut) parts.push({ raw: lead.slice(0, cut), val: lead.slice(0, cut) });
           // A part of its own with or without an area, so the two line up (fillRuns).
-          parts.push({ raw: art, val: map[k] ? art : yours, tag: true });
+          // "You {area} Property Expert", on five calendar posts and copies made
+          // from them, was always meant to be "Your" (Danielle, 17 Dec).
+          parts.push({ raw: art, val: map[k] && !/^you$/i.test(art) ? art : yours, tag: true });
           lead = word[3];
           if (!map[k]) val = big || caps ? "LOCAL" : /^[A-Z]/.test(art) ? "Local" : "local";
         } else if (!map[k]) {
@@ -18623,47 +18653,160 @@ import "./canvas-letter-spacing.js";
   function wordsFrom(el) { return String((el.mergeSrc != null && el.text === el.mergeOut ? el.mergeSrc : el.text) || ""); }
   function wantsArea() {
     if (!drawsAsMember()) return false;
-    if (typedArea()) return true;
     if (((BRAND || {}).location || "").trim()) return false;
     return everyElement().some(function (el) { return el && el.type === "text" && !el.hidden && AREA_SHOWN.test(el.text || ""); });
   }
-  let _areaT = null;
-  function areaRow() {
+  /* What each missing detail is asked for as. Several tags come from one
+     detail: a first name and a surname are both the name. */
+  const GAP_ASK = { "agent first name": "agent name", "agent surname": "agent name", "local expert": "job title" };
+  const GAP_LABEL = {
+    "company name": ["Your company name", "e.g. The Property Experts"], "area": ["Your working area", "e.g. Stratford-upon-Avon"],
+    "slogan": ["Your slogan", ""], "website": ["Your website", "e.g. www.yourwebsite.co.uk"],
+    "agent name": ["Your full name", "e.g. Sam Taylor"], "job title": ["Your job title", "e.g. Property Expert"],
+    "telephone": ["Your phone number", ""], "email": ["Your email address", ""],
+  };
+  const gapLabel = function (k) { return GAP_LABEL[k] ? GAP_LABEL[k][0] : k.replace(/^(insert|add|your)\s+/, "").replace(/^./, function (c) { return c.toUpperCase(); }); };
+  let _tagT = null;
+  // A box on the Edit list for a detail typed on this design, so it can be corrected on a locked line too.
+  function tagRow(key) {
     const row = document.createElement("div");
     row.className = "ed-field";
+    const id = "ed-typed-" + key.replace(/\s+/g, "-");
     const head = document.createElement("div");
     head.className = "ed-field-head";
     const lbl = document.createElement("label");
-    lbl.className = "ed-field-label"; lbl.htmlFor = "ed-area-typed";
-    lbl.textContent = "Add your working area";
+    lbl.className = "ed-field-label"; lbl.htmlFor = id;
+    lbl.textContent = key === "area" ? "Add your working area" : gapLabel(key);
     head.appendChild(lbl);
     const box = document.createElement("input");
-    box.type = "text"; box.id = "ed-area-typed"; box.className = "ed-field-input";
-    box.placeholder = "e.g. Stratford-upon-Avon"; box.autocomplete = "off"; box.maxLength = 120;
-    box.value = typedArea();
+    box.type = "text"; box.id = id; box.className = "ed-field-input";
+    box.placeholder = (GAP_LABEL[key] || [])[1] || ""; box.autocomplete = "off"; box.maxLength = 120;
+    box.value = typedTags()[key] || "";
     const put = function () {
-      clearTimeout(_areaT);
-      const c = state.pages[0] && state.pages[0].canvas, v = box.value.trim();
-      if (!c || v === typedArea()) return;
-      if (v) c.areaTyped = v; else delete c.areaTyped;
-      fillTemplateMergeTags();
-      state.elements.forEach(function (el) { if (el.type === "text") fitTextHeight(el); });
+      clearTimeout(_tagT);
+      const v = box.value.trim();
+      if (v === (typedTags()[key] || "")) return;
       // Drawing the design draws this list again: hand the new box the typing.
       const typing = document.activeElement === box, raw = box.value, at = box.selectionStart;
-      fullRender();
-      if (typeof refreshPageThumbs === "function") refreshPageThumbs();
-      pushHistory();
-      const now = document.getElementById("ed-area-typed");
+      const set = {}; set[key] = v;
+      setTypedTags(set);
+      const now = document.getElementById(id);
       if (typing && now && now !== box) { now.value = raw; now.focus(); try { now.setSelectionRange(at, at); } catch (_) {} }
     };
-    box.addEventListener("input", function () { clearTimeout(_areaT); _areaT = setTimeout(put, 600); });
+    box.addEventListener("input", function () { clearTimeout(_tagT); _tagT = setTimeout(put, 600); });
     box.addEventListener("change", put);
     const note = document.createElement("p");
     note.className = "ed-field-note"; note.style.margin = "7px 0 0";
-    note.textContent = "We don\u2019t have an area for you yet. Type it once and it fills in everywhere this design uses it.";
+    note.textContent = key === "area"
+      ? "We don\u2019t have an area for you yet. Type it once and it fills in everywhere this design uses it."
+      : "You added this on this design. It fills in everywhere the design uses it.";
     row.appendChild(head); row.appendChild(box); row.appendChild(note);
     return row;
   }
+
+  /* Nothing leaves with a tag still showing (Danielle, 17 Dec 2026: "flag it
+     to them before they can press download"). Download and Share open this
+     first when any page still says {area}, {telephone}, or something in curly
+     brackets the template wanted typed ({neighbourhood}): a box for each, and
+     what they type goes in everywhere it appears. */
+  function unfilledTags() {
+    const found = {};
+    (state.pages || []).forEach(function (pg, i) {
+      ((pg && pg.elements) || []).forEach(function (el) {
+        if (!el || el.type !== "text" || el.hidden) return;
+        const pattern = /([{(])\s*([a-zA-Z][a-zA-Z ]*?)\s*([})])/g, t = String(el.text || "");
+        let m;
+        while ((m = pattern.exec(t)) !== null) {
+          const k = m[2].toLowerCase().replace(/\s+/g, " ").trim(), curly = m[1] === "{" && m[3] === "}";
+          // Words in ordinary brackets only count when they are one of our tags.
+          if (!curly && !(m[1] === "(" && m[3] === ")" && KNOWN_TAGS.indexOf(k) !== -1)) continue;
+          let key = TAG_SYNONYM_OF[k] || k;
+          key = GAP_ASK[key] || key;
+          const f = found[key] || (found[key] = { key: key, pages: [], els: [], alone: true });
+          if (f.pages.indexOf(i + 1) === -1) f.pages.push(i + 1);
+          f.els.push(el);
+          if (t.trim() !== m[0]) f.alone = false;
+        }
+      });
+    });
+    return Object.keys(found).map(function (k) { return found[k]; });
+  }
+  function fillGapsFirst() {
+    if (!drawsAsMember()) return false;
+    const gaps = unfilledTags();
+    if (!gaps.length) return false;
+    const old = document.getElementById("ed-gaps"); if (old) old.remove();
+    const mk = function (tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const back = document.activeElement;
+    const modal = mk("div", "ed-modal"); modal.id = "ed-gaps";
+    const card = mk("form", "ed-modal-card ed-gaps-card");
+    card.noValidate = true;
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-labelledby", "ed-gaps-h");
+    const head = mk("header"), h = mk("h3", "", gaps.length === 1 ? "One detail to fill in first" : "A few details to fill in first");
+    h.id = "ed-gaps-h";
+    const x = mk("button", "ed-modal-close", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Close");
+    head.appendChild(h); head.appendChild(x); card.appendChild(head);
+    card.appendChild(mk("p", "ed-gaps-p", "This design still has " + (gaps.length === 1 ? "a gap" : "gaps") + " to fill. Type " + (gaps.length === 1 ? "it" : "each one") + " here and it goes in everywhere it\u2019s used."));
+    const rows = gaps.map(function (g, i) {
+      const row = mk("div", "ed-gaps-row"), lbl = mk("label", "ed-field-label", gapLabel(g.key)), box = mk("input", "ed-field-input");
+      box.type = "text"; box.id = "ed-gap-" + i; lbl.htmlFor = box.id; box.maxLength = 200; box.autocomplete = "off";
+      box.placeholder = (GAP_LABEL[g.key] || [])[1] || "";
+      box.addEventListener("input", function () { row.classList.remove("is-bad"); });
+      row.appendChild(lbl); row.appendChild(box);
+      const under = mk("div", "ed-gaps-under");
+      if (state.pages.length > 1) under.appendChild(mk("span", "ed-field-note", (g.pages.length > 1 ? "Pages " : "Page ") + g.pages.join(", ")));
+      const out = { gap: g, box: box, row: row, off: false };
+      // Not everyone has a slogan or a website: the line can come off instead.
+      if (g.alone && (g.key === "slogan" || g.key === "website")) {
+        const lab = mk("label", "ed-gaps-off"), tick = mk("input"); tick.type = "checkbox";
+        tick.addEventListener("change", function () { out.off = tick.checked; box.disabled = tick.checked; row.classList.remove("is-bad"); });
+        lab.appendChild(tick); lab.appendChild(document.createTextNode("I don\u2019t have one, leave it off"));
+        under.appendChild(lab);
+      }
+      if (under.childNodes.length) row.appendChild(under);
+      card.appendChild(row);
+      return out;
+    });
+    const acts = mk("div", "ed-gaps-acts"), go = mk("button", "ed-btn-solid", gaps.length === 1 ? "Fill it in" : "Fill these in");
+    go.type = "submit"; acts.appendChild(go);
+    if (!DFY_COPY && gaps.some(function (g) { return GAP_LABEL[g.key]; })) {
+      const kit = mk("a", "ed-gaps-kit", "Or add to your Brand Kit, for every design");
+      kit.href = "/account/profile?next=" + encodeURIComponent(location.pathname + location.search) + "#sec-about";
+      acts.appendChild(kit);
+    }
+    card.appendChild(acts); modal.appendChild(card);
+    const esc = function (e) { if (e.key === "Escape") { e.stopPropagation(); shut(); } };
+    const shut = function () { modal.remove(); document.removeEventListener("keydown", esc, true); try { if (back && back.focus) back.focus(); } catch (_) {} };
+    x.addEventListener("click", shut);
+    modal.addEventListener("mousedown", function (e) { if (e.target === modal) shut(); });
+    document.addEventListener("keydown", esc, true);
+    card.addEventListener("submit", function (e) {
+      e.preventDefault();
+      const left = rows.filter(function (r) { return !r.off && (!r.box.value.trim() || /[{}]/.test(r.box.value)); });
+      rows.forEach(function (r) { r.row.classList.toggle("is-bad", left.indexOf(r) !== -1); });
+      if (left.length) { left[0].box.focus(); return; }
+      const set = {};
+      rows.forEach(function (r) {
+        if (r.off) r.gap.els.forEach(function (el) { el.hidden = true; });
+        else set[r.gap.key] = r.box.value.trim();
+      });
+      setTypedTags(set);
+      shut();
+      // A surname asked for and only a first name typed, say: ask again.
+      if (fillGapsFirst()) return;
+      toast("All filled in. Check it over, then download or share it.", 4200);
+    });
+    (document.getElementById("editor") || document.body).appendChild(modal);
+    rows[0].box.focus();
+    return true;
+  }
+  // Share (its menu is in editor.astro): stopped on the way in, before it opens.
+  document.addEventListener("click", function (e) {
+    if (!e.target || !e.target.closest || !e.target.closest("#ed-share, #ed-share-image") || window.__TMKE_DEMO_LOCK__) return;
+    const menu = document.getElementById("ed-share-menu");
+    if (menu && !menu.hidden) return;
+    if (fillGapsFirst()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 
   function renderFieldsPane() {
     const wrap = document.getElementById("ed-fields");
@@ -18671,7 +18814,8 @@ import "./canvas-letter-spacing.js";
     const railBtn = document.getElementById("ed-rail-fields");
     if (!wrap) return;
     const admin = isAdminMode() && !_previewAsMember;
-    const askArea = wantsArea();
+    const typedHere = drawsAsMember() ? Object.keys(typedTags()).filter(function (k) { return k !== "area"; }) : [];
+    const askArea = wantsArea() || (drawsAsMember() && !!typedTags().area);
     // A line that is only the area is filled from the box above it.
     const items = fieldElements().filter(function (el) { return !(askArea && el.type === "text" && AREA_ALONE.test(wordsFrom(el))); });
     const bg = backgroundIsField();
@@ -18717,9 +18861,10 @@ import "./canvas-letter-spacing.js";
       }
       wrap.appendChild(note);
     }
-    if (askArea) wrap.appendChild(areaRow());
+    if (askArea) wrap.appendChild(tagRow("area"));
+    typedHere.forEach(function (k) { wrap.appendChild(tagRow(k)); });
     if (bg) wrap.appendChild(backgroundFieldRow(admin));
-    if (!items.length && !bg && !askArea) {
+    if (!items.length && !bg && !askArea && !typedHere.length) {
       /* A design with nothing to change is finished, not forgotten (Dani,
          10 Nov): a member is told it's ready to download. */
       // An empty page of their own is not a finished design.
@@ -24012,6 +24157,7 @@ import "./canvas-letter-spacing.js";
         toast("Add a headshot to your brand kit first, so your photo is on your card.", 4200);
         return;
       }
+      if (menu.hidden && fillGapsFirst()) return;
       menu.hidden ? open() : close();
     });
     document.addEventListener("click", (e) => {
