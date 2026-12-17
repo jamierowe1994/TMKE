@@ -110,6 +110,13 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
 ---
 
 <script is:inline>
+  /* Phones (Danielle, 17 Dec): Our services opens the page as a splash. Set
+     before the first paint so the page never shows underneath first. */
+  (function () {
+    try {
+      if (matchMedia("(max-width: 600px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
+    } catch (_) {}
+  })();
   /* The left board's words are bottom-aligned, so drawing them in a stand-in
      font and then the real one moved them (Danielle, 16 Dec). They wait for
      Darker Grotesque, at most 2.5 seconds, and fade in where they stay. */
@@ -686,7 +693,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-words-foot { transition-delay: .6s; }
     .vp-words.is-in > .vp-label, .vp-words.is-in .vp-words-foot, .vp-words.is-in .vp-words-big span { opacity: 1; transform: none; }
     /* The showreel moves up under the intro, edge to edge. */
-    .vp-reel { position: relative; margin: 0 var(--page-gutter); height: auto; aspect-ratio: 16 / 9; border-radius: 2px; transform: none !important; opacity: 1 !important; }
+    .vp-reel { position: relative; margin: 0 var(--page-gutter) 48px; height: auto; aspect-ratio: 16 / 9; border-radius: 2px; transform: none !important; opacity: 1 !important; }
     /* The video fills its 16:9 frame exactly (Safari left a dark band under it with height: 100%). */
     .vp-reel .vp-reel-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     /* 48px between the showreel and Our services, as above it. */
@@ -746,6 +753,36 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-box.is-in .vp-box-title { transition-delay: .35s; }
     .vp-box.is-in .vp-box-line { transition-delay: .5s; }
     .vp-box.is-in .vp-box-sign { transition-delay: .65s; }
+  }
+  /* Phones (Danielle, 17 Dec): the picture with its words below it, as the
+     cards were, and a hairline between services; tapping still opens it in place. */
+  @media (max-width: 600px) {
+    .vp-panel { margin-bottom: 0; padding: 32px 0; border-bottom: 1px solid rgba(28,29,34,0.16); }
+    .vp-panel:first-child { padding-top: 0; }
+    .vp-box { aspect-ratio: auto; overflow: visible; color: #1c1d22; border-radius: 0; container-type: inline-size; }
+    .vp-box::after { display: none; }
+    .vp-box img { position: relative; inset: auto; display: block; width: 100%; height: auto; aspect-ratio: 16 / 11; object-fit: cover; border-radius: 2px; }
+    .vp-box-text { position: static; display: flex; flex-direction: column; gap: 8px; padding: 20px 52px 0 0; }
+    .vp-box-eyebrow { order: -1; margin-bottom: 4px; color: #371e28; }
+    .vp-box-title { font-size: 26px; color: #1c1d22; }
+    .vp-box-line { opacity: 1; font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); }
+    /* The + level with the first line under the picture. */
+    .vp-box-sign { top: calc(100cqw * 11 / 16 + 22px); bottom: auto; right: 0; border-color: rgba(28,29,34,0.5); color: #1c1d22; }
+  }
+  /* Phones (Danielle, 17 Dec): Our services is no longer part of the page; it
+     opens it. The words rise on white, wine sweeps up behind them and turns them
+     paper, then the screen wipes away upwards to show the page. */
+  @media (max-width: 600px) {
+    .vp-words { display: none !important; }
+    :global(html.vp-splash) { overflow: hidden; }
+    :global(html.vp-splash) .vp-words { display: grid !important; position: fixed; inset: 0; z-index: 3000; height: 100svh; min-height: 0; padding: 48px var(--page-gutter); background: #fff; grid-template-rows: auto 1fr auto; clip-path: inset(0 0 0 0); transition: clip-path .9s cubic-bezier(.76,0,.24,1); overflow: hidden; }
+    :global(html.vp-splash) .vp-words::before { content: ""; position: absolute; inset: 0; background: #371e28; transform: translateY(100%); transition: transform .8s cubic-bezier(.76,0,.24,1); }
+    :global(html.vp-splash) .vp-words > * { position: relative; z-index: 1; }
+    :global(html.vp-splash) .vp-words-big { align-self: center; margin-top: 0; }
+    :global(html.vp-splash) .vp-words.is-wine::before { transform: none; }
+    :global(html.vp-splash) .vp-words.is-wine .vp-label,
+    :global(html.vp-splash) .vp-words.is-wine .vp-words-big span { color: #f4f2f1; }
+    :global(html.vp-splash) .vp-words.is-out { clip-path: inset(0 0 100% 0); }
   }
   @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
     .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
@@ -969,6 +1006,20 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
       }), { threshold: 0.25 });
       [reelFig, ...document.querySelectorAll<HTMLElement>(".vp-box")].forEach((el) => el && io.observe(el));
+      // The splash (phones): words in, wine up, wipe away, then the page.
+      {
+        const root = document.documentElement;
+        const sw = document.querySelector<HTMLElement>(".vp-words");
+        if (root.classList.contains("vp-splash")) {
+          if (!sw) root.classList.remove("vp-splash");
+          else {
+            requestAnimationFrame(() => sw.classList.add("is-in"));
+            setTimeout(() => sw.classList.add("is-wine"), 1500);
+            setTimeout(() => sw.classList.add("is-out"), 2400);
+            setTimeout(() => { root.classList.remove("vp-splash"); sw.classList.remove("is-wine", "is-out"); }, 3350);
+          }
+        }
+      }
       const words = document.querySelector<HTMLElement>(".vp-words");
       if (words) new IntersectionObserver((es, io) => es.forEach((e) => {
         if (e.isIntersecting) { words.classList.add("is-in"); io.disconnect(); }
