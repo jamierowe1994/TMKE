@@ -63,7 +63,7 @@ const BRANDS = {
        (scripts/site-brand-postbuild.mjs). The rest of the old addresses are in
        src/pages/[toTme].astro. */
     pages: null,
-    movedPages: [],
+    movedPages: ["/portal", "/deliver", "/edits", "/manage", "/leave-a-review", "/videography/new-starter"],
   },
 
   tme: {
