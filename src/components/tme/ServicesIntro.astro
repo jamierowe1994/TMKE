@@ -1,6 +1,7 @@
 ---
 // Phones only (Danielle, 17 Dec, after Trionn): Social Media and Videography &
-// Photography open on a wine screen with the services stacked in its middle.
+// Photography open on the Insights board (Notes from the Desk): grained wine
+// with the services pressed into it, stacked in the middle (Danielle, 17 Dec).
 // Scrolling doesn't move the page yet: it opens the screen in bars, bottom ones
 // first, uncovering the top of the page sitting still underneath. Once it's
 // all open the screen goes and the page scrolls as normal. A tap opens it too.
@@ -40,17 +41,22 @@ const { words, foot } = Astro.props;
       height: 100lvh; box-sizing: border-box; overflow: hidden;
       padding: 96px var(--page-gutter, 22px) calc(40px + 100lvh - 100svh);
       grid-template-rows: auto 1fr auto auto; align-items: center;
-      background: #371e28; color: #f4f2f1; font-family: var(--sans);
+      background: #371e28 url("/images/insights-board-blank.webp") center / cover no-repeat; color: #3a2029; font-family: var(--sans);
       touch-action: none; -webkit-user-select: none; user-select: none;
     }
     .tsi > span, .tsi-mid { position: relative; }
-    .tsi-top { align-self: start; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; line-height: 1.5; color: rgba(244,242,241,0.82); }
+    .tsi-top { align-self: start; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; line-height: 1.5; color: rgba(244,242,241,0.62); }
     .tsi-mid { position: relative; display: grid; place-items: center; }
     .tsi-stack { display: flex; flex-direction: column; align-items: center; }
-    .tsi-word { font-size: clamp(36px, 12.5vw, 64px); font-weight: 500; line-height: 1; letter-spacing: -0.045em; text-transform: uppercase; white-space: nowrap; opacity: 0; transform: translate3d(0, 28px, 0); animation: tsi-up .9s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.15s + var(--i) * .12s); }
+    /* Raised out of the board as Notes from the Desk is: the board's own
+       colour a shade lighter, caught by the light on its top left edges and
+       shadowed on its bottom right, in the heading face. */
+    .tsi-word { font-family: var(--serif); color: #3a2130;
+      text-shadow: -0.75px -0.75px 0 rgba(255,236,242,0.08), 0.9px 1px 0 rgba(12,3,7,0.5), 1.5px 2px 2px rgba(12,3,7,0.16);
+      font-size: clamp(34px, 11vw, 60px); font-weight: 400; line-height: 1.12; letter-spacing: 0.01em; text-transform: uppercase; white-space: nowrap; opacity: 0; transform: translate3d(0, 28px, 0); animation: tsi-up .9s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(.15s + var(--i) * .12s); }
     @keyframes tsi-up { to { opacity: 1; transform: none; } }
-    .tsi-foot { justify-self: center; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; line-height: 1.5; color: rgba(244,242,241,0.82); }
-    .tsi-hint { justify-self: center; margin-top: 22px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(244,242,241,0.5); animation: tsi-hint 1.8s ease-in-out infinite; }
+    .tsi-foot { justify-self: center; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; line-height: 1.5; color: rgba(244,242,241,0.62); }
+    .tsi-hint { justify-self: center; margin-top: 22px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(244,242,241,0.42); animation: tsi-hint 1.8s ease-in-out infinite; }
     @keyframes tsi-hint { 50% { transform: translate3d(0, 6px, 0); opacity: .35; } }
     .tsi.is-moving .tsi-hint { opacity: 0; animation: none; transition: opacity .3s ease; }
   }
@@ -63,67 +69,78 @@ const { words, foot } = Astro.props;
     if (el && root.classList.contains("tsi-on")) {
       const N = 9;            // bars
       const STAGGER = 0.55;   // how far apart the bars open (0 = all at once)
-      let target = 0, p = 0, raf = 0, done = false;
+      let p = 0, done = false, frame = 0, anim = 0;
       const clamp = (n: number) => Math.max(0, Math.min(1, n));
       // The site's smooth scrolling sits still while the screen is up, so the
       // page underneath stays at its top.
-      const lenis = () => (window as any).__lenis as { stop(): void; start(): void } | undefined;
-      const still = () => { lenis()?.stop(); if (scrollY) scrollTo(0, 0); };
+      const lenis = () => (window as any).__lenis as { stop(): void; start(): void; resize?(): void } | undefined;
+      const still = () => { if (done) return; lenis()?.stop(); if (scrollY) scrollTo(0, 0); };
       still(); addEventListener("load", still);
       // One polygon of N bars; each shrinks upwards from its bottom edge as it
-      // opens, the lowest first. The page shows through the gaps.
+      // opens, the lowest first, at an even speed. The page shows through.
       const draw = () => {
+        frame = 0;
         const pts: string[] = [];
         for (let i = 0; i < N; i++) {
           const top = (i / N) * 100, hgt = 100 / N;
-          const k = clamp((p * (1 + STAGGER) - STAGGER * ((N - 1 - i) / (N - 1))));
-          const e = k * k * (3 - 2 * k);
-          const bot = top + hgt * (1 - e) + (e < 1 ? 0.05 : 0);
+          const k = clamp(p * (1 + STAGGER) - STAGGER * ((N - 1 - i) / (N - 1)));
+          const bot = top + hgt * (1 - k) + (k < 1 ? 0.05 : 0);
           pts.push(`0 ${top}%`, `100% ${top}%`, `100% ${bot}%`, `0 ${bot}%`);
         }
         el.style.clipPath = `polygon(${pts.join(",")})`;
+        el.classList.toggle("is-moving", p > 0.01);
       };
+      const show = () => { if (!frame) frame = requestAnimationFrame(draw); };
       const finish = () => {
         if (done) return; done = true;
+        cancelAnimationFrame(anim); cancelAnimationFrame(frame);
         el.remove(); root.classList.remove("tsi-on");
-        scrollTo(0, 0); lenis()?.start();
+        scrollTo(0, 0); lenis()?.start(); lenis()?.resize?.();
+        dispatchEvent(new Event("resize"));
       };
-      const tick = () => {
-        raf = 0;
-        still();
-        p += (target - p) * 0.16;
-        if (Math.abs(target - p) < 0.002) p = target;
-        draw();
-        if (p >= 0.999) return finish();
-        if (p !== target) raf = requestAnimationFrame(tick);
+      // Runs on by itself, at a steady pace, to fully open (1) or closed (0).
+      const play = (to: number) => {
+        cancelAnimationFrame(anim);
+        const from = p, dur = 180 + 700 * Math.abs(to - from), t0 = performance.now();
+        const step = (now: number) => {
+          const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 2);
+          p = from + (to - from) * e; still(); draw();
+          if (t < 1) anim = requestAnimationFrame(step);
+          else if (to === 1) finish();
+        };
+        anim = requestAnimationFrame(step);
       };
-      const nudge = (by: number) => {
-        if (done) return;
-        target = clamp(target + by);
-        el.classList.toggle("is-moving", target > 0);
-        if (!raf) raf = requestAnimationFrame(tick);
-      };
-      // A screen and a bit of scrolling opens it all.
+      // The finger moves it directly: a screen and a bit of dragging opens it all.
       const span = () => innerHeight * 1.1;
-      let lastY: number | null = null;
-      el.addEventListener("touchstart", (e) => { e.stopPropagation(); lastY = e.touches[0].clientY; }, { passive: true });
+      let startY = 0, startP = 0, lastY = 0, lastT = 0, vel = 0, dragging = false;
+      el.addEventListener("touchstart", (e) => {
+        e.stopPropagation(); cancelAnimationFrame(anim);
+        dragging = true; startY = lastY = e.touches[0].clientY; startP = p; lastT = performance.now(); vel = 0;
+      }, { passive: true });
       el.addEventListener("touchmove", (e) => {
         e.preventDefault(); e.stopPropagation();
-        const y = e.touches[0].clientY;
-        if (lastY != null) nudge((lastY - y) / span());
-        lastY = y;
+        if (!dragging) return;
+        const y = e.touches[0].clientY, now = performance.now();
+        vel = 0.7 * vel + 0.3 * ((lastY - y) / Math.max(1, now - lastT));   // px/ms, up is positive
+        lastY = y; lastT = now;
+        p = clamp(startP + (startY - y) / span()); still(); show();
       }, { passive: false });
       el.addEventListener("touchend", () => {
-        lastY = null;
-        // Let go most of the way and it finishes; a little and it settles back.
-        if (target > 0.45) nudge(1); else if (target < 0.08) nudge(-1);
+        if (!dragging) return; dragging = false;
+        const moved = Math.abs(lastY - startY);
+        if (moved < 8) return play(1);                       // a tap opens it
+        // A flick up, or let go a third of the way, and it finishes; else back.
+        if (vel > 0.35 || (p > 0.33 && vel > -0.35)) play(1); else play(0);
       });
-      el.addEventListener("wheel", (e) => { e.preventDefault(); e.stopPropagation(); nudge(e.deltaY / span()); }, { passive: false });
-      // A tap (no drag) opens it in one go.
-      let downAt = 0;
-      el.addEventListener("pointerdown", (e) => { downAt = e.clientY; });
-      el.addEventListener("click", (e) => { if (Math.abs(e.clientY - downAt) < 8) nudge(1); });
-      addEventListener("keydown", (e) => { if (["ArrowDown", "PageDown", " ", "End"].includes(e.key)) nudge(1); });
+      // Mouse wheel and trackpad (laptops looking at phone size).
+      let idle = 0;
+      el.addEventListener("wheel", (e) => {
+        e.preventDefault(); e.stopPropagation(); cancelAnimationFrame(anim);
+        p = clamp(p + e.deltaY / (span() * 1.6)); still(); show();
+        clearTimeout(idle); idle = window.setTimeout(() => play(p > 0.33 ? 1 : 0), 160);
+      }, { passive: false });
+      el.addEventListener("click", () => { if (!("ontouchstart" in window)) play(1); });
+      addEventListener("keydown", (e) => { if (!done && ["ArrowDown", "PageDown", " ", "End"].includes(e.key)) play(1); });
       draw();
     }
   }
