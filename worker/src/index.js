@@ -1277,7 +1277,9 @@ function rosterCompare(ctx, rows, today) {
       // purpose for too many people to be worth flagging (Danielle, 19 Oct).
       const differs = { date_joined: (a, b) => !sameDay(a, b), postcode: (a, b) => lc(a).replace(/\s/g, "") !== lc(b).replace(/\s/g, ""), area: (a, b) => !looseEq(a, b) };
       for (const [k, f] of Object.entries(differs)) {
-        if (want[k] && prof[k] != null && prof[k] !== "" && f(prof[k], want[k])) conflicts.push({ name: cname || name, contact_id: m.id, brand, what: FIELD_LABEL[k], ours: String(prof[k]).slice(0, 80), theirs: String(want[k]).slice(0, 80), why: "" });
+        if (want[k] && prof[k] != null && prof[k] !== "" && f(prof[k], want[k])) conflicts.push({ name: cname || name, contact_id: m.id, brand, what: FIELD_LABEL[k], ours: String(prof[k]).slice(0, 80), theirs: String(want[k]).slice(0, 80), why: "",
+          // What the Update button needs: which record, and both values in full.
+          profile_id: prof.id, field: k, our_value: String(prof[k]), their_value: String(want[k]) });
       }
       const fill = {};
       for (const [k, v] of Object.entries(want)) {
@@ -1347,7 +1349,7 @@ async function tegRosterRows(env) {
       job_title: r.job_title || "", primary_brand: bn.get(r.primary_brand_id) || "",
       sub_brands: (Array.isArray(r.sub_brands) ? r.sub_brands : []).map((id) => bn.get(id)).filter(Boolean).join(";"),
       mobile: r.business_mobile || "",
-      microsite_location: String((r.microsite_profile_data && r.microsite_profile_data.location) || "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(),
+      microsite_location: String((r.microsite_profile_data && r.microsite_profile_data.location) || "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().replace(/[.,;\s]+$/, ""),
       date_signed: d10(r.date_signed), date_compliant: d10(r.date_compliant), date_launched: d10(r.date_launched), leave_date: d10(r.leave_date),
       // Where an onboarding stands: the status doesn't say (their own notes:
       // compliance and training are separate fields).
@@ -18196,6 +18198,22 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
                   if (prof[k] == null || prof[k] === "") patch[k] = v;
                 }
                 if (Object.keys(patch).length) { const r = await sbPatch(env, "agent_profiles", `id=eq.${encodeURIComponent(a.profile_id)}`, patch); if (r && r.ok === false) throw new Error("couldn't save"); }
+                done.push(a.key);
+              } else if (a.kind === "update") {
+                /* Doesn't agree › Update, and its Undo (Danielle, 17 Dec 2026):
+                   one detail changed to the other side's. Only if it still says
+                   what the page showed, so nobody's newer edit is lost. */
+                const k = String(a.field || ""), to = String(a.to == null ? "" : a.to).trim().slice(0, 200);
+                if (!["date_joined", "postcode", "area"].includes(k) || !to) throw new Error("nothing to update");
+                if (k === "date_joined" && !/^\d{4}-\d{2}-\d{2}/.test(to)) throw new Error("not a date");
+                const prof = (await sbGet(env, "agent_profiles", `id=eq.${encodeURIComponent(String(a.profile_id || ""))}&select=id,${k}`))?.[0];
+                if (!prof) throw new Error("their brand profile isn't there any more. Run the check again");
+                const now = String(prof[k] == null ? "" : prof[k]).trim();
+                if (now !== to) {
+                  if (now !== String(a.from == null ? "" : a.from).trim()) throw new Error("it's been changed since this check. Run the check again");
+                  const r = await sbPatch(env, "agent_profiles", `id=eq.${encodeURIComponent(prof.id)}`, { [k]: k === "date_joined" ? to.slice(0, 10) : to });
+                  if (!r || r.ok === false) throw new Error("couldn't save");
+                }
                 done.push(a.key);
               } else if (a.kind === "link") {
                 /* "It's them": a new joiner who is already here under another

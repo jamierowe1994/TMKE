@@ -129,6 +129,7 @@ import "../../styles/admin.css";
     .rc .teg-table { border-top: 1px solid rgba(28,29,34,0.12); border-bottom: 1px solid rgba(28,29,34,0.12); }
     .rc-acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .hub-skin .rc-acts .admin-btn { padding: 6px 10px; font-size: 11px; white-space: nowrap; }
+    .rc-acts-done { align-items: center; gap: 12px; }
     /* The summary boxes as tabs. */
     .rc-tab { appearance: none; background: #fff; text-align: left; cursor: pointer; font: inherit; transition: border-color 0.15s, background 0.15s; }
     .rc-tab:hover { border-color: var(--english-violet); }
@@ -404,6 +405,8 @@ import "../../styles/admin.css";
     let CHECK = null;          // the last result, redrawn as things are done
     const DONE = new Map();    // row key -> what was done to it ("Added", "Removed", …)
 
+    const conflictKey = (r) => `x:${r.profile_id || r.name}|${r.field || r.what}`;
+
     async function runCheck() {
       const b = document.getElementById('rc-run'); b.disabled = true;
       rc.innerHTML = '';
@@ -438,11 +441,19 @@ import "../../styles/admin.css";
         ? `<span class="rc-change"><b>${esc(c.field)}:</b> ${statusPill(c.old_value)}<span class="rc-arrow">&rarr;</span>${statusPill(c.new_value)}</span>`
         : `<span class="rc-change"><b>${esc(c.field)}:</b> <s>${esc(c.old_value || 'none')}</s><span class="rc-arrow">&rarr;</span>${esc(c.new_value || 'none')}</span>`;
       const openChanges = changes.filter((c) => !DONE.has('c:' + c.id));
+      /* Doesn't agree: the join date, postcode or area can be taken from the
+         Team Hub here, and put back (Danielle, 17 Dec). The rest is the Team
+         Hub contradicting itself, or a possible leaver: nothing to update. */
+      const conflicts = d.conflicts || [], openConflicts = conflicts.filter((r) => !DONE.has(conflictKey(r)));
+      const shown = (r, v) => esc(r.field === 'date_joined' ? day(v) : v || '—');
+      const conflictAct = (r) => !r.profile_id ? esc(r.why)
+        : DONE.has(conflictKey(r)) ? `<div class="rc-acts rc-acts-done"><span class="rc-done">Updated</span><button type="button" class="rc-link" data-cundo="${esc(conflictKey(r))}">Undo</button></div>`
+          : `<div class="rc-acts"><button type="button" class="admin-btn admin-btn-ghost" data-cupd="${esc(conflictKey(r))}" aria-label="Update ${esc(r.name)}'s ${esc(String(r.what).toLowerCase())}">Update</button></div>`;
       const pick = drawCheck.pick || (drawCheck.pick = new Set(updates.map((u) => 'u:' + u.key)));
 
       rc.innerHTML = `
         <div class="teg-sum" role="tablist" aria-label="Team Hub check">
-          ${stat('joiners', starters.length, 'New joiners')}${stat('leavers', left.length, 'Leavers')}${stat('changes', openChanges.length, 'Changes')}${stat('missing', missing.length, 'Not on the Team Hub')}${stat('details', updates.length, 'Details to fill')}${stat('conflicts', (d.conflicts || []).length, "Doesn't agree")}${(d.returners || []).length ? stat('returners', d.returners.length, 'Left here, live there') : ''}${(d.mismatched || []).length ? stat('mismatched', d.mismatched.length, 'Different email') : ''}${(d.support || []).length ? stat('support', d.support.length, 'Support staff') : ''}
+          ${stat('joiners', starters.length, 'New joiners')}${stat('leavers', left.length, 'Leavers')}${stat('changes', openChanges.length, 'Changes')}${stat('missing', missing.length, 'Not on the Team Hub')}${stat('details', updates.length, 'Details to fill')}${stat('conflicts', openConflicts.length, "Doesn't agree")}${(d.returners || []).length ? stat('returners', d.returners.length, 'Left here, live there') : ''}${(d.mismatched || []).length ? stat('mismatched', d.mismatched.length, 'Different email') : ''}${(d.support || []).length ? stat('support', d.support.length, 'Support staff') : ''}
         </div>
         ${d.sql_needed ? `<p class="teg-note teg-flag">Changes can't be tracked yet: run supabase/teg_roster_check.sql in Supabase, then run the check again.</p>` : ''}
 
@@ -469,8 +480,8 @@ import "../../styles/admin.css";
           `<div class="teg-pick"><button type="button" class="admin-btn admin-btn-primary" id="teg-ro-go" ${pick.size ? '' : 'disabled'}>Fill ${pick.size} selected</button> <span class="teg-status" id="teg-ro-st"></span></div>`
           + table(['', 'Name', 'Brand', 'What fills in'], updates.map((u) => `<tr><td>${DONE.has('u:' + u.key) ? '<span class="rc-done">Filled</span>' : `<input type="checkbox" data-rk="u:${esc(u.key)}" ${pick.has('u:' + u.key) ? 'checked' : ''} aria-label="Fill ${esc(u.name)}">`}</td><td>${nameCell(u.name, u.contact_id)}</td><td>${brandPills([u.brand])}${u.kind === 'add_profile' ? '<span class="teg-pill is-add">+ new brand profile</span>' : ''}</td><td>${fillList(u.fields, u.changes)}</td></tr>`).join('')))}
 
-        ${sec('conflicts', "Doesn't agree", (d.conflicts || []).length, 'Where the Team Hub and our records say different things, or the Team Hub contradicts itself. Flagged only: nothing changes.',
-          table(['Name', 'Brand', 'What', 'Ours', 'Team Hub', ''], (d.conflicts || []).map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${r.brand ? brandPills(r.brand.split(', ')) : ''}</td><td>${esc(r.what)}</td><td>${esc(r.ours || '—')}</td><td>${esc(r.theirs)}</td><td class="teg-flag">${esc(r.why)}</td></tr>`).join('')))}
+        ${sec('conflicts', "Doesn't agree", openConflicts.length, 'Where the Team Hub and our records say different things, or the Team Hub contradicts itself. Update puts the Team Hub\'s version on our contact card. An area prints on their designs, so check it reads well first. Nothing on the Team Hub changes.',
+          table(['Name', 'Brand', 'What', 'Ours', 'Team Hub', ''], conflicts.map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${r.brand ? brandPills(r.brand.split(', ')) : ''}</td><td>${esc(r.what)}</td><td>${shown(r, r.ours)}</td><td>${shown(r, r.theirs)}</td><td class="teg-flag">${conflictAct(r)}</td></tr>`).join('')))}
 
         ${(d.returners || []).length ? sec('returners', 'Marked as left here, but live on the Team Hub', d.returners.length, '', table(['Name', 'Brand', 'We marked them left'], d.returners.map((r) => `<tr><td>${nameCell(r.name, r.contact_id, r.email)}</td><td>${brandPills([r.brand])}</td><td>${esc(r.left_at)}</td></tr>`).join(''))) : ''}
         ${(d.mismatched || []).length ? sec('mismatched', 'Matched under a different email', d.mismatched.length, 'Found by name, or by the same address at another brand.', table(['Name', 'Team Hub email', 'Our email', 'Matched by'], d.mismatched.map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${esc(r.teg_email)}</td><td>${esc(r.our_email)}</td><td>${esc(r.by)}</td></tr>`).join(''))) : ''}
@@ -488,6 +499,17 @@ import "../../styles/admin.css";
       if (t.dataset.card) { openCard(t.dataset.card); return; }
       if (t.dataset.add) { openAdd((CHECK.starters || []).find((r) => r.key === t.dataset.add)); return; }
       if (t.dataset.cdone) { changesDone([t.dataset.cdone]); return; }
+      if (t.dataset.cupd || t.dataset.cundo) {
+        const undo = !!t.dataset.cundo, key = t.dataset.cupd || t.dataset.cundo;
+        const r = (CHECK.conflicts || []).find((x) => x.profile_id && conflictKey(x) === key);
+        if (!r) return;
+        t.disabled = true;
+        const { body } = await post('/teg/roster/apply', { actions: [{ kind: 'update', key, profile_id: r.profile_id, field: r.field, from: undo ? r.their_value : r.our_value, to: undo ? r.our_value : r.their_value }] });
+        if (!body || !(body.done || []).includes(key)) { t.disabled = false; alert(`Couldn't ${undo ? 'undo' : 'update'} that: ` + ((body && body.failed && body.failed[0] && body.failed[0].error) || (body && body.error) || 'no answer')); return; }
+        if (undo) DONE.delete(key); else DONE.set(key, 'Updated');
+        drawCheck();
+        return;
+      }
       if (t.dataset.link) {
         const r = (CHECK.starters || []).find((x) => x.key === t.dataset.link);
         if (!r || !r.twin_id) return;
