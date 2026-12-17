@@ -18800,12 +18800,88 @@ import "./canvas-letter-spacing.js";
     rows[0].box.focus();
     return true;
   }
+  /* The gentler one (Danielle, 17 Dec): words in square brackets, [Property
+     Address], [\u00a3###], are for typing over, but somebody may mean them, so
+     this asks and lets them carry on. A bracket left behind by itself counts
+     (the Recently Sold cards say "remember to remove the [ ]"), and so does
+     lorem ipsum. Asked once for the same words, not on every download. */
+  let _bracketsOk = "";
+  function leftoverWords() {
+    const out = [];
+    (state.pages || []).forEach(function (pg, i) {
+      ((pg && pg.elements) || []).forEach(function (el) {
+        if (!el || el.type !== "text" || el.hidden) return;
+        const t = String(el.text || "").replace(/\s+/g, " ");
+        let hits = t.match(/\[[^\[\]]*\]?/g) || [];
+        if (!hits.length && t.indexOf("]") !== -1) hits = [t.slice(Math.max(0, t.indexOf("]") - 40), t.indexOf("]") + 1)];
+        if (!hits.length && /\blorem ipsum\b/i.test(t)) hits = [t.slice(t.search(/lorem ipsum/i))];
+        hits.forEach(function (w) {
+          w = w.trim();
+          if (!out.some(function (o) { return o.words === w && o.page === i + 1; })) out.push({ words: w, page: i + 1, el: el });
+        });
+      });
+    });
+    return out;
+  }
+  function checkLeftovers(verb, carryOn) {
+    if (!drawsAsMember()) return false;
+    const left = leftoverWords(), key = JSON.stringify(left.map(function (l) { return [l.words, l.page]; }));
+    if (!left.length || key === _bracketsOk) return false;
+    const old = document.getElementById("ed-gaps"); if (old) old.remove();
+    const mk = function (tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+    const back = document.activeElement, one = left.length === 1;
+    const modal = mk("div", "ed-modal"); modal.id = "ed-gaps";
+    const card = mk("div", "ed-modal-card ed-gaps-card");
+    card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true"); card.setAttribute("aria-labelledby", "ed-gaps-h");
+    const head = mk("header"), h = mk("h3", "", "Is this right?"); h.id = "ed-gaps-h";
+    const x = mk("button", "ed-modal-close", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Close");
+    head.appendChild(h); head.appendChild(x); card.appendChild(head);
+    card.appendChild(mk("p", "ed-gaps-p", one ? "This looks like example wording that still needs changing to your own." : "These look like example wording that still needs changing to your own."));
+    const shut = function () { modal.remove(); document.removeEventListener("keydown", esc, true); };
+    const esc = function (e) { if (e.key === "Escape") { e.stopPropagation(); shut(); if (back && back.focus) back.focus(); } };
+    // To the words: their page, lit up, with their box on the Edit list ready to type in.
+    const show = function (l) {
+      shut();
+      goToPage(l.page - 1);
+      setTimeout(function () {
+        const live = getEl(l.el.id);
+        if (!live) return;
+        const box = Array.from(document.querySelectorAll("#ed-fields .ed-field")).filter(function (f) { return f.dataset.id === l.el.id; })[0];
+        const type = box && box.querySelector(".ed-field-input");
+        if (type && type.offsetParent) { box.scrollIntoView({ block: "center" }); type.focus(); } else flashElement(live);
+      }, 250);
+    };
+    const list = mk("ul", "ed-gaps-list");
+    left.forEach(function (l) {
+      const li = mk("li"), tx = mk("div", "ed-gaps-words"), b = mk("button", "ed-gaps-show", "Show me");
+      tx.appendChild(mk("span", "", l.words.length > 70 ? l.words.slice(0, 70).trim() + "\u2026" : l.words));
+      if (state.pages.length > 1) tx.appendChild(mk("span", "ed-field-note", "Page " + l.page));
+      b.type = "button"; b.setAttribute("aria-label", "Show me " + l.words.slice(0, 40));
+      b.addEventListener("click", function () { show(l); });
+      li.appendChild(tx); li.appendChild(b); list.appendChild(li);
+    });
+    card.appendChild(list);
+    const acts = mk("div", "ed-gaps-acts"), fix = mk("button", "ed-btn-solid", "Change " + (one ? "it" : "them")), on = mk("button", "ed-gaps-kit", "It\u2019s right, " + verb + " anyway");
+    if (!one) on.textContent = "They\u2019re right, " + verb + " anyway";
+    fix.type = on.type = "button";
+    fix.addEventListener("click", function () { show(left[0]); });
+    on.addEventListener("click", function (e) { e.stopPropagation(); _bracketsOk = key; shut(); carryOn(); });
+    acts.appendChild(fix); acts.appendChild(on); card.appendChild(acts);
+    modal.appendChild(card);
+    x.addEventListener("click", shut);
+    modal.addEventListener("mousedown", function (e) { if (e.target === modal) shut(); });
+    document.addEventListener("keydown", esc, true);
+    (document.getElementById("editor") || document.body).appendChild(modal);
+    fix.focus();
+    return true;
+  }
   // Share (its menu is in editor.astro): stopped on the way in, before it opens.
   document.addEventListener("click", function (e) {
     if (!e.target || !e.target.closest || !e.target.closest("#ed-share, #ed-share-image") || window.__TMKE_DEMO_LOCK__) return;
     const menu = document.getElementById("ed-share-menu");
     if (menu && !menu.hidden) return;
-    if (fillGapsFirst()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    const btn = e.target.closest("#ed-share, #ed-share-image");
+    if (fillGapsFirst() || checkLeftovers("share", function () { btn.click(); })) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
 
   function renderFieldsPane() {
@@ -24157,7 +24233,7 @@ import "./canvas-letter-spacing.js";
         toast("Add a headshot to your brand kit first, so your photo is on your card.", 4200);
         return;
       }
-      if (menu.hidden && fillGapsFirst()) return;
+      if (menu.hidden && (fillGapsFirst() || checkLeftovers("download", open))) return;
       menu.hidden ? open() : close();
     });
     document.addEventListener("click", (e) => {
