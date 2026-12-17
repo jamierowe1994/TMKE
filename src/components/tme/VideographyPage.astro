@@ -170,7 +170,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
                 <span class="vp-phon" aria-label="pronounced fuh-tog-ruh-fee and vid-ee-og-ruh-fee">/ f<i>ə</i><i>ˈ</i>t<i>ɒ</i><i>ɡ</i>.r<i>ə</i>.fi &amp; <i>ˌ</i>v<i>ɪ</i>d.i<i>ˈ</i><i>ɒ</i><i>ɡ</i>.r<i>ə</i>.fi /</span>
                 <span class="vp-pos">noun</span>
               </div>
-              <div class="vp-lede-text">Professional photography and videography for agents across The Experts Group. From property tours and photography to personal branding, short-form video and studio sessions, we create content that showcases both your properties and the person behind them.</div>
+              <div class="vp-lede-text"><span class="vp-lede-wide">Professional photography and videography for agents across The Experts Group. From property tours and photography to personal branding, short-form video and studio sessions, we create content that showcases both your properties and the person behind them.</span><span class="vp-lede-phone">Professional photography and videography for agents across The Experts Group. From property tours to personal branding and studio sessions, we showcase both your properties and the person behind them.</span></div>
               <a href="#vp-services" class="vp-line-link vp-board-link" data-go="0">Explore our services <span aria-hidden="true">&rarr;</span></a>
             </div>
           </div>
@@ -215,8 +215,20 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
   <!-- The services: each full screen, held, then the next slides up over it. -->
   <section class="vp-services" id="vp-services" data-pin="stack" style={`--n:${services.length}`}>
     <div class="vp-stack-stage">
-      {services.map((s) => (
+      {services.map((s, i) => (
         <article class:list={["vp-panel", { "is-dark": s.dark }]} id={s.id}>
+          {/* Phones only (Danielle, 17 Dec): one full-width box per service,
+              the photo with its name over it; tapping opens the details below
+              in place, instead of the cards above plus a second big picture. */}
+          <button type="button" class="vp-box" aria-expanded="false" aria-controls={`${s.id}-more`}>
+            <img src={work[i].img} alt="" loading="lazy" />
+            <span class="vp-box-text">
+              <span class="vp-box-eyebrow">{work[i].eyebrow}</span>
+              <span class="vp-box-title">{s.title}</span>
+              <span class="vp-box-line">{work[i].text}</span>
+            </span>
+            <span class="vp-box-sign" aria-hidden="true"></span>
+          </button>
           <div class="vp-panel-left">
             <div class="vp-caption">{s.caption[0]}<br />{s.caption[1]}</div>
             <span class="vp-pic">
@@ -225,7 +237,7 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
               {s.hoverVideo && <video class="vp-alt" data-src={s.hoverVideo} muted loop playsinline preload="none" aria-hidden="true"></video>}
             </span>
           </div>
-          <div class="vp-panel-right">
+          <div class="vp-panel-right" id={`${s.id}-more`}>
             <div class="vp-panel-copy">
               <h2 class="vp-panel-title">{s.title}</h2>
               {s.paras.map((t) => <p class="vp-panel-text vp-panel-text--tight">{t}</p>)}
@@ -651,6 +663,61 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-steps { grid-template-columns: 1fr; }
     .vp-steps-line { display: none; }
   }
+  /* ===== Phones: the services as full-width boxes that open in place (Danielle, 17 Dec) ===== */
+  .vp-box { display: none; }
+  .vp-lede-phone { display: none; }
+  @media (max-width: 600px) {
+    .vp-feature, .vp-col--card { display: none; }
+    /* Phones only (Danielle, 17 Dec): shorter intro; no Explore our services,
+       Behind the lens, Service 01-04 labels or Our process. */
+    .vp-lede-wide { display: none; }
+    .vp-lede-phone { display: inline; }
+    .vp-board-link, .vp-work-outro, .vp-box-eyebrow, .vp-proc { display: none !important; }
+    /* The four service words smaller, so Content Studio fits on one line, centred. */
+    .vp-words-big { font-size: clamp(28px, 9.4vw, 52px); text-align: center; }
+    .vp-words-big span { white-space: nowrap; }
+    /* Our services fills the phone screen; its words rise in one by one when it comes into view. */
+    .vp-words { min-height: 100svh; box-sizing: border-box; align-content: stretch; }
+    .vp-words > .vp-label, .vp-words-foot { opacity: 0; transition: opacity .8s ease; }
+    .vp-words-big span { opacity: 0; transform: translate3d(0, 48px, 0); transition: opacity .8s ease, transform 1s cubic-bezier(.2,.8,.2,1), color .3s ease; }
+    .vp-words-big span:nth-child(2) { transition-delay: .12s; }
+    .vp-words-big span:nth-child(3) { transition-delay: .24s; }
+    .vp-words-big span:nth-child(4) { transition-delay: .36s; }
+    .vp-words-foot { transition-delay: .6s; }
+    .vp-words.is-in > .vp-label, .vp-words.is-in .vp-words-foot, .vp-words.is-in .vp-words-big span { opacity: 1; transform: none; }
+    /* The showreel moves up under the intro, edge to edge. */
+    .vp-reel { margin: 0; height: auto; aspect-ratio: 16 / 9; border-radius: 0; transform: none !important; opacity: 1 !important; }
+    /* Get started: no held height, the lists sit straight under the buttons. */
+    /* 48px above and below, the gap between sections on every phone page (as the home page). */
+    .vp-ways-sec { padding-top: 48px; padding-bottom: 48px; }
+    .vp-ways-stack { min-height: 0 !important; }
+    .vp-ways-list { align-self: start; }
+    .vp-ways-list.is-off { display: none; }
+    .vp-services { background: #f4f2f1; padding-bottom: 2px; }
+    .vp-panel { display: grid; grid-template-rows: auto 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.8,.2,1); margin-bottom: 2px; }
+    .vp-panel.is-open { grid-template-rows: auto 1fr; }
+    .vp-panel-left { display: none; }
+    .vp-panel-right { min-height: 0; overflow: hidden; padding: 0 !important; }
+    .vp-panel-right::before, .vp-panel-right::after { display: none !important; }
+    .vp-panel-copy { padding: 32px var(--page-gutter) 44px; }
+    .vp-panel-copy .vp-panel-title { display: none; }
+    .vp-box { all: unset; box-sizing: border-box; position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; cursor: pointer; color: #f4f2f1; -webkit-tap-highlight-color: transparent; }
+    .vp-box:focus-visible { outline: 2px solid #371e28; outline-offset: -4px; }
+    .vp-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(28,29,34,0) 38%, rgba(28,29,34,0.62) 100%); pointer-events: none; }
+    .vp-panel.is-open .vp-box img { transform: scale(1.04); }
+    .vp-box-text { position: absolute; left: var(--page-gutter); right: 64px; bottom: 28px; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
+    .vp-box-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
+    .vp-box-title { font-family: var(--sans); font-size: 30px; line-height: 1.1; font-weight: 400; }
+    .vp-box-line { font-family: var(--sans); font-size: 14px; line-height: 1.5; opacity: 0.88; }
+    .vp-box-sign { position: absolute; right: var(--page-gutter); bottom: 32px; z-index: 1; width: 28px; height: 28px; border: 1px solid rgba(244,242,241,0.7); border-radius: 50%; }
+    .vp-box-sign::before, .vp-box-sign::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 1px; background: currentColor; transform: translate(-50%, -50%); transition: transform .35s ease; }
+    .vp-box-sign::after { transform: translate(-50%, -50%) rotate(90deg); }
+    .vp-panel.is-open .vp-box-sign::after { transform: translate(-50%, -50%) rotate(0deg); }
+  }
+  @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+    .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
+  }
 </style>
 
 <script>
@@ -849,6 +916,32 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     addEventListener("load", reset);
     reset();
 
+    // Phones (Danielle, 17 Dec): the showreel sits under the intro; Our services
+    // words rise in when they come on screen.
+    {
+      const phoneMq = matchMedia("(max-width: 600px)");
+      const reelFig = document.querySelector<HTMLElement>(".vp-reel");
+      const reelHome = reelFig?.parentElement, reelNext = reelFig?.nextElementSibling;
+      const home = document.querySelector<HTMLElement>(".vp-home");
+      const placeReel = () => {
+        if (!reelFig || !home || !reelHome) return;
+        if (phoneMq.matches) home.after(reelFig);
+        else if (reelFig.parentElement !== reelHome) reelHome.insertBefore(reelFig, reelNext);
+      };
+      placeReel(); phoneMq.addEventListener("change", placeReel);
+      const words = document.querySelector<HTMLElement>(".vp-words");
+      if (words) new IntersectionObserver((es, io) => es.forEach((e) => {
+        if (e.isIntersecting) { words.classList.add("is-in"); io.disconnect(); }
+      }), { threshold: 0.3 }).observe(words);
+    }
+    // Phones: tapping a service box opens its details in place; one open at a time.
+    const boxes = [...document.querySelectorAll<HTMLButtonElement>(".vp-box")];
+    boxes.forEach((b) => b.addEventListener("click", () => {
+      const pn = b.closest(".vp-panel");
+      const on = !pn.classList.contains("is-open");
+      boxes.forEach((o) => { o.closest(".vp-panel").classList.remove("is-open"); o.setAttribute("aria-expanded", "false"); });
+      if (on) { pn.classList.add("is-open"); b.setAttribute("aria-expanded", "true"); }
+    }));
     // Anything that names a service scrolls to the moment that panel is fully up.
     const goTo = (i) => {
       let y;
@@ -912,7 +1005,8 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         to.classList.add("is-fading"); to.classList.remove("is-off");
         requestAnimationFrame(() => requestAnimationFrame(() => to.classList.remove("is-fading")));
         const label = swapBtn.querySelector("[data-swap-label]");
-        if (label) label.textContent = toFaq ? "Ways to start" : "FAQs";
+        // On phones it reads Get started, which fits beside Book a shoot (Danielle, 17 Dec).
+        if (label) label.textContent = toFaq ? (innerWidth <= 600 ? "Get started" : "Ways to start") : "FAQs";
         swapBtn.setAttribute("aria-pressed", String(toFaq));
       }, 300);
     });
