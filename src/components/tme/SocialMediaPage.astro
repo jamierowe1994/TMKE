@@ -7,6 +7,7 @@
 // whole screen slides up to uncover the services' title, then How it works, a
 // picture and Get started. Explore on a service opens its pop-out.
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import ServicesIntro from "./ServicesIntro.astro";
 import { getImage } from "astro:assets";
 import { SITE } from "../../data/site-brand.mjs";
 import SMMForms from "../SMMForms.astro";
@@ -53,16 +54,6 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
 ---
 
 <script is:inline>
-  /* Phones (Danielle, 17 Dec): Our services opens the page as a splash. Set
-     before the first paint so the page never shows underneath first. */
-  (function () {
-    try {
-      // This early the page's width can still read as a laptop's, so the
-      // phone's screen counts too.
-      var phone = matchMedia("(max-width: 600px)").matches || (screen && Math.min(screen.width, screen.height) <= 600);
-      if (phone && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("vp-splash");
-    } catch (_) {}
-  })();
   /* The left board's words are bottom-aligned, so drawing them in a stand-in
      font and then the real one moved them (Danielle, 16 Dec). They wait for
      Darker Grotesque, at most 2.5 seconds, and fade in where they stay. */
@@ -94,6 +85,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   description="Social media management for agents: Shot and Scheduled, Property Marketing Campaigns and Social Media Marketing, with one account manager and property first, always."
   canonical={canonical}
 >
+  <ServicesIntro words={["Strategy", "Content", "Engagement", "Reporting"]} foot="The Marketing Experts" />
   <section class="vp-work" id="vp-work" data-pin="work">
     <div class="vp-work-stage">
       <!-- Uncovered when the screen above slides up. -->
@@ -629,22 +621,9 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     .vp-box-sign { top: calc(100cqw * 11 / 16 + 22px); bottom: auto; right: 0; border-color: rgba(28,29,34,0.5); color: #1c1d22; }
   }
   /* Phones (Danielle, 17 Dec): Our services is no longer part of the page; it
-     opens it. The words rise on white, wine sweeps up behind them and turns them
-     paper, then the screen wipes away upwards to show the page. */
+     opens it (ServicesIntro.astro). */
   @media (max-width: 600px) {
     .vp-words { display: none !important; }
-    :global(html.vp-splash) { overflow: hidden; }
-    :global(html.vp-splash) .vp-words { display: grid !important; position: fixed; inset: 0; z-index: 3000; height: 100lvh; min-height: 0; padding: 48px var(--page-gutter) calc(48px + 100lvh - 100svh); background: #fff; grid-template-rows: auto 1fr auto; clip-path: inset(0 0 0 0); transition: clip-path .9s cubic-bezier(.76,0,.24,1); overflow: hidden; }
-    :global(html.vp-splash) .vp-words::before { content: ""; position: absolute; inset: 0; background: #371e28; transform: translateY(100%); transition: transform .8s cubic-bezier(.76,0,.24,1); }
-    :global(html.vp-splash) .vp-words > * { position: relative; z-index: 1; }
-    :global(html.vp-splash) .vp-words-big { align-self: center; margin-top: 0; }
-    :global(html.vp-splash) .vp-words.is-wine::before { transform: none; }
-    :global(html.vp-splash) .vp-words.is-wine .vp-label,
-    :global(html.vp-splash) .vp-words.is-wine .vp-words-big span { color: #f4f2f1; }
-    :global(html.vp-splash) .vp-words.is-out { clip-path: inset(0 0 100% 0); }
-    /* Nothing of the page shows round it until it wipes away. */
-    :global(html.vp-splash:not(.vp-splash-out) body *) { visibility: hidden; }
-    :global(html.vp-splash) .vp-words, :global(html.vp-splash) .vp-words * { visibility: visible; }
   }
   @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
     .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
@@ -953,20 +932,6 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     // a time; Key features or Packages & pricing, one at a time; the boxes and
     // Our services words play their entrance as they come on screen.
     {
-      // The splash (phones): words in, wine up, wipe away, then the page.
-      {
-        const root = document.documentElement;
-        const sw = document.querySelector<HTMLElement>(".vp-words");
-        if (root.classList.contains("vp-splash")) {
-          if (!sw) root.classList.remove("vp-splash");
-          else {
-            setTimeout(() => sw.classList.add("is-in"), 60);
-            setTimeout(() => sw.classList.add("is-wine"), 2500);
-            setTimeout(() => { root.classList.add("vp-splash-out"); sw.classList.add("is-out"); }, 3400);
-            setTimeout(() => { root.classList.remove("vp-splash", "vp-splash-out"); sw.classList.remove("is-wine", "is-out"); }, 4350);
-          }
-        }
-      }
       const pitems = [...document.querySelectorAll<HTMLElement>(".sm-pitem")];
       pitems.forEach((it) => it.querySelector(".vp-box")?.addEventListener("click", () => {
         const on = !it.classList.contains("is-open");
