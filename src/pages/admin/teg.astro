@@ -44,7 +44,8 @@ import "../../styles/admin.css";
         <label class="rc-f"><span>First name</span><input type="text" id="rc-a-first" autocomplete="off"></label>
         <label class="rc-f"><span>Last name</span><input type="text" id="rc-a-last" autocomplete="off"></label>
         <label class="rc-f rc-f-wide"><span>Work email</span><input type="email" id="rc-a-email" autocomplete="off" required></label>
-        <label class="rc-f"><span>Work mobile</span><input type="tel" id="rc-a-phone" autocomplete="off"></label>
+        <label class="rc-f"><span>Mobile</span><input type="tel" id="rc-a-phone" autocomplete="off"></label>
+        <label class="rc-f"><span>Work number, for their designs</span><input type="tel" id="rc-a-work" autocomplete="off" placeholder="Blank uses their mobile"></label>
         <label class="rc-f"><span>Job title</span><input type="text" id="rc-a-job" autocomplete="off"></label>
         <label class="rc-f"><span>Area</span><input type="text" id="rc-a-area" autocomplete="off"></label>
         <label class="rc-f"><span>Postcode</span><input type="text" id="rc-a-pc" autocomplete="off"></label>
@@ -174,6 +175,8 @@ import "../../styles/admin.css";
     .rc-f-wide { grid-column: 1 / -1; }
     .rc-f > span { font-family: var(--sans); font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(28,29,34,0.55); }
     .hub-skin .rc-f input { width: 100%; box-sizing: border-box; }
+    .hub-skin .rc-f.rc-brands input { width: auto; flex: none; margin: 0; }
+    .rc-brands label { white-space: nowrap; }
     .rc-brands > div { display: flex; flex-wrap: wrap; gap: 8px 16px; }
     .hub-skin .rc-brands label { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink); cursor: pointer; }
     .rc-modal-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -360,7 +363,7 @@ import "../../styles/admin.css";
       const res = await fetch(WORKER + pathname, { method: 'POST', headers: { Authorization: 'Bearer ' + data?.session?.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       return { status: res.status, body: await res.json().catch(() => null) };
     }
-    const FIELD_NAMES = { job_title: 'Job title', date_joined: 'Joined', postcode: 'Postcode', area: 'Area', email: 'Brand email', phone: 'Work mobile' };
+    const FIELD_NAMES = { job_title: 'Job title', date_joined: 'Joined', postcode: 'Postcode', area: 'Area', email: 'Brand email', phone: 'Work number' };
     const fillList = (f, keys) => (keys || Object.keys(f || {})).filter((k) => f[k]).map((k) => `<span class="teg-fill"><b>${FIELD_NAMES[k] || k}:</b> ${esc(f[k])}</span>`).join('');
 
     /* ---- The Team Hub check --------------------------------------------- */
@@ -405,6 +408,10 @@ import "../../styles/admin.css";
     let CHECK = null;          // the last result, redrawn as things are done
     const DONE = new Map();    // row key -> what was done to it ("Added", "Removed", …)
 
+    /* Every work number the microsite disagrees with, for one press. Not a
+       number set by hand at someone's other brand: that may well be meant to
+       differ, so it's updated on its own row or not at all. */
+    const bulkPhones = () => ((CHECK && CHECK.conflicts) || []).filter((r) => r.field === 'phone' && r.profile_id && !r.other_brand && !DONE.has(conflictKey(r)));
     const conflictKey = (r) => `x:${r.profile_id || r.name}|${r.field || r.what}`;
 
     async function runCheck() {
@@ -481,7 +488,8 @@ import "../../styles/admin.css";
           + table(['', 'Name', 'Brand', 'What fills in'], updates.map((u) => `<tr><td>${DONE.has('u:' + u.key) ? '<span class="rc-done">Filled</span>' : `<input type="checkbox" data-rk="u:${esc(u.key)}" ${pick.has('u:' + u.key) ? 'checked' : ''} aria-label="Fill ${esc(u.name)}">`}</td><td>${nameCell(u.name, u.contact_id)}</td><td>${brandPills([u.brand])}${u.kind === 'add_profile' ? '<span class="teg-pill is-add">+ new brand profile</span>' : ''}</td><td>${fillList(u.fields, u.changes)}</td></tr>`).join('')))}
 
         ${sec('conflicts', "Doesn't agree", openConflicts.length, 'Where the Team Hub and our records say different things, or the Team Hub contradicts itself. Update puts the Team Hub\'s version on our contact card. An area prints on their designs, so check it reads well first. Nothing on the Team Hub changes.',
-          table(['Name', 'Brand', 'What', 'Ours', 'Team Hub', ''], conflicts.map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${r.brand ? brandPills(r.brand.split(', ')) : ''}</td><td>${esc(r.what)}</td><td>${shown(r, r.ours)}</td><td>${shown(r, r.theirs)}</td><td class="teg-flag">${conflictAct(r)}</td></tr>`).join('')))}
+          table(['Name', 'Brand', 'What', 'Ours', 'Team Hub', ''], conflicts.map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${r.brand ? brandPills(r.brand.split(', ')) : ''}</td><td>${esc(r.what)}</td><td>${shown(r, r.ours)}</td><td>${shown(r, r.theirs)}</td><td class="teg-flag">${conflictAct(r)}</td></tr>`).join('')),
+          bulkPhones().length > 1 ? `<button type="button" class="rc-link" id="rc-phones-all">Update all ${bulkPhones().length} work numbers</button>` : '')}
 
         ${(d.returners || []).length ? sec('returners', 'Marked as left here, but live on the Team Hub', d.returners.length, '', table(['Name', 'Brand', 'We marked them left'], d.returners.map((r) => `<tr><td>${nameCell(r.name, r.contact_id, r.email)}</td><td>${brandPills([r.brand])}</td><td>${esc(r.left_at)}</td></tr>`).join(''))) : ''}
         ${(d.mismatched || []).length ? sec('mismatched', 'Matched under a different email', d.mismatched.length, 'Found by name, or by the same address at another brand.', table(['Name', 'Team Hub email', 'Our email', 'Matched by'], d.mismatched.map((r) => `<tr><td>${nameCell(r.name, r.contact_id)}</td><td>${esc(r.teg_email)}</td><td>${esc(r.our_email)}</td><td>${esc(r.by)}</td></tr>`).join(''))) : ''}
@@ -499,6 +507,22 @@ import "../../styles/admin.css";
       if (t.dataset.card) { openCard(t.dataset.card); return; }
       if (t.dataset.add) { openAdd((CHECK.starters || []).find((r) => r.key === t.dataset.add)); return; }
       if (t.dataset.cdone) { changesDone([t.dataset.cdone]); return; }
+      if (t.id === 'rc-phones-all') {
+        const rows = bulkPhones();
+        if (!rows.length || !confirm(`Put the microsite's primary number on ${rows.length} contact card${rows.length === 1 ? '' : 's'}?\n\nIt goes in as their work number at that brand, which is the one that prints on their designs. Their main number on Details stays as it is, and you can undo any of them.`)) return;
+        const failed = [];
+        for (let i = 0; i < rows.length; i += 20) {
+          t.disabled = true; t.textContent = `Updating ${Math.min(i + 20, rows.length)} of ${rows.length}…`;
+          const part = rows.slice(i, i + 20);
+          const { body } = await post('/teg/roster/apply', { actions: part.map((r) => ({ kind: 'update', key: conflictKey(r), profile_id: r.profile_id, field: r.field, from: r.our_value, to: r.their_value })) });
+          if (!body || body.error) { failed.push(...part.map((r) => `${r.name}: ${(body && body.error) || 'no answer'}`)); continue; }
+          (body.done || []).forEach((k) => DONE.set(k, 'Updated'));
+          (body.failed || []).forEach((f) => { const r = part.find((x) => conflictKey(x) === f.key); failed.push(`${r ? r.name : f.key}: ${f.error}`); });
+        }
+        drawCheck();
+        if (failed.length) rc.insertAdjacentHTML('beforeend', `<div class="teg-raw">${esc(failed.join('\n'))}</div>`);
+        return;
+      }
       if (t.dataset.cupd || t.dataset.cundo) {
         const undo = !!t.dataset.cundo, key = t.dataset.cupd || t.dataset.cundo;
         const r = (CHECK.conflicts || []).find((x) => x.profile_id && conflictKey(x) === key);
@@ -579,7 +603,8 @@ import "../../styles/admin.css";
       $v('rc-a-first').value = r.first_name || r.name.split(' ')[0] || '';
       $v('rc-a-last').value = r.last_name || r.name.split(' ').slice(1).join(' ') || '';
       $v('rc-a-email').value = r.email || '';
-      $v('rc-a-phone').value = f.phone || '';
+      $v('rc-a-phone').value = r.mobile || f.phone || '';
+      $v('rc-a-work').value = f.phone || '';
       $v('rc-a-job').value = f.job_title || r.job_title || '';
       $v('rc-a-area').value = f.area || '';
       $v('rc-a-pc').value = f.postcode || '';
@@ -602,7 +627,7 @@ import "../../styles/admin.css";
       const { body } = await post('/teg/roster/apply', { actions: [{
         kind: 'add', key, return_id: true, email, brands,
         first_name: $v('rc-a-first').value.trim(), last_name: $v('rc-a-last').value.trim(), name: `${$v('rc-a-first').value.trim()} ${$v('rc-a-last').value.trim()}`.trim(),
-        fields: { phone: $v('rc-a-phone').value.trim() || null, job_title: $v('rc-a-job').value.trim() || null, area: $v('rc-a-area').value.trim() || null, postcode: $v('rc-a-pc').value.trim().toUpperCase() || null, date_joined: $v('rc-a-joined').value || null },
+        fields: { mobile: $v('rc-a-phone').value.trim() || null, phone: $v('rc-a-work').value.trim() || null, job_title: $v('rc-a-job').value.trim() || null, area: $v('rc-a-area').value.trim() || null, postcode: $v('rc-a-pc').value.trim().toUpperCase() || null, date_joined: $v('rc-a-joined').value || null },
       }] });
       btn.disabled = false; btn.textContent = 'Add to CRM';
       if (!body || !(body.done || []).includes(key)) { err("Couldn't add them: " + ((body && body.failed && body.failed[0] && body.failed[0].error) || (body && body.error) || 'no answer')); return; }

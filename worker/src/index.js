@@ -1183,7 +1183,10 @@ async function rosterContext(env) {
        their designs. No microsite location means no area, for us to fill in. */
     area: String(t.microsite_location || "").trim() || null,
     email: lc(t.email) || null,
-    phone: String(t.mobile || "").trim() || null,
+    /* The number for their designs: the microsite's primary one (Danielle,
+       17 Dec 2026), else their business mobile where we have nothing. It goes
+       on the brand profile; the contact's own number is for us to ring. */
+    phone: String(t.microsite_phone || t.mobile || "").trim() || null,
   });
   const contacts = (await sbGetAll(env, "contacts", "select=id,first_name,last_name,email,secondary_email,phone,company,user_id&order=id.asc")) || [];
   const profs = (await sbGetAll(env, "agent_profiles", "select=id,contact_id,brand,email,phone,job_title,date_joined,postcode,area,left_at&order=id.asc")) || [];
@@ -1215,7 +1218,7 @@ async function rosterContext(env) {
    home_postcode. */
 function rosterCompare(ctx, rows, today) {
   const { FOCUS, lc, digits, brandsOf, wanted, contacts, profs, byId, match } = ctx;
-  const FIELD_LABEL = { job_title: "Job title", date_joined: "Joined", postcode: "Postcode", area: "Area" };
+  const FIELD_LABEL = { job_title: "Job title", date_joined: "Joined", postcode: "Postcode", area: "Area", phone: "Work number" };
   // A duplicate record on their side is theirs to tidy, not a person.
   const all = rows.filter((t) => brandsOf(t).length && !/^duplicate$/i.test(String(t.status || "").trim()));
   const leaveDue = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t.leave_date || "") && t.leave_date <= today;
@@ -1256,7 +1259,7 @@ function rosterCompare(ctx, rows, today) {
         : joint ? "A joint record: check before adding" : "";
       const row = { key: lc(t.email) || name, name, first_name: String(t.first_name || "").trim(), last_name: String(t.last_name || "").trim(), email: lc(t.email), brands, job_title: t.job_title || "", status: t.status || "", type: t.person_type || "", launched: t.date_launched || "", compliant: t.date_compliant || "",
         progress: { signed: t.date_signed || "", compliant: t.date_compliant || "", compliance_ok: !!t.compliance_ok, training: t.training_done === true ? true : t.training_done === false ? false : null, start: t.date_launched || "" },
-        maybe, twin_id: twin ? twin.id : likely.length === 1 ? likely[0].id : null, fields: wanted(t) };
+        mobile: String(t.mobile || "").trim(), maybe, twin_id: twin ? twin.id : likely.length === 1 ? likely[0].id : null, fields: wanted(t) };
       (String(t.person_type).toLowerCase() === "partner" ? starters : support).push(row);
       continue;
     }
@@ -1281,9 +1284,22 @@ function rosterCompare(ctx, rows, today) {
           // What the Update button needs: which record, and both values in full.
           profile_id: prof.id, field: k, our_value: String(prof[k]), their_value: String(want[k]) });
       }
+      /* The number that prints for them now (this brand's, else the contact's
+         own) against the microsite's. `other_brand`: set by hand at a brand
+         the microsite isn't for, so it may be meant to differ. */
+      const printing = String(prof.phone || c.phone || "").trim();
+      if (t.microsite_phone && printing) {
+        if (digits(printing) !== digits(t.microsite_phone)) {
+          const siteBrand = brandFromEmailDomain(t.microsite_email);
+          conflicts.push({ name: cname || name, contact_id: m.id, brand, what: FIELD_LABEL.phone, ours: printing + (prof.phone ? "" : " (their main number)"), theirs: t.microsite_phone, why: "",
+            profile_id: prof.id, field: "phone", our_value: String(prof.phone || ""), their_value: t.microsite_phone,
+            other_brand: !!(prof.phone && siteBrand && !rosterBrandIs(prof.brand, siteBrand)) });
+        }
+      }
       const fill = {};
       for (const [k, v] of Object.entries(want)) {
         if (!v || (prof[k] != null && prof[k] !== "")) continue;
+        if (k === "phone" && t.microsite_phone && printing) continue;   // agrees, or is under Doesn't agree
         if (k === "email" && lc(v) === lc(c.email)) continue;           // the contact's own: no need to repeat it
         if (k === "phone" && digits(v) === digits(c.phone)) continue;
         fill[k] = v;
@@ -1323,6 +1339,14 @@ function rosterCompare(ctx, rows, today) {
    personal emails, personal phones, dates of birth and the rest never leave
    it. The home address is read for its postcode alone, which is all that is
    kept or sent on. Paged, in case the roster outgrows one page. */
+// It prints on their designs, so 01753463634 becomes 01753 463634. One that
+// already has spaces, or isn't a plain 11 digits, is left as it was written.
+function spacedPhone(v) {
+  if (!/^0\d{10}$/.test(v)) return v;
+  if (/^02/.test(v)) return `${v.slice(0, 3)} ${v.slice(3, 7)} ${v.slice(7)}`;
+  if (/^0(11\d|1\d1|3|8)/.test(v)) return `${v.slice(0, 4)} ${v.slice(4, 7)} ${v.slice(7)}`;
+  return `${v.slice(0, 5)} ${v.slice(5)}`;
+}
 async function tegRosterRows(env) {
   const FIELDS = ["id", "first_name", "last_name", "person_type", "active", "status", "job_title", "email", "business_mobile",
     "primary_brand_id", "sub_brands", "date_signed", "date_compliant", "date_launched", "leave_date",
@@ -1350,6 +1374,8 @@ async function tegRosterRows(env) {
       sub_brands: (Array.isArray(r.sub_brands) ? r.sub_brands : []).map((id) => bn.get(id)).filter(Boolean).join(";"),
       mobile: r.business_mobile || "",
       microsite_location: String((r.microsite_profile_data && r.microsite_profile_data.location) || "").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().replace(/[.,;\s]+$/, ""),
+      microsite_phone: spacedPhone(String((r.microsite_profile_data && r.microsite_profile_data.phone_primary) || "").replace(/\s+/g, " ").trim().replace(/^(?:\+|00)44\s*(?:\(0\)\s*)?0?/, "0")),
+      microsite_email: String((r.microsite_profile_data && r.microsite_profile_data.email) || "").trim(),
       date_signed: d10(r.date_signed), date_compliant: d10(r.date_compliant), date_launched: d10(r.date_launched), leave_date: d10(r.leave_date),
       // Where an onboarding stands: the status doesn't say (their own notes:
       // compliance and training are separate fields).
@@ -18174,11 +18200,11 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
                 const first = String(a.first_name || "").trim() || first0 || "";
                 const last = a.first_name != null ? String(a.last_name || "").trim() : rest0.join(" ");
                 const type = /^The Letting Experts/.test(brands[0]) ? "Type: Lettings" : "Type: Estate-Agent";
-                const cid = await sbRpc(env, "upsert_contact", { p_email: email, p_first_name: first || null, p_last_name: last || null, p_phone: f.phone || null, p_company: brands[0], p_source: "teg_team_hub", p_tags: [...crmTags(email, [], {}), type] });
+                const cid = await sbRpc(env, "upsert_contact", { p_email: email, p_first_name: first || null, p_last_name: last || null, p_phone: f.mobile || f.phone || null, p_company: brands[0], p_source: "teg_team_hub", p_tags: [...crmTags(email, [], {}), type] });
                 const contactId = Array.isArray(cid) ? cid[0] : cid;
                 if (!contactId) throw new Error("couldn't create the contact");
                 for (const brand of brands) {
-                  await ensureAgentProfile(env, contactId, { first_name: first, last_name: last, email }, { brand, job_title: f.job_title, date_joined: f.date_joined, postcode: f.postcode, area: f.area, email: null, phone: null });
+                  await ensureAgentProfile(env, contactId, { first_name: first, last_name: last, email }, { brand, job_title: f.job_title, date_joined: f.date_joined, postcode: f.postcode, area: f.area, email: null, phone: f.phone && f.mobile && digits(f.phone) !== digits(f.mobile) ? f.phone : null });
                 }
                 done.push(a.key);
                 if (a.return_id) (b.created = b.created || {})[a.key] = contactId;
@@ -18204,14 +18230,15 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
                    one detail changed to the other side's. Only if it still says
                    what the page showed, so nobody's newer edit is lost. */
                 const k = String(a.field || ""), to = String(a.to == null ? "" : a.to).trim().slice(0, 200);
-                if (!["date_joined", "postcode", "area"].includes(k) || !to) throw new Error("nothing to update");
+                // A work number can be undone back to blank: blank means their main one.
+                if (!["date_joined", "postcode", "area", "phone"].includes(k) || (!to && k !== "phone")) throw new Error("nothing to update");
                 if (k === "date_joined" && !/^\d{4}-\d{2}-\d{2}/.test(to)) throw new Error("not a date");
                 const prof = (await sbGet(env, "agent_profiles", `id=eq.${encodeURIComponent(String(a.profile_id || ""))}&select=id,${k}`))?.[0];
                 if (!prof) throw new Error("their brand profile isn't there any more. Run the check again");
                 const now = String(prof[k] == null ? "" : prof[k]).trim();
                 if (now !== to) {
                   if (now !== String(a.from == null ? "" : a.from).trim()) throw new Error("it's been changed since this check. Run the check again");
-                  const r = await sbPatch(env, "agent_profiles", `id=eq.${encodeURIComponent(prof.id)}`, { [k]: k === "date_joined" ? to.slice(0, 10) : to });
+                  const r = await sbPatch(env, "agent_profiles", `id=eq.${encodeURIComponent(prof.id)}`, { [k]: k === "date_joined" ? to.slice(0, 10) : to || null });
                   if (!r || r.ok === false) throw new Error("couldn't save");
                 }
                 done.push(a.key);
@@ -18225,7 +18252,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
                 const f = a.fields || {};
                 for (const brand of (a.brands || []).filter((x) => FOCUS.includes(x))) {
                   const prof = ctx.profs.find((p) => p.contact_id === a.contact_id && lc(p.brand) === lc(brand) && !p.left_at);
-                  if (!prof) await ensureAgentProfile(env, a.contact_id, { first_name: c.first_name, last_name: c.last_name, email: c.email }, { brand, job_title: f.job_title, date_joined: f.date_joined, postcode: f.postcode, area: f.area, email: email !== lc(c.email) ? email : null, phone: null });
+                  if (!prof) await ensureAgentProfile(env, a.contact_id, { first_name: c.first_name, last_name: c.last_name, email: c.email }, { brand, job_title: f.job_title, date_joined: f.date_joined, postcode: f.postcode, area: f.area, email: email !== lc(c.email) ? email : null, phone: f.phone && digits(f.phone) !== digits(c.phone) ? f.phone : null });
                   else if (!prof.email && email !== lc(c.email)) { const r = await sbPatch(env, "agent_profiles", `id=eq.${encodeURIComponent(prof.id)}`, { email }); if (r && r.ok === false) throw new Error("couldn't save"); }
                 }
                 // And as their second email where that's free, so a profile
