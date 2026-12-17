@@ -29,8 +29,8 @@ if (typeof window !== 'undefined' && !window.__TMKE_TRAINING_WINDOW__) {
   window.__tmkeContent = async (what, arg) => {
     try {
       if (what === 'trending') {
-        const { data } = await supabase.from('trending_months').select('month, intro, topics').eq('status', 'published').order('month', { ascending: false }).limit(1).maybeSingle();
-        return data || null;
+        const { latestTrendingMonth } = await import('./trending-read.js');
+        return await latestTrendingMonth();
       }
       if (what === 'guides') {
         const { data, error } = await supabase.from('guides')

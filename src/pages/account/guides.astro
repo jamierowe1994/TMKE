@@ -9,7 +9,6 @@ import StudioInspo from "../../components/account/StudioInspo.astro";
 import { whatsNewForEveryone } from "../../data/whats-new.js";
 // The first of the Latest, always: What's New in the hub (Dani, 17 Oct).
 const HUB_NEWS_ART = whatsNewForEveryone().media || "";
-import { TRENDING_SAMPLE, monthLabel } from "../../data/trending-sample.js";
 
 /* A cover of its own for "This Month". It used to borrow the first topic's
    media, which is a phone-shaped screenshot being cropped into a 300px-wide
@@ -94,8 +93,8 @@ import "../../styles/reel.css";
         <div class="lrn-month">
           <div class="ws-reel lrn-month-reel" id="lrn-month-reel" aria-label="This month's formats" aria-busy="true"><div class="ws-reel-track"></div></div>
           <button type="button" class="lrn-month-box" data-inspo="trending">
-            <span class="lrn-month-eyebrow">See what&rsquo;s working &middot; <span id="lrn-month-name">{monthLabel(TRENDING_SAMPLE.month)}</span></span>
-            <strong class="lrn-month-title" id="lrn-month-title">{TRENDING_SAMPLE.intro}</strong>
+            <span class="lrn-month-eyebrow">See what&rsquo;s working<span id="lrn-month-name"></span></span>
+            <strong class="lrn-month-title" id="lrn-month-title">Five formats pulling reach for agents right now.</strong>
             <span class="lrn-month-sub">Five formats pulling reach for agents right now: what each is, why it works, and how to use it. Updated monthly.</span>
             <span class="lrn-month-cta">Open this month <em aria-hidden="true">&rarr;</em></span>
           </button>
@@ -459,8 +458,6 @@ import "../../styles/reel.css";
       return supabase;
     }
     import { memberCourseLevels, levelGate, LEVEL_NAME, LEVEL_WITH } from "../../lib/guide-level.js";
-    import { TRENDING_SAMPLE as TRENDING_SAMPLE_JS } from "../../data/trending-sample.js";
-    const TRENDING_SAMPLE_TOPICS = TRENDING_SAMPLE_JS.topics;
     import { guideViewer, guideVisibleTo } from "../../lib/guide-audience.js";
     // The print materials guides, one per brand, each seen by that brand's agents only.
     import { PRINT_MATERIAL_GUIDES } from "../../data/print-materials.js";
@@ -712,23 +709,20 @@ import "../../styles/reel.css";
     const fromLesson = async (what) => {
       try { const f = window.__TMKE_TRAINING_WINDOW__ && window.parent !== window && window.parent.__tmkeContent; return f ? await f(what) : undefined; } catch (_) { return undefined; }
     };
-    // This month: the latest published Trending month, when there is one.
-    let monthTopics = TRENDING_SAMPLE_TOPICS;
+    // This month: the latest published Trending month. No sample stands in
+    // (Danielle, 17 Dec): with no month to read, the section stays hidden.
     (async () => {
-      try {
-        let data = await fromLesson('trending');
-        if (data === undefined) ({ data } = await supabase.from('trending_months').select('month, intro, topics').eq('status', 'published').order('month', { ascending: false }).limit(1).maybeSingle());
-        if (data) {
-        const d = new Date(String(data.month).slice(0, 10) + 'T00:00:00');
-        const name = document.getElementById('lrn-month-name'); if (name && !Number.isNaN(d.getTime())) name.textContent = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-        const title = document.getElementById('lrn-month-title'); if (title && data.intro) title.textContent = data.intro;
-        monthTopics = Array.isArray(data.topics) ? data.topics : monthTopics;
-        }
-      } catch (_) { /* the sample stays */ }
+      const monthSec = document.getElementById('month-h')?.closest('section');
+      const { latestTrendingMonth } = await import('../../lib/trending-read.js');
+      const data = await latestTrendingMonth();
+      if (!data) { if (monthSec) { monthSec.hidden = true; monthSec.style.display = 'none'; } return; }
+      const d = new Date(String(data.month).slice(0, 10) + 'T00:00:00');
+      const name = document.getElementById('lrn-month-name'); if (name && !Number.isNaN(d.getTime())) name.textContent = ' \u00B7 ' + d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const title = document.getElementById('lrn-month-title'); if (title && data.intro) title.textContent = data.intro;
       // The five formats going by, each with its title above; any opens the month.
       const reel = document.getElementById('lrn-month-reel');
       const { drawReel } = await import('../../lib/pack-reel.js');
-      const tiles = (monthTopics || []).filter((t) => t && t.media_url && (t.media_type || 'image') === 'image')
+      const tiles = data.topics.filter((t) => t && t.media_url && (t.media_type || 'image') === 'image')
         .map((t) => ({ img: t.media_url, label: t.title || 'See what\u2019s working', sub: t.title, href: '#this-month', go: 'Read', inspo: 'trending' }));
       if (reel && !(await drawReel(reel, tiles))) reel.hidden = true;
     })();
