@@ -4940,7 +4940,7 @@ function waitlistHtml({ name, service, pkg, date, time }) {
       <div><strong>Preferred time:</strong> ${esc(time)}</div>
     </div>
     <p style="${EM_P}">No need to do anything - we'll be in touch. If your plans change, just reply to this email.</p>
-    <p style="${EM_SMALL}">Sent by TMKE &middot; <a href="https://tmke.co.uk/videography" style="color:#371e28">tmke.co.uk</a></p>
+    <p style="${EM_SMALL}">Sent by The Marketing Experts &middot; <a href="https://www.themarketingexperts.co.uk/videography" style="color:#371e28">themarketingexperts.co.uk</a></p>
   </div>`;
 }
 // ---- Videography booking confirmation (account + ICS + emails) -------------
@@ -16347,7 +16347,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           to: bk.client_email, subject: `Booking cancelled - ${bk.service || "TMKE"}`,
           html: await wrapInBrandedBase(env, `
             <h1 style="${EM_H1}">Your booking is cancelled</h1>
-            <p style="${EM_P}">Hi ${esc(bk.client_name || "")}, we've cancelled your ${esc(bk.service || "booking")}. If this was a mistake or you'd like to rebook, just head back to <a href="https://tmke.co.uk/videography" style="color:#371e28">tmke.co.uk/videography</a>.</p>`),
+            <p style="${EM_P}">Hi ${esc(bk.client_name || "")}, we've cancelled your ${esc(bk.service || "booking")}. If this was a mistake or you'd like to rebook, just head back to <a href="https://www.themarketingexperts.co.uk/videography" style="color:#371e28">themarketingexperts.co.uk</a>.</p>`),
         });
         await sendEmail(env, { to: env.JACK_NOTIFY || env.JACK_UPN, subject: `Cancelled - ${bk.service || "Booking"} - ${bk.client_name || ""}`, html: `<div style="${EM_WRAP}"><p>${esc(bk.client_name || "")} cancelled their ${esc(bk.service || "booking")} (was ${esc(bk.shoot_date || "")}).</p></div>` });
         /* The one that costs money when it is missed: a slot is free and
@@ -16363,7 +16363,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         await logBookingMessage(env, {
           booking_id: bk.id, booking_source: "videography", account_user_id: bk.account_user_id, client_email: bk.client_email,
           kind: "cancellation", subject: `Booking cancelled - ${bk.service || "TMKE"}`,
-          body: `Your ${bk.service || "booking"} has been cancelled. If this was a mistake or you'd like to rebook, head to tmke.co.uk/videography.`,
+          body: `Your ${bk.service || "booking"} has been cancelled. If this was a mistake or you'd like to rebook, head to themarketingexperts.co.uk, or Bookings in your member area.`,
         });
         return json({ ok: true }, 200, request, env);
       }

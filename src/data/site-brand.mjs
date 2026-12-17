@@ -41,18 +41,14 @@ const BRANDS = {
     member: "",
     nav: [
       { label: "About", href: "/about" },
-      { label: "Social Media", href: "/services" },
-      /* One line for the one page (Danielle, 26 Nov). It was two, Property
-         Videography and Property Photography, from 7 Oct, so agents looking for
-         stills had a way in; both went to the same place, which read as a
-         mistake in the menu. "Property Marketing" covers both. */
-      { label: "Property Marketing", href: "/videography" },
+      /* Social media and videography are on The Marketing Experts' site and in
+         the member area only (Danielle, 17 Dec); /services, /videography and
+         /book here forward there (src/pages/[toTme].astro). */
       { label: "The Edit", href: "/edit" },
       { label: "Insights", href: "/blog" },
       { label: "Contact", href: "/contact" },
     ],
     footerServices: [
-      { label: "Social Media Management", href: "/services" },
       { label: "The Edit", href: "/edit" },
       { label: "Memberships", href: "/memberships" },
       { label: "Brand Looks", href: "/#brand-looks" },

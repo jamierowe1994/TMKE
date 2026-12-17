@@ -74,7 +74,12 @@ const isTme = SITE.key === "tme";
           a.setAttribute("aria-label", "The Marketing Experts — home");
           a.href = home;
         });
-        var top = document.querySelectorAll(".nav-links .nav-link");
+        var top = [].slice.call(document.querySelectorAll(".nav-links .nav-link"));
+        // TMKE's menu is shorter than The Marketing Experts' (17 Dec): add the rest.
+        while (top.length && top.length < TME_NAV.length) {
+          var last = top[top.length - 1], more = last.cloneNode(true);
+          last.after(more); top.push(more);
+        }
         top.forEach(function (a, i) {
           var l = TME_NAV[i];
           if (!l) { a.remove(); return; }

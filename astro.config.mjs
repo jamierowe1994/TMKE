@@ -15,6 +15,8 @@ export default defineConfig({
       filter: (page) =>
         // The Marketing Experts build lists only the pages it keeps; the rest forward to tmke.co.uk.
         sitePageKept(new URL(page).pathname) &&
+        // tmke.co.uk's old social media and videography addresses only forward now.
+        (SITE.key === 'tme' || !/\/(videography|services|book)(\/|$)/.test(page)) &&
         !/\/estate-agency(\/|$)/.test(page) &&
         !/\/deliver(\/|$)/.test(page) &&
         // The blog editor's Preview page: a placeholder until someone opens it

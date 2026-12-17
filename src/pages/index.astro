@@ -1,6 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { SITE, memberHref } from "../data/site-brand.mjs";
+import { SITE, TME_SITE, memberHref } from "../data/site-brand.mjs";
 import HomeIntro from "../components/tme/HomeIntro.astro";
 import Mark from "../components/tme/Mark.astro";
 
@@ -39,6 +39,9 @@ const isCal = SITE.key === "tme";
 // The Marketing Experts' own copy for Chapters 02, 03 and 05 (Danielle,
 // 5 Dec). Same layout as TMKE's; only the words change.
 const isTME = SITE.key === "tme";
+// Social media and videography are only on The Marketing Experts' site (Danielle, 17 Dec).
+const smHref = isTME ? "/services" : `${TME_SITE}/services`;
+const vgHref = isTME ? "/videography" : `${TME_SITE}/videography`;
 // Chapter 03's four pairs, in stage order: [left picture, right picture].
 // TMKE keeps its sliders; The Marketing Experts has Danielle's own set
 // (5 Dec): c+ci, b+bi, a+ai (the camera operator, beside Get in Front of
@@ -98,8 +101,8 @@ if (isCal) {
       <div class="tme-hero-line">
         <Mark as="h1" class="tme-hero-name" />
         <nav class="tme-hero-nav" aria-label="Quick links">
-          <a href="/videography">Videography</a>
-          <a href="/services">Social Media</a>
+          <a href={vgHref}>Videography</a>
+          <a href={smHref}>Social Media</a>
           <a href="/studio">The Studio</a>
         </nav>
       </div>
@@ -126,7 +129,7 @@ if (isCal) {
         <a href="/edit">Templates</a>
       </span>
       <span class="hi-pair hi-pair--r">
-        <a href="/services">Management</a>
+        <a href={smHref}>Management</a>
         <a href="/contact">Discover</a>
       </span>
     </nav>
@@ -158,7 +161,7 @@ if (isCal) {
           <nav class="him-nav" aria-label="Sections">
             <a href="/about">Studio</a>
             <a href="/edit">Templates</a>
-            <a href="/services">Management</a>
+            <a href={smHref}>Management</a>
             <a href="/contact">Discover</a>
           </nav>
           <a class="him-scroll" href="#about" aria-label="Scroll down">&#9662;</a>
@@ -184,10 +187,9 @@ if (isCal) {
     <>
     <div class="chapter reveal" data-reveal data-reveal-dir="left">Chapter 02 &mdash; Our Partnership</div>
     <div class="editorial-phone">
-      <p class="editorial-phone-lead">We&rsquo;re here to help you build your business, strengthen your presence and make more of your marketing.</p>
-      <p>As the dedicated marketing partner to The Experts Group, we provide the resources, tools and creative services to help you market yourself with confidence.</p>
-      <p>From your everyday marketing materials and monthly social media content to professional videography and fully managed social media, we&rsquo;re here to support you at every stage of your business.</p>
-      <p>Whether you&rsquo;re just getting started, finding your feet with marketing or looking to take things further, we&rsquo;ll help you make the most of what&rsquo;s available to you.</p>
+      <p class="editorial-phone-lead">Helping you build your business and make more of your marketing.</p>
+      <p>As the dedicated marketing partner to The Experts Group, we provide the tools, resources and creative services to help you market yourself with confidence.</p>
+      <p>From everyday marketing materials and social media content to professional videography and fully managed social media, we&rsquo;re here to support you.</p>
       <p class="editorial-phone-note">Your business. Our expertise.</p>
     </div>
     <div class="editorial-grid editorial-grid--stack">
@@ -260,7 +262,7 @@ if (isCal) {
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Everything You Need to Get Started</span> : <span class="ch4-label-heading">More Than Just Property Posts</span>}
                 {isTME ? <span class="ch4-label-sub">Access professional digital and print marketing resources, designed specifically for your brand and ready to personalise for your business.</span> : <span class="ch4-label-sub">Every piece of content has a purpose, built around a clear strategy so your social works together, not as a series of disconnected posts.</span>}
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? memberHref("/login?next=" + encodeURIComponent("/account/studio")) : "/services"} data-cta-label={isTME ? "Open the Studio" : "Explore Social Media Management"}>Discover more <span aria-hidden="true">&rarr;</span></button>
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? memberHref("/login?next=" + encodeURIComponent("/account/studio")) : smHref} data-cta-label={isTME ? "Open the Studio" : "Explore Social Media Management"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
             <div class="ch4-cell">
@@ -287,7 +289,7 @@ if (isCal) {
                 <span class="ch4-label-chapter">{isTME ? <>Chapter 03 &mdash; How We Support You</> : <>Chapter 03 &mdash; Approach</>}</span>
                 {isTME ? <span class="ch4-label-heading">Leave the Marketing to Us</span> : <span class="ch4-label-heading">Done With You Or Done For You</span>}
                 {isTME ? <span class="ch4-label-sub">When you need a little more hands-on support, our social media management services take care of the planning, creation and posting for you.</span> : <span class="ch4-label-sub">From The Edit to fully managed social media, choose the level of support that fits your business and where you are right now.</span>}
-                <button type="button" class="ch4-more" data-ch3-more data-cta-href={isTME ? "/services" : "/services"} data-cta-label={isTME ? "Explore Social Media Management" : "Get started"}>Discover more <span aria-hidden="true">&rarr;</span></button>
+                <button type="button" class="ch4-more" data-ch3-more data-cta-href={smHref} data-cta-label={isTME ? "Explore Social Media Management" : "Get started"}>Discover more <span aria-hidden="true">&rarr;</span></button>
               </div>
             </div>
           </div>
@@ -360,7 +362,7 @@ if (isCal) {
         <span class="edit-swipe-title">Studio</span>
         <span class="edit-swipe-line">Create it your way</span>
       </a>
-      <a class="edit-swipe-card" href="/videography">
+      <a class="edit-swipe-card" href={vgHref}>
         <span class="edit-swipe-img" style="background-image:url('https://assets.tmke.co.uk/camera%20view.jpg')"></span>
         <span class="edit-swipe-title">Videography</span>
         <span class="edit-swipe-line">Professionally captured</span>
@@ -772,7 +774,7 @@ if (isCal) {
             <p class="quote-coda-copy quote-coda-copy--phone">With Shot and Scheduled, our in-house videographer works with you to capture regular, professional video content. We take care of the editing, captions and scheduling, so you can focus on running your business.</p>
             <p class="quote-coda-copy quote-coda-copy--phone">And if you&rsquo;re looking for something more comprehensive, our wider social media management services can take care of your content from planning to posting.</p>
             </>
-            <a href="/services" class="btn btn--solid">Get Started <span class="btn-arrow">&rarr;</span></a>
+            <a href={smHref} class="btn btn--solid">Get Started <span class="btn-arrow">&rarr;</span></a>
           </div>
         </div>
         ) : (
@@ -793,7 +795,7 @@ if (isCal) {
           <p class="quote-coda-copy quote-coda-copy--phone">If you care about how your brand shows up but don&rsquo;t want to manage it day to day, this is where we step in.</p>
           <p class="quote-coda-copy quote-coda-copy--phone">We plan, create and manage consistent, on-brand content that reflects your business and supports long-term growth. One point of contact, one calendar, and one less thing on your list.</p>
           </>
-          <a href="/services" class="btn btn--solid">Get Started <span class="btn-arrow">&rarr;</span></a>
+          <a href={smHref} class="btn btn--solid">Get Started <span class="btn-arrow">&rarr;</span></a>
         </div>
         </>
         )}
@@ -1071,7 +1073,7 @@ if (isCal) {
             title: label.querySelector(".ch4-label-heading").textContent,
             body: label.querySelector(".ch4-label-sub").textContent,
             actions: [
-              { href: btn.getAttribute("data-cta-href") || "/services", label: btn.getAttribute("data-cta-label") || "Explore" },
+              { href: btn.getAttribute("data-cta-href") || "/contact", label: btn.getAttribute("data-cta-label") || "Explore" },
               { href: "/contact", label: "Talk to us" },
             ],
           });
@@ -1088,7 +1090,7 @@ if (isCal) {
           title: "Let’s get started",
           body: "Pick the route that fits where your business is right now — fully managed social, or self-serve templates from The Edit.",
           actions: [
-            { href: "/services", label: "Social Media Management" },
+            { href: getStarted.getAttribute("href"), label: "Social Media Management" },
             { href: "/edit", label: "Shop The Edit" },
             { href: "/contact", label: "Talk to us first" },
           ],
@@ -1181,7 +1183,8 @@ if (isCal) {
     .tme-hero-nav a:hover::after { transform: scaleX(1); transform-origin: left; }
     @media (max-width: 600px) {
       .tme-hero-frame { inset: 12px; }
-      .tme-hero-line { left: 20px; right: 20px; flex-direction: column; gap: 14px; }
+      /* Moved down by its own height on phones (Danielle, 17 Dec): the name now starts where the links used to end. */
+      .tme-hero-line { left: 20px; right: 20px; flex-direction: column; gap: 14px; transform: translateY(100%); }
       .tme-hero-name { font-size: 18px; }
       .tme-hero-nav a { font-size: 20px; }
       .tme-hero-nav { flex-wrap: wrap; gap: 10px 22px; }

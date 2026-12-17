@@ -82,7 +82,7 @@ About page (10 Dec):
 ### 3. Reshape TMKE
 
 - The home page leads with The Edit and the Content Calendar.
-- ~~Videography and social media become enquiry only.~~ **Changed 16 Dec (Danielle):** the social media and videography pages come off tmke.co.uk altogether. People reach them on themarketingexperts.co.uk and in the member area only. Not started; their wording on tmke.co.uk stays as it is until then. Their old addresses forward (see Go live).
+- ~~Videography and social media become enquiry only.~~ **Changed 16 Dec (Danielle):** the social media and videography pages come off tmke.co.uk altogether. People reach them on themarketingexperts.co.uk and in the member area only. **Done 17 Dec.** `/services`, `/videography` and `/book` forward to The Marketing Experts (`src/pages/[toTme].astro`); `/videography/new-starter` stays for Studio Day links. They're off TMKE's menu and footer; the home and About pages' mentions link to The Marketing Experts. Members book from Bookings in the member area (`src/lib/hub-booking.js`). `/ourservices`, the unlisted link the team sends, is still there.
 - When TMKE's social media page goes, the waiting list form and email can drop the old service names (`/smm/waitlist` in the Worker keeps them for the website only). The admin centre still calls the services Shot and Scheduled and Social Media Management, and reads a package called "Social Media Marketing" as Shot and Scheduled (`isShotAndScheduled`), so change that before using the new name on a client's file.
 - Inspiration saved for it (5 Dec): https://www.awwwards.com/inspiration/loading-studio-olimpo (a loading screen).
 
@@ -124,7 +124,7 @@ To decide: the new name and address for the member area.
 - Send Ian the two website records Railway gives for www (a CNAME and a TXT).
 - Every old HighLevel address forwards to the new home page (docs/old-site-pages.md). With no Cloudflare in front, the site itself has to do this.
 - themarketingexperts.co.uk is pointed at the new site, and HighLevel is retired.
-- Old videography and social media pages on tmke.co.uk redirect to their new home, so links and Google rankings carry over.
+- ~~Old videography and social media pages on tmke.co.uk redirect to their new home, so links and Google rankings carry over.~~ Done 17 Dec.
 - The second domain is added to Google Search Console, the Meta Pixel domain check and cookie consent.
 
 ## Decided

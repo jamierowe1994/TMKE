@@ -89,7 +89,7 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
         <p class="dc-step-sub">Our agent videography is: a filming day with you on camera, producing presenter-led content for your social media.</p>
         <div class="vb-notoffered-acts">
           <button type="button" class="dc-form-cta" id="vb-notoffered-agent">Ask about agent videography <em>&rarr;</em></button>
-          <a class="vmodal-consult" href="/videography#agent" target="_blank" rel="noopener">See what's included</a>
+          <a class="vmodal-consult" href="https://www.themarketingexperts.co.uk/videography#vp-agent" target="_blank" rel="noopener">See what's included</a>
         </div>
       </section>
 
@@ -544,19 +544,30 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     function renderServices() {
       const wrap = $("vb-services"); if (!wrap) return;
       // The Marketing Experts: all four services, in the page's order, each
-      // with a line on what it is (Danielle, 16 Dec). TMKE keeps its three.
-      const tme = document.documentElement.dataset.site === "tme";
+      // with a line on what it is (Danielle, 16 Dec). The same in the member
+      // area, with a call for anyone who isn't sure (17 Dec). Elsewhere, three.
+      const tme = document.documentElement.dataset.site === "tme" || !!hubMember;
       const keys = tme ? ["photography", "property", "agent", "content-studio"] : ["content-studio", "property", "agent"];
-      const names = tme ? { "photography": "Property Photography" } : {};
+      if (hubMember) keys.push("discovery");
+      const names = tme ? { "photography": "Property Photography", "discovery": "A call with Jack" } : {};
       const subs = tme
-        ? { "photography": "Interior, exterior and drone photos", "property": "Tours, drone and social video", "agent": "You on camera, on location", "content-studio": "A month of content in one session" }
+        ? { "discovery": "Free, if you'd like to talk it through first", "photography": "Interior, exterior and drone photos", "property": "Tours, drone and social video", "agent": "You on camera, on location", "content-studio": "A month of content in one session" }
         : { "content-studio": "Studio sessions", "property": "Property packages", "agent": "Agent / location shoots" };
       wrap.innerHTML = keys.map((k) => {
         const s = SERVICES[k];
         return `<button type="button" class="dc-choice" data-svc="${k}"><span class="dc-choice-name" style="font-size:16px">${names[k] || s.name}</span><span class="dc-choice-meta">${subs[k]}</span></button>`;
       }).join("");
       wrap.querySelectorAll("[data-svc]").forEach((b) => b.addEventListener("click", () => {
-        svc = SERVICES[b.dataset.svc]; eyebrow.textContent = `TMKE — ${svc.name}`; goTo("email");
+        svc = SERVICES[b.dataset.svc]; eyebrow.textContent = `TMKE — ${svc.name}`;
+        flow = "booking"; duration = 90;
+        if (!hubMember) { goTo("email"); return; }
+        // The member area knows who they are, so no email step.
+        chosen = null; selectedAddOns = []; selectedPackages = [];
+        if (activeStep) history.push(activeStep);
+        if (svc.key !== "discovery") { startForMember(); return; }
+        flow = "discovery"; duration = 30; readSession(); renderInterests();
+        const f = $("vb-call-form"); if (f) [["name", hubMember.name], ["email", hubMember.email], ["phone", hubMember.phone], ["company", hubMember.company]].forEach(([k, v]) => { const el = f.querySelector(`[name="${k}"]`); if (el && v && !el.value) el.value = v; });
+        showStepRaw("interests");
       }));
     }
 
@@ -565,7 +576,7 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
       const wrap = $("vb-interests"); if (!wrap || !svc.interests) return;
       selectedInterests = [];
       // The Marketing Experts (Danielle, 16 Dec): Property Photography is one of its four services, so it's asked about too.
-      const list = document.documentElement.dataset.site === "tme"
+      const list = document.documentElement.dataset.site === "tme" || hubMember
         ? [{ name: "Content Studio" }, { name: "Property Photography" }, { name: "Property Videography" }, { name: "Agent / Location Shoots" }, { name: "Not sure yet / General enquiry" }]
         : svc.interests;
       wrap.innerHTML = list.map((it, i) => `<button type="button" class="dc-choice" data-int="${i}"><span class="dc-choice-check">✓</span><span class="dc-choice-name" style="font-size:16px">${it.name}</span></button>`).join("");
@@ -1095,6 +1106,7 @@ const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
         $("vb-success-title").textContent = "Call booked";
         $("vb-success-msg").textContent = `Your discovery call with Jack is set for ${dt} at ${selectedSlot}. A calendar invite is on its way.`;
         history = []; goTo("success"); history = []; backBtn.hidden = true;
+        try { window.dispatchEvent(new CustomEvent("tmke:videography-booked", { detail: { date: localISO(selectedDate) } })); } catch (_) {}
         resetCallStage();
       } catch (e2) {
         resetCta(btn, (form.dataset.acctMode === "signin") ? "Sign in & book" : (btn.dataset.stage === "send" && form.dataset.acctMode === "create") ? "Book the call" : "Continue");

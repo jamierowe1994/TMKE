@@ -77,7 +77,7 @@ export const ACTIVITIES = [
     line: "Your session in our Content Studio, filming content that's ready to post.", teg: true,
     book: { blurb: "Book a session in our Content Studio and leave with content that's ready to post.",
       discover: "Discover our studio", logs: [{ label: "Add a studio booking" }],
-      info: "/videography#studio", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "content-studio", label: "Book now" }] },
+      info: "https://www.themarketingexperts.co.uk/videography#vp-studio", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "content-studio", label: "Book now" }] },
     // Date, time, then where (Dani, 16 Oct). A booking with us brings the
     // studio's own address.
     reminder: true, timeRequired: true, title: null, fields: [
@@ -87,7 +87,7 @@ export const ACTIVITIES = [
     line: "Your day of filming with us, on camera for your social media.",
     book: { blurb: "Book a day of filming with you on camera: presenter-led content for your social media.",
       discover: "Discover videography packages", logs: [{ label: "Add a filming day" }],
-      info: "/videography#agent", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "agent", label: "Book now" }] },
+      info: "https://www.themarketingexperts.co.uk/videography#vp-agent", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "agent", label: "Book now" }] },
     reminder: true, timeRequired: true, title: "location", fields: [{ key: "location", kind: "text", label: "Location", optional: true, afterDates: true }] },
   { key: "email_newsletter", category: "content", label: "Email / Newsletter",
     line: "An email to your contacts, such as your newsletter or a new listing.",
@@ -153,7 +153,7 @@ export const ACTIVITIES = [
       discover: "Discover our property packages",
       // Not always a shoot: they may be doing it themselves (Dani, 16 Oct).
       logs: [{ label: "Photography shoot", shoot: "Photography" }, { label: "Property videography", shoot: "Videography" }],
-      info: "/videography#property", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "property", label: "Book property filming" }, { service: "photography", label: "Book property photography" }] },
+      info: "https://www.themarketingexperts.co.uk/videography#vp-property", brochure: "https://assets.tmke.co.uk/TMKE%20-%20Videography%20Services.pdf", book: [{ service: "property", label: "Book property filming" }, { service: "photography", label: "Book property photography" }] },
     reminder: true, title: "address", fields: [{ key: "address", kind: "text", label: "Property address", required: true }] },
   { key: "open_house", category: "property", label: "Open House / Property Event",
     line: "The day of an open house or event at a property.",

@@ -1,0 +1,32 @@
+---
+// tmke.co.uk only: the social media and videography pages came off it
+// (Danielle, 17 Dec 2026). They're on The Marketing Experts' site and in the
+// member area, so their old addresses forward to the same page there, for
+// links already sent, bookmarks and Google. /book was an older booking page.
+// /videography/new-starter isn't one of them: Studio Day links still open it.
+//
+// The host serves plain files, so this is a small page that forwards at once,
+// which search engines read as a permanent move. The script carries the query
+// and hash across; the old page's #studio and friends have new names there.
+import { SITE, TME_SITE } from "../data/site-brand.mjs";
+export function getStaticPaths() {
+  if (SITE.key === "tme") return [];
+  return [["videography", "/videography"], ["services", "/services"], ["book", "/videography"]]
+    .map(([toTme, path]) => ({ params: { toTme }, props: { path } }));
+}
+const to = TME_SITE.replace(/\/+$/, "") + Astro.props.path;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moving you to The Marketing Experts</title>
+    <link rel="canonical" href={to} />
+    <script is:inline define:vars={{ to }}>
+      var h = { "#studio": "#vp-studio", "#property": "#vp-property", "#agent": "#vp-agent" }[location.hash] || location.hash;
+      location.replace(to + location.search + h);
+    </script>
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+  </head>
+  <body><p><a href={to}>Continue to The Marketing Experts</a></p></body>
+</html>

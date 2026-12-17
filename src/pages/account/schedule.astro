@@ -5782,22 +5782,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     /* Book now: the website's booking form, in member mode -- their details
        from their account, and member or external decided by the CRM's brands
        as well as their email (src/lib/videography-config.js). */
-    async function hubMemberForBooking() {
-      const { data } = await supabase.auth.getSession();
-      const u = data && data.session && data.session.user;
-      if (!u) return null;
-      const meta = u.user_metadata || {};
-      let brands = [];
-      try { const m = await import('../../lib/pack-access.js'); brands = (await m.memberBrandsFor(supabase)) || []; } catch (_) {}
-      const { audienceForMember } = await import('../../lib/videography-config.js');
-      const audience = audienceForMember(u.email, brands);
-      return {
-        email: u.email, audience,
-        name: meta.full_name || meta.name || '',
-        phone: meta.phone || '',
-        company: meta.company || (audience.audience === 'member' ? audience.label : '') || '',
-      };
-    }
+    const hubMemberForBooking = async () => (await import('../../lib/hub-booking.js')).hubMemberForBooking(supabase);
     $actForm?.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-book-service]'); if (!b) return;
       // The demo and the training window never book a real shoot.

@@ -24,6 +24,7 @@ import VideographyBooking from "../components/VideographyBooking.astro";
 import SMMForms from "../components/SMMForms.astro";
 import ContactForm from "../components/ContactForm.astro";
 import { getProduct, tierPrice } from "../data/videography.js";
+import { TME_SITE } from "../data/site-brand.mjs";
 import { PHOTOGRAPHY } from "../lib/videography-config.js";
 import { SOCIAL_SERVICES, SOCIAL_EXTRAS } from "../lib/smm-config.js";
 import { gbpFromPence } from "../lib/supabase.js";
@@ -52,14 +53,14 @@ for (const s of SLIDES) {
 // 2. Every service, as the brochure names and describes them. A shoot opens
 // the booking pop-out at itself; the rest go to their page or to the form.
 const SERVICES = [
-  { group: "Videography", name: "Content Studio", body: "Batch-create weeks of short-form content in one professionally filmed studio session.", price: from(tierPrice(studio.priceTiers[0], "direct")), list: studio.included, book: "content-studio", bookLabel: "Book a session", more: "/videography#studio" },
-  { group: "Videography", name: "Property Photography", body: "Professional property photography, naturally edited and ready to use across portals, socials and your wider marketing.", price: from(PHOTOGRAPHY.packages[0].member_pence), list: PHOTOGRAPHY.packages.map((pk) => `${pk.name}, ${from(pk.member_pence).replace("From ", "from ")}`), book: "photography", bookLabel: "Book a shoot", more: "/videography" },
-  { group: "Videography", name: "Property Videography", body: "Professionally filmed property tours, promotional videos and photography to help listings stand out.", price: from(tierPrice(property.priceTiers[0], "direct")), list: property.included.slice(0, 5), book: "property", bookLabel: "Book a shoot", more: "/videography#property" },
-  { group: "Videography", name: "Agent Media", body: "On-location filming focused on creating engaging social media content.", price: from(tierPrice(agent.priceTiers[0], "direct")), list: agent.included, book: "agent", bookLabel: "Book a shoot", more: "/videography#agent" },
+  { group: "Videography", name: "Content Studio", body: "Batch-create weeks of short-form content in one professionally filmed studio session.", price: from(tierPrice(studio.priceTiers[0], "direct")), list: studio.included, book: "content-studio", bookLabel: "Book a session", more: `${TME_SITE}/videography#vp-studio` },
+  { group: "Videography", name: "Property Photography", body: "Professional property photography, naturally edited and ready to use across portals, socials and your wider marketing.", price: from(PHOTOGRAPHY.packages[0].member_pence), list: PHOTOGRAPHY.packages.map((pk) => `${pk.name}, ${from(pk.member_pence).replace("From ", "from ")}`), book: "photography", bookLabel: "Book a shoot", more: `${TME_SITE}/videography#vp-photo` },
+  { group: "Videography", name: "Property Videography", body: "Professionally filmed property tours, promotional videos and photography to help listings stand out.", price: from(tierPrice(property.priceTiers[0], "direct")), list: property.included.slice(0, 5), book: "property", bookLabel: "Book a shoot", more: `${TME_SITE}/videography#vp-property` },
+  { group: "Videography", name: "Agent Media", body: "On-location filming focused on creating engaging social media content.", price: from(tierPrice(agent.priceTiers[0], "direct")), list: agent.included, book: "agent", bookLabel: "Book a shoot", more: `${TME_SITE}/videography#vp-agent` },
   // Not listed here: Profile Optimisation and Creative Design (Danielle, 29 Oct).
   ...[...SOCIAL_SERVICES, ...SOCIAL_EXTRAS].filter((s) => s.key !== "profile-optimisation").map((s) => ({
     group: "Social Media", name: s.name, body: s.summary, price: from(s.from_pence, s.unit),
-    more: "/services",
+    more: `${TME_SITE}/services`,
   })),
   { group: "Creative", name: "Social Media Templates", body: "Professionally designed, editable social media template packs created exclusively for estate agents.", price: "£24 +VAT /pack", more: "/edit", moreLabel: "Shop the Edit" },
   { group: "Creative", name: "Website Development", body: "Beautiful, high-performing websites designed to showcase your brand and generate more enquiries.", price: "Price on request", ask: true },

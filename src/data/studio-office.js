@@ -143,7 +143,7 @@ export const OFFICE_SPOTS = [
       {
         title: "Shoots, booked and tracked.",
         body: "Book photography, video or a session in our studio, then follow it from booking to finished gallery, all in one place.",
-        cta: { label: "See property media", href: "/videography" },
+        cta: { label: "See property media", href: "/account/bookings?book=1" },
       },
     ],
   },

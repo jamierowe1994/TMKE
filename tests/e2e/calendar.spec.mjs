@@ -238,8 +238,8 @@ test(name("content_studio"), async ({ page }) => {
   });
   await step("content_studio", 1, async () => {
     const a = page.locator('#act-form .act-book-links a', { hasText: "Discover our studio" });
-    await expect(a).toHaveAttribute("href", "/videography#studio");
-    expect((await page.request.get(SITE + "/videography")).ok()).toBeTruthy();
+    await expect(a).toHaveAttribute("href", "https://www.themarketingexperts.co.uk/videography#vp-studio");
+    expect((await page.request.get("https://www.themarketingexperts.co.uk/videography")).ok()).toBeTruthy();
   });
   await step("content_studio", 2, async () => {
     const href = await page.locator('#act-form .act-book-links a', { hasText: "Download the brochure" }).getAttribute("href");
@@ -272,7 +272,7 @@ test(name("agent_filming"), async ({ page }) => {
   await addActivity(page, day(5), "agent_filming");
   await step("agent_filming", 0, async () => {
     const a = page.locator('#act-form .act-book-links a', { hasText: "Discover videography packages" });
-    await expect(a).toHaveAttribute("href", "/videography#agent");
+    await expect(a).toHaveAttribute("href", "https://www.themarketingexperts.co.uk/videography#vp-agent");
   });
   await step("agent_filming", 1, async () => {
     await page.click('#act-form [data-act-log="0"]');
@@ -502,7 +502,7 @@ test(name("property_shoot"), async ({ page }) => {
     expect(await page.locator("#act-form [data-book-service]").allTextContents()).toEqual(["Book property filming", "Book property photography"]);
   });
   await step("property_shoot", 1, async () => {
-    await expect(page.locator('#act-form .act-book-links a', { hasText: "Discover our property packages" })).toHaveAttribute("href", "/videography#property");
+    await expect(page.locator('#act-form .act-book-links a', { hasText: "Discover our property packages" })).toHaveAttribute("href", "https://www.themarketingexperts.co.uk/videography#vp-property");
   });
   await step("property_shoot", 2, async () => {
     expect(await page.locator("#act-form [data-act-log]").allTextContents()).toEqual(["Photography shoot", "Property videography"]);

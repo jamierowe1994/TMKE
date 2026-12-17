@@ -30,7 +30,7 @@ const gone = (e) => /Graph (404|410)/.test(String((e && e.message) || e));
 
 function cancelEmail(bk, reuse, S) {
   const c = clockOf(bk), svc = bk.service ? ` (${esc(bk.service)})` : "";
-  const site = `<a href="https://tmke.co.uk/videography" style="color:#371e28">tmke.co.uk/videography</a>`;
+  const site = `<a href="https://www.themarketingexperts.co.uk/videography" style="color:#371e28">themarketingexperts.co.uk</a>`;
   return {
     subject: c ? `Your shoot on ${niceDate(c.date)} has been cancelled.` : "Your shoot has been cancelled.",
     heading: "Your Shoot Is Cancelled.",
