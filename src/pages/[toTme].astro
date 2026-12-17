@@ -2,8 +2,10 @@
 // tmke.co.uk only: the social media and videography pages came off it
 // (Danielle, 17 Dec 2026). They're on The Marketing Experts' site and in the
 // member area, so their old addresses forward to the same page there, for
-// links already sent, bookmarks and Google. /book was an older booking page.
-// /videography/new-starter isn't one of them: Studio Day links still open it.
+// links already sent, bookmarks and Google. /book was an older booking page;
+// /ourservices was a link the team sent, with everything we do on it.
+// The pages a client opens from a link (the portal, Studio Days and the rest)
+// are in SITE.movedPages.
 //
 // The host serves plain files, so this is a small page that forwards at once,
 // which search engines read as a permanent move. The script carries the query
@@ -11,7 +13,8 @@
 import { SITE, TME_SITE } from "../data/site-brand.mjs";
 export function getStaticPaths() {
   if (SITE.key === "tme") return [];
-  return [["videography", "/videography"], ["services", "/services"], ["book", "/videography"]]
+  return [["videography", "/videography"], ["services", "/services"], ["book", "/videography"],
+    ["ourservices", "/"], ["our-services", "/"]]
     .map(([toTme, path]) => ({ params: { toTme }, props: { path } }));
 }
 const to = TME_SITE.replace(/\/+$/, "") + Astro.props.path;

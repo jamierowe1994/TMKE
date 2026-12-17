@@ -1,19 +1,38 @@
-/* After `astro build`, for The Marketing Experts build only
+/* After `astro build`. First, tmke.co.uk's pages that moved to The Marketing
+   Experts; then, for The Marketing Experts build only
    (PUBLIC_SITE_BRAND=tme; see src/data/site-brand.mjs).
 
    The two sites share one codebase, so The Marketing Experts build makes every page. The
    ones it doesn't keep (the member area, The Edit, memberships and the rest)
    are replaced by a forward to the same address on tmke.co.uk, query and #
    included, so a sign-in link or an old bookmark still lands in the right
-   place. On the TMKE build this does nothing. */
+   place. */
 import { readdir, writeFile, stat, mkdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SITE, MEMBER_ORIGIN, sitePageKept } from "../src/data/site-brand.mjs";
-
-if (!SITE.pages) process.exit(0);
+import { SITE, TME_SITE, MEMBER_ORIGIN, sitePageKept } from "../src/data/site-brand.mjs";
 
 const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
+
+/* tmke.co.uk: the client pages that moved (SITE.movedPages). The link's own
+   code goes across with it. A portal already open in this browser stays open:
+   its sign-in is kept per address, so it's handed over after the #, which no
+   server sees, and the portal there takes it and clears it. "View as client"
+   in Creative Studio comes this way too. */
+if (!SITE.pages) {
+  const home = TME_SITE.replace(/\/+$/, "");
+  for (const path of SITE.movedPages || []) {
+    const to = home + path;
+    const hash = path === "/portal"
+      ? `(function(){try{var c=new URLSearchParams(location.search).get("c"),s=c&&localStorage.getItem("tmke.portal."+c);return s&&JSON.parse(s).expires>Date.now()?"#s="+encodeURIComponent(s):""}catch(_){return ""}})()`
+      : "location.hash";
+    await mkdir(join(DIST, ...path.split("/").filter(Boolean)), { recursive: true });
+    await writeFile(join(DIST, ...path.split("/").filter(Boolean), "index.html"),
+      `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="strict-origin"><title>Moving you to The Marketing Experts</title><script>location.replace(${JSON.stringify(to)}+location.search+${hash})</script></head><body><p><a href="${to}" onclick="this.href=${JSON.stringify(to).replace(/"/g, "&quot;")}+location.search">Continue to The Marketing Experts</a></p></body></html>\n`);
+  }
+  console.log(`[site-brand] tmke.co.uk: ${(SITE.movedPages || []).length} client pages forward to ${home}`);
+  process.exit(0);
+}
 
 async function* htmlFiles(dir) {
   for (const name of await readdir(dir)) {

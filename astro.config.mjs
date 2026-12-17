@@ -16,7 +16,8 @@ export default defineConfig({
         // The Marketing Experts build lists only the pages it keeps; the rest forward to tmke.co.uk.
         sitePageKept(new URL(page).pathname) &&
         // tmke.co.uk's old social media and videography addresses only forward now.
-        (SITE.key === 'tme' || !/\/(videography|services|book)(\/|$)/.test(page)) &&
+        (SITE.key === 'tme' || !/\/(videography|services|book|ourservices|our-services)(\/|$)/.test(page)) &&
+        !/\/(portal|videography\/new-starter)(\/|$)/.test(page) &&
         !/\/estate-agency(\/|$)/.test(page) &&
         !/\/deliver(\/|$)/.test(page) &&
         // The blog editor's Preview page: a placeholder until someone opens it
@@ -36,9 +37,8 @@ export default defineConfig({
         !/\/(auth|forgot-password|reset-password|manage|edits|leave-a-review|review)(\/|$)/.test(page) &&
         // /seasonal only forwards to the current seasonal page.
         !/\/seasonal\/?$/.test(page) &&
-        // Unlisted, noindexed pages: the font lab, and /ourservices, a link the
-        // team sends rather than a page to be found.
-        !/\/(font-lab|ourservices|account\/guides\/print)(\/|$)/.test(page) &&
+        // Unlisted, noindexed pages.
+        !/\/(font-lab|account\/guides\/print)(\/|$)/.test(page) &&
         !/\/privacy(\/|$)/.test(page) &&
         !/\/cookies(\/|$)/.test(page),
     }),

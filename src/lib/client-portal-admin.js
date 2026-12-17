@@ -36,7 +36,7 @@ const isMissingTable = (e) => !!e && (e.code === "42P01" || e.code === "PGRST205
 const MISSING = "Client portals aren't set up in the database yet. Run supabase/client_portal.sql in Supabase, then reopen this page.";
 
 export function portalLink(token) {
-  const site = /^(localhost|127\.)/.test(location.hostname) ? location.origin : "https://tmke.co.uk";
+  const site = /^(localhost|127\.)/.test(location.hostname) ? location.origin : "https://www.themarketingexperts.co.uk";
   return `${site}/portal?c=${encodeURIComponent(token)}`;
 }
 

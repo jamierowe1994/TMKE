@@ -64,7 +64,9 @@ async function viewAsClient(p) {
   try {
     const s = await api("/creative/portal-view", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: p.id }) });
     localStorage.setItem("tmke.portal." + s.token, JSON.stringify({ session: s.session, expires: s.expires }));
-    if (tab) tab.location = portalLink(s.token); else location.href = portalLink(s.token);
+    // By this site's own address: it hands the sign-in over to the portal's.
+    const link = `${location.origin}/portal?c=${encodeURIComponent(s.token)}`;
+    if (tab) tab.location = link; else location.href = link;
   } catch (e) { if (tab) tab.close(); toast(e.message); }
 }
 async function reload(id) {

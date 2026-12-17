@@ -3109,7 +3109,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
         const { data } = await supabase.from("client_portals").select("name, enabled, folders, token");
         const p = (data || []).find((x) => (x.folders || []).some((f) => String(f) === prefix || String(f).replace(/\/?$/, "/") === prefix));
         html = p ? `${escapeHtml(p.name)}${p.enabled ? "" : " (off)"}` : '<span class="vc-none">Not in a portal</span>';
-        if (p && p.token) { const u = `${location.origin}/portal?c=${encodeURIComponent(p.token)}`; link = `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u.replace(/^https?:\/\//, ""))}</a>`; }
+        if (p && p.token) { const u = `https://www.themarketingexperts.co.uk/portal?c=${encodeURIComponent(p.token)}`; link = `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u.replace(/^https?:\/\//, ""))}</a>`; }
       }
       if (b.id !== candId) return;
       vcCache.portal = html; vcCache.portalLink = link;
@@ -4670,7 +4670,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       // pin_released_at if payment landed after.
       const editsSentAt = b.pin_released_at || (b.paid_at && b.gallery_sent_at ? b.gallery_sent_at : null);
       if (linkHost && editsSentAt && b.edits_token) {
-        const editsLink = `${location.origin}/edits?token=${encodeURIComponent(b.edits_token)}`;
+        const editsLink = `https://www.themarketingexperts.co.uk/edits?token=${encodeURIComponent(b.edits_token)}`;
         linkHost.outerHTML = vcPF("Their edit link", `<div class="vc-pair"><input class="vc-in" type="text" readonly value="${escapeHtml(editsLink)}" id="vid-edits-link" /><button type="button" class="vc-hb" id="vid-edits-link-copy">Copy</button></div>`, `Sent ${escapeHtml(vcDayYear(editsSentAt))}.`);
         wireEditsLinkCopy();
       }
@@ -7096,7 +7096,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
       const hasLink = Boolean(token);
       copy.hidden = !hasLink; sent.hidden = !hasLink; paid.hidden = !hasLink;
       if (hasLink) {
-        linkEl.textContent = `${location.origin}/deliver?d=${token}`;
+        linkEl.textContent = `https://www.themarketingexperts.co.uk/deliver?d=${token}`;
         linkEl.hidden = false;
         sent.textContent = status === "sent" ? "Re-mark sent" : "Mark sent";
         paid.textContent = status === "paid" ? "Paid ✓" : "Mark paid (manual)";
@@ -7165,7 +7165,7 @@ import { BRAND_SHOOT_BRANDS } from "../../lib/videography-config.js";
     }
     function copyDeliveryLink() {
       if (!currentDelivery || !navigator.clipboard) return;
-      navigator.clipboard.writeText(`${location.origin}/deliver?d=${currentDelivery.token}`).then(() => {
+      navigator.clipboard.writeText(`https://www.themarketingexperts.co.uk/deliver?d=${currentDelivery.token}`).then(() => {
         const b = document.getElementById("vid-dlv-copy"); const t = b.textContent;
         b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = t), 1500);
       });

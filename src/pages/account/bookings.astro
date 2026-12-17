@@ -3,7 +3,7 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 import WorkspaceHeader from "../../components/account/WorkspaceHeader.astro";
 import HubFootBar from "../../components/account/HubFootBar.astro";
 import VideographyBooking from "../../components/VideographyBooking.astro";
-import { TERMS_BY_SERVICE, TERMS_NOTE } from "../../lib/videography-config.js";
+import { TERMS_BY_SERVICE, TERMS_FC_AGENT, TERMS_FC_INVOICE, TERMS_NOTE } from "../../lib/videography-config.js";
 import "../../styles/workspace.css";
 import "../../styles/ws-system.css";
 import "../../styles/account-sections.css";
@@ -143,7 +143,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
     </div>
   </div>
 
-  <script type="application/json" id="tmke-terms" set:html={JSON.stringify({ note: TERMS_NOTE, byService: TERMS_BY_SERVICE })}></script>
+  <script type="application/json" id="tmke-terms" set:html={JSON.stringify({ note: TERMS_NOTE, byService: { ...TERMS_BY_SERVICE, fc_agent: TERMS_FC_AGENT, fc_invoice: TERMS_FC_INVOICE } })}></script>
 
   <style is:global>
     /* Between one chapter's last card and the next chapter: 40% less than
@@ -457,6 +457,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
     .bk-agree-body { border-top: 1px solid rgba(28,29,34,0.1); padding-top: 8px; }
     .bk-clause { padding: 14px 0; border-bottom: 1px solid rgba(28,29,34,0.08); }
     .bk-clause:last-child { border-bottom: 0; }
+    .bk-clause p + p { margin-top: 8px; }
     .bk-clause h4 { font-family: var(--sans); font-size: var(--ws-t-row); font-weight: 700; color: var(--ink); margin: 0 0 5px; }
     .bk-clause p { font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1.6; color: rgba(28,29,34,0.75); margin: 0; }
     .bk-agree-note { font-family: var(--sans); font-size: var(--ws-t-meta); font-style: italic; color: rgba(28,29,34,0.5); line-height: 1.5; margin: 18px 0 0; }
@@ -773,7 +774,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
       const ask = done.find((r) => !reviewed.has(r.id));
       if (!ask) { host.hidden = true; return; }
 
-      const href = '/leave-a-review?booking=' + encodeURIComponent(ask.id)
+      const href = 'https://www.themarketingexperts.co.uk/leave-a-review?booking=' + encodeURIComponent(ask.id)
         + '&service=' + encodeURIComponent(ask.service || '')
         + '&name=' + encodeURIComponent(ask.client_name || '');
       host.hidden = false;
@@ -1025,7 +1026,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
       // Right-aligned, unlike the action rows above it: this one closes the
       // block rather than opening it, and sitting opposite them stops the
       // drawer reading as one long left-hand column of buttons.
-      const link = `<div class="bk-detail-actions bk-detail-actions--end"><a class="bk-btn bk-btn--primary" href="/edits?token=${encodeURIComponent(token)}">%LABEL%</a></div>`;
+      const link = `<div class="bk-detail-actions bk-detail-actions--end"><a class="bk-btn bk-btn--primary" href="https://www.themarketingexperts.co.uk/edits?token=${encodeURIComponent(token)}">%LABEL%</a></div>`;
       const { data, error } = await supabase
         .from('videography_edit_requests')
         .select('id, notes, twilight_items, extra_images_qty, status, paid_at, created_at')
@@ -1183,7 +1184,7 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
     function renderDocs(r, list) {
       const out = [];
       if (r.signed_at || r.signed_name) {
-        out.push(`<div class="bk-doc is-agreement"><div class="bk-doc-ic">✓</div><div class="bk-doc-main"><strong>Service Agreement</strong><span>Signed by ${escapeHtml(r.signed_name || r.client_name || 'you')}${r.signed_at ? ' · ' + fmtDate(r.signed_at) : ''}</span></div><button type="button" class="bk-btn" data-agreement="${escapeHtml(r.service_type || '')}" data-signer="${escapeHtml(r.signed_name || r.client_name || '')}" data-signed="${escapeHtml(r.signed_at || '')}">View</button></div>`);
+        out.push(`<div class="bk-doc is-agreement"><div class="bk-doc-ic">✓</div><div class="bk-doc-main"><strong>Service Agreement</strong><span>Signed by ${escapeHtml(r.signed_name || r.client_name || 'you')}${r.signed_at ? ' · ' + fmtDate(r.signed_at) : ''}</span></div><button type="button" class="bk-btn" data-agreement="${escapeHtml(agreementKey(r))}" data-signer="${escapeHtml(r.signed_name || r.client_name || '')}" data-signed="${escapeHtml(r.signed_at || '')}">View</button></div>`);
       }
       list.forEach((d) => {
         out.push(`<div class="bk-doc"><div class="bk-doc-ic">${CAT_ICON[d.category] || '📄'}</div><div class="bk-doc-main"><strong>${escapeHtml(d.title || d.file_name)}</strong><span>${escapeHtml(CAT_LABEL[d.category] || 'Document')}${d.size_bytes ? ' · ' + fmtBytes(d.size_bytes) : ''}</span></div><button type="button" class="bk-btn" data-doc="${escapeHtml(d.id)}" data-name="${escapeHtml(d.file_name)}">Download</button></div>`);
@@ -1206,13 +1207,22 @@ import "../../styles/booking-wizard.css";   // reuse .dc-cal / .dc-slot for the 
     // ---------- Service-agreement modal ----------
     const TERMS_DATA = (() => { try { return JSON.parse(document.getElementById('tmke-terms').textContent); } catch (_) { return { note: '', byService: {} }; } })();
     const TERMS_KEY = { content: 'content-studio', 'content-studio': 'content-studio', property: 'property', agent: 'agent' };
+    /* Fine & Country's property shoots have their own agreement, and another
+       when the office is invoiced (termsFor, as signed at booking). Platinum
+       property is only ever theirs. It showed everyone the standard one. */
+    function agreementKey(r) {
+      if (r.service_type === 'property' && r.payment_route === 'brand_invoice') return 'fc_invoice';
+      if (r.service_type === 'property' && /platinum/i.test(String(r.package || ''))) return 'fc_agent';
+      return r.service_type || '';
+    }
+    const plain = (x) => String(x || '').replace(/&amp;/g, '&');
     function openAgreement(serviceType, signer, signed) {
       const t = TERMS_DATA.byService || {};
       const terms = t[TERMS_KEY[serviceType]] || t[serviceType] || t.property || null;
       $('bk-agree-title').textContent = (terms && terms.title) || 'Service Agreement';
       $('bk-agree-signed').textContent = signer ? `Signed by ${signer}${signed ? ' · ' + fmtDate(signed) : ''}` : '';
       $('bk-agree-body').innerHTML = terms && terms.clauses
-        ? terms.clauses.map((c, i) => `<div class="bk-clause"><h4>${i + 1}. ${escapeHtml(c.h)}</h4><p>${c.p}</p></div>`).join('')
+        ? terms.clauses.map((c, i) => `<div class="bk-clause"><h4>${i + 1}. ${escapeHtml(plain(c.h))}</h4>${[].concat(c.p).map((p) => `<p>${p}</p>`).join('')}</div>`).join('')
         : `<p class="bk-empty">Agreement terms are unavailable — please contact us for a copy.</p>`;
       $('bk-agree-note').textContent = TERMS_DATA.note || '';
       $('bk-agree').hidden = false;

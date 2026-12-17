@@ -57,8 +57,13 @@ const BRANDS = {
     freeAssets: true,
     email: "hello@tmke.co.uk",
     facebookDomainVerification: "h3ducpa8ulw1ijd7hj4xxnto9kve7w",
-    /* Every page is built and kept. */
+    /* Every page is built and kept, but for these: videography and social
+       media are The Marketing Experts' (Danielle, 17 Dec), so the pages our
+       clients open from a link forward to the same address there, whole
+       (scripts/site-brand-postbuild.mjs). The rest of the old addresses are in
+       src/pages/[toTme].astro. */
     pages: null,
+    movedPages: [],
   },
 
   tme: {
@@ -97,7 +102,10 @@ const BRANDS = {
     /* The pages this site keeps (first path segment; "" is the home page).
        Every other page becomes a forward to tmke.co.uk. Step 2 adds the
        booking, portal and delivery pages as they move across. */
-    pages: ["", "about", "services", "videography", "studio", "blog", "contact", "privacy", "cookies"],
+    pages: ["", "about", "services", "videography", "studio", "blog", "contact", "privacy", "cookies",
+      /* The pages a videography or social media client opens from a link we
+         sent (Danielle, 17 Dec). Their tmke.co.uk addresses forward here. */
+      "portal", "deliver", "edits", "manage", "leave-a-review"],
     /* The old HighLevel site's addresses (docs/old-site-pages.md). Each one,
        and any other address this site doesn't have, goes to the home page
        (Danielle, 15 Dec). */

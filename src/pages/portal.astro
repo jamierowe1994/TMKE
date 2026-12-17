@@ -6,7 +6,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout title="Client portal — TMKE" description="Your TMKE content." hideNav hideFooter noindex>
+<BaseLayout title="Client portal — The Marketing Experts" description="Your content from The Marketing Experts." hideNav hideFooter noindex>
   <div id="pn">
     <div id="pn-app"></div>
     <div class="toast" id="pn-toast" role="status"></div>
@@ -163,7 +163,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     /* The passcode */
     #pn .gate { min-height: 100vh; min-height: 100dvh; background: var(--wine); color: var(--linen); display: flex; flex-direction: column; justify-content: center; padding: 32px max(24px,env(safe-area-inset-right,0px)) 32px max(24px,env(safe-area-inset-left,0px)); --fg: var(--linen); --bg: var(--wine); --soft: var(--stone); }
     #pn .gate .inner { width: 100%; max-width: 460px; margin: 0 auto; display: grid; gap: 14px; }
-    #pn .gate .mark { filter: invert(1) sepia(.2) brightness(.96); margin-bottom: 26px; }
+    #pn .gate .mark { width: 112px; filter: invert(1) sepia(.2) brightness(.96); margin-bottom: 26px; }
     #pn .gate h1 { font: 300 44px/1.08 var(--serif); letter-spacing: -.02em; color: inherit; }
     #pn .gate p { color: var(--stone); }
     #pn .gate .row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-top: 8px; }
@@ -178,7 +178,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       #pn .wall { --t: calc((100vw - 36px)*.75); display: grid; grid-template-columns: auto minmax(0,1fr); grid-template-rows: minmax(max(120px,calc(100svh - var(--t)*1.33 - 92px)),auto) auto auto; position: relative; height: auto; padding: 16px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px)); }
       #pn .c1, #pn .c4 { padding-block: 0; display: block; text-align: left; }
       #pn .c2 { display: contents; }
-      #pn .mark { width: 60px; }
+      #pn .mark { width: 78px; }
       #pn .c4 { position: absolute; top: 16px; right: max(16px,env(safe-area-inset-right,0px)); padding-right: 0; }
       #pn .c4 .cap { font-size: 15px; }
       #pn .note, #pn .info, #pn .big { display: none; padding: 0; }
@@ -214,7 +214,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       #pn .side:not(.editing) { --fg: var(--wine); --bg: var(--white); --dim: var(--stone); --soft: var(--taupe); background: var(--white); color: var(--wine); }
       #pn .side:not(.editing) .smark { filter: none; }
       #pn .stop { display: grid; grid-template-columns: 1fr auto; row-gap: 10px; justify-items: end; align-items: start; }
-      #pn .smark { display: block; width: 60px; grid-row: 1/3; justify-self: start; }
+      #pn .smark { display: block; width: 78px; grid-row: 1/3; justify-self: start; }
       #pn .stop .toggle { grid-column: 2; }
       #pn .low { height: auto; min-height: 0; gap: 0; margin-top: 56px; }
       #pn .low > div:first-child { position: relative; }
@@ -254,7 +254,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const params = new URLSearchParams(location.search);
     const TOKEN = params.get("c") || "";
     const KEY = "tmke.portal." + TOKEN;
-    const MARK = "/email/tmke-mark.png";
+    // Already signed in at the old tmke.co.uk address: handed over after the #
+    // (scripts/site-brand-postbuild.mjs), kept here and taken off the address.
+    if (location.hash.startsWith("#s=")) {
+      try { const s = JSON.parse(decodeURIComponent(location.hash.slice(3))); if (TOKEN && s && s.session && s.expires > Date.now()) localStorage.setItem(KEY, JSON.stringify({ session: String(s.session), expires: Number(s.expires) })); } catch (_) {}
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    const MARK = "/images/tme-logo/stacked-dark.svg";
     const JACK_EMAIL = "jack@tmke.co.uk";
     const JACK_WA = "https://wa.me/447702559724";
     const ZIP_BLOB_LIMIT = 2 * 1024 * 1024 * 1024;   // past this a browser may not hold it in memory
@@ -335,7 +341,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
     function drawGate(message) {
       held(false); root.classList.remove("dark");
-      app.innerHTML = `<form class="gate" id="pn-gate"><div class="inner"><img class="mark" src="${MARK}" alt="TMKE"><h1>Enter Your Passcode.</h1><p>Use the passcode we sent you to see what we've shared. Capitals don't matter.</p>
+      app.innerHTML = `<form class="gate" id="pn-gate"><div class="inner"><img class="mark" src="${MARK}" alt="The Marketing Experts"><h1>Enter Your Passcode.</h1><p>Use the passcode we sent you to see what we've shared. Capitals don't matter.</p>
         <div class="row"><input id="pn-code" type="text" autocomplete="one-time-code" aria-label="Passcode" spellcheck="false"><button type="submit" class="btn" id="pn-go">View content</button></div>
         <p class="err" id="pn-err" role="alert"${message ? "" : " hidden"}>${esc(message || "")}</p></div></form>`;
       setTimeout(() => $("#pn-code")?.focus(), 30);
@@ -380,10 +386,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     function drawHome() {
       held(true); root.classList.remove("dark"); SEL.clear();
       const list = HOME.folders || [];
-      if (!list.length) { app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="TMKE"></div><div class="c2"><p class="state" style="padding:0">Nothing has been shared with you yet. When we share something, it'll appear here.</p></div></div>`; return; }
+      if (!list.length) { app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="The Marketing Experts"></div><div class="c2"><p class="state" style="padding:0">Nothing has been shared with you yet. When we share something, it'll appear here.</p></div></div>`; return; }
       const rows = list.map((f) => ({ f, d: details(f) }));
       const rest = `<b>${esc(HOME.name || "Your content")}</b>${list.length} ${list.length === 1 ? "shoot" : "shoots"} shared with you.`;
-      app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="TMKE"><h1 class="big" id="big"></h1><div class="info" id="info">${rest}</div></div>
+      app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="The Marketing Experts"><h1 class="big" id="big"></h1><div class="info" id="info">${rest}</div></div>
         <div class="c2"><div class="list"><div class="cap lab">All work</div>${rows.map((r, i) => `<button class="cap" data-t="${i}">${esc(r.d.title)}</button>`).join("")}</div><div class="cap bottom">Shoots (${list.length})</div></div>
         <div class="tiles" data-lenis-prevent>${wallOf(rows.map((r, i) => tileHtml(i, r.d.title, String(i + 1).padStart(2, "0"), r.f.cover)), ["var(--wine)", "var(--stone)", "var(--taupe)"])}</div>
         <div class="c4"><div class="note">Client portal</div><button class="cap back" id="out">Sign out</button></div></div>`;
@@ -418,7 +424,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       held(true); root.classList.add("dark");
       const f = shootOf(), d = details(f), parts = partsOf();
       const rest = lines(d);
-      app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="TMKE"><h1 class="big on" id="big">${esc(d.title)}</h1><div class="info" id="info">${rest}</div></div>
+      app.innerHTML = `<div class="wall"><div class="c1"><img class="mark" src="${MARK}" alt="The Marketing Experts"><h1 class="big on" id="big">${esc(d.title)}</h1><div class="info" id="info">${rest}</div></div>
         <div class="c2"><div class="list"><div class="cap lab">${esc(d.title)}<button class="lx" id="bx" aria-label="Back to all work">&times;</button></div>${parts.map((p, i) => `<button class="cap" data-t="${i}">${esc(p.name)}</button>`).join("")}</div><div class="cap bottom"><span>Folders (${parts.length})</span><button class="cap infobtn" id="sinfo">Info</button></div></div>
         <div class="tiles" data-lenis-prevent>${wallOf(parts.map((p, i) => tileHtml(i, p.name, countText(p), p.coverUrl, p.coverThumb)), ["var(--taupe)", "var(--linen)", "var(--stone)"])}</div>
         <div class="c4"><div class="note">Client portal</div><button class="cap back" id="b">Back</button></div></div>`;
@@ -515,7 +521,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       held(true); root.classList.add("dark");
       const f = shootOf(), d = details(f), parts = partsOf(), p = partOf(), files = FILES.get(p.prefix) || [], mode = modeOf(files);
       app.innerHTML = `<div class="folder"><div class="main${mode === "portfolio" ? " pf" : ""}" id="main" data-lenis-prevent>${mode === "portfolio" ? rollHtml(files) : thumbsHtml(files)}</div>
-        <aside class="side"><div class="stop"><img class="mark smark" src="${MARK}" alt="TMKE"><button class="cap back" id="b">Back</button>${onlyVideo(files) ? "" : `<div class="toggle" role="group" aria-label="View"><button id="vt" aria-pressed="${mode === "thumbs"}">Gallery</button><button id="vp" aria-pressed="${mode === "portfolio"}">Portfolio</button></div>`}</div>
+        <aside class="side"><div class="stop"><img class="mark smark" src="${MARK}" alt="The Marketing Experts"><button class="cap back" id="b">Back</button>${onlyVideo(files) ? "" : `<div class="toggle" role="group" aria-label="View"><button id="vt" aria-pressed="${mode === "thumbs"}">Gallery</button><button id="vp" aria-pressed="${mode === "portfolio"}">Portfolio</button></div>`}</div>
         <div class="low"><div><h2>${esc(d.title)}</h2><button class="cap infobtn" id="finfo">Info</button>${parts.length > 1 ? `<div class="flist">${parts.map((x, i) => `<button class="cap${i === S.part ? " on" : ""}" data-f="${i}">${esc(x.name)}</button>`).join("")}</div>` : ""}</div>
         ${barLines(d, p, f)}
         <div id="actsbox"></div></div></aside></div>`;
@@ -577,7 +583,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const seen = new Set();
       const named = files.map((f) => { let name = cleanName(f.name); const folder = f.part && f.part.name; if (folder && folder !== "All files") name = folder + "/" + name; while (seen.has(name)) name = name.replace(/(\.[^.]*)?$/, " copy$1"); seen.add(name); return { f, name }; });
       async function* entries() { for (const { f, name } of named) { const res = await fetch(f.url); if (!res.ok) throw new Error("file"); yield { name, input: res, lastModified: f.uploaded ? new Date(f.uploaded) : undefined }; } }
-      const title = details(shootOf()).title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "TMKE";
+      const title = details(shootOf()).title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "The Marketing Experts";
       const res = downloadZip(entries());
       if (window.showSaveFilePicker && total > 200 * 1024 * 1024) {
         const handle = await window.showSaveFilePicker({ suggestedName: title + ".zip", types: [{ description: "Zip file", accept: { "application/zip": [".zip"] } }] });
