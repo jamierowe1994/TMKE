@@ -714,17 +714,36 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
     .vp-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
     .vp-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(28,29,34,0) 38%, rgba(28,29,34,0.62) 100%); pointer-events: none; }
     .vp-panel.is-open .vp-box img { transform: scale(1.04); }
-    .vp-box-text { position: absolute; left: var(--page-gutter); right: 64px; bottom: 28px; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
+    .vp-box-text { position: absolute; left: var(--page-gutter); right: 64px; bottom: var(--page-gutter); z-index: 1; display: flex; flex-direction: column; gap: 10px; }
     .vp-box-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
     .vp-box-title { font-family: var(--sans); font-size: 30px; line-height: 1.1; font-weight: 400; }
     .vp-box-line { font-family: var(--sans); font-size: 15px; line-height: 1.5; opacity: 0.88; }
-    .vp-box-sign { position: absolute; right: var(--page-gutter); bottom: 32px; z-index: 1; width: 28px; height: 28px; border: 1px solid rgba(244,242,241,0.7); border-radius: 50%; }
+    .vp-box-sign { position: absolute; right: var(--page-gutter); bottom: var(--page-gutter); z-index: 1; width: 28px; height: 28px; border: 1px solid rgba(244,242,241,0.7); border-radius: 50%; }
     .vp-box-sign::before, .vp-box-sign::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 1px; background: currentColor; transform: translate(-50%, -50%); transition: transform .35s ease; }
     .vp-box-sign::after { transform: translate(-50%, -50%) rotate(90deg); }
     .vp-panel.is-open .vp-box-sign::after { transform: translate(-50%, -50%) rotate(0deg); }
   }
+  /* Phones (Danielle, 17 Dec): the showreel opens out from the centre as it
+     comes on screen; each service box rises in, its photo settling, then its words. */
+  @media (max-width: 600px) {
+    .vp-reel { background: transparent; }
+    .vp-reel .vp-reel-vid { clip-path: inset(0 50% 0 50%); transform: scale(1.15); transition: clip-path 1.3s cubic-bezier(.7,0,.2,1), transform 1.8s cubic-bezier(.2,.8,.2,1); }
+    .vp-reel.is-in .vp-reel-vid { clip-path: inset(0 0 0 0); transform: none; }
+    .vp-box { clip-path: inset(18% 0 0 0 round 2px); opacity: 0; transform: translate3d(0, 40px, 0); transition: clip-path 1.1s cubic-bezier(.2,.8,.2,1), opacity .7s ease, transform 1.1s cubic-bezier(.2,.8,.2,1); }
+    .vp-box img { scale: 1.18; transition: scale 1.6s cubic-bezier(.2,.8,.2,1), transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box-text > span, .vp-box-sign { opacity: 0; translate: 0 14px; transition: opacity .6s ease, translate .8s cubic-bezier(.2,.8,.2,1); }
+    .vp-box.is-in { clip-path: inset(0 0 0 0 round 2px); opacity: 1; transform: none; }
+    .vp-box.is-in img { scale: 1; }
+    .vp-box.is-in .vp-box-text > span, .vp-box.is-in .vp-box-sign { opacity: 1; translate: 0 0; }
+    .vp-box.is-in .vp-box-title { transition-delay: .35s; }
+    .vp-box.is-in .vp-box-line { transition-delay: .5s; }
+    .vp-box.is-in .vp-box-sign { transition-delay: .65s; }
+  }
   @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
     .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
+    .vp-reel .vp-reel-vid, .vp-box { clip-path: none; opacity: 1; transform: none; transition: none; }
+    .vp-reel .vp-reel-vid, .vp-box img { transform: none; scale: 1; transition: none; }
+    .vp-box-text > span, .vp-box-sign { opacity: 1; translate: 0 0; transition: none; }
   }
 </style>
 
@@ -937,6 +956,11 @@ const canonical = new URL("/videography", SITE.site || Astro.url).href;
         else if (reelFig.parentElement !== reelHome) reelHome.insertBefore(reelFig, reelNext);
       };
       placeReel(); phoneMq.addEventListener("change", placeReel);
+      // The showreel and each service box play their entrance once, as they come on screen.
+      const io = new IntersectionObserver((es) => es.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+      }), { threshold: 0.25 });
+      [reelFig, ...document.querySelectorAll<HTMLElement>(".vp-box")].forEach((el) => el && io.observe(el));
       const words = document.querySelector<HTMLElement>(".vp-words");
       if (words) new IntersectionObserver((es, io) => es.forEach((e) => {
         if (e.isIntersecting) { words.classList.add("is-in"); io.disconnect(); }

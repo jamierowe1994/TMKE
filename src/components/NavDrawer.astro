@@ -18,7 +18,11 @@ const isActive = (href: string) => {
 };
 
 // The menu is per site (src/data/site-brand.mjs).
-const links: { label: string; href: string }[] = SITE.nav;
+const links: { label: string; href: string; phoneOnly?: boolean }[] = SITE.nav;
+// The Marketing Experts on phones (Danielle, 17 Dec): Home leads the menu as 01
+// and the rest move down one. Laptops and up, and TMKE, keep their list.
+const isTME = SITE.key === "tme";
+const menu = isTME ? [{ label: "Home", href: "/", phoneOnly: true }, ...links] : links;
 ---
 
 <div class="nav-drawer" id="nav-drawer" aria-hidden="true">
@@ -40,9 +44,13 @@ const links: { label: string; href: string }[] = SITE.nav;
     </div>
     <nav class="nav-drawer-links">
       {
-        links.map((l, i) => (
-          <a href={l.href} class:list={["nav-drawer-link", isActive(l.href) && "is-active"]}>
-            <span class="nav-drawer-link-num">0{i + 1}</span>
+        menu.map((l, i) => (
+          <a href={l.href} class:list={["nav-drawer-link", isActive(l.href) && "is-active", l.phoneOnly && "nav-drawer-link--phone"]}>
+            {isTME ? (
+              <span class="nav-drawer-link-num">{!l.phoneOnly && <span class="ndn-wide">0{i}</span>}<span class="ndn-phone">0{i + 1}</span></span>
+            ) : (
+              <span class="nav-drawer-link-num">0{i + 1}</span>
+            )}
             <span class="nav-drawer-link-label">{l.label}</span>
             <span class="nav-drawer-link-arrow" aria-hidden="true">&rarr;</span>
           </a>
