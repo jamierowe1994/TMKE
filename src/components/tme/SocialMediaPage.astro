@@ -133,6 +133,57 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     </div>
   </section>
 
+  <!-- Phones only (Danielle, 17 Dec): the three services as full-width photo
+       boxes that open in place, as on Videography & Photography. Each box's
+       eyebrow is its line from The right support for you, which phones drop. -->
+  <section class="sm-phone" aria-label="Our services">
+    {services.map((s, i) => (
+      <article class="sm-pitem" id={`sm-p-${s.key}`}>
+        <button type="button" class="vp-box" aria-expanded="false" aria-controls={`sm-p-${s.key}-more`}>
+          <img src={s.img} alt="" loading="lazy" style={`object-position:${s.pos}`} />
+          <span class="vp-box-text">
+            <span class="vp-box-eyebrow">{`${steps[i].t[0]} ${steps[i].t[1]}`.replace(/\.$/, "")}</span>
+            <span class="vp-box-title">{s.name}</span>
+            <span class="vp-box-line">{s.text}</span>
+          </span>
+          <span class="vp-box-sign" aria-hidden="true"></span>
+        </button>
+        <div class="sm-pmore" id={`sm-p-${s.key}-more`}><div class="sm-pmore-in">
+          <p class="sm-ptext">{s.blurb}</p>
+          <div class="vp-acc">
+            <div class="vp-acc-item is-open">
+              <button type="button" class="vp-acc-head" aria-expanded="true">
+                <span class="vp-label vp-label--grey">Key features</span><span class="vp-chev" aria-hidden="true"></span>
+              </button>
+              <div class="vp-acc-body"><div>
+                <ul class="vp-rows">{s.features.map((t) => <li><span>{t}</span></li>)}</ul>
+              </div></div>
+            </div>
+            <div class="vp-acc-item">
+              <button type="button" class="vp-acc-head" aria-expanded="false">
+                <span class="vp-label vp-label--grey">Packages &amp; pricing</span><span class="vp-chev" aria-hidden="true"></span>
+              </button>
+              <div class="vp-acc-body"><div>
+                <ul class="vp-rows">
+                  {s.rows.map(([n, p, d]) => (
+                    <li class:list={{ "has-note": d }}>
+                      <span>{n}{d && <span class="vp-row-note">{d}</span>}</span><span class="vp-price">{p}</span>
+                    </li>
+                  ))}
+                </ul>
+                {s.closing && <span class="sm-pclose">{s.closing}</span>}
+              </div></div>
+            </div>
+          </div>
+          <div class="sm-pctas">
+            <button type="button" class="vp-ways-btn" data-smm-form="discovery">Book a call <span aria-hidden="true">&rarr;</span></button>
+            <button type="button" class="vp-way-cta" data-smm-form="brochure">Download a brochure <span aria-hidden="true">&rsaquo;</span></button>
+          </div>
+        </div></div>
+      </article>
+    ))}
+  </section>
+
   <!-- The right support for you: the three services come in one at a time. -->
   <section class="vp-proc" data-pin="proc">
     <div class="vp-proc-stage">
@@ -489,6 +540,75 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     .sm-pop-item { padding: 90px var(--page-gutter) 0; }
     .sm-pop-ctas { flex-direction: column; align-items: flex-start; gap: 18px; }
   }
+  /* ===== Phones (Danielle, 17 Dec): mirrors Videography & Photography ===== */
+  .sm-phone { display: none; }
+  @media (max-width: 600px) {
+    /* No Explore link, service cards, The right support for you, or the photo before Get started. */
+    .vp-board-link, .sm-rail, .vp-proc, .vp-ways-sec .vp-reel { display: none !important; }
+    .sm-home { padding-bottom: 48px; }
+    /* Standard phone body text. */
+    .vp-lede-text, .sm-ptext, .vp-way-copy, .vp-ways-note { font-family: var(--sans); font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); }
+    /* Our services fills the screen; its words start 48px under the label and rise in. */
+    .vp-words { min-height: 100svh; box-sizing: border-box; padding: 48px var(--page-gutter); align-content: stretch; }
+    .vp-words-big { align-self: start; margin-top: 8px; font-size: clamp(28px, 9.4vw, 52px); text-align: center; }
+    .vp-words-big span { white-space: nowrap; opacity: 0; transform: translate3d(0, 48px, 0); transition: opacity .8s ease, transform 1s cubic-bezier(.2,.8,.2,1), color .3s ease; }
+    .vp-words > .vp-label, .vp-words-foot { opacity: 0; transition: opacity .8s ease; }
+    .vp-words-big span:nth-child(2) { transition-delay: .12s; }
+    .vp-words-big span:nth-child(3) { transition-delay: .24s; }
+    .vp-words-big span:nth-child(4) { transition-delay: .36s; }
+    .vp-words-foot { transition-delay: .6s; }
+    .vp-words.is-in > .vp-label, .vp-words.is-in .vp-words-foot, .vp-words.is-in .vp-words-big span { opacity: 1; transform: none; }
+
+    /* The three boxes. */
+    .sm-phone { display: block; }
+    .sm-pitem { display: grid; grid-template-rows: auto 0fr; transition: grid-template-rows .5s cubic-bezier(.2,.8,.2,1); margin: 0 var(--page-gutter) 12px; }
+    .sm-pitem:last-child { margin-bottom: 0; }
+    .sm-pitem.is-open { grid-template-rows: auto 1fr; }
+    .sm-pmore { min-height: 0; overflow: hidden; }
+    .sm-pmore-in { padding: 32px 0 44px; }
+    .sm-ptext { margin: 0; }
+    .sm-pclose { display: block; margin: 6px 0 12px; font-family: var(--sans); font-size: 14px; line-height: 1.5; font-weight: 500; color: rgba(28,29,34,0.72); }
+    .sm-pctas { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; margin-top: 32px; }
+    .sm-pctas .vp-ways-btn { margin-top: 0; }
+    .sm-pctas .vp-way-cta { margin-bottom: 0; }
+    .sm-phone .vp-rows li { font-weight: 500; }
+    .sm-phone .vp-rows li > span { font-size: 16px; line-height: 1.5; }
+    .sm-phone .vp-rows .vp-price { color: rgba(28,29,34,0.72); font-weight: 500; }
+    .sm-phone .vp-rows .vp-row-note { display: block; font-size: 14px; line-height: 1.5; font-weight: 500; color: rgba(28,29,34,0.72); }
+    .vp-box { all: unset; box-sizing: border-box; position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 2px; cursor: pointer; color: #f4f2f1; -webkit-tap-highlight-color: transparent; }
+    .vp-box:focus-visible { outline: 2px solid #371e28; outline-offset: -4px; }
+    .vp-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(28,29,34,0) 38%, rgba(28,29,34,0.62) 100%); pointer-events: none; }
+    .sm-pitem.is-open .vp-box img { transform: scale(1.04); }
+    .vp-box-text { position: absolute; left: var(--page-gutter); right: 64px; bottom: 48px; z-index: 1; display: flex; flex-direction: column; gap: 10px; }
+    .vp-box-eyebrow { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
+    .vp-box-title { font-family: var(--sans); font-size: 30px; line-height: 1.1; font-weight: 400; }
+    .vp-box-line { font-family: var(--sans); font-size: 16px; line-height: 1.5; font-weight: 500; opacity: 0.88; }
+    .vp-box-sign { position: absolute; right: var(--page-gutter); bottom: 48px; z-index: 1; width: 28px; height: 28px; border: 1px solid rgba(244,242,241,0.7); border-radius: 50%; }
+    .vp-box-sign::before, .vp-box-sign::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 1px; background: currentColor; transform: translate(-50%, -50%); transition: transform .35s ease; }
+    .vp-box-sign::after { transform: translate(-50%, -50%) rotate(90deg); }
+    .sm-pitem.is-open .vp-box-sign::after { transform: translate(-50%, -50%) rotate(0deg); }
+    /* Each box rises in, its photo settling, then its words. */
+    .vp-box { clip-path: inset(18% 0 0 0 round 2px); opacity: 0; transform: translate3d(0, 40px, 0); transition: clip-path 1.1s cubic-bezier(.2,.8,.2,1), opacity .7s ease, transform 1.1s cubic-bezier(.2,.8,.2,1); }
+    .vp-box img { scale: 1.18; transition: scale 1.6s cubic-bezier(.2,.8,.2,1), transform 1.2s cubic-bezier(.2,.8,.2,1); }
+    .vp-box-text > span, .vp-box-sign { opacity: 0; translate: 0 14px; transition: opacity .6s ease, translate .8s cubic-bezier(.2,.8,.2,1); }
+    .vp-box.is-in { clip-path: inset(0 0 0 0 round 2px); opacity: 1; transform: none; }
+    .vp-box.is-in img { scale: 1; }
+    .vp-box.is-in .vp-box-text > span, .vp-box.is-in .vp-box-sign { opacity: 1; translate: 0 0; }
+    .vp-box.is-in .vp-box-title { transition-delay: .35s; }
+    .vp-box.is-in .vp-box-line { transition-delay: .5s; }
+    .vp-box.is-in .vp-box-sign { transition-delay: .65s; }
+
+    /* Get started, as on Videography: 48px above and below, lists straight under the buttons. */
+    .vp-ways-sec { padding-top: 54.5px; padding-bottom: 48px; }
+    .vp-ways-faq { min-height: 0 !important; }
+  }
+  @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+    .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
+    .vp-box { clip-path: none; opacity: 1; transform: none; transition: none; }
+    .vp-box img { transform: none; scale: 1; transition: none; }
+    .vp-box-text > span, .vp-box-sign { opacity: 1; translate: 0 0; transition: none; }
+  }
 </style>
 
 <script>
@@ -773,17 +893,41 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
       const toFaq = faqList.hidden;
       const from = toFaq ? waysList : faqList, to = toFaq ? faqList : waysList;
       // The section keeps its size: the questions take the options' height.
-      if (toFaq) faqList.style.minHeight = `${waysList.offsetHeight}px`;
+      if (toFaq && innerWidth > 600) faqList.style.minHeight = `${waysList.offsetHeight}px`;
       from.classList.add("is-fading");
       setTimeout(() => {
         from.hidden = true; from.classList.remove("is-fading");
         to.classList.add("is-fading"); to.hidden = false;
         requestAnimationFrame(() => requestAnimationFrame(() => to.classList.remove("is-fading")));
         const label = swapBtn.querySelector("[data-swap-label]");
-        if (label) label.textContent = toFaq ? "Ways to start" : "FAQs";
+        // On phones it reads Get started, which fits beside Book a call (Danielle, 17 Dec).
+        if (label) label.textContent = toFaq ? (innerWidth <= 600 ? "Get started" : "Ways to start") : "FAQs";
         swapBtn.setAttribute("aria-pressed", String(toFaq));
       }, 300);
     });
+
+    // Phones (Danielle, 17 Dec): a service box opens its details in place, one at
+    // a time; Key features or Packages & pricing, one at a time; the boxes and
+    // Our services words play their entrance as they come on screen.
+    {
+      const pitems = [...document.querySelectorAll<HTMLElement>(".sm-pitem")];
+      pitems.forEach((it) => it.querySelector(".vp-box")?.addEventListener("click", () => {
+        const on = !it.classList.contains("is-open");
+        pitems.forEach((o) => { o.classList.remove("is-open"); o.querySelector(".vp-box")?.setAttribute("aria-expanded", "false"); });
+        if (on) { it.classList.add("is-open"); it.querySelector(".vp-box")?.setAttribute("aria-expanded", "true"); }
+      }));
+      document.querySelectorAll<HTMLElement>(".sm-phone .vp-acc-head").forEach((h) => h.addEventListener("click", () => {
+        const item = h.closest<HTMLElement>(".vp-acc-item");
+        if (!item) return;
+        const sibs = [...(item.parentElement?.querySelectorAll<HTMLElement>(":scope > .vp-acc-item") ?? [])];
+        const on = !item.classList.contains("is-open");
+        sibs.forEach((x) => { const o = on && x === item; x.classList.toggle("is-open", o); x.querySelector(".vp-acc-head")?.setAttribute("aria-expanded", String(o)); });
+      }));
+      const io = new IntersectionObserver((es) => es.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+      }), { threshold: 0.25 });
+      document.querySelectorAll<HTMLElement>(".sm-phone .vp-box, .vp-words").forEach((el) => io.observe(el));
+    }
 
     // Get started: one row open at a time.
     document.querySelectorAll("[data-ways]").forEach((list) => {
