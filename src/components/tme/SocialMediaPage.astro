@@ -634,7 +634,7 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
   @media (max-width: 600px) {
     .vp-words { display: none !important; }
     :global(html.vp-splash) { overflow: hidden; }
-    :global(html.vp-splash) .vp-words { display: grid !important; position: fixed; inset: 0; z-index: 3000; height: 100svh; min-height: 0; padding: 48px var(--page-gutter); background: #fff; grid-template-rows: auto 1fr auto; clip-path: inset(0 0 0 0); transition: clip-path .9s cubic-bezier(.76,0,.24,1); overflow: hidden; }
+    :global(html.vp-splash) .vp-words { display: grid !important; position: fixed; inset: 0; z-index: 3000; height: 100lvh; min-height: 0; padding: 48px var(--page-gutter) calc(48px + 100lvh - 100svh); background: #fff; grid-template-rows: auto 1fr auto; clip-path: inset(0 0 0 0); transition: clip-path .9s cubic-bezier(.76,0,.24,1); overflow: hidden; }
     :global(html.vp-splash) .vp-words::before { content: ""; position: absolute; inset: 0; background: #371e28; transform: translateY(100%); transition: transform .8s cubic-bezier(.76,0,.24,1); }
     :global(html.vp-splash) .vp-words > * { position: relative; z-index: 1; }
     :global(html.vp-splash) .vp-words-big { align-self: center; margin-top: 0; }
@@ -642,6 +642,9 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
     :global(html.vp-splash) .vp-words.is-wine .vp-label,
     :global(html.vp-splash) .vp-words.is-wine .vp-words-big span { color: #f4f2f1; }
     :global(html.vp-splash) .vp-words.is-out { clip-path: inset(0 0 100% 0); }
+    /* Nothing of the page shows round it until it wipes away. */
+    :global(html.vp-splash:not(.vp-splash-out) body *) { visibility: hidden; }
+    :global(html.vp-splash) .vp-words, :global(html.vp-splash) .vp-words * { visibility: visible; }
   }
   @media (max-width: 600px) and (prefers-reduced-motion: reduce) {
     .vp-words > .vp-label, .vp-words-foot, .vp-words-big span { opacity: 1; transform: none; transition: none; }
@@ -958,9 +961,9 @@ const canonical = new URL("/services", SITE.site || Astro.url).href;
           if (!sw) root.classList.remove("vp-splash");
           else {
             setTimeout(() => sw.classList.add("is-in"), 60);
-            setTimeout(() => sw.classList.add("is-wine"), 1500);
-            setTimeout(() => sw.classList.add("is-out"), 2400);
-            setTimeout(() => { root.classList.remove("vp-splash"); sw.classList.remove("is-wine", "is-out"); }, 3350);
+            setTimeout(() => sw.classList.add("is-wine"), 2500);
+            setTimeout(() => { root.classList.add("vp-splash-out"); sw.classList.add("is-out"); }, 3400);
+            setTimeout(() => { root.classList.remove("vp-splash", "vp-splash-out"); sw.classList.remove("is-wine", "is-out"); }, 4350);
           }
         }
       }
