@@ -95,7 +95,7 @@ const brandLogos = [
 if (isTME) {
   const camImg = (await getImage({ src: "https://assets.tmke.co.uk/camera%20view.jpg", width: 700, height: 933, quality: 72, format: "webp" })).src;
   services.splice(0, services.length,
-    { label: "Graphic Design & Content Creation", href: "/studio", img: SERVICE_IMG[2] },
+    { label: "Graphic Design & Content Creation", phone: "Design & Content Creation", href: "/studio", img: SERVICE_IMG[2] },   // phone wording 17 Dec
     { label: "Property Photography", href: "/videography", img: SERVICE_IMG[1] },
     { label: "Videography", href: "/videography", img: camImg },
     { label: "Social Media Management", href: "/services", img: "/assets/tme-about/social-media-dec26.webp" },   // Danielle's picture, 12 Dec
@@ -197,9 +197,11 @@ if (isTME) {
         )}
         {isTME ? (
         <>
-        {/* Danielle's words, 10 Dec. The same on every screen. */}
-        <p class="about-marketing-phone about-marketing-both">As part of The Experts Group, we&rsquo;re here to help you build your presence, market your business and establish yourself within your local market. We understand the importance of building your own identity while remaining part of a wider brand.</p>
-        <p class="about-marketing-phone about-marketing-both">From everyday marketing materials and social media content to professional videography and creative services, everything we create is designed around the needs of our agents and in line with their respective brands. Giving you the tools, resources and support to market your business with confidence.</p>
+        {/* Danielle's words, 10 Dec, on laptops and up; phones have her 17 Dec wording below. */}
+        <p class="about-marketing-both">As part of The Experts Group, we&rsquo;re here to help you build your presence, market your business and establish yourself within your local market. We understand the importance of building your own identity while remaining part of a wider brand.</p>
+        <p class="about-marketing-both">From everyday marketing materials and social media content to professional videography and creative services, everything we create is designed around the needs of our agents and in line with their respective brands. Giving you the tools, resources and support to market your business with confidence.</p>
+        <p class="about-marketing-phone">As part of The Experts Group, we&rsquo;re here to help you build your own presence while remaining true to the brand you represent.</p>
+        <p class="about-marketing-phone">From everyday marketing materials to social media and professional videography, we provide the tools, resources and creative support to help you market your business with confidence.</p>
         </>
         ) : (
         <>
@@ -263,7 +265,7 @@ if (isTME) {
       <div class="about-services-grid">
         {services.map((s) => (
           <a class="about-service" href={s.href} style={`background-image: url('${s.img}')`}>
-            <span class="about-service-label">{s.label}</span>
+            <span class="about-service-label">{s.phone ? <><span class="asl-wide">{s.label}</span><span class="asl-phone">{s.phone}</span></> : s.label}</span>
           </a>
         ))}
       </div>
@@ -487,6 +489,7 @@ if (isTME) {
   /* Swipe hint is mobile-only (shown in the ≤600px block). */
   .about-team-hint { display: none; }
   .about-marketing-phone { display: none; }
+  .asl-phone { display: none; }
   .about-marketing-text > p.about-marketing-both { display: block; }
   /* Three equal portrait cards. */
   .about-team-wrap {
@@ -854,6 +857,9 @@ if (isTME) {
     /* Marketing: the shorter copy, and no promo video after it. */
     .about-marketing-text > p:not(.about-marketing-phone) { display: none; }
     .about-marketing-phone { display: block; }
+    /* Service names with a phone wording (Danielle, 17 Dec). */
+    .asl-wide { display: none; }
+    .asl-phone { display: inline; }
 
     /* Team — a flat, flickable snap carousel: the first card starts near the
        left edge so the next one clearly peeks (there's more to swipe). No tilt,
