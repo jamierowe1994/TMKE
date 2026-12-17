@@ -14942,6 +14942,16 @@ import "./canvas-letter-spacing.js";
     return canvasGrad(ctx, grad, el.w, el.h);
   }
 
+  /* The area typed on this design, for someone whose kit has none (Danielle,
+     17 Dec 2026): the first box on their Edit list (areaRow). Kept on the
+     first page's canvas, so a saved copy has it, and it is the area for every
+     page: in a title, in a sentence and on its own under their name, on boxes
+     a print template has locked as well. */
+  function typedArea() {
+    const c = typeof state !== "undefined" && state.pages && state.pages[0] && state.pages[0].canvas;
+    return (c && typeof c.areaTyped === "string") ? c.areaTyped.trim() : "";
+  }
+
   // ---------- Merge tags ({brand name}, {company}, etc.) ----------
   // Tokens are matched case-insensitively in either {brace} or (paren) form.
   // We only substitute known keys, so legitimate parenthetical text in
@@ -14962,10 +14972,11 @@ import "./canvas-letter-spacing.js";
     // the pack — "We Know {location}", "A Day in {location}" — and it is the
     // same answer every time for a given agency. Overwritable like any other
     // text, for the post where it isn't.
-    if (b.location) {
-      m["location"] = b.location;
-      m["area"]     = b.location;
-      m["town"]     = b.location;
+    const patch = typedArea() || b.location;
+    if (patch) {
+      m["location"] = patch;
+      m["area"]     = patch;
+      m["town"]     = patch;
     }
     // Slogan. The engine has always known {tagline} but the brand kit had no
     // field to fill it, so it could never resolve — there is one now, and
@@ -15022,7 +15033,7 @@ import "./canvas-letter-spacing.js";
        "Your local Property Expert", which is true, reads properly, and beats
        a design that says "The  Property Expert" with a hole in it. */
     if (role) {
-      const area = (b.location || "").trim();
+      const area = (patch || "").trim();
       m["local expert"] = area ? "The " + area + " " + role : "Your local " + role;
     }
     const email = (about.email || b.email || "").trim();
@@ -15089,21 +15100,111 @@ import "./canvas-letter-spacing.js";
 
   function applyMergeTags(text) {
     if (!text || typeof text !== "string") return text;
+    return mergeParts(text).map(function (p) { return p.val; }).join("");
+  }
+  /* The words cut into what stays and what a tag fills: [{ raw, val, tag }].
+     A {key} or (key) is a tag only when it is one of ours, in paired
+     brackets. With nothing in the kit for it the tag stays as it is, so the
+     member can fill it, or we can spot what's missing.
+
+     But not an area in front of a title (Danielle, 17 Dec 2026). "The {area}
+     Letting Expert", "{agent name} - {area} Property Expert" and "{area} {job
+     title}" say "Your Local Letting Expert" for someone with no area, as
+     {local expert} always has. The word before it goes with it: "The" and
+     "Your" both become "Your". The tag is kept in mergeSrc, so an area added
+     later takes the place of "Local" the next time the design is opened. */
+  const AREA_TAG = /^(area|location|town)$/;
+  const TITLE_AFTER = /^\s+(?:(?:[A-Z][\w&'\u2019-]*\s+){0,3}(?:Experts?|EXPERTS?)\b|[{(]\s*(?:job title|role)\s*[})])/i;
+  function titleFollows(rest) {
+    const m = rest.match(TITLE_AFTER);
+    // The words of a title are capitals: "in {area} with an expert" is a sentence.
+    return !!m && (/[{(]/.test(m[0]) || m[0].trim().split(/\s+/).every(function (w) { return /^[A-Z&]/.test(w); }));
+  }
+  function mergeParts(text) {
     const map = mergeTagMap();
-    // Match {key} or (key) where key is one of our known tags. Letter case in
-    // the source is preserved by looking up against the lowercased key.
+    const parts = [];
     const pattern = /([{(])\s*([a-zA-Z][a-zA-Z ]*?)\s*([})])/g;
-    return text.replace(pattern, function (full, open, key, close) {
-      // Only substitute paired delimiters — `{x)` stays as-is.
-      const paired = (open === "{" && close === "}") || (open === "(" && close === ")");
-      if (!paired) return full;
-      const k = key.toLowerCase().replace(/\s+/g, " ").trim();
-      if (KNOWN_TAGS.indexOf(k) === -1) return full;
-      const val = map[k];
-      // Unknown brand data → leave the placeholder so the customer can fill it
-      // (or the admin can spot what's missing on the template).
-      return val ? val : full;
+    let at = 0, m;
+    while ((m = pattern.exec(text)) !== null) {
+      const paired = (m[1] === "{" && m[3] === "}") || (m[1] === "(" && m[3] === ")");
+      const k = m[2].toLowerCase().replace(/\s+/g, " ").trim();
+      if (!paired || KNOWN_TAGS.indexOf(k) === -1) continue;
+      let lead = text.slice(at, m.index);
+      let val = map[k] || m[0];
+      if (AREA_TAG.test(k) && titleFollows(text.slice(pattern.lastIndex))) {
+        const caps = m[2].trim().length > 1 && m[2] === m[2].toUpperCase();
+        const word = lead.match(/(^|[^A-Za-z])(the|your|you|an?)(\s+)$/i);
+        if (word) {
+          const art = word[2], big = art.length > 1 && art === art.toUpperCase();
+          const cut = lead.length - word[2].length - word[3].length;
+          const yours = /^an?$/i.test(art) ? (art[0] === "A" ? "A" : "a")
+            : big ? "YOUR" : /^[A-Z]/.test(art) ? "Your" : "your";
+          if (cut) parts.push({ raw: lead.slice(0, cut), val: lead.slice(0, cut) });
+          // A part of its own with or without an area, so the two line up (fillRuns).
+          parts.push({ raw: art, val: map[k] ? art : yours, tag: true });
+          lead = word[3];
+          if (!map[k]) val = big || caps ? "LOCAL" : /^[A-Z]/.test(art) ? "Local" : "local";
+        } else if (!map[k]) {
+          val = caps ? "YOUR LOCAL" : /[a-z,]\s+$/.test(lead) ? "your local" : "Your Local";
+        }
+      }
+      if (lead) parts.push({ raw: lead, val: lead });
+      parts.push({ raw: m[0], val: val, tag: true });
+      at = pattern.lastIndex;
+    }
+    if (at < text.length) parts.push({ raw: text.slice(at), val: text.slice(at) });
+    return parts;
+  }
+  /* The same fill for words with formatting of their own. Those are drawn from
+     `runs`, one entry per stretch of bold or colour, and "{area}" is often a
+     stretch by itself. Once filled it no longer held a tag, so a new area
+     reached the box's text and never what is drawn: the design kept the old
+     one for good (found 17 Dec 2026, on 122 of the 125 formatted boxes that
+     name an area). So the runs are read against the words they came from,
+     `src`, and each filled stretch is written again where it stands, keeping
+     its formatting. False when the two don't line up. */
+  function fillRuns(el, src) {
+    if (!Array.isArray(el.runs) || !el.runs.length || typeof src !== "string") return false;
+    const parts = mergeParts(src);
+    if (!parts.some(function (p) { return p.tag; })) return false;
+    const quote = function (t) { return t.split(/\s+/).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("\\s+"); };
+    const joined = el.runs.map(function (r) { return (r && r.text) || ""; }).join("");
+/* One tag's old words unknown at a time first, the others as they are
+       now; only then all of them. With "{area} {job title}" side by side a
+       guess at both can split the words in the wrong place. */
+    const readAs = function (open) {
+      return joined.match(new RegExp("^(\\s*)" + parts.map(function (p, i) {
+        if (!p.tag) return "(" + quote(p.raw) + ")";
+        return "(" + quote(p.raw) + "|" + quote(p.val) + (open === i || open === -1 ? "|[\\s\\S]+?" : "") + ")";
+      }).join("") + "\\s*$"));
+    };
+    let m = null;
+    for (let i = 0; i < parts.length && !m; i++) if (parts[i].tag) m = readAs(i);
+    m = m || readAs(-1);
+    if (!m) return false;
+    let pos = m[1].length;
+    const edits = [];
+    parts.forEach(function (p, i) {
+      const a = pos, b = pos + m[i + 2].length;
+      pos = b;
+      if (p.tag && m[i + 2] !== p.val) edits.push({ a: a, b: b, val: p.val });
     });
+    if (!edits.length) return true;
+    let from = 0;
+    el.runs.forEach(function (r) {
+      const t = (r && r.text) || "", start = from, end = from + t.length;
+      from = end;
+      let out = "", c = start;
+      edits.forEach(function (e) {
+        if (e.b <= start || e.a >= end) return;
+        if (e.a > c) out += t.slice(c - start, e.a - start);
+        if (e.a >= start) out += e.val;         // the run it begins in carries it
+        c = Math.min(end, e.b);
+      });
+      if (r) r.text = out + t.slice(c - start);
+    });
+    el.runs = el.runs.filter(function (r) { return r && r.text; });
+    return true;
   }
 
   /* ---- Brand logo slots ---------------------------------------------------
@@ -16659,6 +16760,7 @@ import "./canvas-letter-spacing.js";
       if (el.type !== "text") return;
       // Noted while the template's own words are still there (see keepEntryPrompt).
       if (!(el.fieldLabel || "").trim()) keepEntryPrompt(el);
+      let ran = false;
       if (el.text) {
         const src = (el.mergeSrc != null && el.text === el.mergeOut) ? el.mergeSrc : el.text;
         const replaced = applyMergeTags(src);
@@ -16666,6 +16768,10 @@ import "./canvas-letter-spacing.js";
           el.mergeSrc = src;
           el.mergeOut = replaced;
         }
+        const refill = src !== el.text && replaced !== el.text;
+        ran = fillRuns(el, src);
+        // Formatting we can't place the new words in: right words, plain.
+        if (!ran && refill && Array.isArray(el.runs)) el.runs = null;
         if (replaced !== el.text) el.text = replaced;
         // Only once the kit has filled the line in: an unfilled tag stays as drawn.
         if (replaced !== src) { try { fontBrandLine(el, src, fits, fresh === true); } catch (_) {} }
@@ -16676,7 +16782,7 @@ import "./canvas-letter-spacing.js";
          showing the template's own wording while the element claimed to say
          something else. Found on Sale Price Insights, whose text read
          {brand name} while its single bold run still read the old agency. */
-      if (Array.isArray(el.runs)) {
+      if (!ran && Array.isArray(el.runs)) {
         el.runs.forEach(function (r) {
           if (!r || typeof r.text !== "string") return;
           const rep = applyMergeTags(r.text);
@@ -18509,13 +18615,65 @@ import "./canvas-letter-spacing.js";
     });
   })();
 
+  /* "Your working area", first on the list when their kit has no area and
+     this design says it somewhere a title's "Local" can't stand in: on its
+     own under their name, or in a sentence. Typed once, it fills them all. */
+  const AREA_ALONE = /^\W*[{(]\s*(?:area|location|town)\s*[})]\W*$/i;
+  const AREA_SHOWN = /[{(]\s*(?:area|location|town)\s*[})]/i;
+  function wordsFrom(el) { return String((el.mergeSrc != null && el.text === el.mergeOut ? el.mergeSrc : el.text) || ""); }
+  function wantsArea() {
+    if (!drawsAsMember()) return false;
+    if (typedArea()) return true;
+    if (((BRAND || {}).location || "").trim()) return false;
+    return everyElement().some(function (el) { return el && el.type === "text" && !el.hidden && AREA_SHOWN.test(el.text || ""); });
+  }
+  let _areaT = null;
+  function areaRow() {
+    const row = document.createElement("div");
+    row.className = "ed-field";
+    const head = document.createElement("div");
+    head.className = "ed-field-head";
+    const lbl = document.createElement("label");
+    lbl.className = "ed-field-label"; lbl.htmlFor = "ed-area-typed";
+    lbl.textContent = "Add your working area";
+    head.appendChild(lbl);
+    const box = document.createElement("input");
+    box.type = "text"; box.id = "ed-area-typed"; box.className = "ed-field-input";
+    box.placeholder = "e.g. Stratford-upon-Avon"; box.autocomplete = "off"; box.maxLength = 120;
+    box.value = typedArea();
+    const put = function () {
+      clearTimeout(_areaT);
+      const c = state.pages[0] && state.pages[0].canvas, v = box.value.trim();
+      if (!c || v === typedArea()) return;
+      if (v) c.areaTyped = v; else delete c.areaTyped;
+      fillTemplateMergeTags();
+      state.elements.forEach(function (el) { if (el.type === "text") fitTextHeight(el); });
+      // Drawing the design draws this list again: hand the new box the typing.
+      const typing = document.activeElement === box, raw = box.value, at = box.selectionStart;
+      fullRender();
+      if (typeof refreshPageThumbs === "function") refreshPageThumbs();
+      pushHistory();
+      const now = document.getElementById("ed-area-typed");
+      if (typing && now && now !== box) { now.value = raw; now.focus(); try { now.setSelectionRange(at, at); } catch (_) {} }
+    };
+    box.addEventListener("input", function () { clearTimeout(_areaT); _areaT = setTimeout(put, 600); });
+    box.addEventListener("change", put);
+    const note = document.createElement("p");
+    note.className = "ed-field-note"; note.style.margin = "7px 0 0";
+    note.textContent = "We don\u2019t have an area for you yet. Type it once and it fills in everywhere this design uses it.";
+    row.appendChild(head); row.appendChild(box); row.appendChild(note);
+    return row;
+  }
+
   function renderFieldsPane() {
     const wrap = document.getElementById("ed-fields");
     const empty = document.getElementById("ed-fields-empty");
     const railBtn = document.getElementById("ed-rail-fields");
     if (!wrap) return;
     const admin = isAdminMode() && !_previewAsMember;
-    const items = fieldElements();
+    const askArea = wantsArea();
+    // A line that is only the area is filled from the box above it.
+    const items = fieldElements().filter(function (el) { return !(askArea && el.type === "text" && AREA_ALONE.test(wordsFrom(el))); });
     const bg = backgroundIsField();
     isCalendarDesign();   // marks a design opened from the calendar, whatever is on it
     // The rail button only exists where the pane has something to say. On a
@@ -18559,8 +18717,9 @@ import "./canvas-letter-spacing.js";
       }
       wrap.appendChild(note);
     }
+    if (askArea) wrap.appendChild(areaRow());
     if (bg) wrap.appendChild(backgroundFieldRow(admin));
-    if (!items.length && !bg) {
+    if (!items.length && !bg && !askArea) {
       /* A design with nothing to change is finished, not forgotten (Dani,
          10 Nov): a member is told it's ready to download. */
       // An empty page of their own is not a finished design.
@@ -21915,7 +22074,8 @@ import "./canvas-letter-spacing.js";
             const src = mine ? el.mergeSrc : el.text;
             const next = applyMergeTags(src);
             if (next !== src || mine) { el.mergeSrc = src; el.mergeOut = next; }
-            if (next !== el.text) { el.text = next; el.runs = null; }
+            if (!fillRuns(el, src) && next !== el.text) el.runs = null;
+            el.text = next;
           }
         }
         /* A logo slot still holding the last brand's mark takes the new one.
@@ -22071,8 +22231,9 @@ import "./canvas-letter-spacing.js";
         el.type = "image"; el.src = logo; el.imgFit = "contain";
       }
       if (el.type === "text") {
+        const ran = fillRuns(el, el.text);
         if (el.text) el.text = applyMergeTags(el.text);
-        if (Array.isArray(el.runs)) el.runs.forEach((r) => { if (r && typeof r.text === "string") r.text = applyMergeTags(r.text); });
+        if (!ran && Array.isArray(el.runs)) el.runs.forEach((r) => { if (r && typeof r.text === "string") r.text = applyMergeTags(r.text); });
         const left = String(el.text || "").match(/\{\s*[a-z][a-z ]*?\s*\}/gi);
         if (left) {
           el.hidden = true; el.autoHidden = true;
