@@ -745,6 +745,17 @@ import "../../styles/contacts-os.css";
         return { at: j.last_sign_in_at || null };
       } catch (_) { return null; }
     }
+    // The area and number an agent typed over in their own Brand Kit, per
+    // brand: what their designs print, whatever this card says (17 Dec).
+    async function fetchKitOwn(id) {
+      if (!WORKER) return {};
+      try {
+        const t = await token();
+        const r = await fetch(`${WORKER}/admin/kit-own?contact=${encodeURIComponent(id)}`, { headers: t ? { Authorization: "Bearer " + t } : {} });
+        const j = await r.json().catch(() => ({}));
+        return j.own || {};
+      } catch (_) { return {}; }
+    }
     // Every email we've sent them: by their card, or by their address.
     async function fetchEmails(c) {
       const cols = "id, contact_id, email, event, provider, message_id, subject, detail, occurred_at";
@@ -773,7 +784,7 @@ import "../../styles/contacts-os.css";
       if (!same || !CS.d) $("ct-drawer-body").innerHTML = `<p class="state">Opening ${esc(fullName(c))}'s card.</p>`;
       const email = c.email || "";
       const none = Promise.resolve({ data: [] });
-      const [notes, tasks, ord, vidb, smmb, profiles, consent, emails, login] = await Promise.all([
+      const [notes, tasks, ord, vidb, smmb, profiles, consent, emails, login, kitOwn] = await Promise.all([
         supabase.from("contact_notes").select("*").eq("contact_id", id).order("created_at", { ascending: false }),
         supabase.from("contact_tasks").select("*").eq("contact_id", id).order("created_at", { ascending: false }),
         // Paid ones only, and no test purchases (26 Nov): a checkout left unpaid or a test isn't something they bought.
@@ -784,13 +795,14 @@ import "../../styles/contacts-os.css";
         supabase.from("contact_consent_events").select("action, basis, source, occurred_at").eq("contact_id", id).order("occurred_at", { ascending: false }),
         fetchEmails(c).catch(() => []),
         c.user_id && !META ? fetchLastLogin(c.user_id) : Promise.resolve(null),
+        c.user_id ? fetchKitOwn(id) : Promise.resolve({}),
       ]);
       if (!CS || CS.id !== id) return;   // moved on to someone else meanwhile
       CS.d = {
         notes: (notes && notes.data) || [], tasks: (tasks && tasks.data) || [],
         orders: (ord && ord.data) || [], vrows: (vidb && vidb.data) || [], srows: (smmb && smmb.data) || [],
         profiles: profiles || profilesOf(c), profilesFailed: profiles === null,
-        crows: (consent && consent.data) || [], emails: emails || [], lastLogin: login,
+        crows: (consent && consent.data) || [], emails: emails || [], lastLogin: login, kitOwn: kitOwn || {},
       };
       if (profiles) setProfiles(c, profiles);
       renderCard();
@@ -1075,6 +1087,8 @@ import "../../styles/contacts-os.css";
         col2.push(row("New starter", nsText));
         col2.push(row("Booking link", link ? `<span class="linkcell"><span title="${esc(link)}">${esc(link.replace(/^https?:\/\//, ""))}</span><button type="button" class="mbtn small" data-act="copy-link" data-url="${esc(link)}">Copy</button></span>` : "", { html: true }));
       }
+      const mineOwn = (CS.d.kitOwn || {})[p.brand] || {};
+      const ownBits = [mineOwn.location && `the area as “${mineOwn.location}”`, mineOwn.phone && `the number as ${mineOwn.phone}`].filter(Boolean);
       const pulls = !p.brand_photo_url ? rows.filter((r) => r.id !== p.id && r.brand_photo_url && !r.left_at) : [];
       const others = rows.filter((r) => String(r.id) !== String(p.id));
       const what = !others.length
@@ -1085,6 +1099,7 @@ import "../../styles/contacts-os.css";
           <div>${col1.join("")}</div>
           <div>${col2.join("")}</div>
         </div>
+        ${ownBits.length ? `<p class="note">Their designs show ${esc(ownBits.join(" and "))}. They set that in their own Brand Kit, so changing it here won't change their designs.</p>` : ""}
         <div class="addrow">
           ${!p.is_primary && !p.left_at && p.brand ? `<button type="button" class="mbtn small" data-act="primary">Open their Studio in this brand</button>` : ""}
           ${p.brand ? (p.left_at ? `<button type="button" class="mbtn small" data-act="unleave">They're back</button>` : `<button type="button" class="mbtn small" data-act="leave">Mark as left</button>`) : ""}

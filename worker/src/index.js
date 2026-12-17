@@ -3357,7 +3357,8 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /* TEG agents' kits are locked (Danielle, 3 Dec 2026): everything in them
    comes from their brand's records, so they can't change it, and the Brand
    Kit page tells them to ask their agent support team if something's wrong.
-   Their own headshot and review link stay theirs. Fine & Country is its own
+   Their own headshot and review link stay theirs, and any area or telephone
+   they type over (kitBroughtUp, `own`). Fine & Country is its own
    network and isn't locked. Same list as src/lib/brand-lock.js. */
 const KIT_LOCKED_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts", "The Letting Experts Scotland", "The Recruitment Experts"];
 function kitLockedBrand(brand) {
@@ -3403,6 +3404,16 @@ function kitBroughtUp(theirs, fresh, base, locked) {
     if (kitSays(key, now, was)) return false;                     // the brand didn't change it
     return kitSays(key, mine, was);                               // they didn't either
   };
+  /* An area or telephone a TEG agent typed over on their locked kit is theirs
+     (Danielle, 17 Dec 2026: some areas are too long for a design). It's kept
+     in `own` by the Brand Kit page, and no refresh ever replaces it. */
+  const own = (locked && next.own && typeof next.own === "object") ? next.own : {};
+  const theirOwn = (f) => (typeof own[f] === "string" ? own[f].trim() : "");
+  if (theirOwn("location") || theirOwn("phone")) {
+    fresh = Object.assign({}, fresh, { about: Object.assign({}, fresh.about) });
+    if (theirOwn("location")) fresh.location = theirOwn("location");
+    if (theirOwn("phone")) fresh.about.phone = theirOwn("phone");
+  }
   KIT_FIELDS.forEach((f) => { if (decide(f, next[f], fresh[f], (base || {})[f], f)) put(f, fresh[f]); });
   KIT_FONTS.forEach((f) => {
     const now = (fresh.fonts || {})[f];
@@ -18018,6 +18029,33 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           // TEG agents' kits come from their brand's records and can't be edited (3 Dec).
           locked: (Array.isArray(brands) && brands.length ? brands : [brand]).some(kitLockedBrand),
         }, 200, request, env);
+      }
+
+      /* ---- The area and telephone an agent typed over on their locked kit ----
+         For staff: the contact card shows them, and Done For You's copy of a
+         kit uses them (Danielle, 17 Dec 2026). A member's kit is readable by
+         its owner alone, so this hands over these two details and nothing
+         else, per brand: { own: { "The Property Experts": { location } } }. */
+      if (path.endsWith("/admin/kit-own") && request.method === "GET") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const cid = String(url.searchParams.get("contact") || "");
+        if (!/^[0-9a-f-]{36}$/i.test(cid)) return json({ error: "Whose?" }, 400, request, env);
+        const who = ((await sbGet(env, "contacts", `id=eq.${cid}&select=user_id,email`)) || [])[0];
+        const held = who && who.user_id
+          ? (((await sbGet(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(who.user_id)}&select=kit&limit=1`)) || [])[0] || {}).kit : null;
+        const own = {};
+        if (held) {
+          const take = (b, k) => {
+            if (!kitLockedBrand(b) || !k || !k.own || typeof k.own !== "object") return;
+            const o = {};
+            ["location", "phone"].forEach((f) => { const v = typeof k.own[f] === "string" ? k.own[f].trim().slice(0, 200) : ""; if (v) o[f] = v; });
+            if (Object.keys(o).length) own[b] = o;
+          };
+          Object.keys(held.byBrand || {}).forEach((b) => take(b, held.byBrand[b]));
+          if (held.own) take(held.activeBrand || (await brandKitFor(env, { userId: who.user_id, email: who.email })).brand, held);
+        }
+        return json({ ok: true, own }, 200, request, env);
       }
 
       /* Run whenever a member arrives: has their brand changed anything they

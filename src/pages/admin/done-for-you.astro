@@ -1572,6 +1572,14 @@ import "../../styles/money-os.css";
         },
       };
       if (ap && ap.brand_photo_url) { made.brandPhoto = ap.brand_photo_url; made.headshot = ap.brand_photo_url; }
+      /* An area or telephone they typed over on their own locked kit is
+         theirs, and wins over the contact's (Danielle, 17 Dec). Asked of the
+         Worker, as only the member can read their kit. */
+      if (contact.user_id && kitLocked(brand)) {
+        const own = await api('/admin/kit-own?contact=' + encodeURIComponent(contact.id)).then((o) => (o.own || {})[brand] || {}).catch(() => ({}));
+        if (own.location) made.location = own.location;
+        if (own.phone) made.about.phone = own.phone;
+      }
       /* With a Studio account, their own kit wins, as it does in their
          Studio; what it leaves empty is filled from the above. */
       if (contact.user_id) {

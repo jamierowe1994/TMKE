@@ -83,10 +83,11 @@ import "../../styles/account-sections.css";
 
     <!-- A TEG agent's kit is locked (Danielle, 3 Dec 2026): it comes from
          their brand's records, so it's shown, not edited. Their own headshot
-         and review link stay theirs. Shown by script when the Worker says so. -->
+         and review link stay theirs, and so do their area and telephone
+         (17 Dec), which the note leaves unsaid on purpose. Shown by script when the Worker says so. -->
     <section class="bk-locked" id="bk-locked" hidden>
       <h2>Your kit comes from <span id="bk-locked-brand">your brand</span>.</h2>
-      <p>Your colours, logos, fonts and details come straight from your brand's records, so they can't be changed here. If anything is wrong or out of date, let your agent support team know. Once they've updated it, it'll change here and in the Studio for you.</p>
+      <p>Your colours, logos, fonts and most of your details come straight from your brand's records, so they can't be changed here. If anything is wrong or out of date, let your agent support team know. Once they've updated it, it'll change here and in the Studio for you.</p>
       <p>Your own photo and review link are still yours to change.</p>
     </section>
 
@@ -1471,6 +1472,42 @@ import "../../styles/account-sections.css";
       }
       if (headshotRemove) headshotRemove.addEventListener("click", function (e) { e.preventDefault(); headshot = null; renderHeadshot(); scheduleSave(); });
 
+      /* An agent's own area and telephone on a locked kit (Danielle, 17 Dec
+         2026). What they type is kept in `own`, beside the kit, and every
+         refresh from their brand's records leaves it alone (kitBroughtUp in
+         the Worker, buildKit in Done For You). The same as the record, or
+         cleared, isn't theirs any more: it follows the brand again.
+         Until the brand check answers we don't know the kit is locked, so an
+         early edit is kept too; on a kit that isn't locked, none is saved. */
+      const ownFields = { location: locationInput, phone: aboutInputs.phone };
+      const own = Object.assign({}, (brand && brand.own) || {});
+      let ownRecord = null;
+      const trimmed = (v) => String(v == null ? "" : v).trim();
+      const noteOwn = (f) => {
+        const v = trimmed(ownFields[f].value);
+        if (v && !(ownRecord && v === trimmed(ownRecord[f]))) own[f] = v; else delete own[f];
+      };
+      Object.keys(ownFields).forEach((f) => {
+        const el = ownFields[f];
+        if (!el) return;
+        el.addEventListener("input", () => noteOwn(f));
+        el.addEventListener("change", () => {
+          if (!ownRecord || trimmed(el.value) || !trimmed(ownRecord[f])) return;
+          el.value = trimmed(ownRecord[f]);   // cleared: their brand's again
+          scheduleSave(f === "location" ? { location: true } : { about: "about_phone" });
+        });
+      });
+      window.__BK_OWN_LOCK__ = (record) => {
+        ownRecord = record;
+        const before = JSON.stringify((brand && brand.own) || {});
+        Object.keys(own).forEach((f) => { if (trimmed(own[f]) === trimmed(record[f])) delete own[f]; });
+        if (JSON.stringify(own) !== before) scheduleSave();
+      };
+      const ownToSave = () => {
+        if (window.__BK_NOT_LOCKED__) return undefined;   // only once we've been told so
+        return Object.keys(own).length ? Object.assign({}, own) : undefined;
+      };
+
       // ---- Collect / submit ----
       /* The brand-kit sync block (further down, its own <script>) needs what
          is on screen when you switch brands, and a module script cannot see
@@ -1521,6 +1558,7 @@ import "../../styles/account-sections.css";
              is which. Carried, never edited from this form. */
           byBrand: (brand && brand.byBrand && typeof brand.byBrand === "object") ? brand.byBrand : undefined,
           activeBrand: (brand && brand.activeBrand) || undefined,
+          own: ownToSave(),
           confirmedAt: confirmedAt || undefined,
           updatedAt: Date.now(),
         };
@@ -1665,10 +1703,12 @@ import "../../styles/account-sections.css";
     import { supabase } from "../../lib/supabase.js";
     /* Locks a TEG agent's kit (Danielle, 3 Dec): everything that comes from
        their brand's records is shown, not edited, and the note says who to ask.
-       Their own headshot and review link stay open. The fields are disabled,
+       Their own headshot and review link stay open, and so do the area and
+       telephone (Danielle, 17 Dec: some areas are too long for a design).
+       `record` is what their brand holds for those two. The fields are disabled,
        so nothing on them can change or save; the sync puts the brand's values
        back on anyway the next time they open the Studio or this page. */
-    function lockBrandKit(brand) {
+    function lockBrandKit(brand, record) {
       const form = document.getElementById("brand-form");
       if (!form) return;
       form.classList.add("is-locked");
@@ -1677,9 +1717,10 @@ import "../../styles/account-sections.css";
       if (name && brand) name.textContent = brand;
       if (note) note.hidden = false;
       ["brand-switch", "brand-ask", "profile-firstrun"].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = true; });
-      const keep = new Set(["about_review"]);
+      const keep = new Set(["about_review", "location", "about_phone"]);
       form.querySelectorAll("#sec-company input, #sec-logos input, #sec-about .profile-field input, #sec-colours input, #sec-colours button, #sec-fonts button, #sec-fonts input, #sec-tone textarea")
         .forEach((el) => { if (!keep.has(el.name)) { el.disabled = true; el.setAttribute("aria-disabled", "true"); } });
+      window.__BK_OWN_LOCK__?.(record || {});
     }
     window.__BK_LOCK__ = lockBrandKit;   // for checking the locked look on a test copy
     // The header's boxes wait for the brand check below; a page that never
@@ -1902,12 +1943,13 @@ import "../../styles/account-sections.css";
               }
               sessionStorage.removeItem("tmke.bk.synced");
             } catch (_) {}
-            lockBrandKit(out.brand);
+            lockBrandKit(out.brand, { location: (out.kit || {}).location, phone: ((out.kit || {}).about || {}).phone });
             window.__BK_BRAND__ = { brand: out.brand, locked: true };
             window.__BK_BRAND_DONE__ = true;
             window.dispatchEvent(new CustomEvent("bk-brand"));
             return;
           }
+          if (out && out.ok) window.__BK_NOT_LOCKED__ = true;
           const several = !!(out && Array.isArray(out.brands) && out.brands.length > 1);
           // A brand they're no longer in: about their main one instead.
           if (shown && out && (!out.ok || (several && !out.brands.includes(shown)))) {
