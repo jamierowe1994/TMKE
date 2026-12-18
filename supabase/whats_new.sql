@@ -15,7 +15,7 @@ create extension if not exists "pgcrypto";
 
 create table if not exists public.whats_new (
   id          uuid primary key default gen_random_uuid(),
-  status      text not null default 'draft' check (status in ('draft', 'published')),
+  status      text not null default 'draft' check (status in ('draft', 'scheduled', 'published'))  -- 'scheduled': whats_new_schedule.sql,
   live_on     date not null default current_date,   -- "Added" on the card
   title       text not null default '',             -- what you can now do
   area        text,                                 -- the part of the hub it's in

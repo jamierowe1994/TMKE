@@ -2957,6 +2957,45 @@ let _lastDeployAt = 0;
 // the editor can tell when the rebuild it asked for has gone live.
 let _lastDeployRev = "";
 
+/* What's new, scheduled (Danielle, 18 Dec 2026; supabase/whats_new_schedule.sql).
+   An update saved as 'scheduled' in Admin › Member hub › What's new is
+   published when its time comes, and the hub rebuilt, as pressing Publish
+   there does. Checked every five minutes. "Added" on its card becomes the
+   day it went live. If the rebuild can't start, the update goes back to
+   scheduled, so the next check tries again and nothing reads as live while
+   the hub hasn't got it. Before the SQL has run the read fails and this
+   does nothing. */
+async function runWhatsNewDue(env) {
+  const nowIso = new Date().toISOString();
+  const due = await sbGet(env, "whats_new", `status=eq.scheduled&publish_at=lte.${encodeURIComponent(nowIso)}&select=id,publish_at&order=publish_at.asc&limit=20`);
+  if (!due || !due.length) return "none";
+  if (!env.RAILWAY_API_TOKEN || !env.RAILWAY_SERVICE_ID || !env.RAILWAY_ENVIRONMENT_ID) { console.error("whats new", "due, but the Worker can't rebuild the site"); return "off"; }
+  const live = [];
+  for (const r of due) {
+    // Only one still scheduled: two checks at once can't publish it twice.
+    const done = await sbPatchReturn(env, "whats_new", `id=eq.${encodeURIComponent(r.id)}&status=eq.scheduled`, { status: "published", live_on: londonParts(new Date(r.publish_at)).ymd });
+    if (done && done.length) live.push(r.id);
+  }
+  if (!live.length) return "none";
+  const now = Date.now();
+  let bad;
+  try { bad = await railwayRebuild({ project: env.RAILWAY_PROJECT_ID, service: env.RAILWAY_SERVICE_ID, environment: env.RAILWAY_ENVIRONMENT_ID }, env.RAILWAY_API_TOKEN, now); }
+  catch (e) { bad = { res: { msg: "couldn't reach the Railway API" }, step: "Starting the rebuild" }; }
+  if (bad) {
+    await sbPatch(env, "whats_new", `id=in.(${live.map(encodeURIComponent).join(",")})&status=eq.published`, { status: "scheduled" });
+    console.error("whats new", bad.step, bad.res && bad.res.msg);
+    return "failed";
+  }
+  _lastDeployAt = now; _lastDeployRev = String(now);
+  // The Marketing Experts site is built from the same database (as /deploy).
+  if (env.RAILWAY_TME_SERVICE_ID && env.RAILWAY_TME_ENVIRONMENT_ID) {
+    try { const bad2 = await rebuildTme(env, now); if (bad2) console.error("whats new: The Marketing Experts site", bad2.step, bad2.res && bad2.res.msg); }
+    catch (e) { console.error("whats new: The Marketing Experts site", e && e.message); }
+  }
+  console.log("whats new", `published ${live.length}`);
+  return "rebuilding";
+}
+
 // ---- Microsoft Graph (app-only / client credentials) --------------------
 let _msToken = null; // { token, exp } cached per Worker isolate
 async function msToken(env) {
@@ -10041,6 +10080,8 @@ export default {
       // Done For You posts that have come out, onto the client's own calendar (Danielle, 14 Dec).
       ctx.waitUntil(runDfyCalendar(env).catch((e) => console.error("dfy calendar", e && e.message)));
       ctx.waitUntil(runSetupReminders(env));
+      // A What's New update whose scheduled time has come (Danielle, 18 Dec).
+      ctx.waitUntil(runWhatsNewDue(env).catch((e) => console.error("whats new", e && e.message)));
       ctx.waitUntil(runMemberBroadcasts(env));
       ctx.waitUntil(runContactReviewAlerts(env));
       ctx.waitUntil(pollSmmInbox(env));

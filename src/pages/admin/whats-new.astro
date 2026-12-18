@@ -31,7 +31,7 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
       <div class="page-header-left">
         <div>
           <div class="page-header-title">What&rsquo;s new</div>
-          <div class="page-header-sub">The updates members step through from &ldquo;What&rsquo;s New in Your Member Hub&rdquo; on their dashboard. The latest {WHATS_NEW_COUNT} published show; publishing a new one retires the oldest.</div>
+          <div class="page-header-sub">The updates members step through from &ldquo;What&rsquo;s New in Your Member Hub&rdquo; on their dashboard. The latest {WHATS_NEW_COUNT} published show; publishing a new one retires the oldest. An update can be scheduled to go live by itself.</div>
         </div>
       </div>
       <div class="page-header-right">
@@ -56,8 +56,17 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
         <span class="tadm-bar-gap"></span>
         <button type="button" class="tadm-btn" id="wn-save">Save draft</button>
         <button type="button" class="tadm-btn" id="wn-down" hidden>Take down</button>
+        <button type="button" class="tadm-btn" id="wn-sched" aria-expanded="false" aria-controls="wn-when">Schedule</button>
         <button type="button" class="tadm-btn tadm-btn--solid" id="wn-publish">Publish</button>
         <button type="button" class="tadm-btn tadm-btn--danger" id="wn-delete">Delete</button>
+      </div>
+
+      <!-- Schedule it (Danielle, 18 Dec 2026): the Worker publishes it at this
+           time and rebuilds the hub (supabase/whats_new_schedule.sql). -->
+      <div class="wn-when" id="wn-when" hidden>
+        <label class="tadm-f"><span>Goes live on</span><input type="datetime-local" id="f-when" step="300" /></label>
+        <button type="button" class="tadm-btn tadm-btn--solid" id="wn-when-go">Schedule it</button>
+        <p class="wn-when-note">It&rsquo;s published for you at this time, and members see it about ten minutes later, once the hub has rebuilt. You can change the time, or publish it sooner, until then.</p>
       </div>
 
       <div class="wn-ai">
@@ -178,6 +187,13 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
     .tadm-bar-gap { flex: 1; }
     .tadm-status { font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 10px; border-radius: 4px; background: #eae5e1; color: #7e6765; }
     .tadm-status[data-status="published"] { background: #371e28; color: #fff; }
+    .tadm-status[data-status="scheduled"] { background: #c9bcb7; color: #371e28; }
+    .wn-when { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 16px 18px; margin: 0 0 18px; background: #eae5e1; border-radius: 6px; }
+    .wn-when[hidden] { display: none; }
+    .wn-when .tadm-f { flex: 0 1 240px; }
+    .wn-when .tadm-btn { height: 38px; }
+    .wn-when-note { flex: 1 1 100%; max-width: 75%; margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.5; color: #371e28; }
+    .wn-tag.sched { background: #fff; color: #371e28; box-shadow: inset 0 0 0 1px #371e28; }
     .tadm-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 14px; border-radius: 4px; border: 1px solid rgba(28,29,34,0.16); background: #fff; color: var(--ink); font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
     .tadm-btn:hover { border-color: #371e28; color: #371e28; }
     .tadm-btn--solid { background: #371e28; border-color: #371e28; color: #fff; }
@@ -250,7 +266,20 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
     const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
     const dayLabel = (d) => { const x = new Date(String(d || "") + "T00:00:00"); return isNaN(x) ? "" : x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
     const NO_TABLE = /schema cache|does not exist|PGRST205|42P01/i;
-    const COLS = "id,status,live_on,title,area,find_it,what,why,tip,link_href,link_label,media_url,audience,created_at";
+    const COLS_BASE = "id,status,live_on,title,area,find_it,what,why,tip,link_href,link_label,media_url,audience,created_at";
+    // Scheduling needs supabase/whats_new_schedule.sql. Until it has run the
+    // page works as before, and Schedule says what's missing.
+    let HAS_SCHED = true, COLS = COLS_BASE + ",publish_at";
+    const NO_SCHED = /publish_at|whats_new_status_check/i;
+    const pad = (n) => String(n).padStart(2, "0");
+    // A time for the date-and-time box, and back; both in this computer's time.
+    const toBox = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const whenLabel = (iso) => {
+      const d = new Date(iso); if (isNaN(d)) return "";
+      const t = d.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s/g, "").toLowerCase();
+      return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) + ", " + t;
+    };
+    let curWhen = null;   // when the open update is scheduled for
 
     let list = [], cur = null, curStatus = "draft", dirty = false, booted = false;
     const F = { title: "#f-title", date: "#f-date", area: "#f-area", where: "#f-where", what: "#f-what", why: "#f-why", tip: "#f-tip", label: "#f-label", href: "#f-href", media: "#f-media" };
@@ -382,16 +411,33 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
 
     function setPill(s) {
       const p = $("#wn-pill"); p.dataset.status = s;
-      p.textContent = s === "published" ? (cur && showing().has(cur) ? "Live in the hub" : "Published, not in the latest " + COUNT) : "Draft";
-      $("#wn-down").hidden = s !== "published";
-      $("#wn-publish").textContent = s === "published" ? "Save and update the hub" : "Publish";
+      p.textContent = s === "published" ? (cur && showing().has(cur) ? "Live in the hub" : "Published, not in the latest " + COUNT)
+        : s === "scheduled" ? "Scheduled for " + whenLabel(curWhen) : "Draft";
+      $("#wn-down").hidden = s === "draft";
+      $("#wn-down").textContent = s === "scheduled" ? "Unschedule" : "Take down";
+      $("#wn-publish").textContent = s === "published" ? "Save and update the hub" : s === "scheduled" ? "Publish now" : "Publish";
       $("#wn-save").hidden = s === "published";
+      $("#wn-save").textContent = s === "scheduled" ? "Save changes" : "Save draft";
+      $("#wn-sched").hidden = s === "published";
+      $("#wn-sched").textContent = s === "scheduled" ? "Change the time" : "Schedule";
+      $("#wn-when-go").textContent = s === "scheduled" ? "Save the new time" : "Schedule it";
+    }
+    function openWhen(open) {
+      $("#wn-when").hidden = !open;
+      $("#wn-sched").setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      // Tomorrow at 9am to start from, or the time it already has.
+      const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0);
+      $("#f-when").value = toBox(curWhen || d);
+      $("#f-when").min = toBox(new Date());
+      $("#f-when").focus();
     }
 
     function showEditor(row) {
       booted = false;
       $("#wn-empty").hidden = true; $("#wn-edit").hidden = false;
       cur = row ? row.id : null; curStatus = row?.status || "draft";
+      curWhen = curStatus === "scheduled" ? row?.publish_at || null : null; openWhen(false);
       $(F.title).value = row?.title || ""; $(F.date).value = row ? String(row.live_on).slice(0, 10) : today();
       $(F.area).value = row?.area || ""; $(F.where).value = row?.find_it || "";
       $(F.what).value = row?.what || ""; $(F.why).value = row?.why || ""; $(F.tip).value = row?.tip || "";
@@ -437,6 +483,7 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
         what: val("what") || null, why: val("why") || null, tip: val("tip") || null,
         link_href: linkHref() || null, link_label: linkHref() ? (val("label") || "Take a look") : null,
         media_url: val("media") || null, audience: getAudience(), status: curStatus,
+        ...(HAS_SCHED ? { publish_at: curStatus === "scheduled" ? curWhen : null } : {}),
       };
     }
 
@@ -452,31 +499,56 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
       } catch (e) { toast(done + " But the hub didn't rebuild: couldn't reach the Worker. Publish again to retry.", 9000); }
     }
 
-    async function save(newStatus) {
+    async function save(newStatus, when) {
       if (!isConfigured) { toast("Connect Supabase to save."); return; }
       const was = curStatus;
       const payload = gather();
       if (newStatus) payload.status = newStatus;
+      if (HAS_SCHED) payload.publish_at = payload.status === "scheduled" ? (when || curWhen) : null;
+      // "Added" on the card is the day it goes live.
+      if (payload.status === "scheduled" && when) payload.live_on = new Date(when).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
       if (!payload.title) { toast("Give it a title first."); $(F.title).focus(); return; }
       if ($("#f-who").value === "brands" && !tickedBrands().length) { toast("Tick the brands that see it, or choose Every member."); return; }
-      if (payload.status === "published" && !payload.what) { toast("Add what's new before publishing."); $(F.what).focus(); return; }
-      if (payload.status === "published" && !payload.media_url && !confirm("There's no picture. The dashboard card uses the newest update's picture. Publish anyway?")) return;
+      const going = payload.status === "published" || payload.status === "scheduled";
+      if (going && !payload.what) { toast("Add what's new before " + (payload.status === "scheduled" ? "scheduling." : "publishing.")); $(F.what).focus(); return; }
+      // Asked once: not again when a scheduled one changes time or is published early.
+      if (going && was !== "scheduled" && !payload.media_url && !confirm("There's no picture. The dashboard card uses the newest update's picture. " + (payload.status === "scheduled" ? "Schedule it anyway?" : "Publish anyway?"))) return;
       document.querySelectorAll(".tadm-bar button").forEach((b) => (b.disabled = true));
       const q = cur
         ? supabase.from("whats_new").update(payload).eq("id", cur).select(COLS).maybeSingle()
         : supabase.from("whats_new").insert(payload).select(COLS).maybeSingle();
       const { data, error } = await q;
       document.querySelectorAll(".tadm-bar button").forEach((b) => (b.disabled = false));
-      if (error || !data) { toast(error && NO_TABLE.test(error.message) ? "The table isn't there yet. Run supabase/whats_new.sql in the SQL editor." : "Couldn't save: " + ((error && error.message) || "nothing came back")); return; }
+      if (error || !data) { toast(error && NO_TABLE.test(error.message) ? "The table isn't there yet. Run supabase/whats_new.sql in the SQL editor." : error && NO_SCHED.test(error.message) ? "Scheduling needs one more step first: run supabase/whats_new_schedule.sql in the SQL editor, then reload." : "Couldn't save: " + ((error && error.message) || "nothing came back")); return; }
       cur = data.id; curStatus = data.status; dirty = false; $("#wn-saved").textContent = "Saved";
+      curWhen = curStatus === "scheduled" ? data.publish_at || null : null;
+      if (curStatus === "scheduled") $(F.date).value = String(data.live_on).slice(0, 10);
+      openWhen(false);
       await loadList();
       setPill(curStatus);
       if (curStatus === "published" || was === "published") await rebuild(curStatus === "published" ? (was === "published" ? "Saved." : "Published.") : "Taken down.");
-      else toast("Saved as a draft. Members can't see it.");
+      else if (curStatus === "scheduled") toast("Scheduled. It goes live on " + whenLabel(curWhen) + ". Members can't see it until then.", 6000);
+      else toast(was === "scheduled" ? "Unscheduled. It's a draft again, and won't go live." : "Saved as a draft. Members can't see it.");
     }
     $("#wn-save").addEventListener("click", () => save());
-    $("#wn-publish").addEventListener("click", () => save("published"));
-    $("#wn-down").addEventListener("click", () => { if (confirm("Take this out of the hub? It stays here as a draft.")) save("draft"); });
+    $("#wn-publish").addEventListener("click", () => {
+      if (curStatus === "scheduled" && !confirm("Publish this now, without waiting for " + whenLabel(curWhen) + "?")) return;
+      save("published");
+    });
+    $("#wn-down").addEventListener("click", () => {
+      if (curStatus === "scheduled") { save("draft"); return; }
+      if (confirm("Take this out of the hub? It stays here as a draft.")) save("draft");
+    });
+    $("#wn-sched").addEventListener("click", () => {
+      if (!HAS_SCHED) { toast("Scheduling needs one more step first: run supabase/whats_new_schedule.sql in the SQL editor, then reload.", 8000); return; }
+      openWhen($("#wn-when").hidden);
+    });
+    $("#wn-when-go").addEventListener("click", () => {
+      const d = new Date($("#f-when").value);
+      if (isNaN(d)) { toast("Choose the date and time it goes live."); $("#f-when").focus(); return; }
+      if (d.getTime() < Date.now() + 60000) { toast("That time has passed. Choose a later one, or press Publish."); $("#f-when").focus(); return; }
+      save("scheduled", d.toISOString());
+    });
     $("#wn-delete").addEventListener("click", async () => {
       if (!cur) { showEmpty(); return; }
       const live = curStatus === "published";
@@ -609,19 +681,24 @@ const HUB_MAP = hubTour ? courseText(hubTour).slice(0, 8000) : "";
     async function loadList() {
       const wrap = $("#wn-items");
       if (!isConfigured) { wrap.innerHTML = '<p class="tadm-muted">Connect Supabase to load the updates.</p>'; return; }
-      const { data, error } = await supabase.from("whats_new").select(COLS).order("live_on", { ascending: false }).order("created_at", { ascending: false });
+      let { data, error } = await supabase.from("whats_new").select(COLS).order("live_on", { ascending: false }).order("created_at", { ascending: false });
+      if (error && HAS_SCHED && NO_SCHED.test(error.message)) {
+        HAS_SCHED = false; COLS = COLS_BASE;
+        ({ data, error } = await supabase.from("whats_new").select(COLS).order("live_on", { ascending: false }).order("created_at", { ascending: false }));
+      }
       if (error) {
         wrap.innerHTML = `<p class="tadm-muted">${NO_TABLE.test(error.message) ? "The table isn't there yet. Run <code>supabase/whats_new.sql</code> in the SQL editor, then reload." : esc(error.message)}</p>`;
         $("#wn-new").disabled = $("#wn-new-2").disabled = NO_TABLE.test(error.message);
         return;
       }
       // Drafts first, then published newest first (the order members see).
-      list = (data || []).slice().sort((a, b) => (a.status === b.status ? 0 : a.status === "draft" ? -1 : 1));
+      const rank = { draft: 0, scheduled: 1, published: 2 };
+      list = (data || []).slice().sort((a, b) => (rank[a.status] - rank[b.status]) || (a.status === "scheduled" ? String(a.publish_at).localeCompare(String(b.publish_at)) : 0));
       const on = showing();
       wrap.innerHTML = list.length
         ? list.map((r) => {
-            const tag = r.status === "draft" ? '<span class="wn-tag">Draft</span>' : on.has(r.id) ? '<span class="wn-tag on">Live</span>' : '<span class="wn-tag live">Retired</span>';
-            return `<button type="button" class="tadm-item ${r.id === cur ? "is-on" : ""}" data-id="${r.id}"><span>${esc(r.title || "Untitled")}<br><small>${esc(dayLabel(r.live_on))}${r.area ? " · " + esc(r.area) : ""}${whoLabel(r.audience) ? " · " + esc(whoLabel(r.audience)) : ""}</small></span>${tag}</button>`;
+            const tag = r.status === "draft" ? '<span class="wn-tag">Draft</span>' : r.status === "scheduled" ? '<span class="wn-tag sched">Scheduled</span>' : on.has(r.id) ? '<span class="wn-tag on">Live</span>' : '<span class="wn-tag live">Retired</span>';
+            return `<button type="button" class="tadm-item ${r.id === cur ? "is-on" : ""}" data-id="${r.id}"><span>${esc(r.title || "Untitled")}<br><small>${esc(r.status === "scheduled" ? "Goes live " + whenLabel(r.publish_at) : dayLabel(r.live_on))}${r.area ? " · " + esc(r.area) : ""}${whoLabel(r.audience) ? " · " + esc(whoLabel(r.audience)) : ""}</small></span>${tag}</button>`;
           }).join("")
         : '<p class="tadm-muted">No updates yet. Write the first one.</p>';
       wrap.querySelectorAll(".tadm-item").forEach((b) => b.addEventListener("click", () => {
