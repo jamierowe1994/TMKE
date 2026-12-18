@@ -10199,6 +10199,7 @@ Plan the edit:
           isAdmin: (u) => isAdminEmail(u),
           access: (u) => memberAccess(env, u),
           ai: (body) => aiFetch(env, "admin", body),
+          sbGet: (t, q) => sbGet(env, t, q),
           json: (body, status) => json(body, status, request, env),
           cors: corsHeaders(request, env),
           hasKey: !!env.ANTHROPIC_API_KEY,
