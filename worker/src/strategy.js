@@ -432,7 +432,7 @@ const COPY = {
     bell: "Your 2027 strategy is ready", line: "We've written it from your 14 worksheets and saved it to your account.",
     subject: "Your 2027 marketing strategy is ready.", heading: "Your 2027 Strategy Is Ready.",
     paras: ["We've finished writing your 2027 marketing strategy from the 14 worksheets you completed in Samantha Thornicroft's guide, Creating Your 2027 Marketing Strategy.",
-      "It's saved to your account, so you can come back to it whenever you need to. You'll find it in the guide, or in the Marketing Planner under Your 2027 strategy, and you can save it as a PDF or print it.",
+      "It's saved to your account, so you can come back to it whenever you need to. You'll find it in the guide, or in the Marketing Planner under Your 2027 strategy, and you can save it as a PDF or print it. It's designed for a laptop or desktop, so open it there rather than on your phone.",
       "Once you've read it through, the next step is turning it into a plan in the Marketing Planner."],
     button: "Read my strategy",
   },
@@ -440,7 +440,7 @@ const COPY = {
     bell: "We couldn't finish your strategy", line: "Your answers are safe and it hasn't used one of your two. Please try again.",
     subject: "We couldn't finish your 2027 strategy.", heading: "We Couldn't Finish Your Strategy.",
     paras: ["We started writing your 2027 marketing strategy from your worksheets, but we weren't able to finish it this time.",
-      "Your answers are all safe, and because the strategy wasn't finished it hasn't used one of your two. When you're ready, go back to the guide and select Generate my strategy to try again."],
+      "Your answers are all safe, and because the strategy wasn't finished it hasn't used one of your two. When you're ready, go back to the guide on your laptop or desktop and select Generate my strategy to try again."],
     button: "Go back to the guide",
   },
 };

@@ -23,16 +23,34 @@ import page from "../../data/strategy-guide-page.json";
   #opening.gone{opacity:0;pointer-events:none}
   #opening a{color:#fff}
   @media (max-width:700px){ #opening{padding:24px} }
+  /* Phones: not for a phone (Danielle, 18 Dec). Tablets and computers carry on as usual. */
+  #phone{position:fixed;inset:0;z-index:1001;box-sizing:border-box;overflow:auto;background:#371e28;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:28px 24px 36px;font-family:"Darker Grotesque",sans-serif;font-size:18px;line-height:1.4}
+  html:not(.on-phone) #phone{display:none}
+  html.on-phone,html.on-phone body{overflow:hidden}
+  #phone h1{margin:0 0 14px;font-family:Fraunces,Georgia,serif;font-weight:300;font-size:36px;line-height:1.05;letter-spacing:-.045em;color:#fff}
+  #phone p{margin:0 0 24px;max-width:46ch}
+  #phone a{align-self:flex-start;background:#fff;color:#371e28;border-radius:4px;padding:11px 18px;font-size:16px;font-weight:600;text-decoration:none}
 </style>
+<script is:inline>
+  if (matchMedia("(pointer:coarse) and (max-width:700px), (pointer:coarse) and (max-height:500px)").matches) document.documentElement.classList.add("on-phone");
+</script>
 </head>
 <body>
+<div id="phone">
+  <h1>Open This Guide on a Computer</h1>
+  <p id="phone-p">Creating Your 2027 Marketing Strategy has 14 worksheets to work through, so it's designed for a laptop or desktop rather than a phone. Open the same link on your computer and sign in to your Member Hub to get started.</p>
+  <a href="/account">Go to your Member Hub</a>
+</div>
+<script is:inline>
+  if (/[?&]open=/.test(location.search)) document.getElementById("phone-p").textContent = "Your strategy is saved to your account, and it's designed to be read on a laptop or desktop rather than a phone. Open the same link on your computer, or find it in the Marketing Planner under Your 2027 strategy.";
+</script>
 <div id="opening" role="status"><p>Opening your strategy guide</p></div>
 <Fragment set:html={page.body} />
 <div id="guide-src" data-js={page.js} hidden></div>
 <script>
   import { startGuide } from "../../lib/strategy-guide.js";
   const cover = document.getElementById("opening")!;
-  (async () => {
+  if (!document.documentElement.classList.contains("on-phone")) (async () => {
     const r = await startGuide({ js: document.getElementById("guide-src")!.dataset.js });
     if (!r) return;                       // on the way to sign in
     const w = window as any, id = r.opening.get("open"), go = r.opening.get("go");
