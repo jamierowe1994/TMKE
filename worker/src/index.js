@@ -31,6 +31,7 @@ import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activitie
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO } from "../../src/lib/team-roles.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
+import { strategyRoute } from "./strategy.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
@@ -10188,6 +10189,20 @@ Plan the edit:
         try { plan = JSON.parse(text); } catch (_) {}
         if (!plan) return json({ error: "Claude's plan couldn't be read.", stop: out.stop_reason || null }, 502, request, env);
         return json({ ok: true, plan, model: out.model || null, usage: out.usage || null, stop: out.stop_reason || null }, 200, request, env);
+      }
+
+      // ---- The 2027 strategy guide: worksheets in, strategy out (Danielle,
+      // 18 Dec 2026). Saves nothing. All of it is in strategy.js.
+      if (path.endsWith("/ai/strategy") && request.method === "POST") {
+        return strategyRoute({
+          user: () => getUser(request, env),
+          isAdmin: (u) => isAdminEmail(u),
+          access: (u) => memberAccess(env, u),
+          ai: (body) => aiFetch(env, "admin", body),
+          json: (body, status) => json(body, status, request, env),
+          cors: corsHeaders(request, env),
+          hasKey: !!env.ANTHROPIC_API_KEY,
+        }, request);
       }
 
       // ---- Done For You: Send for approval (Danielle, 8 Dec 2026) ----
