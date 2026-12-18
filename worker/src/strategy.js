@@ -10,12 +10,20 @@
 // out by the guide afterwards. Claude writes the words, matches the services and
 // points out what doesn't fit together. It never writes a price, a total or HTML.
 //
-// Nothing is saved here. Until the guide is published only the team can call it.
+// The writing takes two to three minutes, so it doesn't wait on the page: the
+// request starts a StrategyWriter (a Durable Object, index.js), which writes it,
+// checks every figure, saves it to strategy_documents
+// (supabase/strategy_documents.sql) and, if they've gone, lets them know in the
+// Hub's bell and by email. Each member can have two.
 
 import { CATALOGUE } from "./strategy-catalogue.js";
+import { SECTIONS, SERVICES, StrategyCalc, strategyFacts, strategyBuild, strategyFigures, strategyCover } from "./strategy-guide.js";
 
-const TEAM_ONLY = true; // set to false when the guide goes live for members
-const MAX_IN = 90000;   // characters of worksheets: far more than 14 full ones need
+const GUIDE = "strategy-2027";
+const LIMIT = 2;               // strategies each member can generate. One that fails doesn't count
+const MAX_IN = 90000;          // characters of worksheets: far more than 14 full ones need
+const STUCK_MS = 30 * 60000;   // still "writing" after this: it never finished
+const TELL_MS = 45000;         // how long after it's ready before we decide they've left
 
 export const BRIEF = `You write 2027 marketing strategies for self-employed UK estate and letting agents, on behalf of The Marketing Experts. An agent has worked through a training guide and answered 14 worksheets. You are given all of their answers together, the sums already worked out from them, what they already have access to, and the services The Marketing Experts offers. You return the written content for their finished strategy document.
 
@@ -102,12 +110,12 @@ They're in charge. Never say a target is unrealistic or that a decision is wrong
 Recommend from SERVICES only, using its key. Your advice should feel like a person who knows the business saying what would help, and never like a sales page. Start with what they already have. Two to four in total is usual, fewer is fine, and no paid service at all is the right answer when their circumstances don't call for one.
 
 Groups:
-- "have": things marked as already theirs, where there's a specific way to use them for this strategy
+- "have": things marked as already theirs, where there's a specific way to use them for this strategy. The document heads this "Already working for you", so write it as something they have and can get more from, and say how. When something they already have does the job, it goes here and you don't offer them a paid service for the same job
 - "add": paid support that serves a stated priority, suits the time and budget they have, and fits inside the right share of their own budget when every recommendation in this group is added up for the year
 - "later": relevant, but beyond their budget or not needed yet. Say what would make it the right time. At most one or two
 
 Rules:
-- Never recommend something they already have in "add". Never recommend two services where one includes the other ("includes the work of").
+- Never recommend something they already have in "add", or a service that an existing one already covers. Where they've used a property service before, you can still recommend it for future listings, and say they've used it before. Never recommend two services where one includes the other ("includes the work of").
 - Services paid for out of the business budget must fit in it, all together, using the yearly cost given. If their budget sets aside a smaller amount for this kind of support, stay within that amount. If it doesn't fit, it belongs in "later" or nowhere.
 - Property services are paid for each property and may be funded separately, for instance by the seller. Say so, and don't count them against the business budget.
 - Waitlist services can't start straight away, so put them in "later" unless waiting makes no difference, and say there's a waitlist.
@@ -123,6 +131,7 @@ When each one fits:
 - property_videography: how properties are presented is central to their positioning, and it makes commercial sense for the homes they sell or let
 - shot_and_scheduled: personal brand and video matter to the strategy, and they lack the time or confidence to film and edit, with the budget for it
 - social_media_management: social media is a significant priority, they have almost no capacity, and the budget is there. Never default to the dearest
+- your_packs: templates already in their Studio, bought or given by their brand. Name the one or two that suit this strategy and say what to use them for
 - planner: turning this strategy into activity. It's already included for every member
 - training: a particular gap in knowledge shown in their answers that one of the courses listed beside it would help with. Name that course exactly as written. Never mention a course or a subject that isn't listed
 
@@ -191,14 +200,60 @@ function readJson(t) {
   try { return JSON.parse(t.slice(a, z + 1)); } catch { return null; }
 }
 
-// What they already have, from their own access. Staff can test as anybody.
-function entitled(access) {
-  const out = ["planner", "training"];
-  if (!access) return out;
-  if (access.calendar) out.push("content_calendar");
-  if (access.scheduling) out.push("content_calendar_plus");
-  if (access.done_for_you) out.push("done_for_you");
-  return out;
+/* What they already have: their access, their contact record and its tags, the
+   packs in their Studio, the social media client list, Done For You and past
+   shoots (Danielle, 18 Dec: "it needs to read their contacts and see what
+   their tags are and what their services are"). `own` is what the document says
+   beside each one; `used` is what they've paid for before and could again.
+   A part that can't be read is left out and logged, never guessed at. */
+export async function whatTheyHave(deps, user) {
+  const have = new Set(["planner", "training"]), own = {}, used = new Set(), enc = encodeURIComponent;
+  const get = async (t, q) => { const r = await deps.sbGet(t, q).catch(() => null); if (!r) console.error("strategy: couldn't read", t); return r || []; };
+  const access = await deps.access(user).catch(() => null);
+  const mail = String(user.email || "").toLowerCase();
+  let c = (await get("contacts", `user_id=eq.${enc(user.id)}&select=id,first_name,last_name,tags&limit=1`))[0];
+  if (!c && mail) c = (await get("contacts", `email=eq.${enc(mail)}&select=id,first_name,last_name,tags&limit=1`))[0];
+  const tags = c && Array.isArray(c.tags) ? c.tags : [];
+  // ilike finds an address whatever its capitals, but reads _ as any letter, so each is checked again.
+  const isMail = (v) => !!mail && String(v || "").trim().toLowerCase() === mail;
+  const [brands, orders0, packs, smm0, dfy, shoots0, kit] = await Promise.all([
+    c ? get("agent_profiles", `contact_id=eq.${enc(c.id)}&left_at=is.null&select=brand,is_primary`) : [],
+    get("orders", `or=(user_id.eq.${enc(user.id)}${mail ? `,buyer_email.ilike.${enc('"' + mail + '"')}` : ""})&status=eq.paid&select=pack_id,user_id,buyer_email`),
+    get("packs", "status=eq.active&demo=not.is.true&select=*"),
+    get("smm_leads", `or=(account_user_id.eq.${enc(user.id)}${mail ? `,email.ilike.${enc('"' + mail + '"')}` : ""})&client_status=eq.active&select=package_name,package_details,account_user_id,email`),
+    get("dfy_clients", `user_id=eq.${enc(user.id)}&ended_on=is.null&select=id&limit=1`),
+    mail ? get("videography_bookings", `client_email=ilike.${enc(mail)}&stage=eq.complete&select=service,client_email&limit=50`) : [],
+    get("member_brand_kits", `user_id=eq.${enc(user.id)}&select=kit&limit=1`),
+  ]);
+  const orders = orders0.filter((o) => o.user_id === user.id || isMail(o.buyer_email)), smm = smm0.filter((l) => l.account_user_id === user.id || isMail(l.email)), shoots = shoots0.filter((b) => isMail(b.client_email));
+  if (access) {
+    if (access.calendar) have.add("content_calendar");
+    if (access.scheduling) have.add("content_calendar_plus");
+    if (access.done_for_you) have.add("done_for_you");
+  }
+  if (dfy.length) have.add("done_for_you");
+  // Packs: bought or gifted, free to members, or their brand's.
+  const norm = (v) => String(v || "").trim().toLowerCase(), mine = brands.map((b) => norm(b.brand)).filter(Boolean), paid = new Set(orders.map((o) => o.pack_id)), now = Date.now();
+  const theirs = packs.filter((p) => !(Date.parse(p.available_from) > now) && !(Date.parse(p.available_until) <= now)
+    && (paid.has(p.id) || p.access === "members" || (p.access === "brands" && (p.brands || []).some((b) => mine.includes(norm(b))))));
+  if (theirs.some((p) => p.slug === "the-property-pack")) have.add("property_pack");
+  const rest = theirs.filter((p) => p.slug !== "the-property-pack").map((p) => p.title).filter(Boolean);
+  if (rest.length) { have.add("your_packs"); own.your_packs = `${rest.length} ${rest.length === 1 ? "pack" : "packs"} in your Studio`; }
+  if (have.has("property_pack")) own.property_pack = "In your Studio already";
+  // Social media clients: Shot and Scheduled packages are "smm-1" to "smm-3" on the file.
+  for (const l of smm) {
+    const d = l.package_details || {}, k = /^smm-|shot and scheduled/i.test(`${d.tier || ""}`) || /shot/i.test(l.package_name || "") ? "shot_and_scheduled" : "social_media_management";
+    have.add(k); own[k] = "Part of your package with us";
+  }
+  if (!smm.length && tags.includes("SMM-Status: Active")) { have.add("social_media_management"); own.social_media_management = "Part of your package with us"; }
+  if (tags.some((t) => /^Videography-(Client|Product: Property)/.test(t)) || shoots.some((b) => /property|photo/i.test(b.service || ""))) used.add("property_videography");
+  for (const k of ["content_calendar", "content_calendar_plus", "done_for_you"]) if (have.has(k)) own[k] = "Already part of your plan";
+  const k = (kit[0] && kit[0].kit) || {}, main = brands.find((b) => b.is_primary) || brands[0];
+  return {
+    keys: [...have], own, used: [...used], packs: rest.slice(0, 30),
+    name: clip((k.about && k.about.name) || (c && [c.first_name, c.last_name].filter(Boolean).join(" ")) || (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || "", 80).trim(),
+    agency: clip((main && main.brand) || k.company || "", 80).trim(),
+  };
 }
 
 // The courses on the Learn page that this agent can open today.
@@ -207,7 +262,7 @@ async function courseList(deps, have) {
   let rows = null;
   try { rows = await deps.sbGet("guides", "status=eq.published&audience=in.(members,public)&select=title,summary,level,topic&order=topic,sort_order&limit=100"); } catch { /* none offered */ }
   return (rows || []).filter((g) => !LEVEL[g.level] || have.includes(LEVEL[g.level]))
-    .filter((g) => !/2027 Marketing Strategy/i.test(g.title)) // the one they've just done
+    .filter((g) => !/2027 Marketing Strategy|Building Your Social Media Strategy/i.test(g.title)) // asks what this one has just asked
     .map((g) => `"${clip(g.title, 120)}"${g.summary ? ` (${clip(g.summary, 160).replace(/\.$/, "")})` : ""}`);
 }
 
@@ -215,21 +270,23 @@ const pounds = (p) => "£" + (p / 100).toLocaleString("en-GB", p % 100 ? { minim
 // Content Calendar Plus is an upgrade to a Content Calendar they already have,
 // and a brand without one can't buy it, so neither is offered to them.
 const canHave = (k, have) => have.includes(k) || (CATALOGUE[k].pence !== null && k !== "content_calendar_plus") || (k === "content_calendar_plus" && have.includes("content_calendar"));
-function services(have, courses) {
+const covered = (k, have) => have.find((h) => h !== k && ((CATALOGUE[h] || {}).covers || []).includes(k));
+function services(have, courses, more = {}) {
   return Object.entries(CATALOGUE).filter(([k]) => canHave(k, have)).map(([k, s]) => {
     const mine = s.member || have.includes(k);
     const cost = s.member ? "included in their membership"
+      : mine ? "nothing more to pay"
       : s.pence == null ? "included for them"
       : s.unit === "month" ? `${s.from ? "from " : ""}${pounds(s.pence * 12)} a year, out of the business budget`
       : s.unit === "one-off" ? `${pounds(s.pence)} once, out of the business budget`
       : `${s.from ? "from " : ""}${pounds(s.pence)} for each ${s.unit}, separate from the business budget`;
-    return `- ${k}: ${s.name}. ${mine ? "ALREADY THEIRS. " : ""}Cost: ${cost}.${s.waitlist ? " Waitlist." : ""}${(s.covers || []).length ? ` Includes the work of: ${s.covers.join(", ")}.` : ""}${(s.includes || []).length ? ` What it is: ${s.includes.join("; ")}.` : ""}${k === "training" ? (courses.length ? ` Courses they can open now: ${courses.join("; ")}.` : " No course list is available, so don't recommend this.") : ""}`;
+    return `- ${k}: ${s.name}. ${mine ? "ALREADY THEIRS. " : (more.used || []).includes(k) ? "THEY'VE USED THIS BEFORE. " : ""}Cost: ${cost}.${s.waitlist ? " Waitlist." : ""}${(s.covers || []).length ? ` Includes the work of: ${s.covers.join(", ")}.` : ""}${(s.includes || []).length ? ` What it is: ${s.includes.join("; ")}.` : ""}${k === "training" ? (courses.length ? ` Courses they can open now: ${courses.join("; ")}.` : " No course list is available, so don't recommend this.") : ""}${k === "your_packs" ? ` The packs: ${(more.packs || []).map((t) => `"${clip(t, 80)}"`).join(", ")}.` : ""}`;
   }).join("\n");
 }
 
 const clip = (v, n) => String(v == null ? "" : v).replace(/\u0000/g, "").slice(0, n);
 
-export function strategyPrompt(b, have, courses = []) {
+export function strategyPrompt(b, have, courses = [], more = {}) {
   const who = b.who || {};
   const qa = (Array.isArray(b.qa) ? b.qa : []).slice(0, 14).map((s) =>
     `## ${clip(s.n, 2)} ${clip(s.title, 90)}\n` + ((s.items || []).slice(0, 40).map((x) => `${clip(x[0], 300)}\n> ${clip(x[1], 4000)}`).join("\n") || "(nothing given)")).join("\n\n");
@@ -255,7 +312,7 @@ ${noticed ? "These came from the figures and the agent has seen them and chosen 
 </already_flagged>
 
 <services>
-${services(have, courses)}
+${services(have, courses, more)}
 </services>
 ${problems ? `\n<put_right>\nYour last version of this strategy was turned down for these reasons. Put every one of them right this time:\n${problems}\n</put_right>\n` : ""}
 Write this agent's strategy.`;
@@ -290,58 +347,169 @@ async function collect(res) {
   return { text, stop, model, usage };
 }
 
-// POST /ai/strategy. deps: user, isAdmin, access, ai, json, cors, hasKey
-export async function strategyRoute(deps, request) {
+// One go at Claude: its answer, or what's wrong with it in words it can act on.
+async function ask(deps, b, ctx, courses) {
+  const have = ctx.keys;
+  const res = await deps.ai({
+    max_tokens: 32000, stream: true, output_config: { effort: "medium" },
+    system: [{ type: "text", text: BRIEF + "\n\n" + FORMAT, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: strategyPrompt(b, have, courses, ctx) }],
+  });
+  if (!res.ok) throw new Error(`Claude ${res.status} ${(await res.text()).slice(0, 300)}`);
+  const r = await collect(res);
+  if (r.stop === "refusal" || r.stop === "max_tokens") throw new Error("Claude stopped: " + r.stop);
+  const raw = readJson(r.text), wrong = raw ? shapeProblems(raw).slice(0, 12) : ["It wasn't readable JSON"];
+  if (!wrong.length) raw.recs.items.forEach((i) => {
+    const n = CATALOGUE[i.key].name, over = covered(i.key, have);
+    if (!canHave(i.key, have)) wrong.push(`${n} isn't available to them`);
+    if (i.group === "add" && CATALOGUE[i.key].waitlist) wrong.push(`${n} has a waitlist, so it belongs in "later"`);
+    if (i.group === "have" && !CATALOGUE[i.key].member && !have.includes(i.key)) wrong.push(`They don't have ${n} yet`);
+    if (i.group !== "have" && have.includes(i.key)) wrong.push(`They already have ${n}, so it belongs in "have"`);
+    if (i.group !== "have" && over && !have.includes(i.key)) wrong.push(`${CATALOGUE[over].name}, which they have, already includes the work of ${n}`);
+  });
+  return { raw, wrong, run: { model: r.model, usage: r.usage } };
+}
+
+// The whole job for one saved row: the same sums and checks as the guide, and
+// one chance to put right anything that doesn't pass.
+export async function writeStrategy(deps, row) {
+  const ctx = row.context || {}, A = row.answers || {};
+  const facts = strategyFacts(A, SECTIONS, { day: ctx.day || "" });
+  const b = { name: ctx.name, who: facts.who, qa: facts.qa, sums: facts.sums, checks: row.checks || [], problems: [] };
+  const courses = await courseList(deps, ctx.keys), runs = [];
+  for (let go = 0; go < 2; go++) {
+    const { raw, wrong, run } = await ask(deps, b, ctx, courses);
+    runs.push(run);
+    let bad = wrong;
+    if (!bad.length) {
+      const doc = strategyBuild(raw, facts, { name: ctx.name, agency: ctx.agency, own: ctx.own, date: new Date(row.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" }) });
+      bad = strategyCover(raw, facts).concat(strategyFigures(raw, facts, b.checks), StrategyCalc.check(doc, SECTIONS, SERVICES, { entitlements: ctx.keys, budget: facts.budget }));
+      if (!bad.length) return { doc, runs };
+    }
+    console.error("strategy turned down:", bad.join("; ").slice(0, 800));
+    b.problems = bad;
+  }
+  const e = new Error("It didn't pass the checks: " + b.problems.join("; ").slice(0, 400)); e.runs = runs; throw e;
+}
+
+/* The StrategyWriter's alarm. Two jobs, one after the other: write it, then, a
+   little later, let them know if nobody has opened it. Cloudflare runs an alarm
+   again if the Worker restarts part way through, and anything already saved is
+   left alone. */
+export async function strategyAlarm(store, deps) {
+  const id = await store.get("id"); if (!id) return;
+  const found = await deps.sbGet("strategy_documents", `id=eq.${id}&select=*`);
+  if (!found) { await store.setAlarm(Date.now() + 60000); return; }   // the database couldn't be reached: try again
+  const row = found[0];
+  if (!row) { await store.deleteAll(); return; }                      // their account has gone
+  if (row.status === "writing") {
+    const tries = ((await store.get("tries")) || 0) + 1; await store.put("tries", tries);
+    let set;
+    try {
+      if (tries > 3) throw new Error("It was restarted too many times");
+      const { doc, runs } = await writeStrategy(deps, row);
+      set = { status: "ready", doc, run: runs };
+    } catch (e) {
+      console.error("strategy", id, e && e.message);
+      // Claude busy or out of reach: one more go in a minute. Turned down twice is final.
+      if (!e.runs && tries < 3) { await store.setAlarm(Date.now() + 60000); return; }
+      set = { status: "failed", error: String((e && e.message) || e).slice(0, 500), run: e.runs || null };
+    }
+    const ok = await deps.sbPatch("strategy_documents", `id=eq.${id}&status=eq.writing`, { ...set, finished_at: new Date().toISOString() });
+    if (ok && ok.ok === false) { console.error("strategy not saved", ok.status); await store.setAlarm(Date.now() + 60000); return; }
+    await store.setAlarm(Date.now() + TELL_MS);
+    return;
+  }
+  if (!row.opened_at && !row.told_at) {
+    await deps.sbPatch("strategy_documents", `id=eq.${id}`, { told_at: new Date().toISOString() });   // first, so a retry never sends two
+    await tell(deps, row);
+  }
+  await store.deleteAll();
+}
+
+const COPY = {
+  ready: {
+    bell: "Your 2027 strategy is ready", line: "We've written it from your 14 worksheets and saved it to your account.",
+    subject: "Your 2027 marketing strategy is ready.", heading: "Your 2027 Strategy Is Ready.",
+    paras: ["We've finished writing your 2027 marketing strategy from the 14 worksheets you completed in Samantha Thornicroft's guide, Creating Your 2027 Marketing Strategy.",
+      "It's saved to your account, so you can come back to it whenever you need to. You'll find it in the guide, or in the Marketing Planner under Your 2027 strategy, and you can save it as a PDF or print it.",
+      "Once you've read it through, the next step is turning it into a plan in the Marketing Planner."],
+    button: "Read my strategy",
+  },
+  failed: {
+    bell: "We couldn't finish your strategy", line: "Your answers are safe and it hasn't used one of your two. Please try again.",
+    subject: "We couldn't finish your 2027 strategy.", heading: "We Couldn't Finish Your Strategy.",
+    paras: ["We started writing your 2027 marketing strategy from your worksheets, but we weren't able to finish it this time.",
+      "Your answers are all safe, and because the strategy wasn't finished it hasn't used one of your two. When you're ready, go back to the guide and select Generate my strategy to try again."],
+    button: "Go back to the guide",
+  },
+};
+const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export function strategyEmail(row, site, S) {
+  const C = COPY[row.status], first = String((row.context || {}).name || "").split(/\s+/)[0];
+  const href = `${site}/account/strategy${row.status === "ready" ? `?open=${row.id}` : "?go=mine"}`;
+  return { href, subject: C.subject, bell: C.bell, line: C.line, html: `<div style="${S.WRAP}">
+      <h1 style="${S.H1}">${esc(C.heading)}</h1>
+      <p style="${S.P}">Hi${first ? " " + esc(first) : ""},</p>
+      ${C.paras.map((p) => `<p style="${S.P}">${esc(p)}</p>`).join("\n      ")}
+      <p style="${S.P}"><a href="${esc(href)}" style="${S.BTN}">${esc(C.button)}</a></p>
+      <p style="${S.P}">The TMKE Team</p>
+    </div>` };
+}
+async function tell(deps, row) {
+  const S = await deps.styles(), m = strategyEmail(row, deps.site, S);
+  await deps.notifyMember(row.user_id, { kind: "strategy_" + row.status, title: m.bell, body: m.line, href: m.href.replace(deps.site, ""), meta: { id: row.id } });
+  const to = await deps.userEmail(row.user_id).catch(() => null);
+  if (!to) { console.error("strategy: no email address for", row.user_id); return; }
+  const r = await deps.sendEmail({ to, subject: m.subject, html: await deps.wrap(m.html) }).catch((e) => ({ ok: false, error: e && e.message }));
+  if (!r || !r.ok) console.error("strategy email", row.id, r && r.error);
+}
+
+const COLS = "id,version,status,answers,doc,created_at,finished_at,opened_at";
+/* The guide's requests, all from a signed-in member about their own strategies:
+     GET  /ai/strategy           what they have, how many they have left, their name
+     POST /ai/strategy           start one: { answers, checks, day }
+     POST /ai/strategy/opened    { id } they've seen it, so no email is needed */
+export async function strategyRoute(deps, request, path) {
   const user = await deps.user();
-  if (!user) return deps.json({ error: "Please sign in to create your strategy." }, 401);
-  const admin = !!deps.isAdmin(user);
-  if (TEAM_ONLY && !admin) return deps.json({ error: "This isn't available yet." }, 403);
+  if (!user) return deps.json({ error: "Please sign in to open your strategy." }, 401);
+  const team = !!deps.isAdmin(user), mine = `user_id=eq.${encodeURIComponent(user.id)}&guide=eq.${GUIDE}`;
+  const rows = await deps.sbGet("strategy_documents", `${mine}&select=${COLS}&order=created_at.desc&limit=20`);
+  if (!rows) return deps.json({ error: ERR, setup: true }, 503);
+
+  for (const r of rows) if (r.status === "writing" && Date.now() - Date.parse(r.created_at) > STUCK_MS) {
+    r.status = "failed"; await deps.sbPatch("strategy_documents", `id=eq.${r.id}&status=eq.writing`, { status: "failed", error: "It never finished", finished_at: new Date().toISOString() });
+  }
+  const spent = rows.filter((r) => r.status !== "failed").length, left = Math.max(0, LIMIT - spent);
+
+  if (path.endsWith("/opened") && request.method === "POST") {
+    const b = await request.json().catch(() => ({})), r = rows.find((x) => x.id === (b && b.id));
+    if (r && !r.opened_at) await deps.sbPatch("strategy_documents", `id=eq.${r.id}`, { opened_at: new Date().toISOString() });
+    return deps.json({ ok: !!r }, 200);
+  }
+  if (request.method === "GET") return deps.json({ docs: rows, left, limit: LIMIT, team }, 200);
+
   if (!deps.hasKey) return deps.json({ error: ERR }, 503);
+  const busy = rows.find((r) => r.status === "writing");
+  if (busy) return deps.json({ doc: busy, left }, 200);            // a second press, or another tab: the same one
+  if (left < 1 && !team) return deps.json({ error: "You've used both of your strategies.", full: true }, 409);
   const raw = await request.text();
   if (raw.length > MAX_IN) return deps.json({ error: "There's more in your worksheets than we can read in one go. Please shorten your longest answers and try again." }, 413);
   let b; try { b = JSON.parse(raw); } catch { return deps.json({ error: ERR }, 400); }
-  if (!b || !Array.isArray(b.qa) || b.qa.length !== 14) return deps.json({ error: "Please complete all 14 worksheets first." }, 400);
+  if (!b || !b.answers || typeof b.answers !== "object" || Array.isArray(b.answers)) return deps.json({ error: ERR }, 400);
+  let empty; try { empty = strategyFacts(b.answers, SECTIONS, {}).qa.filter((s) => !s.items.length).length; } catch { empty = 14; }
+  if (empty) return deps.json({ error: "Please complete all 14 worksheets first." }, 400);
 
-  let have;
-  if (admin && Array.isArray(b.entitlements)) have = b.entitlements.filter((k) => CATALOGUE[k]);
-  else have = entitled(await deps.access(user));
-  const courses = await courseList(deps, have);
-
-  const body = {
-    max_tokens: 32000,
-    stream: true,
-    output_config: { effort: admin && ["low", "medium", "high"].includes(b.effort) ? b.effort : "medium" },
-    system: [{ type: "text", text: BRIEF + "\n\n" + FORMAT, cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: strategyPrompt(b, have, courses) }],
-  };
-
-  // It takes a minute or two, so the reply starts at once and a space goes out
-  // every few seconds to keep the line open. JSON ignores the spaces.
-  const enc = new TextEncoder(), { readable, writable } = new TransformStream(), w = writable.getWriter();
-  const beat = setInterval(() => { w.write(enc.encode(" ")).catch(() => {}); }, 5000);
-  (async () => {
-    let out;
-    try {
-      const t0 = Date.now(), res = await deps.ai(body);
-      if (!res.ok) { const why = (await res.text()).slice(0, 600); console.error("strategy", res.status, why); out = { error: ERR }; if (admin) out.detail = res.status + " " + why; }
-      else {
-        const r = await collect(res);
-        if (r.stop === "refusal" || r.stop === "max_tokens") { console.error("strategy stopped:", r.stop); out = { error: ERR, ...(admin ? { detail: r.stop } : {}) }; }
-        else {
-          const strategy = readJson(r.text), wrong = strategy ? shapeProblems(strategy).slice(0, 12) : ["It wasn't readable JSON"];
-          if (!wrong.length) strategy.recs.items.forEach((i) => {
-            if (!canHave(i.key, have)) wrong.push(`${CATALOGUE[i.key].name} isn't available to them`);
-            if (i.group === "add" && CATALOGUE[i.key].waitlist) wrong.push(`${CATALOGUE[i.key].name} has a waitlist, so it belongs in "later"`);
-            if (i.group === "have" && !CATALOGUE[i.key].member && !have.includes(i.key)) wrong.push(`They don't have ${CATALOGUE[i.key].name} yet`);
-          });
-          if (wrong.length) console.error("strategy shape:", wrong.join("; "));
-          out = wrong.length ? { problems: wrong } : { strategy, entitlements: have };
-          if (admin) out.run = { model: r.model, usage: r.usage, seconds: Math.round((Date.now() - t0) / 1000) };
-        }
-      }
-    } catch (e) { console.error("strategy failed:", e && e.message); out = { error: ERR, ...(admin ? { detail: String(e && e.message).slice(0, 200) } : {}) }; }
-    clearInterval(beat);
-    try { await w.write(enc.encode(JSON.stringify(out))); await w.close(); } catch { /* they closed the page */ }
-  })();
-  return new Response(readable, { status: 200, headers: { ...deps.cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+  const context = { ...(await whatTheyHave(deps, user)), day: clip(b.day, 80) };
+  const ins = await deps.sbPost("strategy_documents", { user_id: user.id, guide: GUIDE, version: rows.filter((r) => r.status === "ready").length + 1, status: "writing", answers: b.answers,
+    checks: (Array.isArray(b.checks) ? b.checks : []).slice(0, 12).map((c) => ({ t: clip(c && c.t, 120), d: clip(c && c.d, 500), n: clip(c && c.n, 2) })), context }, "return=representation");
+  if (!ins.ok) {
+    // Two presses at the same moment: the database only lets one be written at a time.
+    if (ins.status === 409) { const now = ((await deps.sbGet("strategy_documents", `${mine}&status=eq.writing&select=${COLS}&limit=1`)) || [])[0]; if (now) return deps.json({ doc: now, left: left - 1 }, 200); }
+    console.error("strategy insert", ins.status, (await ins.text()).slice(0, 300)); return deps.json({ error: ERR }, 502);
+  }
+  const row = (await ins.json())[0];
+  try { await deps.begin(row.id); }
+  catch (e) { console.error("strategy begin", e && e.message); await deps.sbPatch("strategy_documents", `id=eq.${row.id}`, { status: "failed", error: "It couldn't be started", finished_at: new Date().toISOString() }); return deps.json({ error: ERR }, 502); }
+  return deps.json({ doc: { id: row.id, version: row.version, status: row.status, answers: row.answers, created_at: row.created_at }, left: Math.max(0, left - 1) }, 200);
 }

@@ -11,6 +11,7 @@
 import { supabase } from "./supabase.js";
 import { isTrainingDemo } from "./demo.js";
 import { TRAINING_SMM } from "./training-smm.js";
+import { watchForStrategy } from "./strategy-ready.js";
 
 const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
 const SEEN_KEY = "tmke_notif_seen";
@@ -64,6 +65,7 @@ export async function initNotifications() {
   if (!training) {
     try { session = (await supabase.auth.getSession()).data.session; } catch (_) { return; }
     if (!session) return;
+    watchForStrategy(supabase, session.user.id);   // "Your strategy is ready", if one is being written (strategy guide, 18 Dec)
   }
   const MN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const trainingNotes = () => TRAINING_SMM.reports.map((r, i) => ({

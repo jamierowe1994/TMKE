@@ -10,6 +10,11 @@ export const CATALOGUE = {
     "member": true,
     "spend": "business"
   },
+  "your_packs": {
+    "name": "Your template packs",
+    "pence": null,
+    "spend": "business"
+  },
   "content_calendar": {
     "name": "Content Calendar",
     "pence": null,

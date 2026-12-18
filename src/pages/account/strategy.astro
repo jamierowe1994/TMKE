@@ -1,0 +1,50 @@
+---
+/* Creating Your 2027 Marketing Strategy: Samantha's guide (Danielle, 18 Dec
+   2026). Live but unlisted: nothing in the Hub or on the site points here yet,
+   and it isn't for search engines. Any signed-in member with the link can use
+   it. Made in docs/strategy-guide-2027 and published from there with
+   publish.mjs; don't edit the page's words here. */
+import page from "../../data/strategy-guide-page.json";
+---
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Creating Your 2027 Marketing Strategy</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/png" href="/icons/hub-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Darker+Grotesque:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href={page.css}>
+<style is:global>
+  #opening{position:fixed;inset:0;z-index:1000;background:#371e28;color:#fff;display:flex;align-items:flex-end;padding:40px;font-family:"Darker Grotesque",sans-serif;font-size:18px;line-height:1.4;transition:opacity .4s}
+  #opening.gone{opacity:0;pointer-events:none}
+  #opening a{color:#fff}
+  @media (max-width:700px){ #opening{padding:24px} }
+</style>
+</head>
+<body>
+<div id="opening" role="status"><p>Opening your strategy guide</p></div>
+<Fragment set:html={page.body} />
+<div id="guide-src" data-js={page.js} hidden></div>
+<script>
+  import { startGuide } from "../../lib/strategy-guide.js";
+  const cover = document.getElementById("opening")!;
+  (async () => {
+    const r = await startGuide({ js: document.getElementById("guide-src")!.dataset.js });
+    if (!r) return;                       // on the way to sign in
+    const w = window as any, id = r.opening.get("open"), go = r.opening.get("go");
+    if (id || go) history.replaceState(null, "", location.pathname);
+    if (document.fonts) await document.fonts.ready;
+    if (id || go === "mine") w.__goTo("mine");
+    if (id) w.__openSaved(id);
+    cover.classList.add("gone"); setTimeout(() => cover.remove(), 500);
+  })().catch((e) => {
+    console.error(e);
+    cover.innerHTML = '<p>We couldn\'t open the guide just now. Your worksheets are safe. <a href="">Try again</a> or <a href="/account">go to your Member Hub</a>.</p>';
+  });
+</script>
+</body>
+</html>

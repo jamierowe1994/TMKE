@@ -1,45 +1,20 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
-import WorkspaceHeader from "../../components/account/WorkspaceHeader.astro";
-import HubFootBar from "../../components/account/HubFootBar.astro";
-import ServicesPanel from "../../components/account/ServicesPanel.astro";
-import "../../styles/workspace.css";
-import "../../styles/account-sections.css";
+/* The old Managed socials page, with the tiers from before the two sites were
+   split, became the Social Media page (Danielle, 18 Dec 2026): one place for
+   what we offer and what it costs, from src/lib/smm-config.js. This address
+   stays so old links and emails still land in the right place. */
 ---
-
-<BaseLayout
-  dashboard
-  title="Managed socials — TMKE workspace"
-  description="Hand the channel over. Three tiers, a clear process, and a single point of contact."
-  hideNav
-  hideFooter
->
-  <WorkspaceHeader active="services" />
-  <div class="dash-shell dash-shell--top">
-    <main class="app-main dash-main">
-      <ServicesPanel />
-      <HubFootBar />
-    </main>
-  </div>
-
-  <script>
-    import { supabase, signOutEverywhere} from "../../lib/supabase.js";
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        if (!import.meta.env.DEV) location.replace('/login?next=' + encodeURIComponent('/account/services'));
-        return;
-      }
-      // getSession() is local-only - a cleared/revoked session can still look
-      // valid to it. Confirm with the server before letting anyone in.
-      if (!import.meta.env.DEV) {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (!user || error) { location.replace('/login?next=' + encodeURIComponent('/account/services')); return; }
-      }
-      requestAnimationFrame(() => document.body.classList.add('is-loaded'));
-      document.getElementById('app-signout')?.addEventListener('click', async () => {
-        await signOutEverywhere();
-      });
-    })();
-  </script>
-</BaseLayout>
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content="0; url=/account/social" />
+    <link rel="canonical" href="/account/social" />
+    <title>Social Media · TMKE</title>
+    <script is:inline>location.replace('/account/social');</script>
+  </head>
+  <body>
+    <p><a href="/account/social">Our social media services are now in Social Media.</a></p>
+  </body>
+</html>

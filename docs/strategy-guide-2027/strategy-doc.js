@@ -1,0 +1,78 @@
+/* The strategy document: one fixed design for every agent. The generator returns data in this shape and never any HTML or prices.
+   doc = { name, agency, period, date, example?, summary, sections:{"01".."14"}, recs:{groups:[{k,t,items:[{key,d,s,b}]}]}, consider:[{t,d,do}] }
+   Each section has its own component; anything it has no data for is simply left out, so a new or lettings business gets the same design.
+   The on-screen strategy and the PDF both come from strategyDoc(), so they can never say different things. */
+(function(){
+  var C=window.StrategyCalc;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}).replace(/(\w)'(?=\w)/g,'$1\u2019')}
+  function p(a){ return (a||[]).map(function(t){return '<p>'+esc(t)+'</p>'}).join(''); }
+  function ul(a){ return '<ul>'+a.map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul>'; }
+  function cols(a,cls){ return '<div class="sd-cols n'+a.length+' '+(cls||'')+'">'+a.map(function(x){return '<div><h4>'+esc(x[0])+'</h4>'+ul(x[1])+'</div>'}).join('')+'</div>'; }
+  var AR='<svg class="sd-ar" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M2 7h10M8 3l4 4-4 4"/></svg>';
+  var TONE=['var(--wine)','var(--taupe)','var(--stone)','#eae5e1'], KIND={calc:'Calculated',plan:'Planning assumption'};
+  function table(c,rows,cls){ return '<table class="sd-t '+(cls||'')+'"><thead><tr>'+c.map(function(x){return '<th>'+esc(x)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+c.map(function(x,j){return '<td data-c="'+esc(x)+'">'+esc(r[j])+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>'; }
+  var B={
+    figures:function(a){ return '<div class="sd-fig">'+a.map(function(f){return '<div><b>'+esc(f[0])+'</b><span>'+esc(f[1])+(f[2]?'<i>'+KIND[f[2]]+'</i>':'')+'</span></div>'}).join('')+'</div>'; },
+    lists:function(a){ return cols(a); },
+    implies:function(a){ return '<div class="sd-imp"><div class="hd"><span>What I see</span><span></span><span>What it means for my marketing</span></div>'+a.map(function(r){return '<div><b>'+esc(r[0])+'</b>'+AR+'<span>'+esc(r[1])+'</span></div>'}).join('')+'</div>'; },
+    funnel:function(f){ var top=f.steps[0].n; return '<div class="sd-fun">'+f.steps.map(function(s,i){ return '<div class="b t'+i+'" style="width:'+Math.max(34,Math.round(s.n/top*100))+'%"><b>'+s.n+'</b><span>'+esc(s.l)+'</span></div>'+(f.rates[i]?'<p class="r">'+AR+'<span><b>'+esc(f.rates[i][0])+'</b> '+esc(f.rates[i][1])+'</span></p>':''); }).join('')+'<div class="res"><b>'+esc(f.result[0])+'</b><span>'+esc(f.result[1])+'</span></div></div>'+(f.note?'<p class="sd-note">'+esc(f.note)+'</p>':''); },
+    objectives:function(a){ return '<h4 class="sd-h4">My marketing objectives</h4><div class="sd-obj">'+a.map(function(o){ var n1=parseFloat(String(o[1]).replace(/[^0-9.]/g,'')), n2=parseFloat(String(o[2]).replace(/[^0-9.]/g,'')), ch=n1>0&&n2>=0?C.change(n1,n2):null; return '<div><span>'+esc(o[0])+'<i>By '+esc(o[3])+'</i></span><span class="ft">'+esc(o[1])+AR+'<b>'+esc(o[2])+'</b></span><span class="ch">'+(ch==null?'':(ch>0?'+':'')+ch+'%')+'</span></div>'}).join('')+'</div>'; },
+    places:function(a){ return '<div class="sd-pla">'+a.map(function(x,i){return '<div'+(i?'':' class="on"')+'><span class="sd-cap">'+esc(x[1])+'</span><h4>'+esc(x[0])+'</h4><p>'+esc(x[2])+'</p></div>'}).join('')+'</div>'; },
+    audiences:function(a){ return '<div class="sd-aud">'+a.map(function(x){return '<div><span class="sd-cap">'+esc(x.tag)+'</span><h4>'+esc(x.t)+'</h4><dl>'+x.rows.map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>'}).join('')+'</dl></div>'}).join('')+'</div>'; },
+    evidence:function(a){ return '<h4 class="sd-h4">How I\u2019ll show it</h4><div class="sd-evi">'+a.map(function(r){return '<div><b>'+esc(r[0])+'</b><span>'+esc(r[1])+'</span></div>'}).join('')+'</div>'; },
+    messages:function(a){ return '<div class="sd-msg">'+a.map(function(m){return '<p>'+esc(m)+'</p>'}).join('')+'</div>'; },
+    voice:function(a){ return '<h4 class="sd-h4">How I\u2019ll communicate</h4><div class="sd-two">'+ul(a)+'</div>'; },
+    priorities:function(a){ return '<ol class="sd-pri">'+a.map(function(x,i){return '<li><b>'+(i+1)+'</b><div><h4>'+esc(x.t)+'</h4><p>'+esc(x.d)+'</p><p class="sd-out">'+esc(x.out)+'</p></div></li>'}).join('')+'</ol>'; },
+    columns:function(a){ return cols(a,'boxed'); },
+    matrix:function(a){ var d=function(on){return '<i class="dot'+(on?' on':'')+'">'+(on?'Yes':'')+'</i>'}; return '<table class="sd-t sd-mx"><thead><tr><th>Channel</th><th>Who it reaches</th><th>What it needs to do</th><th>Existing demand</th><th>Future demand</th></tr></thead><tbody>'+a.map(function(r){return '<tr><td data-c="Channel">'+esc(r[0])+'</td><td data-c="Who it reaches">'+esc(r[1])+'</td><td data-c="What it needs to do">'+esc(r[2])+'</td><td data-c="Existing demand" class="'+(r[3]==='future'?'off':'')+'">'+d(r[3]!=='future')+'</td><td data-c="Future demand" class="'+(r[3]==='existing'?'off':'')+'">'+d(r[3]!=='existing')+'</td></tr>'}).join('')+'</tbody></table>'; },
+    themes:function(a){ return '<div class="sd-the">'+a.map(function(x){return '<div><h4>'+esc(x.t)+'</h4>'+(x.lead?'<span class="sd-cap">'+esc(x.lead)+'</span>':'')+'<p>'+esc(x.d)+'</p><span class="sd-cap ex">For example</span>'+ul(x.ex)+'</div>'}).join('')+'</div>'; },
+    journey:function(a){ return '<ol class="sd-jou">'+a.map(function(x,i){return '<li'+(x[3]?' class="on"':'')+'><b>'+(i+1)+'</b><h4>'+esc(x[0])+(x[3]?'<i>Focus for 2027</i>':'')+'</h4><p class="n">'+esc(x[1])+'</p><p>'+esc(x[2])+'</p></li>'}).join('')+'</ol>'; },
+    budget:function(b){ return '<div class="sd-fig three"><div><b>'+C.money(b.total)+'</b><span>for the year</span></div><div><b>'+C.money(b.total/12)+'</b><span>a month</span></div><div><b>'+b.hours+(b.hours===1?' hour':' hours')+'</b><span>a week</span></div></div><div class="sd-bud"><div class="sd-bar">'+b.rows.map(function(r,i){return '<i style="flex:'+r[1]+' 0 0;background:'+TONE[i%4]+'"></i>'}).join('')+'</div><ul class="sd-key">'+b.rows.map(function(r,i){return '<li><i style="background:'+TONE[i%4]+'"></i><span>'+esc(r[0])+'</span><b>'+r[1]+'%</b><b>'+C.money(b.total*r[1]/100)+'</b></li>'}).join('')+'</ul></div>'; },
+    score:function(a){ return table(['What I\u2019ll measure','Now','Target','Where I\u2019ll find it','Review'],a,'sd-sc'); },
+    timeline:function(a){ return '<ol class="sd-tim">'+a.map(function(d){return '<li><b>'+esc(d[0])+'</b><span>'+esc(d[1])+'</span></li>'}).join('')+'</ol>'; },
+    table:function(t){ return table(t.cols,t.rows); }
+  };
+  var ORDER=['figures','implies','funnel','objectives','places','audiences','evidence','messages','voice','priorities','columns','matrix','themes','journey','budget','score','timeline','table','lists'];
+  function section(x){ if(!x) return ''; return (x.statement?'<p class="sd-say">'+esc(x.statement)+'</p>':'')+p(x.text)+ORDER.map(function(k){return x[k]&&(x[k].length===undefined||x[k].length)?B[k](x[k]):''}).join('')+(x.after?'<p class="sd-after">'+esc(x.after)+'</p>':''); }
+  function rec(x,cat,k){ var s=cat[x.key]; if(!s) return ''; var own=k==='have'&&!s.member; if(own) s=Object.assign({},s,{url:s.ownUrl||cat.content_calendar.url,cta:s.ownCta||cat.content_calendar.cta}); var per={month:' a month','one-off':', one-off purchase',listing:' for each listing',property:' for each property'}[s.unit]||'';
+    var price=own?(x.o||'You already have this'):s.member?'Included in your membership':s.pence==null?'':(s.from?'From ':'')+C.pence(s.pence)+' + VAT'+per+(s.unit==='month'?' ('+(s.from?'from ':'')+C.pence(s.pence*12)+' + VAT a year)':'')+(s.note?'. '+s.note:'')+(s.waitlist?'. Waitlist open':'');
+    return '<div class="sd-rec"><img src="img/svc-'+esc(s.img)+'.webp" alt=""><div><h4>'+esc(s.name)+'</h4><p>'+esc(x.d)+'</p><dl><div><dt>Supports</dt><dd>'+esc(x.s)+'</dd></div>'+(price?'<div><dt>Cost</dt><dd>'+esc(price)+'</dd></div>':'')+(x.b?'<div><dt>Budget</dt><dd>'+esc(x.b)+'</dd></div>':'')+'</dl><a class="link" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.cta)+'</a></div></div>'; }
+  var NEXT={ eye:'Your next step', t:'Turn Your Strategy Into a Plan', p:['You\u2019ve established what you want to achieve, who you want to reach and where you\u2019ll focus your marketing. Now it\u2019s time to turn those decisions into activity.','Use your strategy to build a marketing plan that reflects your priorities, available time and budget. Revisit it throughout the year to make sure your marketing continues to support your business ambitions.'], b:'Your strategy determines what matters. Your marketing plan determines how you\u2019ll deliver it.', l:[['Open the Marketing Planner','https://tmke.co.uk/account/schedule'],['Explore the planning resources','https://tmke.co.uk/account/guides']] };
+  /* steps: [{n,title}] from the guide, so the document always carries the same 14 titles */
+  window.strategyDoc=function(doc,steps,cat){ cat=cat||window.SERVICE_CATALOGUE; var R=doc.recs, K=doc.consider||[], cost=R?C.recCost(doc,cat,'add'):0;
+    return '<header class="sd-cover" id="sd-top"><span class="sd-cap">The Marketing Experts</span><h2>My 2027<br>Marketing Strategy</h2><div class="who"><p><b>'+esc(doc.name)+'</b>'+esc(doc.agency||'')+'</p><p>'+esc(doc.period)+'<br>Prepared '+esc(doc.date)+'</p></div></header>'+
+      '<section id="sd-sum" data-t="Executive Summary"><h3>Executive Summary</h3>'+p(doc.summary.text)+(doc.summary.stats?'<div class="sd-stats">'+doc.summary.stats.map(function(s){return '<div><b>'+esc(s[0])+'</b><span>'+esc(s[1])+'</span></div>'}).join('')+'</div>':'')+
+        '<h4 class="sd-h4">Where I\u2019ll focus</h4><ol class="sd-focus">'+doc.summary.focus.map(function(f,i){return '<li><b>'+(i+1)+'</b><span>'+esc(f)+'</span></li>'}).join('')+'</ol></section>'+
+      steps.map(function(s){return '<section id="sd-'+s.n+'" data-t="'+esc(s.title)+'"><span class="sd-n">'+s.n+'</span><h3>'+esc(s.title)+'</h3>'+section(doc.sections[s.n])+'</section>'}).join('')+
+      (R?'<section id="sd-recs" class="sd-recs" data-t="Recommended Tools &amp; Services"><h3>Recommended Tools &amp; Services</h3>'+p(R.text)+R.groups.filter(function(g){return g.items.length}).map(function(g){return '<h4 class="sd-h4 g">'+esc(g.t)+'</h4>'+g.items.map(function(x){return rec(x,cat,g.k)}).join('')+(g.k==='add'&&cost?'<p class="sd-note tot">Together, this comes to '+C.pence(cost)+' + VAT for 2027'+(R.from?', '+esc(R.from):'')+'.</p>':'')}).join('')+'</section>':'')+
+      (K.length?'<section id="sd-con" data-t="Before You Put Your Strategy Into Action"><h3>Before You Put Your Strategy Into Action</h3><p>'+esc(doc.considerIntro||'We\u2019ve looked at how your decisions fit together. These are the points worth keeping in mind as you begin.')+'</p>'+K.map(function(k){return '<div class="sd-kon"><h4>'+esc(k.t)+'</h4><div><p>'+esc(k.d)+'</p><p class="do"><b>What to do</b> '+esc(k.do)+'</p></div></div>'}).join('')+'</section>':'')+
+      '<section id="sd-next" class="sd-next" data-t="Your Next Step"><div class="sd-end"><span class="sd-cap">'+NEXT.eye+'</span><h3>'+NEXT.t+'</h3>'+NEXT.p.map(function(t){return '<p>'+t+'</p>'}).join('')+'<p class="sd-say">'+NEXT.b+'</p><div class="lk">'+NEXT.l.map(function(l){return '<a class="link" href="'+l[1]+'" target="_blank" rel="noopener">'+l[0]+'</a>'}).join('')+'</div></div></section>';
+  };
+  window.strategyContents=function(doc,steps){ return [['sum','Executive Summary']].concat(steps.map(function(s){return [s.n,s.title]})).concat(doc.recs?[['recs','Recommended Tools & Services']]:[]).concat((doc.consider||[]).length?[['con','Before You Put Your Strategy Into Action']]:[]).concat([['next','Your Next Step']]); };
+
+  /* ---------- the PDF: we lay out the A4 pages ourselves, so nothing is ever split and it looks the same from every browser ---------- */
+  var KEEP={ 'sd-pri':'li','sd-aud':'' };                       // lists long enough to run over a page, item by item
+  function pieces(sec){ var out=[]; [].forEach.call(sec.children,function(el){ var k=Object.keys(KEEP).filter(function(c){return KEEP[c]&&el.classList.contains(c)})[0];
+      if(k&&el.children.length>2) [].forEach.call(el.children,function(c,i){ var w=el.cloneNode(false); if(el.tagName==='OL') w.setAttribute('start',i+1); w.appendChild(c.cloneNode(true)); out.push(w); }); else out.push(el.cloneNode(true)); });
+    // a heading never sits alone at the foot of a page: it travels with whatever follows it
+    var g=[], hold=[]; out.forEach(function(el){ hold.push(el); if(!/^H[1-6]$/.test(el.tagName)&&!el.classList.contains('sd-n')){ g.push(hold); hold=[]; } }); if(hold.length) g.push(hold); return g; }
+  window.strategyPages=function(doc,steps,host){
+    host.innerHTML=''; var src=document.createElement('div'); src.innerHTML=strategyDoc(doc,steps); src.querySelectorAll('[id]').forEach(function(e){ e.dataset.id=e.id; e.removeAttribute('id'); });
+    var n=0, body, page; function add(cls){ page=document.createElement('div'); page.className='sdp sd '+(cls||''); body=document.createElement('div'); body.className='sdp-b'; page.appendChild(body); host.appendChild(page); n++; return page; }
+    var full=function(){ return body.scrollHeight>body.clientHeight+1; };
+    add('cov').firstChild.appendChild(src.querySelector('.sd-cover')); add();
+    var secs=[].slice.call(src.querySelectorAll('section')), at={};
+    function wrap(sec,cls){ var w=document.createElement('section'); w.className=sec.className+(cls?' '+cls:''); body.appendChild(w); return w; }
+    secs.forEach(function(sec,si){
+      if(sec.classList.contains('sd-next')){ add('cov end'); body.appendChild(sec.cloneNode(true)); at[sec.dataset.id]=n; return; }   // the closing page
+      var w=wrap(sec,body.children.length?'':'sd-first'); [].forEach.call(sec.children,function(e){w.appendChild(e.cloneNode(true))});
+      if(si===0){ at[sec.dataset.id]=n; add(); return; }                                             // the summary has its own page, with the contents
+      // a section stays whole. If it only just misses, the page closes up slightly; otherwise it starts the next one
+      if(full()){ var was=page.classList.contains('tight'); page.classList.add('tight'); if(full()){ if(!was) page.classList.remove('tight'); body.removeChild(w); if(body.children.length) add(); w=wrap(sec,'sd-first'); [].forEach.call(sec.children,function(e){w.appendChild(e.cloneNode(true))}); } }
+      at[sec.dataset.id]=n; if(!full()) return;
+      // longer than a page: run it over, group by group, with every heading kept with what follows it
+      w.innerHTML=''; pieces(sec).forEach(function(g){ g.forEach(function(e){w.appendChild(e)}); if(!full()) return; g.forEach(function(e){w.removeChild(e)}); add(); w=wrap(sec,'sd-cont sd-first'); g.forEach(function(e){w.appendChild(e)}); }); });
+    var two=host.children[1].firstChild, toc=document.createElement('div'); toc.className='sdp-toc'; toc.innerHTML='<h4>In this strategy</h4><ol>'+secs.slice(1).map(function(s){var k=s.dataset.id.slice(3); return '<li><i>'+(/^\d/.test(k)?k:'')+'</i><span>'+esc(s.dataset.t)+'</span><b>'+at[s.dataset.id]+'</b></li>'}).join('')+'</ol>'; two.appendChild(toc);
+    [].forEach.call(host.children,function(pg,i){ if(pg.classList.contains('cov')) return; var f=document.createElement('div'); f.className='sdp-f'; f.innerHTML='<span>'+esc(doc.name)+(doc.example?'':' \u00b7 ')+(doc.example?'':'2027 Marketing Strategy')+'</span><span>The Marketing Experts</span><span>'+(i+1)+'</span>'; pg.appendChild(f); });
+    return host.children.length; };
+})();

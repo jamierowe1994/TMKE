@@ -31,7 +31,8 @@ import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activitie
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO } from "../../src/lib/team-roles.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
-import { strategyRoute } from "./strategy.js";
+import { DurableObject } from "cloudflare:workers";
+import { strategyRoute, strategyAlarm } from "./strategy.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
 import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
@@ -7657,6 +7658,28 @@ function dfyStoryDeps(env, request, url) {
   };
 }
 
+/* ---- The 2027 strategy guide's writer (Danielle, 18 Dec 2026) ----
+   One of these for each strategy. It writes it whether or not the page is
+   still open, then tells them it's ready if they've gone (strategy.js). */
+function strategyDeps(env) {
+  return {
+    site: invSite(env),
+    ai: (body) => aiFetch(env, "admin", body),
+    sbGet: (t, q) => sbGet(env, t, q),
+    sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
+    sbPatch: (t, q, b) => sbPatch(env, t, q, b),
+    notifyMember: (userId, n) => notifyMember(env, userId, n),
+    userEmail: (id) => sbAdminUserEmail(env, id),
+    sendEmail: (m) => sendEmail(env, m),
+    wrap: (h) => wrapInBrandedBase(env, h),
+    styles: async () => { await loadEmailStyles(env); return { WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN }; },
+  };
+}
+export class StrategyWriter extends DurableObject {
+  async begin(id) { await this.ctx.storage.put("id", id); await this.ctx.storage.setAlarm(Date.now()); }
+  async alarm() { await strategyAlarm(this.ctx.storage, strategyDeps(this.env)); }
+}
+
 /* ---- The Done For You waitlist (Danielle, 11 Nov 2026; dfy_waitlist.sql) ----
    Done For You opens in January. In December the website's waitlist page
    takes sign-ups: a set number of spaces (6 from 14 Dec), TEG agents only
@@ -10192,18 +10215,18 @@ Plan the edit:
       }
 
       // ---- The 2027 strategy guide: worksheets in, strategy out (Danielle,
-      // 18 Dec 2026). Saves nothing. All of it is in strategy.js.
-      if (path.endsWith("/ai/strategy") && request.method === "POST") {
+      // 18 Dec 2026). Saved to their account, two each. All of it is in
+      // strategy.js; the writing itself is StrategyWriter, above.
+      if (/\/ai\/strategy(\/opened)?$/.test(path) && (request.method === "POST" || request.method === "GET")) {
         return strategyRoute({
+          ...strategyDeps(env),
           user: () => getUser(request, env),
           isAdmin: (u) => isAdminEmail(u),
           access: (u) => memberAccess(env, u),
-          ai: (body) => aiFetch(env, "admin", body),
-          sbGet: (t, q) => sbGet(env, t, q),
           json: (body, status) => json(body, status, request, env),
-          cors: corsHeaders(request, env),
           hasKey: !!env.ANTHROPIC_API_KEY,
-        }, request);
+          begin: (id) => env.STRATEGY_WRITER.get(env.STRATEGY_WRITER.idFromName(id)).begin(id),
+        }, request, path);
       }
 
       // ---- Done For You: Send for approval (Danielle, 8 Dec 2026) ----

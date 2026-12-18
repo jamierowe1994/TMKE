@@ -377,7 +377,9 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     </aside>
   </div>
 
-  <!-- Your 2027 strategy (Danielle, 15 Dec): everything the member wrote in
+  <!-- Your 2027 strategy. At the top, the strategies written for them by the
+       2027 strategy guide (Danielle, 18 Dec; strategy_documents), each opening
+       in the guide. Then (15 Dec) everything the member wrote in
        the strategy course (src/lib/guide-answers.js), read-only, with the
        way back into the course to add to it. One size, the middle scrolls. -->
   <div class="day-backdrop" id="strat-modal" hidden role="dialog" aria-modal="true" aria-labelledby="strat-h">
@@ -386,11 +388,12 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
         <div>
           <p class="day-eyebrow">Your strategy</p>
           <h2 id="strat-h" class="day-h">Your 2027 Marketing Strategy</h2>
-          <p class="act-line">Everything you've written in the course, to look back on as you plan.</p>
+          <p class="act-line" id="strat-line">Everything you've written in the course, to look back on as you plan.</p>
         </div>
         <button type="button" class="day-close" id="strat-close" aria-label="Close">&times;</button>
       </header>
       <div class="pick-body strat-body" data-lenis-prevent>
+        <div id="strat-docs" class="strat-docs" hidden></div>
         <div class="ss-summary" id="strat-sum"><p class="ss-sum-none">Loading your strategy&hellip;</p></div>
       </div>
       <footer class="day-foot strat-foot">
@@ -1211,6 +1214,14 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     #strat-modal .strat-panel > .day-head .day-close { color: #eae5e1; border-color: rgba(234,229,225,0.45); }
     #strat-modal .strat-panel > .day-head .day-close:hover { background: #eae5e1; color: var(--violet-deep); border-color: #eae5e1; }
     #strat-modal .strat-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 40px 56px; }
+    /* The strategies written by the 2027 strategy guide (18 Dec). */
+    #strat-modal .strat-docs { border-top: 1px solid #c9bcb7; margin-bottom: 28px; }
+    #strat-modal .strat-docs[hidden] { display: none; }
+    #strat-modal .strat-doc { display: grid; grid-template-columns: 110px 1fr auto; gap: 14px; padding: 14px 0; border-bottom: 1px solid #c9bcb7; color: #1c1d22; text-decoration: none; font-size: 15px; line-height: 1.4; }
+    #strat-modal .strat-doc b { color: #371e28; font-weight: 600; }
+    #strat-modal .strat-doc:hover b { text-decoration: underline; }
+    #strat-modal .strat-sub { margin: 0 0 16px; font-size: 18px; font-weight: 600; line-height: 1.3; color: #371e28; }
+    #strat-modal .strat-foot:not(:has(> a:not([hidden]))) { display: none; }
     #strat-modal .strat-foot { flex: none; display: flex; justify-content: flex-end; padding: 18px 56px 29px; }
     #strat-modal .strat-foot .post-btn { text-decoration: none; }
     @media (max-width: 720px) {
@@ -5707,13 +5718,33 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     const $stratBtn = document.getElementById('cal-strategy');
     (async () => {
       if (!$stratBtn) return;
+      await stratDocs(); nameStrat();
+      if (SDOCS.length) $stratBtn.hidden = false;
       try { STRAT = (await import('../../data/training-guides.js')).STRATEGY_GUIDES[0]; } catch (_) {}
       if (!STRAT) return;
       let open = false;
       try { const { levels } = await memberCourseLevels(supabase); open = levelGate(STRAT, levels) === 'open'; } catch (_) {}
       if (!open) open = hasAnswers(localAnswers(STRAT.slug));
-      $stratBtn.hidden = !open;
+      SCOURSE = open;
+      $stratBtn.hidden = !open && !SDOCS.length;
     })();
+    let SDOCS = [], SCOURSE = false;
+    async function stratDocs() {
+      const { data, error } = await supabase.from('strategy_documents').select('id,version,status,created_at').in('status', ['ready', 'writing']).order('created_at', { ascending: false });
+      if (error) console.warn('[planner] strategies not read:', error.message);
+      SDOCS = data || [];
+    }
+    // The button and the pop-out are named after what's in them.
+    function nameStrat() {
+      const mine = SDOCS.length > 0;
+      $stratBtn.textContent = mine ? 'Your 2027 strategy' : 'Your social media strategy';
+      $stratModal.querySelector('.strat-panel').setAttribute('aria-label', $stratBtn.textContent);
+      document.getElementById('strat-h').textContent = mine ? 'Your 2027 Marketing Strategy' : 'Your Social Media Strategy';
+      document.getElementById('strat-line').textContent = mine ? 'Your strategies are saved here, ready to open, save as a PDF or print.' : "Everything you've written in the course, to look back on as you plan.";
+      const $d = document.getElementById('strat-docs');
+      $d.hidden = !mine;
+      $d.innerHTML = SDOCS.map((d) => `<a class="strat-doc" href="/account/strategy?open=${encodeURIComponent(d.id)}"><span>Version ${Number(d.version)}</span><span>${d.status === 'writing' ? 'Being written' : new Date(d.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</span><b>${d.status === 'writing' ? 'View' : 'Open'}</b></a>`).join('');
+    }
     async function stratLessons() {
       try {
         const { data } = await supabase.from('guides').select('lessons').eq('slug', STRAT.slug).eq('status', 'published').maybeSingle();
@@ -5727,9 +5758,14 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       $stratModal.hidden = false;
       document.body.style.overflow = 'hidden';
       requestAnimationFrame(() => $stratModal.classList.add('is-open'));
+      await stratDocs(); nameStrat();
+      const $course = document.getElementById('strat-open');
+      if (!STRAT || (!SCOURSE && SDOCS.length)) { $sum.innerHTML = ''; $course.hidden = true; return; }   // the guide only, without the course
+      $course.hidden = false;
       const [lessons, a] = await Promise.all([stratLessons(), loadAnswers(STRAT.slug)]);
       const started = hasAnswers(a);
-      $sum.innerHTML = started ? answersSummaryHtml(lessons, a)
+      if (!started && SDOCS.length) { $sum.innerHTML = ''; $course.hidden = true; return; }
+      $sum.innerHTML = started ? (SDOCS.length ? '<h3 class="strat-sub">From your social media strategy course</h3>' : '') + answersSummaryHtml(lessons, a)
         : `<p class="ss-sum-none">You haven't started your strategy yet. The course takes you through it one worksheet at a time, and your answers will appear here as you go.</p>`;
       document.getElementById('strat-open').textContent = started ? 'Open the course' : 'Start the course';
     }
