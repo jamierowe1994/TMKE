@@ -10,6 +10,8 @@
  *   start({answers, ...})  have a strategy written (worker/src/strategy.js).
  *                          It carries on if the page is closed
  *   opened(id)             they've read it, so no email is needed
+ *   have                   {keys, brands, print}: their services, their brands and
+ *                          whether they have print packs (the support pop-out)
  *   onSettled(doc)         set by the guide: one that was being written is
  *                          ready, or couldn't be finished
  */
@@ -87,6 +89,9 @@ export async function startGuide({ js }) {
       watch();
     }, 4000);
   }
+
+  // What they already have, for Find the Right Marketing Support. The guide doesn't wait for it.
+  api("/ai/strategy?have=1").then((r) => { HUB.have = r; }).catch((e) => console.warn("[strategy] couldn't read what they have:", e.message));
 
   window.GUIDE_KEY = KEY;
   await new Promise((ok, no) => { const s = document.createElement("script"); s.src = js; s.onload = ok; s.onerror = () => no(new Error("The guide didn't load")); document.body.appendChild(s); });

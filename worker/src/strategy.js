@@ -251,6 +251,7 @@ export async function whatTheyHave(deps, user) {
   const k = (kit[0] && kit[0].kit) || {}, main = brands.find((b) => b.is_primary) || brands[0];
   return {
     keys: [...have], own, used: [...used], packs: rest.slice(0, 30),
+    brands: brands.map((b) => b.brand).filter(Boolean), print: theirs.some((p) => p.kind === "print"),
     name: clip((k.about && k.about.name) || (c && [c.first_name, c.last_name].filter(Boolean).join(" ")) || (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || "", 80).trim(),
     agency: clip((main && main.brand) || k.company || "", 80).trim(),
   };
@@ -468,12 +469,17 @@ async function tell(deps, row) {
 const COLS = "id,version,status,answers,doc,created_at,finished_at,opened_at";
 /* The guide's requests, all from a signed-in member about their own strategies:
      GET  /ai/strategy           what they have, how many they have left, their name
+     GET  /ai/strategy?have=1    their services, brands and whether they have print packs
      POST /ai/strategy           start one: { answers, checks, day }
      POST /ai/strategy/opened    { id } they've seen it, so no email is needed */
 export async function strategyRoute(deps, request, path) {
   const user = await deps.user();
   if (!user) return deps.json({ error: "Please sign in to open your strategy." }, 401);
   const team = !!deps.isAdmin(user), mine = `user_id=eq.${encodeURIComponent(user.id)}&guide=eq.${GUIDE}`;
+  if (request.method === "GET" && new URL(request.url).searchParams.has("have")) {   // the support pop-out: what's already theirs
+    const { keys, brands, print } = await whatTheyHave(deps, user);
+    return deps.json({ keys, brands, print }, 200);
+  }
   const rows = await deps.sbGet("strategy_documents", `${mine}&select=${COLS}&order=created_at.desc&limit=20`);
   if (!rows) return deps.json({ error: ERR, setup: true }, 503);
 

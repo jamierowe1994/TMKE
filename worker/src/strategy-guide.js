@@ -14,7 +14,7 @@ window.GUIDE = {
   parts: [
     { id: "understand", n: "01", name: "Understand your business and market", lines: ["Understand your business", "and market"], short: "Understand", about: "Where your business stands today, what is happening in your local market and what you want 2027 to deliver." },
     { id: "define", n: "02", name: "Define your market position", short: "Position", about: "Where you will focus, who you most want to reach and why they should choose you." },
-    { id: "direction", n: "03", name: "Establish your strategic direction", short: "Direction", about: "The priorities, channels, content and client relationships that will get you there." },
+    { id: "direction", n: "03", name: "Establish your strategic direction", lines: ["Establish your strategic", "direction"], short: "Direction", about: "The priorities, channels, content and client relationships that will get you there." },
     { id: "invest", n: "04", name: "Investment, measurement & review", short: "Invest & review", about: "What you will invest, how you will measure success and when you will stop to review." },
   ],
 
@@ -793,16 +793,79 @@ window.GUIDE = {
   },
 
   next: {
+    eye: "From strategy to plan",
+    popEye: "Your next step",
     lead: "You've established what you want to achieve, who you want to reach and where you'll focus your marketing. Now it's time to put those decisions into practice.",
     body: "Your marketing strategy gives you direction. Your marketing plan turns that direction into activity, establishing what you'll do, when you'll do it, how much you'll invest and who will be responsible for delivering it.",
     body2: "Start with your strategic priorities and use them to guide the campaigns, content and activities you plan throughout the year. Our Marketing Planner gives you a dedicated space to organise your marketing, schedule activities and keep track of what's coming up.",
     close: "You don't need to do more marketing for the sake of it. You need to make better decisions about the marketing you do.",
     waysT: "Ways to get started",
     ways: [
-      { i: "cal", t: "Open Your Marketing Planner", d: "Organise your activities, campaigns and content throughout 2027.", h: "https://tmke.co.uk/account/schedule" },
-      { i: "cap", t: "Explore Your Training Resources", d: "Develop the skills and knowledge to deliver your marketing strategy.", h: "https://tmke.co.uk/account/guides" },
-      { i: "box", t: "Find the Right Marketing Support", d: "Explore the tools, creative resources and services that support your priorities.", h: "https://tmke.co.uk/account/social" },
+      { i: "cal", t: "Open Your Marketing Planner", d: "See how your priorities become dated activity before you start planning.", pop: "planner", h: "https://tmke.co.uk/account/schedule" },
+      { i: "cap", t: "Explore Your Training Resources", d: "Go straight to the guides and courses that help you deliver your strategy.", h: "https://tmke.co.uk/account/guides" },
+      { i: "box", t: "Find the Right Marketing Support", d: "Match your priorities to the tools, templates and services that support them.", pop: "support", h: "https://tmke.co.uk/account" },
     ],
+    /* what Open Your Marketing Planner shows (Danielle, 19 Dec) */
+    planner: {
+      title: "Your Marketing Planner", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all",
+      intro: "Your Marketing Planner is one calendar for all of your marketing, from social media posts and leaflet drops to open houses and shoots. It's where the priorities in your strategy become dated activity, so you can see what you're doing and when.",
+      stepsT: "Build your first plan",
+      steps: [
+        ["Start with one priority", "Choose one of the priorities you set in Step 08 to begin with, so your first plan is built around a single decision rather than all of them."],
+        ["Add your first activity", "Pick a day in the Planner and add an activity from a colour-coded group: Content & Social, Print & Canvassing, Business & Community, Property Marketing, Campaigns or Something Else."],
+        ["Use a ready-made campaign", "Story of the Sale, New Listing Campaign, Open House Campaign and Seasonal Campaign each come with a checklist, which you can adapt to suit the way you work."],
+        ["Book in your reviews", "Add a monthly performance review and a quarterly strategy review, as you set out in Step 14, so checking what's working is already in the calendar."],
+      ],
+      doT: "What you can do in the Planner",
+      can: [
+        ["One calendar for everything", "Plan every kind of marketing in one place, with dates, notes, files, links and a checklist kept on each activity."],
+        ["Photography and filming", "Book photography and filming with TMKE, or add a shoot you've arranged elsewhere so it sits alongside the rest of your plan."],
+        ["Testimonial requests", "Prepare a testimonial request to send by email or WhatsApp, with the wording written for you."],
+        ["Calendar sync", "Sync your Planner to Apple Calendar, Google Calendar or Outlook, so your marketing sits alongside your other commitments."],
+        ["Your strategy", "Once you've generated your strategy, you'll find it in the Planner under Your 2027 strategy, so you can check your priorities as you plan."],
+      ],
+      calHave: ["Your Content Calendar", "Your Content Calendar is the second tab in the Planner. You'll find a ready-made post for every weekday to make your own, next to any posts you've planned yourself."],
+      calNot: ["Planning your posts", "The Content Calendar tab is where you plan your own posts, with post ideas and key dates to work from. Members with a Content Calendar subscription also get a ready-made post for every weekday there."],
+    },
+    /* what Find the Right Marketing Support shows. k is the service in service-catalogue.js; show says who sees a row
+       (have, not, upgrade: needs a Content Calendar, dfy: dfyBrands, print: their brand has print packs); own and
+       ownBtn are where it goes when it's already theirs. No prices: each page has its own */
+    support: {
+      title: "Find the Right Marketing Support", btn: "Talk to us", h: "https://tmke.co.uk/account/contact",
+      intro: "Start with the priorities you set in your strategy, then choose only the tools and support that help you deliver them.",
+      prioT: "Your priorities", whenT: "Useful when", have: "Already yours", wait: "Waitlist",
+      end: "Still not sure what would suit your priorities? Talk to our team and we'll help you work out where to start.",
+      dfyBrands: ["The Property Experts", "Prestige Property Experts"],   // who its waitlist is open to (src/data/dfy-waitlist.js)
+      tabs: [
+        { tab: "Digital", intro: "Create your social media content yourself, hand part of it to our team or have it managed for you, depending on the time you have.", rows: [
+          { t: "Content Calendar", k: "content_calendar", show: "have", d: "A ready-made social media post for every weekday, which you personalise in the Studio.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "Open my Content Calendar", h: "https://tmke.co.uk/account/schedule?view=posts" },
+          { t: "Content Calendar", k: "content_calendar", show: "not", d: "A subscription that gives you a ready-made social media post for every weekday to personalise in the Studio, with a preview in the Planner.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "See a preview", h: "https://tmke.co.uk/account/schedule?view=posts" },
+          { t: "Content Calendar Plus", k: "content_calendar_plus", show: "upgrade", d: "Adds scheduling and publishing straight to Instagram and Facebook, the full library of earlier content and extra training to your Content Calendar.", w: "you want to schedule your posts ahead and draw on earlier content.", btn: "See Content Calendar Plus", h: "https://tmke.co.uk/account/settings?tab=plan#ya-up-block", own: "https://tmke.co.uk/account/schedule?view=posts", ownBtn: "Open my Content Calendar" },
+          { t: "Done For You", k: "done_for_you", show: "dfy", wait: true, d: "Our team personalises ten posts a month from the calendar with your information, photography and local area, writes tailored captions and schedules them.", w: "you like the calendar's posts but don't have time to personalise and schedule them.", btn: "Join the waitlist", h: "https://tmke.co.uk/waitlist/done-for-you", own: "https://tmke.co.uk/account/done-for-you", ownBtn: "Open Done For You" },
+          { t: "Shot and Scheduled", k: "shot_and_scheduled", d: "A quarterly planning meeting and filming session in our Content Studio, then editing, captions and weekly publishing on Instagram, Facebook and TikTok, with a monthly report.", w: "you want video filmed, edited and published for you, with one filming session each quarter.", btn: "See Shot and Scheduled", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
+          { t: "Social Media Marketing", k: "social_media_management", wait: true, d: "Our team runs your social media for you, covering content planning, video editing, design, captions, publishing on Instagram and Facebook and a monthly report.", w: "you want your social media managed for you, from planning through to reporting.", btn: "See Social Media Marketing", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
+          { t: "The Edit", d: "Our shop of template packs to edit in the Studio, each built around a situation such as service and reviews, local life or seasonal content.", w: "you need content for a particular purpose, bought once, on its own or alongside a Content Calendar.", btn: "Browse The Edit", h: "https://tmke.co.uk/edit" },
+          { t: "The Content Studio", d: "A professional filming space in Rugby, where you film a batch of short-form videos in one session with our videographer.", w: "you'd rather film a batch of videos in one visit than find time for it every week.", btn: "See the Content Studio", h: "https://tmke.co.uk/videography" },
+          { t: "Agent videography", d: "Elevator pitch videos, headshots, lifestyle photographs and B-roll, filmed on location.", w: "you need professional video and photographs of you to use across your marketing.", btn: "See agent videography", h: "https://tmke.co.uk/videography" },
+        ] },
+        { tab: "Print", intro: "Design your print in the Studio, plan when it goes out in the Planner and send it to the printer of your choice.", rows: [
+          { t: "Your print packs", show: "print", d: "Canvassing cards, leaflets and brochures designed for your brand, ready to personalise in the Studio.", w: "you want print that's already designed for your brand and ready to make your own.", btn: "Open my print packs", h: "https://tmke.co.uk/account/studio" },
+          { t: "Design your own print", d: "Start a design in the Studio at a standard UK print size and download a print-ready PDF for the printer of your choice.", w: "you have a specific piece of print in mind and a printer you'd like to use.", btn: "Open the Studio", h: "https://tmke.co.uk/account/studio" },
+          { t: "Plan your canvassing", d: "The Planner has activities for creating a design, ordering print and doing a leaflet drop, so your print arrives in time to go out.", w: "canvassing is one of your priorities and you want each leaflet drop planned ahead.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+        ] },
+        { tab: "Property", intro: "How you market each listing shows future clients what to expect from you, whether we produce it or you create it yourself.", rows: [
+          { t: "Property photography and videography", d: "Professional photography, video tours and drone footage for a listing.", w: "you have a listing coming to market and want it presented professionally.", btn: "See property shoots", h: "https://tmke.co.uk/videography" },
+          { t: "Property Marketing Campaigns", d: "A social media campaign for one listing, from coming soon to client testimonial, created, captioned and published by our team from your existing photography and video.", w: "you already have the photography and video and want the listing promoted for you.", btn: "See property campaigns", h: "https://tmke.co.uk/account/social" },
+          { t: "The Property Pack", k: "property_pack", d: "Templates from The Edit for promoting your listings, which you edit yourself in the Studio.", w: "you'd rather promote your listings yourself and want designs ready to work from.", btn: "See The Property Pack", h: "https://tmke.co.uk/edit/the-property-pack", own: "https://tmke.co.uk/account/studio", ownBtn: "Open the Studio" },
+        ] },
+        { tab: "Everything else", intro: "Your events, reviews, referrals and brand all shape how people see your business, and the Planner, the Studio and our training can help you with each of them.", rows: [
+          { t: "Community and events", d: "Plan local events, networking and open houses in the Planner, and design the invitations and posts in the Studio.", w: "being known locally is a priority and you want your events planned and promoted in good time.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+          { t: "Reviews and referrals", d: "The Planner's Request a Testimonial activity prepares an email or WhatsApp message with your review link, and Marketing Follow-Up puts getting back in touch on a date.", w: "you want more of your business to come from past clients and the people who recommend you.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+          { t: "Your Brand Kit", d: "Your logo, colours, fonts and contact details, used across your designs in the Studio so everything you create is consistent.", w: "you want everything you send out to be recognisably yours.", btn: "Open my Brand Kit", h: "https://tmke.co.uk/account/profile" },
+          { t: "Training resources", d: "Guides and courses on using our tools and on marketing yourself as an agent.", w: "you want to do more of your marketing yourself and build the skills for it.", btn: "Explore the training", h: "https://tmke.co.uk/account/guides" },
+        ] },
+      ],
+    },
     aboutT: "About The Marketing Experts",
     about: "We specialise in marketing for property professionals, providing estate and letting agents with the tools, resources, training and creative services to market their businesses with confidence. From planning your marketing to creating and delivering it, we're here to support you at every stage.",
   },

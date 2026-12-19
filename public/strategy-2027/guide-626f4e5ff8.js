@@ -11,7 +11,7 @@ window.GUIDE = {
   parts: [
     { id: "understand", n: "01", name: "Understand your business and market", lines: ["Understand your business", "and market"], short: "Understand", about: "Where your business stands today, what is happening in your local market and what you want 2027 to deliver." },
     { id: "define", n: "02", name: "Define your market position", short: "Position", about: "Where you will focus, who you most want to reach and why they should choose you." },
-    { id: "direction", n: "03", name: "Establish your strategic direction", short: "Direction", about: "The priorities, channels, content and client relationships that will get you there." },
+    { id: "direction", n: "03", name: "Establish your strategic direction", lines: ["Establish your strategic", "direction"], short: "Direction", about: "The priorities, channels, content and client relationships that will get you there." },
     { id: "invest", n: "04", name: "Investment, measurement & review", short: "Invest & review", about: "What you will invest, how you will measure success and when you will stop to review." },
   ],
 
@@ -790,16 +790,79 @@ window.GUIDE = {
   },
 
   next: {
+    eye: "From strategy to plan",
+    popEye: "Your next step",
     lead: "You've established what you want to achieve, who you want to reach and where you'll focus your marketing. Now it's time to put those decisions into practice.",
     body: "Your marketing strategy gives you direction. Your marketing plan turns that direction into activity, establishing what you'll do, when you'll do it, how much you'll invest and who will be responsible for delivering it.",
     body2: "Start with your strategic priorities and use them to guide the campaigns, content and activities you plan throughout the year. Our Marketing Planner gives you a dedicated space to organise your marketing, schedule activities and keep track of what's coming up.",
     close: "You don't need to do more marketing for the sake of it. You need to make better decisions about the marketing you do.",
     waysT: "Ways to get started",
     ways: [
-      { i: "cal", t: "Open Your Marketing Planner", d: "Organise your activities, campaigns and content throughout 2027.", h: "https://tmke.co.uk/account/schedule" },
-      { i: "cap", t: "Explore Your Training Resources", d: "Develop the skills and knowledge to deliver your marketing strategy.", h: "https://tmke.co.uk/account/guides" },
-      { i: "box", t: "Find the Right Marketing Support", d: "Explore the tools, creative resources and services that support your priorities.", h: "https://tmke.co.uk/account/social" },
+      { i: "cal", t: "Open Your Marketing Planner", d: "See how your priorities become dated activity before you start planning.", pop: "planner", h: "https://tmke.co.uk/account/schedule" },
+      { i: "cap", t: "Explore Your Training Resources", d: "Go straight to the guides and courses that help you deliver your strategy.", h: "https://tmke.co.uk/account/guides" },
+      { i: "box", t: "Find the Right Marketing Support", d: "Match your priorities to the tools, templates and services that support them.", pop: "support", h: "https://tmke.co.uk/account" },
     ],
+    /* what Open Your Marketing Planner shows (Danielle, 19 Dec) */
+    planner: {
+      title: "Your Marketing Planner", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all",
+      intro: "Your Marketing Planner is one calendar for all of your marketing, from social media posts and leaflet drops to open houses and shoots. It's where the priorities in your strategy become dated activity, so you can see what you're doing and when.",
+      stepsT: "Build your first plan",
+      steps: [
+        ["Start with one priority", "Choose one of the priorities you set in Step 08 to begin with, so your first plan is built around a single decision rather than all of them."],
+        ["Add your first activity", "Pick a day in the Planner and add an activity from a colour-coded group: Content & Social, Print & Canvassing, Business & Community, Property Marketing, Campaigns or Something Else."],
+        ["Use a ready-made campaign", "Story of the Sale, New Listing Campaign, Open House Campaign and Seasonal Campaign each come with a checklist, which you can adapt to suit the way you work."],
+        ["Book in your reviews", "Add a monthly performance review and a quarterly strategy review, as you set out in Step 14, so checking what's working is already in the calendar."],
+      ],
+      doT: "What you can do in the Planner",
+      can: [
+        ["One calendar for everything", "Plan every kind of marketing in one place, with dates, notes, files, links and a checklist kept on each activity."],
+        ["Photography and filming", "Book photography and filming with TMKE, or add a shoot you've arranged elsewhere so it sits alongside the rest of your plan."],
+        ["Testimonial requests", "Prepare a testimonial request to send by email or WhatsApp, with the wording written for you."],
+        ["Calendar sync", "Sync your Planner to Apple Calendar, Google Calendar or Outlook, so your marketing sits alongside your other commitments."],
+        ["Your strategy", "Once you've generated your strategy, you'll find it in the Planner under Your 2027 strategy, so you can check your priorities as you plan."],
+      ],
+      calHave: ["Your Content Calendar", "Your Content Calendar is the second tab in the Planner. You'll find a ready-made post for every weekday to make your own, next to any posts you've planned yourself."],
+      calNot: ["Planning your posts", "The Content Calendar tab is where you plan your own posts, with post ideas and key dates to work from. Members with a Content Calendar subscription also get a ready-made post for every weekday there."],
+    },
+    /* what Find the Right Marketing Support shows. k is the service in service-catalogue.js; show says who sees a row
+       (have, not, upgrade: needs a Content Calendar, dfy: dfyBrands, print: their brand has print packs); own and
+       ownBtn are where it goes when it's already theirs. No prices: each page has its own */
+    support: {
+      title: "Find the Right Marketing Support", btn: "Talk to us", h: "https://tmke.co.uk/account/contact",
+      intro: "Start with the priorities you set in your strategy, then choose only the tools and support that help you deliver them.",
+      prioT: "Your priorities", whenT: "Useful when", have: "Already yours", wait: "Waitlist",
+      end: "Still not sure what would suit your priorities? Talk to our team and we'll help you work out where to start.",
+      dfyBrands: ["The Property Experts", "Prestige Property Experts"],   // who its waitlist is open to (src/data/dfy-waitlist.js)
+      tabs: [
+        { tab: "Digital", intro: "Create your social media content yourself, hand part of it to our team or have it managed for you, depending on the time you have.", rows: [
+          { t: "Content Calendar", k: "content_calendar", show: "have", d: "A ready-made social media post for every weekday, which you personalise in the Studio.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "Open my Content Calendar", h: "https://tmke.co.uk/account/schedule?view=posts" },
+          { t: "Content Calendar", k: "content_calendar", show: "not", d: "A subscription that gives you a ready-made social media post for every weekday to personalise in the Studio, with a preview in the Planner.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "See a preview", h: "https://tmke.co.uk/account/schedule?view=posts" },
+          { t: "Content Calendar Plus", k: "content_calendar_plus", show: "upgrade", d: "Adds scheduling and publishing straight to Instagram and Facebook, the full library of earlier content and extra training to your Content Calendar.", w: "you want to schedule your posts ahead and draw on earlier content.", btn: "See Content Calendar Plus", h: "https://tmke.co.uk/account/settings?tab=plan#ya-up-block", own: "https://tmke.co.uk/account/schedule?view=posts", ownBtn: "Open my Content Calendar" },
+          { t: "Done For You", k: "done_for_you", show: "dfy", wait: true, d: "Our team personalises ten posts a month from the calendar with your information, photography and local area, writes tailored captions and schedules them.", w: "you like the calendar's posts but don't have time to personalise and schedule them.", btn: "Join the waitlist", h: "https://tmke.co.uk/waitlist/done-for-you", own: "https://tmke.co.uk/account/done-for-you", ownBtn: "Open Done For You" },
+          { t: "Shot and Scheduled", k: "shot_and_scheduled", d: "A quarterly planning meeting and filming session in our Content Studio, then editing, captions and weekly publishing on Instagram, Facebook and TikTok, with a monthly report.", w: "you want video filmed, edited and published for you, with one filming session each quarter.", btn: "See Shot and Scheduled", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
+          { t: "Social Media Marketing", k: "social_media_management", wait: true, d: "Our team runs your social media for you, covering content planning, video editing, design, captions, publishing on Instagram and Facebook and a monthly report.", w: "you want your social media managed for you, from planning through to reporting.", btn: "See Social Media Marketing", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
+          { t: "The Edit", d: "Our shop of template packs to edit in the Studio, each built around a situation such as service and reviews, local life or seasonal content.", w: "you need content for a particular purpose, bought once, on its own or alongside a Content Calendar.", btn: "Browse The Edit", h: "https://tmke.co.uk/edit" },
+          { t: "The Content Studio", d: "A professional filming space in Rugby, where you film a batch of short-form videos in one session with our videographer.", w: "you'd rather film a batch of videos in one visit than find time for it every week.", btn: "See the Content Studio", h: "https://tmke.co.uk/videography" },
+          { t: "Agent videography", d: "Elevator pitch videos, headshots, lifestyle photographs and B-roll, filmed on location.", w: "you need professional video and photographs of you to use across your marketing.", btn: "See agent videography", h: "https://tmke.co.uk/videography" },
+        ] },
+        { tab: "Print", intro: "Design your print in the Studio, plan when it goes out in the Planner and send it to the printer of your choice.", rows: [
+          { t: "Your print packs", show: "print", d: "Canvassing cards, leaflets and brochures designed for your brand, ready to personalise in the Studio.", w: "you want print that's already designed for your brand and ready to make your own.", btn: "Open my print packs", h: "https://tmke.co.uk/account/studio" },
+          { t: "Design your own print", d: "Start a design in the Studio at a standard UK print size and download a print-ready PDF for the printer of your choice.", w: "you have a specific piece of print in mind and a printer you'd like to use.", btn: "Open the Studio", h: "https://tmke.co.uk/account/studio" },
+          { t: "Plan your canvassing", d: "The Planner has activities for creating a design, ordering print and doing a leaflet drop, so your print arrives in time to go out.", w: "canvassing is one of your priorities and you want each leaflet drop planned ahead.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+        ] },
+        { tab: "Property", intro: "How you market each listing shows future clients what to expect from you, whether we produce it or you create it yourself.", rows: [
+          { t: "Property photography and videography", d: "Professional photography, video tours and drone footage for a listing.", w: "you have a listing coming to market and want it presented professionally.", btn: "See property shoots", h: "https://tmke.co.uk/videography" },
+          { t: "Property Marketing Campaigns", d: "A social media campaign for one listing, from coming soon to client testimonial, created, captioned and published by our team from your existing photography and video.", w: "you already have the photography and video and want the listing promoted for you.", btn: "See property campaigns", h: "https://tmke.co.uk/account/social" },
+          { t: "The Property Pack", k: "property_pack", d: "Templates from The Edit for promoting your listings, which you edit yourself in the Studio.", w: "you'd rather promote your listings yourself and want designs ready to work from.", btn: "See The Property Pack", h: "https://tmke.co.uk/edit/the-property-pack", own: "https://tmke.co.uk/account/studio", ownBtn: "Open the Studio" },
+        ] },
+        { tab: "Everything else", intro: "Your events, reviews, referrals and brand all shape how people see your business, and the Planner, the Studio and our training can help you with each of them.", rows: [
+          { t: "Community and events", d: "Plan local events, networking and open houses in the Planner, and design the invitations and posts in the Studio.", w: "being known locally is a priority and you want your events planned and promoted in good time.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+          { t: "Reviews and referrals", d: "The Planner's Request a Testimonial activity prepares an email or WhatsApp message with your review link, and Marketing Follow-Up puts getting back in touch on a date.", w: "you want more of your business to come from past clients and the people who recommend you.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+          { t: "Your Brand Kit", d: "Your logo, colours, fonts and contact details, used across your designs in the Studio so everything you create is consistent.", w: "you want everything you send out to be recognisably yours.", btn: "Open my Brand Kit", h: "https://tmke.co.uk/account/profile" },
+          { t: "Training resources", d: "Guides and courses on using our tools and on marketing yourself as an agent.", w: "you want to do more of your marketing yourself and build the skills for it.", btn: "Explore the training", h: "https://tmke.co.uk/account/guides" },
+        ] },
+      ],
+    },
     aboutT: "About The Marketing Experts",
     about: "We specialise in marketing for property professionals, providing estate and letting agents with the tools, resources, training and creative services to market their businesses with confidence. From planning your marketing to creating and delivering it, we're here to support you at every stage.",
   },
@@ -1480,10 +1543,10 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
 
   // next step
   html.push('<section class="s" data-s="next" data-tab="mine">'+rh('<i>Your next step</i>Turn your strategy into a plan','The end',true)+'<div class="spread">'+
-    '<div class="pg read wide"><h2 class="h rv"'+ed('ui.nextTitle')+'>'+esc(U('nextTitle','Turn Your Strategy Into a Plan'))+'</h2><div class="grp rv d1"><p class="lead"'+ed('next.lead')+'>'+esc(N.lead)+'</p><p class="d"'+ed('next.body')+'>'+esc(N.body)+'</p><p class="d"'+ed('next.body2')+'>'+esc(N.body2)+'</p></div><p class="close rv d2"'+ed('next.close')+'>'+esc(N.close)+'</p>'+
-      '<div class="ways rv d3"><span class="cap"'+ed('next.waysT')+'>'+esc(N.waysT)+'</span>'+N.ways.map(function(w,i){return '<a href="'+w.h+'" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+WAY[w.i]+'</svg><span><b'+ed('next.ways.'+i+'.t')+'>'+esc(w.t)+'</b><span'+ed('next.ways.'+i+'.d')+'>'+esc(w.d)+'</span></span>'+ARROW+'</a>'}).join('')+'</div></div>'+
+    '<div class="pg read wide"><div class="ttl rv"><span class="cap"'+ed('next.eye')+'>'+esc(N.eye)+'</span><h2 class="h"'+ed('ui.nextTitle')+'>'+esc(U('nextTitle','Turn Your Strategy Into a Plan'))+'</h2></div><div class="grp rv d1"><p class="lead"'+ed('next.lead')+'>'+esc(N.lead)+'</p><p class="d"'+ed('next.body')+'>'+esc(N.body)+'</p><p class="d"'+ed('next.body2')+'>'+esc(N.body2)+'</p></div><p class="close rv d2"'+ed('next.close')+'>'+esc(N.close)+'</p>'+
+      '<div class="ways rv d3"><span class="cap"'+ed('next.waysT')+'>'+esc(N.waysT)+'</span>'+N.ways.map(function(w,i){var o=w.pop?'button':'a'; return '<'+o+(w.pop?' type="button" data-next-pop="'+w.pop+'"':' href="'+w.h+'" target="_blank" rel="noopener"')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+WAY[w.i]+'</svg><span><b'+ed('next.ways.'+i+'.t')+'>'+esc(w.t)+'</b><span'+ed('next.ways.'+i+'.d')+'>'+esc(w.d)+'</span></span>'+ARROW+'</'+o+'>'}).join('')+'</div></div>'+
     '<div class="pg nx-ph rv d1"><div class="plx"><img src="/strategy-2027/img/next.webp" alt="" loading="lazy"></div>'+
-      '<div class="author tmke"><img src="/strategy-2027/img/mark.png" alt="TMKE"><div><span class="t"'+ed('next.aboutT')+'>'+esc(N.aboutT)+'</span><p'+ed('next.about')+'>'+esc(N.about)+'</p></div></div></div>'+
+      '<div class="author tmke"><div><span class="t"'+ed('next.aboutT')+'>'+esc(N.aboutT)+'</span><p'+ed('next.about')+'>'+esc(N.about)+'</p></div></div></div>'+
   '</div></section>');
 
   document.getElementById('rail').innerHTML=html.join('');
@@ -1883,6 +1946,51 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     markEditable(pBody); pNext.hidden=false; pNext.innerHTML='Start Part 01 '+ARROW; pNext.onclick=function(){pop.close(); goTo('p-understand')};
     if(!pop.open){ pop.showModal(); if(document.activeElement) document.activeElement.blur(); }
   }
+  /* Turn Your Strategy Into a Plan (Danielle, 19 Dec): the planner and the support open here, with some guidance,
+     instead of sending people off to a page. Support is in sections, and shows what this member can have: what's
+     already theirs, and print packs or the Done For You waitlist only where their brand has them. */
+  var VIEW='', SUP=0;
+  function mineNow(){
+    if(VIEW==='network') return {keys:['content_calendar'],brands:['The Property Experts'],print:true};
+    if(VIEW==='other') return {keys:[],brands:[],print:false};
+    var h=HUB&&HUB.have||{}; return {keys:h.keys||[],brands:h.brands||[],print:!!h.print};
+  }
+  function viewAs(){ if(HUB&&!HUB.team) return ''; return '<div class="vas"><span class="cap">Team only: view as</span>'+[['','Me'],['network','Experts Group agent'],['other','Any other member']].map(function(v){return '<button type="button" class="link" data-view="'+v[0]+'" aria-pressed="'+(VIEW===v[0])+'">'+v[1]+'</button>'}).join('')+'</div>'; }
+  function popFoot(label,href){ pNext.hidden=false; pNext.innerHTML=esc(label)+' '+ARROW; pNext.onclick=function(){ if(CAN_EDIT){ pNext.textContent='Opens '+href.replace('https://',''); return; } window.open(href,'_blank','noopener'); }; }
+  function openPlanner(){
+    var P=N.planner, k='next.planner', cal=mineNow().keys.indexOf('content_calendar')>-1, c=cal?'calHave':'calNot';
+    pEye.textContent=N.popEye; pTitle.textContent=P.title; pSeg.hidden=true; pSeg.innerHTML='';
+    pBody.innerHTML='<div class="plh panel-in"><p class="plh-i"'+ed(k+'.intro')+'>'+esc(P.intro)+'</p>'+
+      '<div class="plh-g"><div class="plh-s"><span class="cap"'+ed(k+'.stepsT')+'>'+esc(P.stepsT)+'</span><ol>'+P.steps.map(function(x,i){return '<li><b>'+(i+1)+'</b><div><h4'+ed(k+'.steps.'+i+'.0')+'>'+esc(x[0])+'</h4><p'+ed(k+'.steps.'+i+'.1')+'>'+esc(x[1])+'</p></div></li>'}).join('')+'</ol>'+
+      '<div class="plh-c"><span class="cap"'+ed(k+'.'+c+'.0')+'>'+esc(P[c][0])+'</span><p'+ed(k+'.'+c+'.1')+'>'+esc(P[c][1])+'</p></div></div>'+
+      '<div class="plh-r"><div class="plh-d"><span class="cap"'+ed(k+'.doT')+'>'+esc(P.doT)+'</span>'+P.can.map(function(x,i){return '<div><h4'+ed(k+'.can.'+i+'.0')+'>'+esc(x[0])+'</h4><p'+ed(k+'.can.'+i+'.1')+'>'+esc(x[1])+'</p></div>'}).join('')+'</div>'+
+      '</div></div>'+viewAs()+'</div>';
+    markEditable(pBody); pBody.scrollTop=0; popFoot(P.btn,P.h); if(!pop.open){ pop.showModal(); if(document.activeElement) document.activeElement.blur(); }
+  }
+  function supRows(t){
+    var m=mineNow(), has=function(k){return m.keys.indexOf(k)>-1}, dfyBrand=(m.brands||[]).some(function(b){return N.support.dfyBrands.indexOf(b)>-1});
+    return t.rows.map(function(r,i){return {r:r,i:i}}).filter(function(x){ var r=x.r;
+      if(r.show==='have') return has(r.k); if(r.show==='not') return !has(r.k);
+      if(r.show==='upgrade') return has(r.k)||has('content_calendar'); if(r.show==='dfy') return has(r.k)||dfyBrand; if(r.show==='print') return !!m.print;
+      return true; }).map(function(x){ x.mine=!!x.r.k&&has(x.r.k); return x; });
+  }
+  function openSupport(i){
+    var P=N.support, k='next.support', t=P.tabs[SUP=i], ps=[1,2,3,4].map(function(n){return (A['08.p'+n]||'').trim()}).filter(Boolean);
+    pEye.textContent=N.popEye; pTitle.textContent=P.title; pSeg.hidden=false;
+    pSeg.innerHTML=P.tabs.map(function(x,j){return '<button type="button" aria-pressed="'+(j===i)+'">'+esc(x.tab)+'</button>'}).join('');
+    [].forEach.call(pSeg.children,function(b,j){ b.addEventListener('click',function(){ openSupport(j); pSeg.children[j].focus({preventScroll:true}); }); });
+    pBody.innerHTML='<div class="sup"><div class="sup-p"><p'+ed(k+'.intro')+'>'+esc(P.intro)+'</p>'+(ps.length?'<span class="cap"'+ed(k+'.prioT')+'>'+esc(P.prioT)+'</span><ol>'+ps.map(function(p){return '<li>'+esc(p)+'</li>'}).join('')+'</ol>':'')+'</div>'+
+      '<div class="panel-in"><p class="sup-i"'+ed(k+'.tabs.'+i+'.intro')+'>'+esc(t.intro)+'</p>'+
+      supRows(t).map(function(x){ var r=x.r, b=k+'.tabs.'+i+'.rows.'+x.i, own=x.mine, tag=own?P.have:r.wait?P.wait:'';
+        return '<div class="sup-r"><div><h4'+ed(b+'.t')+'>'+esc(r.t)+'</h4>'+(tag?'<span class="sup-t'+(own?' own':'')+'">'+esc(tag)+'</span>':'')+'</div><div><p'+ed(b+'.d')+'>'+esc(r.d)+'</p><p class="sup-w"><span class="cap"'+ed(k+'.whenT')+'>'+esc(P.whenT)+'</span><span'+ed(b+'.w')+'>'+esc(r.w)+'</span></p>'+
+          '<a class="link" href="'+(own&&r.own||r.h)+'" target="_blank" rel="noopener"><span>'+esc(own&&r.ownBtn||r.btn)+'</span> '+ARROW+'</a></div></div>'; }).join('')+
+      '<p class="sup-e"'+ed(k+'.end')+'>'+esc(P.end)+'</p></div>'+viewAs()+'</div>';
+    markEditable(pBody); pBody.scrollTop=0; popFoot(P.btn,P.h); if(!pop.open){ pop.showModal(); if(document.activeElement) document.activeElement.blur(); }
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-next-pop]'); if(b){ if(document.body.classList.contains('editing')) return; if(b.dataset.nextPop==='planner') openPlanner(); else openSupport(0); return; }
+    var v=e.target.closest&&e.target.closest('[data-view]'); if(v){ VIEW=v.dataset.view; if(pBody.querySelector('.sup')) openSupport(SUP); else openPlanner(); }
+  });
   function openIntro(){
     pEye.textContent='Introduction'; pTitle.textContent=U('introTitle','Start With the Strategy, Not the Activity'); pSeg.hidden=true;
     pBody.innerHTML=guidanceHtml(I.guidance,'intro.guidance'); markEditable(pBody); pNext.hidden=false; pNext.innerHTML='Start Part 01 '+ARROW; pNext.onclick=function(){pop.close(); goTo('p-understand')};
@@ -1950,7 +2058,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
 
   /* draft only: her preview pane opens links over the top of the guide, so say where a link goes instead of following it */
   if(CAN_EDIT) document.addEventListener('click',function(e){ var l=e.target.closest&&e.target.closest('a[target=_blank]'); if(!l||document.body.classList.contains('editing')) return; e.preventDefault();
-    var t=(l.querySelector('b')||l).textContent; pEye.textContent='Draft copy'; pTitle.textContent=t; pSeg.hidden=true; pSeg.innerHTML=''; pBody.innerHTML='<div class="jny panel-in"><p>On the finished guide this opens '+esc(l.href.replace('https://',''))+' in a new tab. It\u2019s switched off in the draft so you don\u2019t lose your place.</p></div>'; pNext.hidden=true; if(!pop.open) pop.showModal(); });
+    var t=(l.querySelector('b')||l).textContent; if(pop.open){ l.textContent='Opens '+l.href.replace('https://',''); return; } pEye.textContent='Draft copy'; pTitle.textContent=t; pSeg.hidden=true; pSeg.innerHTML=''; pBody.innerHTML='<div class="jny panel-in"><p>On the finished guide this opens '+esc(l.href.replace('https://',''))+' in a new tab. It\u2019s switched off in the draft so you don\u2019t lose your place.</p></div>'; pNext.hidden=true; if(!pop.open) pop.showModal(); });
 
   /* ---------- the strategy document ---------- */
   var sdoc=document.getElementById('sdoc'), sdD=document.getElementById('sdoc-d'), sdN=document.getElementById('sdoc-n'), sdNow=null;
