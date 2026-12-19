@@ -824,42 +824,56 @@ window.GUIDE = {
       calHave: ["Your Content Calendar", "Your Content Calendar is the second tab in the Planner. You'll find a ready-made post for every weekday to make your own, next to any posts you've planned yourself."],
       calNot: ["Planning your posts", "The Content Calendar tab is where you plan your own posts, with post ideas and key dates to work from. Members with a Content Calendar subscription also get a ready-made post for every weekday there."],
     },
-    /* what Find the Right Marketing Support shows. k is the service in service-catalogue.js; show says who sees a row
-       (have, not, upgrade: needs a Content Calendar, dfy: dfyBrands, print: their brand has print packs); own and
-       ownBtn are where it goes when it's already theirs. No prices: each page has its own */
+    /* what Find the Right Marketing Support shows: what's already theirs in a strip, then the rest in groups by what
+       they want to do (Danielle, 19 Dec). k is the service in service-catalogue.js; show says who sees a card (not:
+       hasn't got it, upgrade: needs a Content Calendar, dfy: dfyBrands, print: their brand has print packs); own is
+       where it goes once it's theirs. No prices: each page has its own */
     support: {
       title: "Find the Right Marketing Support", btn: "Talk to us", h: "https://tmke.co.uk/account/contact",
       intro: "Start with the priorities you set in your strategy, then choose only the tools and support that help you deliver them.",
-      prioT: "Your priorities", whenT: "Useful when", have: "Already yours", wait: "Waitlist",
+      prioT: "Your priorities", have: "Already yours",
       end: "Still not sure what would suit your priorities? Talk to our team and we'll help you work out where to start.",
       dfyBrands: ["The Property Experts", "Prestige Property Experts"],   // who its waitlist is open to (src/data/dfy-waitlist.js)
       tabs: [
-        { tab: "Digital", intro: "Create your social media content yourself, hand part of it to our team or have it managed for you, depending on the time you have.", rows: [
-          { t: "Content Calendar", k: "content_calendar", show: "have", d: "A ready-made social media post for every weekday, which you personalise in the Studio.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "Open my Content Calendar", h: "https://tmke.co.uk/account/schedule?view=posts" },
-          { t: "Content Calendar", k: "content_calendar", show: "not", d: "A subscription that gives you a ready-made social media post for every weekday to personalise in the Studio, with a preview in the Planner.", w: "you want to stay visible online and have time to personalise the posts yourself.", btn: "See a preview", h: "https://tmke.co.uk/account/schedule?view=posts" },
-          { t: "Content Calendar Plus", k: "content_calendar_plus", show: "upgrade", d: "Adds scheduling and publishing straight to Instagram and Facebook, the full library of earlier content and extra training to your Content Calendar.", w: "you want to schedule your posts ahead and draw on earlier content.", btn: "See Content Calendar Plus", h: "https://tmke.co.uk/account/settings?tab=plan#ya-up-block", own: "https://tmke.co.uk/account/schedule?view=posts", ownBtn: "Open my Content Calendar" },
-          { t: "Done For You", k: "done_for_you", show: "dfy", wait: true, d: "Our team personalises ten posts a month from the calendar with your information, photography and local area, writes tailored captions and schedules them.", w: "you like the calendar's posts but don't have time to personalise and schedule them.", btn: "Join the waitlist", h: "https://tmke.co.uk/waitlist/done-for-you", own: "https://tmke.co.uk/account/done-for-you", ownBtn: "Open Done For You" },
-          { t: "Shot and Scheduled", k: "shot_and_scheduled", d: "A quarterly planning meeting and filming session in our Content Studio, then editing, captions and weekly publishing on Instagram, Facebook and TikTok, with a monthly report.", w: "you want video filmed, edited and published for you, with one filming session each quarter.", btn: "See Shot and Scheduled", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
-          { t: "Social Media Marketing", k: "social_media_management", wait: true, d: "Our team runs your social media for you, covering content planning, video editing, design, captions, publishing on Instagram and Facebook and a monthly report.", w: "you want your social media managed for you, from planning through to reporting.", btn: "See Social Media Marketing", h: "https://tmke.co.uk/account/social", ownBtn: "Open my social media" },
-          { t: "The Edit", d: "Our shop of template packs to edit in the Studio, each built around a situation such as service and reviews, local life or seasonal content.", w: "you need content for a particular purpose, bought once, on its own or alongside a Content Calendar.", btn: "Browse The Edit", h: "https://tmke.co.uk/edit" },
-          { t: "The Content Studio", d: "A professional filming space in Rugby, where you film a batch of short-form videos in one session with our videographer.", w: "you'd rather film a batch of videos in one visit than find time for it every week.", btn: "See the Content Studio", h: "https://tmke.co.uk/videography" },
-          { t: "Agent videography", d: "Elevator pitch videos, headshots, lifestyle photographs and B-roll, filmed on location.", w: "you need professional video and photographs of you to use across your marketing.", btn: "See agent videography", h: "https://tmke.co.uk/videography" },
+        { tab: "Digital", groups: [
+          { t: "Create it yourself", d: "You have time to personalise and post your own content.", rows: [
+            { t: "Content Calendar", k: "content_calendar", d: "A subscription with a ready-made social media post for every weekday, which you personalise in the Studio.", btn: "See a preview", h: "https://tmke.co.uk/account/schedule?view=posts", own: "https://tmke.co.uk/account/schedule?view=posts" },
+            { t: "Content Calendar Plus", k: "content_calendar_plus", show: "upgrade", d: "Schedule and publish straight to Instagram and Facebook, with the full library of earlier content and extra training.", btn: "See what's included", h: "https://tmke.co.uk/account/settings?tab=plan#ya-up-block", own: "https://tmke.co.uk/account/schedule?view=posts" },
+            { t: "The Edit", d: "Template packs for a particular purpose, such as service and reviews, local life or seasonal content.", btn: "Browse The Edit", h: "https://tmke.co.uk/edit" },
+          ] },
+          { t: "Film with us", d: "You want professional video and photographs of you to use across your marketing.", rows: [
+            { t: "The Content Studio", d: "Our filming space in Rugby, where you film a batch of short videos in one session with our videographer.", btn: "See the Content Studio", h: "https://tmke.co.uk/videography" },
+            { t: "Agent videography", d: "Elevator pitch videos, headshots, lifestyle photographs and B-roll, filmed on location.", btn: "See agent videography", h: "https://tmke.co.uk/videography" },
+          ] },
+          { t: "Have it done for you", d: "You'd rather hand your social media to our team.", rows: [
+            { t: "Done For You", k: "done_for_you", show: "dfy", d: "Ten calendar posts a month, personalised with your information, photography and local area, then captioned and scheduled for you.", btn: "Join the waitlist", h: "https://tmke.co.uk/waitlist/done-for-you", own: "https://tmke.co.uk/account/done-for-you" },
+            { t: "Shot and Scheduled", k: "shot_and_scheduled", d: "One filming session each quarter, then editing, captions and weekly publishing on Instagram, Facebook and TikTok.", btn: "See what's included", h: "https://tmke.co.uk/account/social", own: "https://tmke.co.uk/account/social" },
+            { t: "Social Media Marketing", k: "social_media_management", d: "Your content planned, designed, edited and published on Instagram and Facebook, with a monthly report. There's currently a waitlist.", btn: "See what's included", h: "https://tmke.co.uk/account/social", own: "https://tmke.co.uk/account/social" },
+          ] },
         ] },
-        { tab: "Print", intro: "Design your print in the Studio, plan when it goes out in the Planner and send it to the printer of your choice.", rows: [
-          { t: "Your print packs", show: "print", d: "Canvassing cards, leaflets and brochures designed for your brand, ready to personalise in the Studio.", w: "you want print that's already designed for your brand and ready to make your own.", btn: "Open my print packs", h: "https://tmke.co.uk/account/studio" },
-          { t: "Design your own print", d: "Start a design in the Studio at a standard UK print size and download a print-ready PDF for the printer of your choice.", w: "you have a specific piece of print in mind and a printer you'd like to use.", btn: "Open the Studio", h: "https://tmke.co.uk/account/studio" },
-          { t: "Plan your canvassing", d: "The Planner has activities for creating a design, ordering print and doing a leaflet drop, so your print arrives in time to go out.", w: "canvassing is one of your priorities and you want each leaflet drop planned ahead.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+        { tab: "Print", groups: [
+          { t: "Design and plan your print", d: "You create the design and send it to the printer of your choice.", rows: [
+            { t: "Your print packs", show: "print", d: "Canvassing cards, leaflets and brochures designed for your brand, ready to personalise in the Studio.", btn: "Open my print packs", h: "https://tmke.co.uk/account/studio" },
+            { t: "Design your own", d: "Start at a standard UK print size in the Studio and download a print-ready PDF.", btn: "Open the Studio", h: "https://tmke.co.uk/account/studio" },
+            { t: "Plan your canvassing", d: "Put the design, the print order and the leaflet drop in your Planner, so your print arrives in time to go out.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+          ] },
         ] },
-        { tab: "Property", intro: "How you market each listing shows future clients what to expect from you, whether we produce it or you create it yourself.", rows: [
-          { t: "Property photography and videography", d: "Professional photography, video tours and drone footage for a listing.", w: "you have a listing coming to market and want it presented professionally.", btn: "See property shoots", h: "https://tmke.co.uk/videography" },
-          { t: "Property Marketing Campaigns", d: "A social media campaign for one listing, from coming soon to client testimonial, created, captioned and published by our team from your existing photography and video.", w: "you already have the photography and video and want the listing promoted for you.", btn: "See property campaigns", h: "https://tmke.co.uk/account/social" },
-          { t: "The Property Pack", k: "property_pack", d: "Templates from The Edit for promoting your listings, which you edit yourself in the Studio.", w: "you'd rather promote your listings yourself and want designs ready to work from.", btn: "See The Property Pack", h: "https://tmke.co.uk/edit/the-property-pack", own: "https://tmke.co.uk/account/studio", ownBtn: "Open the Studio" },
+        { tab: "Property", groups: [
+          { t: "Have it produced for you", d: "You want your listings presented professionally by our team.", rows: [
+            { t: "Photography and videography", d: "Professional photography, video tours and drone footage for a listing.", btn: "See property shoots", h: "https://tmke.co.uk/videography" },
+            { t: "Property Marketing Campaigns", d: "A social media campaign for one listing, from coming soon to client testimonial, made from your existing photography and video.", btn: "See property campaigns", h: "https://tmke.co.uk/account/social" },
+          ] },
+          { t: "Promote it yourself", d: "You'd rather create the posts for your listings yourself.", rows: [
+            { t: "The Property Pack", k: "property_pack", d: "Templates from The Edit for promoting your listings, which you edit in the Studio.", btn: "See The Property Pack", h: "https://tmke.co.uk/edit/the-property-pack", own: "https://tmke.co.uk/account/studio" },
+          ] },
         ] },
-        { tab: "Everything else", intro: "Your events, reviews, referrals and brand all shape how people see your business, and the Planner, the Studio and our training can help you with each of them.", rows: [
-          { t: "Community and events", d: "Plan local events, networking and open houses in the Planner, and design the invitations and posts in the Studio.", w: "being known locally is a priority and you want your events planned and promoted in good time.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
-          { t: "Reviews and referrals", d: "The Planner's Request a Testimonial activity prepares an email or WhatsApp message with your review link, and Marketing Follow-Up puts getting back in touch on a date.", w: "you want more of your business to come from past clients and the people who recommend you.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
-          { t: "Your Brand Kit", d: "Your logo, colours, fonts and contact details, used across your designs in the Studio so everything you create is consistent.", w: "you want everything you send out to be recognisably yours.", btn: "Open my Brand Kit", h: "https://tmke.co.uk/account/profile" },
-          { t: "Training resources", d: "Guides and courses on using our tools and on marketing yourself as an agent.", w: "you want to do more of your marketing yourself and build the skills for it.", btn: "Explore the training", h: "https://tmke.co.uk/account/guides" },
+        { tab: "Everything else", groups: [
+          { t: "Build your reputation", d: "You want more people to know you, recommend you and recognise your brand.", rows: [
+            { t: "Community and events", d: "Plan local events, networking and open houses in the Planner, then design the invitations and posts in the Studio.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+            { t: "Reviews and referrals", d: "Request a testimonial by email or WhatsApp from the Planner, and put a date on getting back in touch with past clients.", btn: "Open my Planner", h: "https://tmke.co.uk/account/schedule?view=all" },
+            { t: "Your Brand Kit", d: "Your logo, colours, fonts and contact details, used across your designs so everything you create is consistent.", btn: "Open my Brand Kit", h: "https://tmke.co.uk/account/profile" },
+            { t: "Training resources", d: "Guides and courses on using our tools and on marketing yourself as an agent.", btn: "Explore the training", h: "https://tmke.co.uk/account/guides" },
+          ] },
         ] },
       ],
     },
