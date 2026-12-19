@@ -2077,7 +2077,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
   /* ---------- the rail: scrolling down moves it sideways ---------- */
   var sn=document.getElementById('sn'), rail=document.getElementById('rail'), bar=document.getElementById('bar'),
       secs=[].slice.call(document.querySelectorAll('[data-s]')), tabs=[].slice.call(document.querySelectorAll('.tab')),
-      plx=[].slice.call(document.querySelectorAll('.plx img')), ends=[].slice.call(document.querySelectorAll('.rh-e')), target=0, at=0, max=0, running=false, stops=[0], owner=[0], stopAt=0;
+      plx=[].slice.call(document.querySelectorAll('.plx img')), ends=[].slice.call(document.querySelectorAll('.rh-e')), target=0, at=0, max=0, running=false, stops=[0], owner=[0], stopAt=0, bring=null;
   function clamp(x){return Math.max(0,Math.min(max,x))}
   /* Every section has a natural stop (Danielle, 18 Dec): one, with the whole section in view, or two where the window
      is too narrow for both halves, the reading page first and then its worksheet. Scrolling always rests on a stop. */
@@ -2093,7 +2093,9 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     kick();
   }
   function nearest(x){ var b=0; stops.forEach(function(v,i){ if(Math.abs(v-x)<Math.abs(stops[b]-x)) b=i; }); return b; }
-  function rest(i){ stopAt=Math.max(0,Math.min(stops.length-1,i)); target=stops[stopAt]; kick(); }
+  function rest(i){ bring=null; stopAt=Math.max(0,Math.min(stops.length-1,i)); target=stops[stopAt];
+    var f=document.activeElement, fs=f&&f.closest&&f.closest('[data-s]'); if(fs&&fs!==secs[owner[stopAt]]) f.blur(); /* nothing stays selected in a step they've left */
+    kick(); }
   function step(d){ rest(stopAt+d); }
   /* a resize keeps you on the same section */
   function resized(){
@@ -2138,6 +2140,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     if(!across.matches||pop.open||e.ctrlKey)return;
     var u=e.deltaMode===1?32:1, dy=e.deltaY*u, dx=e.deltaX*u, side=Math.abs(dx)>Math.abs(dy), d=side?dx:dy, a=Math.abs(d);
     if(!a) return;
+    if(performance.now()-TCH.press<350){ e.preventDefault(); return; } /* a finger moving on the trackpad as it clicks isn't a swipe */
     var now=performance.now(), gap=now-WHL.t, dir=d>0?1:-1, surge=a>24&&a>WHL.size*1.8, turned=dir!==WHL.dir&&a>6;
     WHL.t=now; WHL.size=gap>160?a:WHL.size*.6+a*.4;
     if(gap>160||turned){ WHL.peak=0; } WHL.peak=Math.max(WHL.peak,a);
@@ -2174,10 +2177,22 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     if(!tc.go){ if(Math.abs(y)>10&&Math.abs(y)>Math.abs(x)){ tc=null; return; } if(Math.abs(x)<10) return; tc.go=true; }
     tc.dx=x; target=clamp(stops[stopAt]-x); kick(); },{passive:true});
   ['touchend','touchcancel'].forEach(function(n){ sn.addEventListener(n,function(){ if(across.matches&&tc&&tc.go) rest(stopAt+(tc.dx<-50?1:tc.dx>50?-1:0)); tc=null; },{passive:true}); });
+  /* Only their own click or Tab key moves the guide to what's selected. The browser also selects the last thing again
+     when they come back to the window or close a pop-out, and that used to send them back a step (Danielle, 19 Dec). */
+  var TCH={tab:-1e4,press:-1e4};
+  window.addEventListener('keydown',function(e){ if(e.key==='Tab'&&!e.metaKey&&!e.altKey&&!e.ctrlKey) TCH.tab=performance.now(); },true);
+  window.addEventListener('pointerdown',function(){ TCH.press=performance.now(); bring=null; },true);
+  /* a click moves the guide once it has done its job: moving on the press slid the button away before the click landed */
+  window.addEventListener('pointerup',function(e){
+    /* pressing any part of a worksheet that's half off the screen brings the rest of it in */
+    var w=across.matches&&!pop.open&&e.target.closest&&e.target.closest('.pg.ws'), r=w&&w.getBoundingClientRect();
+    if(bring==null&&r&&(r.left<-4||r.right>window.innerWidth+4)){ var so=stopsOf(w.closest('[data-s]')), to=nearest(so[so.length-1]); if(to!==stopAt) bring=to; }
+    if(bring!=null) setTimeout(function(){ if(bring!=null) rest(bring); },30); },true);
   sn.addEventListener('focusin',function(e){
     if(!across.matches)return; sn.scrollLeft=0;
+    var now=performance.now(); if(now-TCH.tab>400&&now-TCH.press>400) return;
     var r=e.target.getBoundingClientRect();
-    if(r.left<0||r.right>window.innerWidth){ var s=e.target.closest('[data-s]'); if(s){ var so=stopsOf(s); rest(nearest(so[e.target.closest('.ws')?so.length-1:0])); } }
+    if(r.left<0||r.right>window.innerWidth){ var s=e.target.closest('[data-s]'); if(s){ var so=stopsOf(s); var to=nearest(so[e.target.closest('.ws')?so.length-1:0]); if(now-TCH.press<=400&&now-TCH.tab>400) bring=to; else rest(to); } }
   });
   function goTo(id){
     var s=secs.filter(function(x){return x.dataset.s===id})[0]; if(!s)return;
