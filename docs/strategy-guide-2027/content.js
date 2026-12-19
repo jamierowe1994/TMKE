@@ -9,7 +9,7 @@ window.GUIDE = {
   author: "Samantha Thornicroft",
 
   parts: [
-    { id: "understand", n: "01", name: "Understand your business & market", short: "Understand", about: "Where your business stands today, what is happening in your local market and what you want 2027 to deliver." },
+    { id: "understand", n: "01", name: "Understand your business and market", lines: ["Understand your business", "and market"], short: "Understand", about: "Where your business stands today, what is happening in your local market and what you want 2027 to deliver." },
     { id: "define", n: "02", name: "Define your market position", short: "Position", about: "Where you will focus, who you most want to reach and why they should choose you." },
     { id: "direction", n: "03", name: "Establish your strategic direction", short: "Direction", about: "The priorities, channels, content and client relationships that will get you there." },
     { id: "invest", n: "04", name: "Investment, measurement & review", short: "Invest & review", about: "What you will invest, how you will measure success and when you will stop to review." },
@@ -29,9 +29,12 @@ window.GUIDE = {
     line: "The strategy helps you decide whether an activity is worth doing. The plan helps you make sure it happens. You need both, but the strategy comes first.",
     pair: "Your marketing strategy and your marketing plan work together, but they aren't the same thing. Your strategy establishes the direction and the choices behind it. Your plan sets out how you'll deliver those choices.",
     how: [
-      ["Work through it in order", "Each section explains one decision, asks the questions that shape it and shows how it might look in practice."],
-      ["Your answers save as you type", "They stay on this device and build your strategy document at the end."],
-      ["Don't know an answer?", "Write down what you need to find out rather than guessing."],
+      ["Work through it in order", "There are 14 steps in four parts, and each step builds on the decisions you've made in the ones before it."],
+      ["Read each step first", "It explains one decision and why it matters, with an example or further guidance to open if you'd like more help."],
+      ["Complete your worksheet", "Answer in your own words. If you don't know something, write down what you need to find out rather than guessing."],
+      ["Take your time", "Your answers save to your account as you type, so you can stop at any point and carry on later from any computer."],
+      ["Generate your strategy", "Once all 14 worksheets are complete, we'll turn them into a written strategy. You can generate two in total."],
+      ["Put it into practice", "Your strategy is saved to your account and in the Marketing Planner, where you can start turning it into a plan."],
     ],
   },
 
