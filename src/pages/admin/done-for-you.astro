@@ -19,8 +19,9 @@
 //   Download  the designs as PNGs in a zip, and a PDF of date, design and
 //             caption, for SocialPilot
 //
-// Danielle and Sam can approve a post waiting for them from its pop-out
-// (19 Dec; "Approve this post").
+// Danielle and Sam answer a post waiting for them from its pop-out (19 Dec):
+// Approve this post shows every slide, the caption and the hashtags, then
+// Approve or Send feedback.
 // A post can be sent for approval from its pop-out (8 Dec): to Abigail, Sam or
 // Danielle, by email. The sending, the emails and the page they answer on are in
 // worker/src/dfy-approval.js; this page shows where it's up to.
@@ -297,6 +298,30 @@ import "../../styles/money-os.css";
     .dfy .dfy-appr-row > span:first-child { color: var(--tx); }
     .dfy .dfy-appr-b { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
     .dfy .dfy-card-ok.dfy-card-wait-b { background: rgba(255,255,255,.94); color: var(--wine); }
+    /* Approve this post: the whole post to look over (19 Dec). */
+    .dfy .pop.dfy-review { width: min(1100px, 100%); }
+    .dfy .dfy-rv { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px 24px; align-items: start; }
+    .dfy .dfy-rv-art { display: grid; gap: 10px; min-width: 0; }
+    .dfy .dfy-rv-frame { position: relative; display: grid; place-items: center; min-height: 200px; background: var(--linen); border-radius: 3px; box-shadow: 0 0 0 1px var(--linen); }
+    .dfy .dfy-rv-frame img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; border-radius: 3px; }
+    .dfy .dfy-rv-frame p { margin: 0; padding: 24px; color: var(--tx); }
+    .dfy .dfy-rv-go { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--wine); background: #fff; color: var(--wine); font-size: 22px; line-height: 1; cursor: pointer; }
+    .dfy .dfy-rv-go.prev { left: 10px; } .dfy .dfy-rv-go.next { right: 10px; }
+    .dfy .dfy-rv-go:disabled { opacity: .35; cursor: default; }
+    .dfy .dfy-rv-go:focus-visible, .dfy .dfy-rv-strip button:focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+    .dfy .dfy-rv-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dfy .dfy-rv-strip button { width: 52px; aspect-ratio: 4 / 5; padding: 0; border: 0; border-radius: 3px; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--stone); cursor: pointer; opacity: .6; }
+    .dfy .dfy-rv-strip button[aria-current="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--wine); }
+    .dfy .dfy-rv-n { margin: 0; color: var(--tx); }
+    .dfy .dfy-rv-txt { display: grid; gap: 18px; min-width: 0; }
+    .dfy .dfy-rv-f { display: grid; gap: 6px; }
+    .dfy .dfy-rv-cap { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; padding: 14px 16px; background: var(--linen); border-radius: 4px; }
+    /* min-height auto: with the box's usual 112px its row stops there when the pop-out scrolls, and the button hangs out of the box. */
+    .dfy .dfy-rv-fbk { gap: 12px; min-height: auto; }
+    .dfy .dfy-rv-fbk > p, .dfy .dfy-rv-fbk .fld { max-width: 75%; }
+    .dfy .dfy-rv-b { display: flex; }
+    .dfy .dfy-rv-fbk textarea { resize: vertical; line-height: 1.4; }
+    @media (max-width: 860px) { .dfy .dfy-rv { grid-template-columns: minmax(0, 1fr); } .dfy .dfy-rv-fbk > p, .dfy .dfy-rv-fbk .fld { max-width: none; } }
     .dfy .dfy-fmt { display: grid; gap: 10px; padding: 12px 14px; background: var(--linen); border-radius: 4px; }
     .dfy .dfy-fmt-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
     .dfy .dfy-fmt-h b { font-weight: 400; color: var(--wine); font-family: var(--serif); font-size: 19px; letter-spacing: -0.04em; }
@@ -1081,20 +1106,98 @@ import "../../styles/money-os.css";
       const unsure = out.unsure || [];
       toast(`Sent to ${andList(out.sent)} for approval.${out.failed.length ? ` The email to ${andList(out.failed)} didn't send, so try them again.` : ''}${unsure.length ? ` Microsoft didn't confirm the email to ${andList(unsure)}, so check it arrived. (${out.why})` : ''}`, out.failed.length || unsure.length ? 12000 : 4200);
     }
-    /* Approve this post (Danielle, 19 Dec): the same answer as Approve in the
-       email, for Danielle and Sam, on the post waiting for them. Whoever sent
-       it gets the same email and notification. */
-    async function approveHere(btn) {
-      const id = btn.dataset.id, r = ROWS.find((x) => x.id === id), a = approvalOf(r);
-      const from = firstName((a.rows[0] || {}).sent_by);
-      btn.disabled = true; btn.textContent = 'Approving…';
-      const back = () => { btn.disabled = false; btn.textContent = 'Approve this post'; };
-      // Anything they changed in the pop-out first: it's what they're approving.
-      if (!(await savePost(id, true))) return back();
+    /* Approve this post (Danielle, 19 Dec), for Danielle and Sam on a post
+       waiting for them. The pop-out turns into the whole post to look over:
+       every slide to step through, the caption and the hashtags, then Approve
+       or Send feedback. The same answer as the email's page, recorded the same
+       way, and whoever sent it gets the same email and notification. */
+    let RV = null;
+    const RV_COPY = {
+      approveLine: 'Ready to go out as it is? Approve it. Anything to change? Send feedback, under the post.',
+      box: 'What needs changing?', tick: "I'd like to see it again once it's changed",
+      hint: 'Leave this unticked and your changes will be made without the post coming back to you.',
+      empty: 'Type your feedback in the box before you send it.',
+    };
+    function reviewSlides(r) {
+      const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
+      const pages = (Array.isArray(t.page_images) ? t.page_images : []).map((x) => x && (x.render || x.thumb)).filter(Boolean);
+      return (pages.length ? pages : [t.render_url || t.thumb_url]).filter(Boolean);
+    }
+    async function reviewPop(btn) {
+      const id = btn.dataset.id, r = ROWS.find((x) => x.id === id);
+      btn.disabled = true;
+      // Anything they changed in the pop-out first, and the design as it is now
+      // (it may have been saved in the Studio in another tab since).
+      if (!(await savePost(id, true))) { btn.disabled = false; return; }
+      [r.template_id, srcOf(r).template_id].forEach((x) => TPL.delete(x));
+      await loadTemplates();
+      RV = { id, slides: reviewSlides(r), at: 0 };
+      drawReview();
+    }
+    function drawReview(keep) {
+      const c = client(), r = ROWS.find((x) => x.id === RV.id), p = srcOf(r), n = RV.slides.length;
+      const drawn = slidesOf(r.template_id || p.template_id), from = firstName((approvalOf(r).rows[0] || {}).sent_by);
+      const fb = keep ? $('dfy-rv-fb').value : '', again = keep ? $('dfy-rv-again').checked : false;
+      pop(`${c.name} · ${fmtLong(r.post_date)}`, p.title || 'Post', `
+        <div class="dfy-rv" id="dfy-rv">
+          <div class="dfy-rv-art">
+            <div class="dfy-rv-frame">${n ? `<img id="dfy-rv-img" src="${esc(RV.slides[RV.at])}" alt="${esc(n > 1 ? `Slide ${RV.at + 1} of ${n}` : p.title || 'The design')}">` : '<p>No picture of this design is saved yet.</p>'}
+              ${n > 1 ? `<button type="button" class="dfy-rv-go prev" data-act="rv-go" data-to="${RV.at - 1}" aria-label="Previous slide" ${RV.at ? '' : 'disabled'}>&lsaquo;</button><button type="button" class="dfy-rv-go next" data-act="rv-go" data-to="${RV.at + 1}" aria-label="Next slide" ${RV.at < n - 1 ? '' : 'disabled'}>&rsaquo;</button>` : ''}</div>
+            ${n > 1 ? `<div class="dfy-rv-strip">${RV.slides.map((u, i) => `<button type="button" data-act="rv-go" data-to="${i}" aria-label="Slide ${i + 1} of ${n}" aria-current="${i === RV.at}" style="background-image:url('${esc(u)}')"></button>`).join('')}</div>
+              <p class="dfy-rv-n" aria-live="polite">Slide ${RV.at + 1} of ${n}</p>` : ''}
+            ${drawn > n && n ? `<p class="dfy-appr-w">Only ${n === 1 ? 'the cover' : `${n} of the ${drawn} slides`} of this design ${n === 1 ? 'is' : 'are'} saved, so the rest can't be shown here. Press Back to the post, then Open their copy to see ${n === 1 ? 'them' : 'the others'}.</p>` : ''}
+          </div>
+          <div class="dfy-rv-txt">
+            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, drawn))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div></div>
+            <div class="dfy-rv-f"><span class="mo-eye" style="margin:0">Caption</span><div class="dfy-rv-cap">${r.caption ? esc(r.caption) : 'No caption yet.'}</div></div>
+            <div class="dfy-rv-f"><span class="mo-eye" style="margin:0">Hashtags</span><div class="dfy-rv-cap">${r.hashtags ? esc(r.hashtags) : 'No hashtags yet.'}</div></div>
+          </div>
+        </div>
+        <div class="dfy-appr dfy-rv-fbk"><span class="mo-eye" style="margin:0">Send feedback to ${esc(from)}</span>
+          <label class="fld"><span>${esc(RV_COPY.box)}</span><textarea id="dfy-rv-fb" maxlength="4000" rows="4">${esc(fb)}</textarea></label>
+          <label class="dfy-tick"><input type="checkbox" id="dfy-rv-again" ${again ? 'checked' : ''}><span>${esc(RV_COPY.tick)}</span></label>
+          <p style="color:var(--tx)">${esc(RV_COPY.hint)}</p>
+          <div class="dfy-rv-b"><button type="button" class="mbtn" data-act="rv-answer" data-how="feedback">Send feedback</button></div></div>`,
+        // Approve stays in view while the slides and caption are read (the foot doesn't scroll).
+        `<span class="left">${esc(RV_COPY.approveLine)}</span><button type="button" class="mbtn" data-act="rv-back">Back to the post</button><button type="button" class="mbtn primary" data-act="rv-answer" data-how="approve">Approve</button>`, 'review');
+    }
+    // A slide stepped to: only the picture, its strip and its count change.
+    function reviewGo(to) {
+      if (!RV || !$('dfy-rv') || to < 0 || to >= RV.slides.length) return;
+      const sc = $('dfy-pop-b') ? $('dfy-pop-b').scrollTop : 0, el = document.activeElement;
+      const was = !el || !el.classList ? '' : el.classList.contains('prev') ? 'prev' : el.classList.contains('next') ? 'next' : el.closest('.dfy-rv-strip') ? 'strip' : '';
+      RV.at = to; drawReview(true);
+      if ($('dfy-pop-b')) $('dfy-pop-b').scrollTop = sc;
+      // Focus stays on what they pressed; at either end, on the arrow that still goes somewhere.
+      if (was === 'strip') document.querySelector(`.dfy-rv-strip [data-to="${to}"]`)?.focus();
+      else if (was) (document.querySelector(`.dfy-rv-go.${was}:not(:disabled)`) || document.querySelector('.dfy-rv-go:not(:disabled)'))?.focus();
+    }
+    addEventListener('keydown', (e) => {
+      if (!RV || !$('dfy-rv') || /^(TEXTAREA|INPUT)$/.test((e.target && e.target.tagName) || '')) return;
+      if (e.key === 'ArrowRight') reviewGo(RV.at + 1); else if (e.key === 'ArrowLeft') reviewGo(RV.at - 1);
+    });
+    // Local testing only: the review drawn from made-up posts (never in the built site).
+    if (import.meta.env.DEV) window.__DFY_REVIEW_TEST__ = (o) => { CLIENTS = o.clients; cur = o.clients[0].id; ROWS = o.rows; SRC = o.src; APPR = o.appr; who = o.who; o.tpl.forEach((t) => TPL.set(t.id, t)); RV = { id: o.rows[0].id, slides: reviewSlides(o.rows[0]), at: 0 }; drawReview(); };
+    async function reviewAnswer(btn) {
+      const id = RV.id, r = ROWS.find((x) => x.id === id), how = btn.dataset.how;
+      const from = firstName((approvalOf(r).rows[0] || {}).sent_by);
+      const text = $('dfy-rv-fb').value.trim(), again = $('dfy-rv-again').checked;
+      if (how === 'feedback' && !text) { toast(RV_COPY.empty); $('dfy-rv-fb').focus(); return; }
+      const all = [...document.querySelectorAll('[data-act="rv-answer"]')], label = btn.textContent;
+      all.forEach((b) => (b.disabled = true)); btn.textContent = how === 'approve' ? 'Approving…' : 'Sending…';
       let out;
-      try { out = await api('/dfy/approval/approve', { post_id: id }); } catch (e) { toast("Couldn't approve it: " + e.message, 8000); await loadApprovals(); $('dfy-appr').innerHTML = approvalBox(r); return; }
+      try { out = await api('/dfy/approval/answer', { post_id: id, action: how, feedback: text, again }); }
+      catch (e) {
+        toast((how === 'approve' ? "Couldn't approve it: " : "Couldn't send your feedback: ") + e.message, 8000);
+        all.forEach((b) => (b.disabled = false)); btn.textContent = label;
+        await loadApprovals();
+        return;
+      }
+      if (how === 'feedback') { r.signed_off_at = null; r.signed_off_by = null; }
+      RV = null;
       await loadApprovals(); closePop(); render();
-      toast(out.waiting && out.waiting.length ? `Approved. It's still waiting for ${andList(out.waiting)}.` : `Approved. ${from} has been told.`, 4200);
+      toast(how === 'feedback' ? `Feedback sent to ${from}.${again ? " It'll come back to you once it's changed." : ''}`
+        : out.waiting && out.waiting.length ? `Approved. It's still waiting for ${andList(out.waiting)}.` : `Approved. ${from} has been told.`, 4200);
     }
     // After feedback that doesn't need another look: the post is finished.
     async function approvalDone(id) {
@@ -1478,7 +1581,7 @@ import "../../styles/money-os.css";
 
     /* ---------- Pop-outs ---------- */
     function pop(eye, title, body, foot, wide) {
-      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide === 'xl' ? ' wide dfy-xl' : wide === 'fit' ? ' wide dfy-fit' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
+      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide === 'xl' ? ' wide dfy-xl' : wide === 'fit' ? ' wide dfy-fit' : wide === 'review' ? ' wide dfy-fit dfy-review' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
       fitScrim();
     }
     addEventListener('resize', fitScrim);
@@ -1959,7 +2062,10 @@ import "../../styles/money-os.css";
         }
         case 'post-save': return savePost(d.id);
         case 'appr-send': return sendApproval(t);
-        case 'appr-approve': return approveHere(t);
+        case 'appr-approve': return reviewPop(t);
+        case 'rv-go': return reviewGo(Number(d.to));
+        case 'rv-answer': return reviewAnswer(t);
+        case 'rv-back': { const id = RV && RV.id; RV = null; if (id) postPop(id); return; }
         case 'appr-done': t.disabled = true; await approvalDone(d.id); t.disabled = false; return;
         case 'appr-mine': {
           t.disabled = true;

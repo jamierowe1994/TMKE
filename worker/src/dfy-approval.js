@@ -10,8 +10,9 @@
 //
 //   POST /dfy/approval/send    admins: { post_id, reviewers: ["abigail", "sam"] }
 //   GET  /dfy/approval/mine    admins: ?post=<id>, the signed-in reviewer's own page
-//   POST /dfy/approval/approve Danielle and Sam: { post_id }, approves the one waiting
-//                              for them, from the post's pop-out (19 Dec)
+//   POST /dfy/approval/answer  Danielle and Sam: { post_id, action: "approve" | "feedback",
+//                              feedback, again }, their answer on the one waiting for
+//                              them, from the post's pop-out (19 Dec)
 //   GET  /dfy/approval/review  the page in the email (the signed link is the proof)
 //   POST /dfy/approval/review  its answer
 //
@@ -281,23 +282,26 @@ export async function decide(d, apId, { action, feedback, again }) {
   return { page: said(ok ? COPY.page.thanks : again ? COPY.page.sentAgain : COPY.page.sentSmall, who), status: 200 };
 }
 
-/* Approve from the admin centre (Danielle, 19 Dec 2026): Danielle and Sam
-   approve the post waiting for them from its pop-out, so a month's posts don't
-   each need their email opening. The same answer as the email's Approve: the
-   same record, and whoever sent it is told the same way. Only their own
-   request, and only while it's still waiting. */
-export async function approveMine(d, me, body) {
+/* Answer from the admin centre (Danielle, 19 Dec 2026): Danielle and Sam
+   approve the post waiting for them, or send feedback on it, from its pop-out,
+   so a month's posts don't each need their email opening. The same answer as
+   the email's page: the same record, and whoever sent it is told the same
+   way. Only their own request, and only while it's still waiting. */
+export async function answerMine(d, me, body) {
   const post = String((body && body.post_id) || ""), mine = String(me || "").trim().toLowerCase();
+  const action = body && body.action === "feedback" ? "feedback" : "approve";
+  const text = String((body && body.feedback) || "").trim().slice(0, MAX_FEEDBACK), again = !!(body && body.again);
   if (!UUID.test(post)) return { code: 400, error: "Which post?" };
-  if (!dfyQuickApprover(mine)) return { code: 403, error: "Approving from here is for Danielle and Sam. Press Review this post, or use the Approve button in your email." };
+  if (!dfyQuickApprover(mine)) return { code: 403, error: "Answering from here is for Danielle and Sam. Press Review this post, or use the buttons in your email." };
+  if (action === "feedback" && !text) return { code: 400, error: COPY.page.empty };
   const ap = (await d.sbGet("dfy_post_approvals", `post_id=eq.${post}&reviewer_email=eq.${encodeURIComponent(mine)}&status=eq.pending&select=id,round&order=round.desc&limit=1`))?.[0];
   if (!ap) return { code: 404, error: "This one isn't waiting for you any more." };
-  const out = await decide(d, ap.id, { action: "approve" });
+  const out = await decide(d, ap.id, { action, feedback: text, again });
   if (out.status !== 200) {
-    return { code: out.status || 502, error: out.status === 409 ? "You've already answered this one." : out.status === 410 ? "This post has been sent again since. Close it and open it again." : out.status === 404 ? "That post isn't there any more." : "That didn't save, so it isn't approved. Try again." };
+    return { code: out.status || 502, error: out.status === 409 ? "You've already answered this one." : out.status === 410 ? "This post has been sent again since. Close it and open it again." : out.status === 404 ? "That post isn't there any more." : "That didn't save, so your answer wasn't recorded. Try again." };
   }
   const rest = (await d.sbGet("dfy_post_approvals", `post_id=eq.${post}&round=eq.${ap.round}&status=eq.pending&select=reviewer_name`)) || [];
-  return { ok: true, waiting: rest.map((x) => x.reviewer_name) };
+  return { ok: true, action, again, waiting: rest.map((x) => x.reviewer_name) };
 }
 
 /* The routes. `d.user()` gives the signed-in admin, or null. */
@@ -329,8 +333,10 @@ export async function dfyApprovalRoute(d, request, url, path) {
     const out = await sendForApproval(d, me, await request.json().catch(() => ({})));
     return d.json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code);
   }
-  if (path.endsWith("/dfy/approval/approve") && request.method === "POST") {
-    const out = await approveMine(d, me, await request.json().catch(() => ({})));
+  // /approve: the first day's address, which only ever approved.
+  if ((path.endsWith("/dfy/approval/answer") || path.endsWith("/dfy/approval/approve")) && request.method === "POST") {
+    const sent = await request.json().catch(() => ({}));
+    const out = await answerMine(d, me, path.endsWith("/approve") ? { post_id: sent && sent.post_id } : sent);
     return d.json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code);
   }
   if (path.endsWith("/dfy/approval/mine") && request.method === "GET") {
