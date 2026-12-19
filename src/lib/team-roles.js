@@ -14,11 +14,15 @@ export const isVideographyInvoicer = (email) => VIDEOGRAPHY_INVOICERS.includes(S
 // Who a Done For You post can be sent to for approval (Danielle, 8 Dec 2026).
 // Their admin sign-in addresses: the bell only shows a notification to the
 // address it was written to.
+// `quick`: Danielle and Sam can also approve a post waiting for them straight
+// from its pop-out in the admin centre, without the email or its page
+// (Danielle, 19 Dec 2026). Abigail approves from her email or Review this post.
 export const DFY_REVIEWERS = [
   { key: "abigail", name: "Abigail", email: "abigail.saunders@themarketingexperts.co.uk" },
-  { key: "sam", name: "Sam", email: "samantha@themarketingexperts.co.uk" },
-  { key: "danielle", name: "Danielle", email: "danielle@tmke.co.uk" },
+  { key: "sam", name: "Sam", email: "samantha@themarketingexperts.co.uk", quick: true },
+  { key: "danielle", name: "Danielle", email: "danielle@tmke.co.uk", quick: true },
 ];
+export const dfyQuickApprover = (email) => DFY_REVIEWERS.some((r) => r.quick && r.email === String(email || "").trim().toLowerCase());
 
 // Who a brand shoot's hours and travel go to (Danielle, 8 Dec 2026).
 // Who hears about a Done For You client (Danielle, 14 Dec 2026). A new

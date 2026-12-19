@@ -19,6 +19,8 @@
 //   Download  the designs as PNGs in a zip, and a PDF of date, design and
 //             caption, for SocialPilot
 //
+// Danielle and Sam can approve a post waiting for them from its pop-out
+// (19 Dec; "Approve this post").
 // A post can be sent for approval from its pop-out (8 Dec): to Abigail, Sam or
 // Danielle, by email. The sending, the emails and the page they answer on are in
 // worker/src/dfy-approval.js; this page shows where it's up to.
@@ -1043,9 +1045,11 @@ import "../../styles/money-os.css";
       const small = a.kind === 'feedback' && !a.again.length;
       const me = (a.waiting || []).some((x) => x.reviewer_email === String(who || '').toLowerCase());
       const main = a.kind === 'none' || label === 'Send back for approval' || warn;
+      // Danielle and Sam approve it right here (Danielle, 19 Dec): team-roles.js `quick`.
+      const quick = me && DFY_REVIEWERS.some((v) => v.quick && v.email === String(who || '').toLowerCase());
       return `${head}${a.kind === 'feedback' ? quotes : ''}<p>${line}</p>${warn ? `<p class="dfy-appr-w" role="alert">${warn.map(esc).join('<br>')}</p>` : ''}
         <div class="dfy-appr-row"><span>Send to</span>${DFY_REVIEWERS.map((v) => `<label class="dfy-tick"><input type="checkbox" data-reviewer="${v.key}" ${on.includes(v.key) ? 'checked' : ''}><span>${esc(v.name)}</span></label>`).join('')}
-          <span class="dfy-appr-b">${me ? `<button type="button" class="mbtn primary" data-act="appr-mine" data-id="${r.id}">Review this post</button>` : ''}<button type="button" class="mbtn${main && !me ? ' primary' : ''}" data-act="appr-send" data-id="${r.id}" ${warn ? 'data-anyway="1"' : ''}>${label}</button>${small ? `<button type="button" class="mbtn primary" data-act="appr-done" data-id="${r.id}">Mark as done</button>` : ''}</span></div>`;
+          <span class="dfy-appr-b">${quick ? `<button type="button" class="mbtn primary" data-act="appr-approve" data-id="${r.id}">Approve this post</button>` : ''}${me ? `<button type="button" class="mbtn${quick ? '' : ' primary'}" data-act="appr-mine" data-id="${r.id}">Review this post</button>` : ''}<button type="button" class="mbtn${main && !me ? ' primary' : ''}" data-act="appr-send" data-id="${r.id}" ${warn ? 'data-anyway="1"' : ''}>${label}</button>${small ? `<button type="button" class="mbtn primary" data-act="appr-done" data-id="${r.id}">Mark as done</button>` : ''}</span></div>`;
     }
     // What would look wrong in the email, said before it goes.
     function approvalWarnings(r) {
@@ -1076,6 +1080,21 @@ import "../../styles/money-os.css";
       await loadApprovals(); closePop(); render();
       const unsure = out.unsure || [];
       toast(`Sent to ${andList(out.sent)} for approval.${out.failed.length ? ` The email to ${andList(out.failed)} didn't send, so try them again.` : ''}${unsure.length ? ` Microsoft didn't confirm the email to ${andList(unsure)}, so check it arrived. (${out.why})` : ''}`, out.failed.length || unsure.length ? 12000 : 4200);
+    }
+    /* Approve this post (Danielle, 19 Dec): the same answer as Approve in the
+       email, for Danielle and Sam, on the post waiting for them. Whoever sent
+       it gets the same email and notification. */
+    async function approveHere(btn) {
+      const id = btn.dataset.id, r = ROWS.find((x) => x.id === id), a = approvalOf(r);
+      const from = firstName((a.rows[0] || {}).sent_by);
+      btn.disabled = true; btn.textContent = 'Approving…';
+      const back = () => { btn.disabled = false; btn.textContent = 'Approve this post'; };
+      // Anything they changed in the pop-out first: it's what they're approving.
+      if (!(await savePost(id, true))) return back();
+      let out;
+      try { out = await api('/dfy/approval/approve', { post_id: id }); } catch (e) { toast("Couldn't approve it: " + e.message, 8000); await loadApprovals(); $('dfy-appr').innerHTML = approvalBox(r); return; }
+      await loadApprovals(); closePop(); render();
+      toast(out.waiting && out.waiting.length ? `Approved. It's still waiting for ${andList(out.waiting)}.` : `Approved. ${from} has been told.`, 4200);
     }
     // After feedback that doesn't need another look: the post is finished.
     async function approvalDone(id) {
@@ -1940,6 +1959,7 @@ import "../../styles/money-os.css";
         }
         case 'post-save': return savePost(d.id);
         case 'appr-send': return sendApproval(t);
+        case 'appr-approve': return approveHere(t);
         case 'appr-done': t.disabled = true; await approvalDone(d.id); t.disabled = false; return;
         case 'appr-mine': {
           t.disabled = true;
