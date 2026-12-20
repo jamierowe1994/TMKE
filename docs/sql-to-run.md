@@ -4,7 +4,6 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
-- [ ] supabase/dfy_platforms.sql (20 Dec): Done For You's separate Instagram and Facebook posts, from January 2027. Marks each client post as Instagram or Facebook and keeps a Facebook post that uses the Instagram one the same as it. Until it runs, a January month says it needs this file and each post is for both, as before. December and earlier aren't changed. Sends nothing.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.
 - [ ] supabase/website_checks.sql (16 Dec): Admin › System › Website Checklist, the test list for The Marketing Experts website that you and Sam share. Keeps each check's owner, Tested, Works?, why not, and Fixed. Until it runs, the page shows the list but says ticks can't be saved yet. Changes nothing that exists. Sends nothing. Drop it once the site is tested.
@@ -15,6 +14,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Done
 
+- [x] supabase/dfy_platforms.sql (20 Dec): Done For You's separate Instagram and Facebook posts, from January 2027. Marks each client post as Instagram or Facebook and keeps a Facebook post that uses the Instagram one the same as it.
 - [x] supabase/strategy_documents.sql (18 Dec): the 2027 strategy guide at /account/strategy. Saves each strategy written for a member to their account (two each), with the worksheet answers it came from, so it opens again from the guide and the Planner. Until it runs, the guide and its worksheets work and save, but Generate my strategy says it couldn't be done. Changes nothing that exists. Sends nothing. It ends with a count of strategies (0 to start). Ran 18 Dec.
 - [x] supabase/dfy_schedule.sql (14 Dec): scheduling a Done For You post from the hub. Lets Admin › Done For You › Download or Schedule send a post to the client's own linked Instagram and Facebook, and keeps how it went on the post. Until it runs, the Schedule button says it needs this file; marking a post as scheduled by hand works without it. Ran 15 Dec (Danielle).
 - [x] supabase/guide_answers.sql (15 Dec): worksheet answers saved to members' accounts. What members type into Your 2027 Marketing Strategy follows them to any device and shows in the Planner under Your 2027 strategy. Until it runs, answers are kept only in the browser they were typed in, and move to the account the first time the member opens the course after it has run. It ends with a count of rows (0 to start). Ran 15 Dec.
