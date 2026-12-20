@@ -7358,6 +7358,28 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
     // upload each data-URL image to the public `site-media` bucket and swap in
     // its URL — the row stays tiny, the image stays full-res in storage.
     const _imgUrlCache = new Map();
+    /* A picture that's already up isn't sent again (Danielle, 20 Dec: "Things
+       are taking a really long time to save"). A picture's file name comes from
+       its contents, so the same name is the same picture. Every save of a Done
+       For You copy was sending all its pages in full, 13MB for six, with one
+       word changed. This visit's uploads are kept here, and the ones the design
+       already has are read once when it's first saved. */
+    const _upByName = new Map();
+    const _upReadFor = new Set();
+    function rememberUpload(url) {
+      const m = /\/object\/public\/calendar-assets\/[^?#]*templates\/([a-z0-9]+-[a-z0-9]+\.[a-z0-9]+)$/.exec(String(url || ''));
+      if (m) _upByName.set(m[1], url);
+    }
+    async function rememberTemplatePictures(id) {
+      if (!id || _upReadFor.has(id)) return;
+      try {
+        const { data, error } = await supabase.from('templates').select('thumb_url, render_url, page_images').eq('id', id).maybeSingle();
+        if (error) { console.warn("[save] couldn't read the pictures already there, so they're all sent", error.message); return; }
+        _upReadFor.add(id);
+        if (!data) return;
+        [data.thumb_url, data.render_url].concat(...(Array.isArray(data.page_images) ? data.page_images : []).map((x) => x ? [x.thumb, x.render] : [])).forEach(rememberUpload);
+      } catch (e) { console.warn("[save] couldn't read the pictures already there, so they're all sent", e); }
+    }
     let _externUid = null;
     async function _externGetUid() {
       if (_externUid) return _externUid;
@@ -7371,14 +7393,17 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
       let h = 5381; for (let i = 0; i < dataUrl.length; i++) h = ((h * 33) ^ dataUrl.charCodeAt(i)) >>> 0;
       const ext = ((mime.split('/')[1] || 'png').toLowerCase().replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '')) || 'png';
       // calendar-assets RLS requires the first folder to be the user's id.
+      const name = h.toString(36) + '-' + dataUrl.length.toString(36) + '.' + ext;
+      if (_upByName.has(name)) return _upByName.get(name);
       const uid = await _externGetUid();
-      const key = (uid ? uid + '/' : '') + 'templates/' + h.toString(36) + '-' + dataUrl.length.toString(36) + '.' + ext;
+      const key = (uid ? uid + '/' : '') + 'templates/' + name;
       const bin = atob(b64); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       const blob = new Blob([bytes], { type: mime });
       const { error } = await supabase.storage.from('calendar-assets').upload(key, blob, { cacheControl: '31536000', upsert: true, contentType: mime });
       if (error && !/exists|duplicate/i.test(error.message || '')) throw error;
       const { data } = supabase.storage.from('calendar-assets').getPublicUrl(key);
+      if (data && data.publicUrl) _upByName.set(name, data.publicUrl);
       return (data && data.publicUrl) || dataUrl;
     }
     // ---- Member upload library ------------------------------------------
@@ -7871,17 +7896,15 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
           // Upload the editor-generated thumbnail so the studio list can show one
           // small image instead of rebuilding the whole design from full-res
           // photos — the big lever on list load time.
-          let thumbUrl;
-          if (typeof payload.thumb === 'string' && payload.thumb.startsWith('data:')) {
-            try { thumbUrl = await externUploadDataUrl(payload.thumb); } catch (e) { console.error('[save: thumb]', e); }
-          }
+          const isPic = (v) => typeof v === 'string' && v.startsWith('data:');
+          if (isPic(payload.thumb) || isPic(payload.render) || (Array.isArray(payload.pageRenders) && payload.pageRenders.length)) await rememberTemplatePictures(payload.templateId);
           // Full-resolution lossless render (render_url) — the crisp image the
           // pack catalogue / detail show, so a design never has to be shown from
           // the lighter thumb or a hand-uploaded gallery.
-          let renderUrl;
-          if (typeof payload.render === 'string' && payload.render.startsWith('data:')) {
-            try { renderUrl = await externUploadDataUrl(payload.render); } catch (e) { console.error('[save: render]', e); }
-          }
+          const [thumbUrl, renderUrl] = await Promise.all([['thumb', payload.thumb], ['render', payload.render]].map(async ([what, v]) => {
+            if (!isPic(v)) return undefined;
+            try { return await externUploadDataUrl(v); } catch (e) { console.error(`[save: ${what}]`, e); return undefined; }
+          }));
           /* The whole design, every time. `canvas`/`elements` hold PAGE ONE -
              not whichever page happens to be open, which is how saving while
              looking at the back of a postcard replaced its front - and `pages`
@@ -7918,17 +7941,20 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
              dfyPageRenders). Page one reuses the cover just uploaded. A page
              that won't upload fails the save rather than going out missing. */
           if (Array.isArray(payload.pageRenders) && payload.pageRenders.length) {
-            const imgs = [];
-            for (let i = 0; i < payload.pageRenders.length; i++) {
-              const pr = payload.pageRenders[i] || {};
-              const one = {};
+            const prs = payload.pageRenders, imgs = new Array(prs.length);
+            const onePage = async (i) => {
+              const pr = prs[i] || {}, one = {};
               try {
-                one.thumb = i === 0 && thumbUrl ? thumbUrl : (typeof pr.thumb === 'string' && pr.thumb.startsWith('data:') ? await externUploadDataUrl(pr.thumb) : undefined);
-                one.render = i === 0 && renderUrl ? renderUrl : (typeof pr.render === 'string' && pr.render.startsWith('data:') ? await externUploadDataUrl(pr.render) : undefined);
+                one.thumb = i === 0 && thumbUrl ? thumbUrl : (isPic(pr.thumb) ? await externUploadDataUrl(pr.thumb) : undefined);
+                one.render = i === 0 && renderUrl ? renderUrl : (isPic(pr.render) ? await externUploadDataUrl(pr.render) : undefined);
               } catch (e) { console.error('[save: page image]', i, e); }
-              if (!one.render) return { ok: false, reason: `Page ${i + 1}'s picture couldn't be made or uploaded, so the download would be missing it. Check your connection and save again.` };
-              imgs.push(one);
-            }
+              imgs[i] = one;
+            };
+            // Three at a time; a page that hasn't changed is already up.
+            let next = 0;
+            await Promise.all([0, 1, 2].map(async () => { while (next < prs.length) await onePage(next++); }));
+            const gap = imgs.findIndex((x) => !x || !x.render);
+            if (gap >= 0) return { ok: false, reason: `Page ${gap + 1}'s picture couldn't be made or uploaded, so the download would be missing it. Check your connection and save again.` };
             patch.page_images = imgs;
           }
           // A long editing session can outlive the access token. Refresh once

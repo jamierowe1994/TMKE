@@ -10151,8 +10151,19 @@ import "./canvas-letter-spacing.js";
     return out;
   }
 
+  /* One cloud save at a time in the admin Studio too (Danielle, 20 Dec): Save
+     pressed while an autosave was running sent every picture twice, side by
+     side. It waits its turn now, and takes the place of any autosave due. */
   async function save() {
     if (!state.templateId) { toast("Open a template to save into"); return false; }
+    if (typeof window.__TMKE_ADMIN_SAVE__ !== "function") return saveNow();
+    setSaveStatus("saving");
+    for (let i = 0; i < 1800 && _dbSaving; i++) await new Promise(function (r) { setTimeout(r, 100); });
+    clearTimeout(_dbSaveTimer);
+    _dbSaving = true;
+    try { return await saveNow(); } finally { _dbSaving = false; }
+  }
+  async function saveNow() {
     stampCcLock(); stampShareItem();
     // Page one is the cover here too — see autosaveToDb.
     const _onPage = state.currentPage;
