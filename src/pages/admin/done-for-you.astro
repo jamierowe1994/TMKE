@@ -223,13 +223,11 @@ import "../../styles/money-os.css";
     .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
     /* Instagram or Facebook, at the top of a month (Danielle, 20 Dec). */
     .dfy .dfy-plats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 18px; border: 1px solid var(--wine); border-radius: 4px; overflow: hidden; }
-    .dfy .dfy-plats button { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 8px 16px; border: 0; background: #fff; color: var(--wine); cursor: pointer; }
+    .dfy .dfy-plats button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 28px; padding: 0 14px; border: 0; background: #fff; color: var(--wine); cursor: pointer; }
     .dfy .dfy-plats button:hover { background: var(--linen); }
     .dfy .dfy-plats button[aria-pressed="true"] { background: var(--wine); color: #fff; }
-    .dfy .dfy-plats button:focus-visible { outline: 2px solid var(--taupe); outline-offset: -5px; }
-    .dfy .dfy-plats svg { width: 22px; height: 22px; flex: none; }
-    .dfy .dfy-plats span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; text-align: left; }
-    .dfy .dfy-plats b { font-family: var(--serif); font-size: 19px; font-weight: 400; letter-spacing: -0.04em; }
+    .dfy .dfy-plats button:focus-visible { outline: 2px solid var(--taupe); outline-offset: -4px; }
+    .dfy .dfy-plats svg { width: 16px; height: 16px; flex: none; }
     .dfy .dfy-plats em { font-style: normal; color: var(--tx); }
     .dfy .dfy-plats button[aria-pressed="true"] em { color: rgba(255,255,255,.78); }
     .dfy .dfy-more b { font-weight: 400; color: var(--wine); }
@@ -779,7 +777,7 @@ import "../../styles/money-os.css";
       const m = monthOf(OPEN_MONTH);
       if (!m || !splitMonth(m)) return '';
       if (!PLAT_READY) return '<p class="dfy-more">Separate Instagram and Facebook posts need supabase/dfy_platforms.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list. Until then each post is for both.</p>';
-      return `<div class="dfy-plats" role="group" aria-label="Which posts">${PLATS.map(([k, l]) => `<button type="button" data-plat="${k}" aria-pressed="${SIDE === k}">${SOC_ICON[k]}<span><b>${l}</b><em>${((n) => `${n} post${n === 1 ? '' : 's'}`)(onSide(ALL, k).length)}</em></span></button>`).join('')}</div>`;
+      return `<div class="dfy-plats" role="group" aria-label="Which posts">${PLATS.map(([k, l]) => { const n = onSide(ALL, k).length, t = `${n} post${n === 1 ? '' : 's'}`; return `<button type="button" data-plat="${k}" aria-pressed="${SIDE === k}" aria-label="${l}, ${t}" title="${l}">${SOC_ICON[k]}<em>${t}</em></button>`; }).join('')}</div>`;
     }
     const platNote = () => {
       if (!splitNow() || SIDE !== 'facebook' || !ROWS.length) return '';
