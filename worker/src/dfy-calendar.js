@@ -20,7 +20,7 @@
 //
 // Needs supabase/dfy_calendar.sql (and dfy_portal.sql before it). Until both
 // have run the first read fails and nothing happens.
-import { dfyMonthsShown, isShown, londonYmd, londonTime, monthKey } from "../../src/lib/dfy-portal.js";
+import { dfyMonthsShown, isShown, londonYmd, londonTime, monthKey, foldPlatforms, isFacebook, typeOn } from "../../src/lib/dfy-portal.js";
 
 const inList = (ids) => `in.(${ids.map((x) => `"${x}"`).join(",")})`;
 const uniq = (list) => [...new Set(list.filter(Boolean))];
@@ -35,7 +35,7 @@ export function calendarRowFor(post, src, tpl) {
   const pages = (Array.isArray(t.page_images) ? t.page_images : []).map((x) => x && (x.render || x.thumb)).filter(Boolean);
   const slides = pages.length ? pages : [t.render_url || t.thumb_url].filter(Boolean);
   const caption = [String(post.caption || "").trim(), String(post.hashtags || "").trim()].filter(Boolean).join("\n\n");
-  const type = s.post_type || "single";
+  const type = typeOn(post, s.post_type || "single", slides.length);
   return {
     scheduled_date: londonYmd(post.scheduled_at),
     scheduled_time: londonTime(post.scheduled_at) || "09:00",
@@ -49,11 +49,12 @@ export function calendarRowFor(post, src, tpl) {
       dfy_type: type,
       ...(slides.length > 1 ? { dfy_slides: slides } : {}),
       ...(post.video_url ? { dfy_video: post.video_url } : {}),
+      ...(post.on && post.on.length ? { dfy_on: post.on } : {}),   // where it goes out, from January 2027
     },
   };
 }
 // Changes whenever anything the client would see changes.
-export const sigOf = (row) => JSON.stringify([row.scheduled_date, row.scheduled_time, row.title, row.caption, row.asset_url, row.thumbnail_url, row.details.dfy_slides || [], row.details.dfy_video || ""]);
+export const sigOf = (row) => JSON.stringify([row.scheduled_date, row.scheduled_time, row.title, row.caption, row.asset_url, row.thumbnail_url, row.details.dfy_slides || [], row.details.dfy_video || "", ...(row.details.dfy_on ? [row.details.dfy_on] : [])]);
 
 /* d: { sbGet, sbPost, sbPatch, sbPatchReturn, sbDelete }. Returns what it did, for the log and the tests. */
 export async function syncDfyCalendar(d, today) {
@@ -62,7 +63,7 @@ export async function syncDfyCalendar(d, today) {
   const since = new Date(Date.parse(`${t}T00:00:00Z`) - LOOK_BACK_DAYS * 86400000).toISOString();
   const posts = await d.sbGet("dfy_client_posts",
     `or=(scheduled_at.gte."${since}",and(scheduled_at.is.null,calendar_item_id.not.is.null))`
-    + `&select=id,client_id,month_id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url,calendar_item_id,calendar_sig&limit=2000`);
+    + `&select=*&limit=2000`);
   if (!posts || !posts.length) return out;   // null: the SQL hasn't run
 
   // Whose they are comes first: a test client's posts are out the moment they're scheduled (isShown).
@@ -71,14 +72,15 @@ export async function syncDfyCalendar(d, today) {
   const out_ = (p) => isShown(p, C(p), t);
 
   // Posts to take off: not scheduled any more, or not out yet, but with a row.
-  const gone = posts.filter((p) => p.calendar_item_id && !out_(p));
+  // The same post on Instagram and Facebook at the same time is one entry, so a Facebook one folded into it has none of its own.
+  const live = foldPlatforms(posts.filter(out_));
+  const gone = posts.filter((p) => p.calendar_item_id && !live.some((x) => x.id === p.id));
   for (const p of gone) {
     await d.sbDelete("calendar_items", `id=eq.${p.calendar_item_id}&details->>dfy_post_id=eq.${p.id}`);
     await d.sbPatch("dfy_client_posts", `id=eq.${p.id}`, { calendar_item_id: null, calendar_sig: null });
     out.removed++;
   }
 
-  const live = posts.filter(out_);
   if (!live.length) return out;
   const [src, cms] = await Promise.all([
     d.sbGet("content_month_posts", `id=${inList(uniq(live.map((p) => p.source_post_id)))}&select=id,title,post_type,template_id`),
@@ -104,14 +106,14 @@ export async function syncDfyCalendar(d, today) {
       // Their row keeps anything else it has gathered (a checklist, notes); only what we wrote is written again.
       const had = ((await d.sbGet("calendar_items", `id=eq.${p.calendar_item_id}&user_id=eq.${c.user_id}&select=id,details`)) || [])[0];
       if (had) {
-        const { dfy_slides, dfy_video, ...keep } = had.details || {};
+        const { dfy_slides, dfy_video, dfy_on, ...keep } = had.details || {};
         const done = await d.sbPatchReturn("calendar_items", `id=eq.${had.id}&user_id=eq.${c.user_id}`, { ...row, details: { ...keep, ...row.details } });
         if (done && done.length) { id = had.id; out.changed++; }
       }
     }
     if (!id) {
       const res = await d.sbPost("calendar_items", {
-        user_id: c.user_id, ...row, platform_hint: "instagram", status: "scheduled", reminder: false,
+        user_id: c.user_id, ...row, platform_hint: isFacebook(p) ? "facebook" : "instagram", status: "scheduled", reminder: false,
       }, "return=representation");
       const made = res && res.ok ? await res.json().catch(() => null) : null;
       id = made && made[0] && made[0].id;

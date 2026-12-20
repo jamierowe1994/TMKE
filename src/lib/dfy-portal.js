@@ -79,6 +79,34 @@ export function isReleased(p, today) {
 export const isTestClient = (c) => /\(test\)\s*$/i.test(String((c && c.name) || ""));
 export const isShown = (p, c, today) => (isTestClient(c) ? !!(p && p.scheduled_at && postDay(p)) : isReleased(p, today));
 
+/* INSTAGRAM AND FACEBOOK (Danielle, 20 Dec 2026). From January 2027 a month is
+   two sets of posts, because carousels don't work as well on Facebook
+   (supabase/dfy_platforms.sql). A Facebook post either uses the Instagram one
+   as it is (same_as_instagram) or has its own version. Before then each post
+   is for both. */
+export const DFY_SPLIT_FROM = "2027-01";
+export const isFacebook = (p) => !!p && p.platform === "facebook";
+
+/* What the client is shown: the same post going out on both at the same time is
+   one post, not two. Each comes back with `on`, where it goes out: ["instagram",
+   "facebook"], ["facebook"], ["instagram"], or [] for a month before the split.
+   A Facebook post that uses the Instagram one but has its own time or day, or
+   that has its own version, stays a post of its own. */
+export function foldPlatforms(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const at = (p) => (p.scheduled_at ? new Date(p.scheduled_at).getTime() : null);
+  const pairOf = (f) => (isFacebook(f) && f.same_as_instagram && f.source_post_id
+    ? list.find((p) => !isFacebook(p) && p.client_id === f.client_id && p.source_post_id === f.source_post_id
+        && (f.scheduled_at ? at(p) === at(f) : postDay(p) === postDay(f))) : null);
+  const into = new Map();
+  for (const f of list) { const p = pairOf(f); if (p) into.set(f, p); }
+  return list.filter((p) => !into.has(p)).map((p) => ({ ...p,
+    on: isFacebook(p) ? ["facebook"] : p.platform !== "instagram" ? []
+      : ["instagram", ...([...into].some(([f, x]) => x === p && f.scheduled_at) ? ["facebook"] : [])] }));
+}
+// A carousel cut down to one picture for Facebook is a single post there.
+export const typeOn = (p, type, slides) => (isFacebook(p) && type === "carousel" && slides === 1 ? "single" : type);
+
 /* The months a subscriber sees, as tabs (Danielle, 14 Dec): only months they
    have paid for. Last month if it was theirs, this month if it is, and next
    month once its payment has gone through. Someone who joins in December for

@@ -100,7 +100,7 @@ async function loadPost(d, id) {
   // The 1080 JPEG first: Outlook shows it, and ten of them still open quickly.
   const pages = (Array.isArray(t.page_images) ? t.page_images : []).map((x) => x && (x.thumb || x.render)).filter(Boolean);
   const slides = (pages.length ? pages : [t.thumb_url || t.render_url]).filter((u) => /^https:\/\//.test(String(u || "")));
-  return { row: r, client: cl?.[0]?.name || "the client", clientId: r.client_id, title: s.title || "Post", type: s.post_type || "", slides };
+  return { row: r, client: cl?.[0]?.name || "the client", clientId: r.client_id, title: `${s.title || "Post"}${r.platform === "facebook" ? " (Facebook)" : ""}`, type: s.post_type || "", slides };
 }
 const adminHref = (p) => `/admin/done-for-you?c=${encodeURIComponent(p.clientId)}&post=${encodeURIComponent(p.row.id)}`;
 

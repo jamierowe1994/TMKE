@@ -16,6 +16,9 @@
 //             the Studio as the client's own copy, with one caption and
 //             hashtags. A subscriber gets 10 of those 15; a TEG social media
 //             client gets up to 15, so theirs is called The 15 (Danielle, 8 Dec)
+//             From January 2027 a month is two sets, Instagram and Facebook,
+//             flipped between at the top (20 Dec; carousels don't work as well
+//             on Facebook). See "Instagram and Facebook" below
 //   Download  the designs as PNGs in a zip, and a PDF of date, design and
 //             caption, for SocialPilot
 //
@@ -28,7 +31,8 @@
 //
 // Tables: dfy_post_approvals (supabase/dfy_approvals.sql);
 // dfy_clients (supabase/dfy_clients.sql); dfy_client_months,
-// dfy_client_posts and content_months.dfy_picks (supabase/dfy_posts.sql).
+// dfy_client_posts and content_months.dfy_picks (supabase/dfy_posts.sql);
+// its platform and same_as_instagram (supabase/dfy_platforms.sql).
 // Photos go to the pack-images bucket under dfy/<client id>/. A client's
 // designs are templates with collection 'dfy', kept off every other list.
 import AdminShell from "../../components/admin/AdminShell.astro";
@@ -217,6 +221,19 @@ import "../../styles/money-os.css";
     .dfy .dfy-mcard.off::before { background: linear-gradient(180deg, rgba(43,34,38,.35) 0%, rgba(43,34,38,.8) 100%); }
     .dfy .vbtn-w { background: #fff; color: var(--wine); border-color: #fff; }
     .dfy .dfy-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    /* Instagram or Facebook, at the top of a month (Danielle, 20 Dec). */
+    .dfy .dfy-plats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 18px; border: 1px solid var(--wine); border-radius: 4px; overflow: hidden; }
+    .dfy .dfy-plats button { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 56px; padding: 8px 16px; border: 0; background: #fff; color: var(--wine); cursor: pointer; }
+    .dfy .dfy-plats button:hover { background: var(--linen); }
+    .dfy .dfy-plats button[aria-pressed="true"] { background: var(--wine); color: #fff; }
+    .dfy .dfy-plats button:focus-visible { outline: 2px solid var(--taupe); outline-offset: -5px; }
+    .dfy .dfy-plats svg { width: 22px; height: 22px; flex: none; }
+    .dfy .dfy-plats span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; text-align: left; }
+    .dfy .dfy-plats b { font-family: var(--serif); font-size: 19px; font-weight: 400; letter-spacing: -0.04em; }
+    .dfy .dfy-plats em { font-style: normal; color: var(--tx); }
+    .dfy .dfy-plats button[aria-pressed="true"] em { color: rgba(255,255,255,.78); }
+    .dfy .dfy-more b { font-weight: 400; color: var(--wine); }
+    .dfy textarea[readonly], .dfy input[readonly] { background: var(--linen); cursor: default; }
     .dfy .dfy-plan b { font-weight: 400; color: var(--wine); }
     .dfy .dfy-plan > span:first-child { flex: 1 1 420px; }
     .dfy .dfy-plan-b { display: flex; gap: 10px; }
@@ -369,7 +386,7 @@ import "../../styles/money-os.css";
     import { DFY_REVIEWERS } from '../../lib/team-roles.js';
     import { applyFocus } from '../../lib/photo-focus.js';
     import { STORY } from '../../lib/dfy-story.js';
-    import { releaseDay, isShown, isTestClient, postDay, londonIso, londonTime } from '../../lib/dfy-portal.js';
+    import { releaseDay, isShown, isTestClient, postDay, londonIso, londonTime, isFacebook, DFY_SPLIT_FROM } from '../../lib/dfy-portal.js';
 
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
@@ -401,7 +418,10 @@ import "../../styles/money-os.css";
     let CMONTHS = [];             // dfy_client_months for the open client
     let OPEN_MONTH = null;        // the month The 10 and Download are on
     let SRC = [];                 // that month's posts (content_month_posts)
-    let ROWS = [];                // the client's posts for it (dfy_client_posts)
+    let ROWS = [];                // the client's posts for it (dfy_client_posts), on the open side: Instagram's or Facebook's from January 2027
+    let ALL = [];                 // both sides together
+    let SIDE = 'instagram';       // the side that's open
+    let PLAT_READY = false;       // true once dfy_platforms.sql has run
     let ACC = null;               // the open client's linked Instagram / Facebook, for Download or Schedule
     const schedEdit = new Set();  // posts whose schedule is open to change
     let TPL = new Map();          // templates by id: thumbs, renders, pages
@@ -511,11 +531,11 @@ import "../../styles/money-os.css";
        profile). The address holds the client, the step, the month and the open
        post, so the Studio's arrow, the browser's back button and a reload all
        come back to the same screen, pop-out included. */
-    const ADDRESS = ['c', 'step', 'm', 'post'];
+    const ADDRESS = ['c', 'step', 'm', 'on', 'post'];
     function addressOf(post, href) {
       const u = new URL(location.href), was = href && new URL(href).searchParams;
       const on = view === 'client' && cur;
-      const now = was ? Object.fromEntries(ADDRESS.map((k) => [k, was.get(k)])) : { c: on ? cur : null, step: on && step > 1 ? String(step) : null, m: on && step > 2 ? OPEN_MONTH : null };
+      const now = was ? Object.fromEntries(ADDRESS.map((k) => [k, was.get(k)])) : { c: on ? cur : null, step: on && step > 1 ? String(step) : null, m: on && step > 2 ? OPEN_MONTH : null, on: on && step > 2 && splitNow() && SIDE === 'facebook' ? 'facebook' : null };
       now.post = post;
       ADDRESS.forEach((k) => { u.searchParams.delete(k); if (now[k]) u.searchParams.set(k, now[k]); });
       return u.pathname + u.search;
@@ -528,13 +548,13 @@ import "../../styles/money-os.css";
       try { do { again = false; await showAddress(); } while (again); } finally { restoring = false; }
     }
     async function showAddress() {
-      const q = new URLSearchParams(location.search), id = q.get('c'), postId = q.get('post');
+      const q = new URLSearchParams(location.search), id = q.get('c'), postId = q.get('post'), side = q.get('on') === 'facebook' ? 'facebook' : 'instagram';
       let s2 = Math.min(4, Math.max(1, +q.get('step') || 1)), mId = q.get('m'), gone = false;
       $('dfy-pop').innerHTML = '';
       if (!id || !CLIENTS.some((c) => c.id === id)) { view = 'list'; cur = null; step = 1; OPEN_MONTH = null; render(); return; }
       if (view !== 'client' || cur !== id) {
         $('dfy-app').innerHTML = '<p class="state">Opening their profile…</p>';
-        view = 'client'; cur = id; step = 0; storyAt = 0; picFilter = 'all'; OPEN_MONTH = null; ROWS = []; SRC = []; MONTHS = []; CMONTHS = [];
+        view = 'client'; cur = id; step = 0; storyAt = 0; picFilter = 'all'; OPEN_MONTH = null; ROWS = []; ALL = []; SIDE = 'instagram'; SRC = []; MONTHS = []; CMONTHS = [];
         await loadMonths(client());
       }
       // ?post= on its own: the link in an approval email or the bell, or back from the Studio.
@@ -543,8 +563,10 @@ import "../../styles/money-os.css";
         if (pr && monthOf(pr.month_id)) { s2 = 3; mId = pr.month_id; } else gone = true;
       }
       if (s2 > 2 && (!PART2 || !monthOf(mId))) s2 = PART2 ? 2 : 1;
-      if (s2 > 2 && OPEN_MONTH !== mId) await openMonth(client(), mId, s2);
+      if (s2 > 2 && (OPEN_MONTH !== mId || (splitNow() && SIDE !== side))) await openMonth(client(), mId, s2, side);
       else if (step !== s2) { step = s2; render(); }
+      // A link to a post (an approval email, the bell) opens the side it's on.
+      if (postId && step >= 3 && !ROWS.some((x) => x.id === postId)) { const o = ALL.find((x) => x.id === postId); if (o) await openMonth(client(), OPEN_MONTH, step, isFacebook(o) ? 'facebook' : 'instagram'); }
       if (again) return;
       const there = postId && step >= 3 && ROWS.some((x) => x.id === postId);
       if (there) postPop(postId);
@@ -648,7 +670,7 @@ import "../../styles/money-os.css";
       <div class="dfy-prog"><div class="dfy-tl"><div class="dfy-tl-track"><div style="width:${(step - 1) / 3 * 100}%"></div></div>
         ${steps.map((l, i) => `<button type="button" class="dfy-step${i === 0 ? ' first' : ''}${i === 3 ? ' last' : ''}${i + 1 < step ? ' done' : ''}${i + 1 === step ? ' cur' : ''}" style="left:${i / 3 * 100}%" data-step="${i + 1}"><span class="dfy-dot"></span><span>${l}</span></button>`).join('')}
       </div></div>
-      ${step === 1 ? profile(c) : !PART2 ? needsSql() : step === 2 ? monthsStep(c) : step === 3 ? tenStep(c) : downloadStep(c)}`;
+      ${step > 2 && PART2 ? platTabs() : ''}${step === 1 ? profile(c) : !PART2 ? needsSql() : step === 2 ? monthsStep(c) : step === 3 ? tenStep(c) : downloadStep(c)}`;
     }
 
     function profile(c) {
@@ -729,7 +751,78 @@ import "../../styles/money-os.css";
     const fmtLong = (iso) => iso ? new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) : 'No date';
     const typeName = (t, n) => t === 'reel' ? 'Reel' : t === 'carousel' ? (n > 1 ? `Carousel, ${n} slides` : 'Carousel') : 'Single image';
     const slidesOf = (tid) => { const t = TPL.get(tid); return t && Array.isArray(t.pages) ? t.pages.length : 1; };
-    const thumbOf = (r) => { const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id); return t ? (t.thumb_url || t.render_url || '') : ''; };
+    const thumbOf = (r) => { const t = designOf(r); return t ? (t.thumb_url || t.render_url || '') : ''; };
+
+    /* ---- Instagram and Facebook (Danielle, 20 Dec 2026) ----
+       "We need to be able to differentiate between Facebook and Instagram
+       posts each month... carousels don't really work on Facebook." From
+       January 2027 a month is two sets of posts, each chosen, dated, made and
+       scheduled on its own (supabase/dfy_platforms.sql).
+         The Facebook set starts from whatever is on Instagram. A single image
+         or a reel uses the Instagram post (same_as_instagram): made once, and
+         the database keeps the two the same. A carousel has its own Facebook
+         version, which starts as a copy of their Instagram one.
+       Any post can be switched either way from its pop-out. */
+    const PLATS = [['instagram', 'Instagram'], ['facebook', 'Facebook']];
+    const splitMonth = (m) => !!m && mKey(m.month) >= DFY_SPLIT_FROM;
+    const splitNow = () => PLAT_READY && splitMonth(monthOf(OPEN_MONTH));
+    const onSide = (rows, side) => rows.filter((r) => isFacebook(r) === (side === 'facebook'));
+    // The same calendar post on the other side, if it's there.
+    const twinOf = (r) => (splitNow() && r.source_post_id ? ALL.find((x) => x.id !== r.id && x.source_post_id === r.source_post_id && isFacebook(x) !== isFacebook(r)) || null : null);
+    const follows = (r) => isFacebook(r) && !!r.same_as_instagram && !!twinOf(r);
+    // Its own copy; a Facebook version not opened yet starts from their Instagram copy; otherwise the month's design.
+    const designOf = (r) => { const t = isFacebook(r) && twinOf(r); return TPL.get(r.template_id) || (t && TPL.get(t.template_id)) || TPL.get(srcOf(r).template_id); };
+    // A carousel cut down to one picture for Facebook is a single image there.
+    const typeOf = (r) => { const p = srcOf(r), n = ((designOf(r) || {}).pages || [1]).length; return isFacebook(r) && r.template_id && p.post_type === 'carousel' && n === 1 ? 'Single image' : typeName(p.post_type, n); };
+    const toAdjust = (r) => isFacebook(r) && !follows(r) && srcOf(r).post_type === 'carousel' && !r.template_id;
+    function platTabs() {
+      const m = monthOf(OPEN_MONTH);
+      if (!m || !splitMonth(m)) return '';
+      if (!PLAT_READY) return '<p class="dfy-more">Separate Instagram and Facebook posts need supabase/dfy_platforms.sql to be run in the Supabase SQL editor first. It\'s on the SQL to run list. Until then each post is for both.</p>';
+      return `<div class="dfy-plats" role="group" aria-label="Which posts">${PLATS.map(([k, l]) => `<button type="button" data-plat="${k}" aria-pressed="${SIDE === k}">${SOC_ICON[k]}<span><b>${l}</b><em>${((n) => `${n} post${n === 1 ? '' : 's'}`)(onSide(ALL, k).length)}</em></span></button>`).join('')}</div>`;
+    }
+    const platNote = () => {
+      if (!splitNow() || SIDE !== 'facebook' || !ROWS.length) return '';
+      const adj = ROWS.filter(toAdjust).length, same = ROWS.filter(follows).length;
+      if (!adj && !same) return '';
+      return `<div class="dfy-more"><span>${adj ? `<b>${adj === 1 ? '1 carousel needs' : `${adj} carousels need`} adjusting for Facebook.</b> ` : ''}${same ? `${same === 1 ? '1 post uses' : `${same} posts use`} the Instagram version, so make ${same === 1 ? 'it' : 'them'} there and ${same === 1 ? "it's" : "they're"} done here too.` : ''}</span></div>`;
+    };
+    /* In a Facebook post's pop-out: which version it is, and the way to switch. */
+    function platLine(r, asking) {
+      if (!splitNow() || !isFacebook(r)) return '';
+      const t = twinOf(r), B = (act, l) => `<button type="button" class="mbtn" data-act="${act}" data-id="${r.id}">${l}</button>`;
+      const head = '<span class="mo-eye" style="margin:0">On Facebook</span>';
+      if (!t) return `${head}<p>This post isn't on Instagram, so it has its own design and caption.</p>`;
+      if (follows(r)) return `${head}<p>Uses the Instagram post: the same design, caption and approval. Change it there and it changes here.</p>${r.scheduled_at ? '' : `<div class="dfy-route-acts">${B('plat-own', 'Make a Facebook version')}</div>`}`;
+      if (asking) return `${head}<p>The Facebook version's design and caption are deleted, and it uses the Instagram post instead.</p><div class="dfy-route-acts">${B('plat-same', 'Use the Instagram post')}${B('plat-keep', 'Keep this one')}</div>`;
+      return `${head}<p>Has its own Facebook version.${r.template_id ? '' : t.template_id ? ' It starts from a copy of their Instagram one when you open it.' : " Their Instagram copy hasn't been made yet. Make that first and this one starts from it."}</p>${r.scheduled_at ? '' : `<div class="dfy-route-acts">${B('plat-ask', 'Use the Instagram post instead')}</div>`}`;
+    }
+    async function ownVersion(id) {
+      const r = ROWS.find((x) => x.id === id);
+      const { data, error } = await supabase.from('dfy_client_posts').update({ same_as_instagram: false, template_id: null, design_done: false, caption_done: false, signed_off_at: null, signed_off_by: null, updated_by: who }).eq('id', id).select().maybeSingle();
+      if (error || !data) return toast("Couldn't change it: " + ((error && error.message) || 'nothing came back.'), 7000);
+      Object.assign(r, data); render(); postPop(id);
+      toast('It has its own Facebook version now. Open it in the Studio to change it.', 6000);
+    }
+    async function sameVersion(id) {
+      const r = ROWS.find((x) => x.id === id), t = twinOf(r), was = r.template_id;
+      if (!t) return;
+      const { data, error } = await supabase.from('dfy_client_posts').update({ same_as_instagram: true, ...asTwin(t), updated_by: who }).eq('id', id).select().maybeSingle();
+      if (error || !data) return toast("Couldn't change it: " + ((error && error.message) || 'nothing came back.'), 7000);
+      Object.assign(r, data); await dropCopies([was]); await loadTemplates(); render(); postPop(id);
+      toast('It uses the Instagram post now.');
+    }
+    // What a Facebook post takes from the Instagram one it uses.
+    const asTwin = (t) => ({ template_id: t.template_id, caption: t.caption, hashtags: t.hashtags, design_done: t.design_done, caption_done: t.caption_done, signed_off_at: t.signed_off_at, signed_off_by: t.signed_off_by, video_url: t.video_url, video_key: t.video_key });
+    // Delete client copies, but never one another post still uses (Instagram and Facebook can share one).
+    async function dropCopies(ids) {
+      const list = [...new Set(ids.filter(Boolean))];
+      if (!list.length) return;
+      const { data, error } = await supabase.from('dfy_client_posts').select('template_id').in('template_id', list);
+      if (error) return;
+      const free = list.filter((id) => !(data || []).some((x) => x.template_id === id));
+      if (free.length) await supabase.from('templates').delete().in('id', free).eq('collection', 'dfy');
+    }
 
     // {company name} and the other caption tags, from the client's kit.
     function fillTags(text, c) {
@@ -768,7 +861,8 @@ import "../../styles/money-os.css";
     // Returns how many followed the profile (n) and how many followed the route (routed).
     async function refreshCaptions(c) {
       const out = { n: 0, routed: 0 };
-      for (const r of ROWS) {
+      for (const r of ALL) {
+        if (follows(r)) continue;   // the database keeps it the same as Instagram's
         if (r.caption_done || r.signed_off_at || approvalOf(r).kind !== 'none') continue;
         const src = sourceCaption(r);
         if (!src) continue;
@@ -791,6 +885,7 @@ import "../../styles/money-os.css";
       if (cm.error) { PART2 = false; return; }
       PART2 = true;
       CMONTHS = cm.data || [];
+      if (!PLAT_READY) PLAT_READY = !(await supabase.from('dfy_client_posts').select('platform, same_as_instagram').limit(1)).error;
     }
     function visibleMonths(c) {
       const start = mKey(c.started_on || ukToday());
@@ -819,33 +914,45 @@ import "../../styles/money-os.css";
     }
 
     // Open a month: its posts, and the client's own (made from the month's picks the first time: the first 10 picked for a subscriber, all of them for a social media client).
-    async function openMonth(c, monthId, to = 3) {
-      OPEN_MONTH = monthId; SRC = []; ROWS = [];
+    async function openMonth(c, monthId, to = 3, side = 'instagram') {
+      OPEN_MONTH = monthId; SRC = []; ROWS = []; ALL = []; SIDE = 'instagram';
       $('dfy-app').innerHTML = '<p class="state">Opening the month…</p>';
       const [sp, rp] = await Promise.all([
         supabase.from('content_month_posts').select('*').eq('month_id', monthId).order('post_date', { ascending: true, nullsFirst: false }).order('sort_order'),
         supabase.from('dfy_client_posts').select('*').eq('client_id', c.id).eq('month_id', monthId).order('post_date', { ascending: true, nullsFirst: false }),
       ]);
       if (sp.error || rp.error) { toast("Couldn't open the month: " + (sp.error || rp.error).message, 7000); step = 2; render(); return; }
-      SRC = sp.data || []; ROWS = rp.data || [];
+      SRC = sp.data || []; ALL = rp.data || [];
+      const two = splitNow();
+      ROWS = two ? onSide(ALL, 'instagram') : ALL;
       const m = monthOf(monthId);
       const picks = ((m && m.dfy_picks) || []).filter((id) => SRC.some((p) => p.id === id));
       if (!ROWS.length && picks.length) await setTen(c, picks.slice(0, postLimit(c)));
+      // Facebook's set starts as the same posts as Instagram's.
+      if (two && ROWS.length && !onSide(ALL, 'facebook').length) {
+        const ids = ROWS.map((r) => r.source_post_id).filter(Boolean);
+        SIDE = 'facebook'; ROWS = []; await setTen(c, ids);
+      }
+      if (two) { SIDE = side; ROWS = onSide(ALL, side); }
       await Promise.all([loadTemplates(), loadApprovals()]);
       const followed = await refreshCaptions(c);
+      if (two && side === 'facebook' && (followed.n || followed.routed)) {
+        const { data } = await supabase.from('dfy_client_posts').select('*').eq('client_id', c.id).eq('month_id', monthId);
+        (data || []).forEach((x) => { const r = ALL.find((y) => y.id === x.id); if (r) Object.assign(r, x); });
+      }
       step = to; render(); window.scrollTo({ top: 0 });
       if (followed.n || followed.routed) toast(captionsSaid(followed), 7000);
     }
     /* Approvals (Danielle, 8 Dec). One row per person asked, per time it's sent;
        where a post is up to is read from its newest round. */
     async function loadApprovals() {
-      if (!ROWS.length) { APPR = []; return; }
-      const { data, error } = await supabase.from('dfy_post_approvals').select('*').in('post_id', ROWS.map((r) => r.id)).order('round', { ascending: false });
+      if (!ALL.length) { APPR = []; return; }
+      const { data, error } = await supabase.from('dfy_post_approvals').select('*').in('post_id', ALL.map((r) => r.id)).order('round', { ascending: false });
       if (error && !/dfy_post_approvals/.test(error.message)) toast("Couldn't load the approvals: " + error.message, 7000);
       APPR = error ? null : data || [];
     }
     function approvalOf(r) {
-      const mine = (APPR || []).filter((a) => a.post_id === r.id);
+      const from = follows(r) ? twinOf(r).id : r.id, mine = (APPR || []).filter((a) => a.post_id === from);
       if (!mine.length) return { kind: 'none', rows: [] };
       const round = Math.max(...mine.map((a) => a.round)), rows = mine.filter((a) => a.round === round);
       const waiting = rows.filter((a) => a.status === 'pending'), fb = rows.filter((a) => a.status === 'feedback'), ok = rows.filter((a) => a.status === 'approved');
@@ -854,7 +961,7 @@ import "../../styles/money-os.css";
     }
     const APPR_BADGE = { waiting: 'Awaiting approval', approved: 'Approved', feedback: 'Feedback to action', done: 'Changes done' };
     async function loadTemplates() {
-      const ids = [...new Set([...ROWS.map((r) => r.template_id), ...SRC.map((p) => p.template_id)].filter(Boolean))].filter((id) => !TPL.has(id));
+      const ids = [...new Set([...ROWS.map((r) => r.template_id), ...ALL.map((r) => r.template_id), ...SRC.map((p) => p.template_id)].filter(Boolean))].filter((id) => !TPL.has(id));
       for (let i = 0; i < ids.length; i += 60) {
         let { data, error } = await supabase.from('templates').select('id, thumb_url, render_url, pages, page_images, updated_at').in('id', ids.slice(i, i + 60));
         if (error) ({ data } = await supabase.from('templates').select('id, thumb_url, render_url, pages, updated_at').in('id', ids.slice(i, i + 60)));
@@ -873,7 +980,7 @@ import "../../styles/money-os.css";
       return nm && ps.some((cv) => cv.route === 1 || cv.route === 2) ? { names: nm.routes } : {};
     }
     // Their copy's route if it has been made, otherwise the month's design's.
-    const routeOf = (r) => (TPL.get(r.template_id || srcOf(r).template_id) || {}).route || {};
+    const routeOf = (r) => (designOf(r) || {}).route || {};
     const ROUTE_COPY = {
       two: (a, b) => `${a}, or ${b}. You're asked which when you open it in the Studio.`,
       ask: (o) => `For “${o}” instead, their copy starts again from the month's design. Anything changed on this one is lost.`,
@@ -893,17 +1000,30 @@ import "../../styles/money-os.css";
         const { error } = await supabase.from('dfy_client_posts').delete().in('id', drop.map((r) => r.id));
         if (error) { toast("Couldn't change their posts: " + error.message, 7000); return false; }
         const copies = drop.map((r) => r.template_id).filter(Boolean);
-        if (copies.length) await supabase.from('templates').delete().in('id', copies).eq('collection', 'dfy');
+        await dropCopies(copies);
       }
       const add = ids.filter((id) => !keep.some((r) => r.source_post_id === id)).map((id) => SRC.find((p) => p.id === id)).filter(Boolean)
-        .map((p) => ({ client_id: c.id, month_id: OPEN_MONTH, source_post_id: p.id, post_date: p.post_date, caption: fillTags(((p.captions || []).find((x) => x && x.trim())) || '', c), hashtags: '', updated_by: who }));
+        .map((p) => ({ client_id: c.id, month_id: OPEN_MONTH, source_post_id: p.id, post_date: p.post_date, caption: fillTags(((p.captions || []).find((x) => x && x.trim())) || '', c), hashtags: '', updated_by: who, ...sideOf(p) }));
+      // On Facebook: the Instagram post as it is, unless it's a carousel, which takes only its caption and day to start from.
+      function sideOf(p) {
+        if (!splitNow()) return {};
+        const t = SIDE === 'facebook' ? onSide(ALL, 'instagram').find((x) => x.source_post_id === p.id) : null, same = !!t && p.post_type !== 'carousel';
+        const own = { template_id: null, design_done: false, caption_done: false, signed_off_at: null, signed_off_by: null, video_url: null, video_key: null };
+        return { platform: SIDE, same_as_instagram: same, ...own, ...(t ? { caption: t.caption, hashtags: t.hashtags || '', post_date: t.post_date } : {}), ...(same ? asTwin(t) : {}) };
+      }
       let added = [];
       if (add.length) {
         const { data, error } = await supabase.from('dfy_client_posts').insert(add).select();
-        if (error) { toast("Couldn't add the posts: " + error.message, 7000); ROWS = keep; return false; }
+        if (error) { toast("Couldn't add the posts: " + error.message, 7000); setSide(keep); return false; }
         added = data || [];
       }
-      ROWS = [...keep, ...added].sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
+      setSide([...keep, ...added].sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9'))));
+      function setSide(rows) {
+        const other = splitNow() ? ALL.filter((r) => isFacebook(r) !== (SIDE === 'facebook')) : [];
+        // Taken off Instagram: a Facebook post that used it stands on its own now (the database does the same).
+        if (other.length && SIDE === 'instagram') other.forEach((r) => { if (r.same_as_instagram && !rows.some((x) => x.source_post_id === r.source_post_id)) r.same_as_instagram = false; });
+        ROWS = rows; ALL = [...other, ...rows];
+      }
       if (!CMONTHS.some((x) => x.month_id === OPEN_MONTH)) {
         const { data } = await supabase.from('dfy_client_months').upsert({ client_id: c.id, month_id: OPEN_MONTH }, { onConflict: 'client_id,month_id' }).select().maybeSingle();
         if (data) CMONTHS.push(data);
@@ -923,9 +1043,9 @@ import "../../styles/money-os.css";
       if (!m) return `<p class="empty">Choose a month first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
       const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, lim = postLimit(c);
       return `<section class="section">
-        <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their posts</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions${ROWS.some((r) => r.scheduled_at !== undefined) ? ` · ${ROWS.filter((r) => r.scheduled_at).length} of ${ROWS.length} scheduled` : ''}</span></div>
+        <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their ${splitNow() ? (SIDE === 'facebook' ? 'Facebook ' : 'Instagram ') : ''}posts</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions${ROWS.some((r) => r.scheduled_at !== undefined) ? ` · ${ROWS.filter((r) => r.scheduled_at).length} of ${ROWS.length} scheduled` : ''}</span></div>
         <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
-        ${planBox(c, m)}
+        ${planBox(c, m)}${platNote()}
         ${((n) => n ? `<div class="dfy-more"><span>${n === 1 ? '1 more post has' : `${n} more posts have`} been picked for ${esc(monthName(mKey(m.month)).split(' ')[0])} since these were set up. The posts already here keep their designs and captions.</span><button type="button" class="mbtn primary" data-act="add-picks">${n === 1 ? 'Add it' : `Add the ${n}`}</button></div>` : '')(newPicks(c, m).length)}
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
           return `<div class="dfy-card"><button type="button" class="dfy-card-btn" data-post="${r.id}">
@@ -936,10 +1056,11 @@ import "../../styles/money-os.css";
               const sched = r.scheduled_at ? `<span class="dfy-card-ok" title="${esc(shownNow(r) ? 'In their portal now' : 'In their portal from ' + fmtDay(releaseDay(postDay(r))))}">${zs === 'posted' ? 'Posted' : 'Scheduled'}</span>` : '';
               if (k === 'waiting' || k === 'feedback') return `<span class="dfy-card-ok dfy-card-wait-b">${APPR_BADGE[k]}</span>`;
               if (sched) return sched;
+              if (toAdjust(r)) return '<span class="dfy-card-ok dfy-card-wait-b">Adjust for Facebook</span>';
               return APPR_BADGE[k] ? `<span class="dfy-card-ok">${APPR_BADGE[k]}</span>` : both ? '<span class="dfy-card-ok">Ready</span>' : '';
             })(approvalOf(r).kind)}${p.post_type === 'reel' ? REEL_ICON : ''}
               <span class="dfy-card-h"><span class="mo-eye" style="margin:0;color:rgba(255,255,255,.8)">${esc(fmtDay(r.post_date))}</span><b>${esc(p.title || 'Post')}</b>
-                <span>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>
+                <span>${esc(typeOf(r))}${p.pillar ? ' · ' + esc(p.pillar) : ''}</span>${follows(r) ? '<span>Same as Instagram</span>' : ''}
                 <span>Design: ${r.design_done ? 'finished' : r.template_id ? 'started' : 'to do'} · Caption: ${r.caption_done ? 'finished' : 'to do'}</span></span></span>
             </button><span class="dfy-card-d">${dateField(r, p, m)}<i class="${both ? 'on' : r.design_done || r.caption_done ? 'half' : ''}"></i></span></div>`; }).join('')}</div>`
         : `<p class="empty">${(m.dfy_picks || []).length ? 'No posts yet.' : `The posts for ${esc(monthName(mKey(m.month)).split(' ')[0])} haven't been picked at Final checks in the calendar builder yet. Choose theirs here, or pick them there first.`}</p>`}
@@ -953,7 +1074,7 @@ import "../../styles/money-os.css";
        the month's designs as they are in the calendar with the day each goes
        out (worker/src/dfy-plan.js). When it went is kept on their month. */
     function planBox(c, m) {
-      if (c.kind !== 'subscription' || !ROWS.length) return '';
+      if (c.kind !== 'subscription' || !ROWS.length || (splitNow() && SIDE === 'facebook')) return '';
       const cm = CMONTHS.find((x) => x.month_id === m.id) || {}, lim = postLimit(c), mon = monthName(mKey(m.month)).split(' ')[0];
       if (cm.plan_sent_at) return `<div class="dfy-more dfy-plan-sent"><span>${esc(mon)}'s plan was emailed to ${esc(cm.plan_sent_to || firstOfClient())} on ${esc(fmtWhen(cm.plan_sent_at))}${cm.plan_sent_by ? ` by ${esc(firstName(cm.plan_sent_by))}` : ''}.</span><button type="button" class="mbtn" data-act="plan-ok">Send it again</button></div>`;
       return `<div class="dfy-more dfy-plan"><span><b>Before you start: are you happy with the ${ROWS.length === lim ? lim : `${ROWS.length} of ${lim}`} that have been chosen?</b> Check them below. Once you're happy, ${esc(firstOfClient())} is emailed ${esc(mon)}'s plan: these designs as they are in the calendar, with the day each one goes out.</span><span class="dfy-plan-b"><button type="button" class="mbtn" data-act="change">Change them</button><button type="button" class="mbtn primary" data-act="plan-ok">Yes, I'm happy</button></span></div>`;
@@ -1019,33 +1140,35 @@ import "../../styles/money-os.css";
       const only = paid && SRC.filter((p) => p.post_date && rec.includes(p.id)).length > lim;
       const posts = SRC.filter((p) => p.post_date && (!only || rec.includes(p.id) || ROWS.some((r) => r.source_post_id === p.id)));
       const sc = $('dfy-pop-b') ? $('dfy-pop-b').scrollTop : 0;
-      pop(`${c.name} · ${monthName(mKey(m.month))}`, `${ROWS.length ? 'Change' : 'Choose'} the ${lim}`, `
+      const fb = splitNow() && SIDE === 'facebook';
+      pop(`${c.name} · ${monthName(mKey(m.month))}`, `${ROWS.length ? 'Change' : 'Choose'} the ${lim}${splitNow() ? (fb ? ' for Facebook' : ' for Instagram') : ''}`, `
         <p style="margin:0;color:var(--tx)"><b style="font-weight:400;color:var(--wine)">${n} of ${lim} chosen.</b> ${full ? 'Untick one to choose another.' : paid && n < least ? `Choose ${least < lim ? 'at least ' : ''}${least - n} more.` : `You can choose ${lim - n} more.`}</p>
         <div class="dfy-five">${posts.map((p) => { const on = PICK.includes(p.id), off = !on && full, t = TPL.get(p.template_id);
-          return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? REEL_ICON : ''}</span><small><span>${esc(fmtDay(p.post_date))}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div>`,
+          return `<button type="button" class="dfy-pt${on ? ' on' : ''}${off ? ' off' : ''}" data-pk="${p.id}" aria-pressed="${on}"><span class="dfy-pt-a" style="${t && t.thumb_url ? `background-image:url('${esc(t.thumb_url)}')` : ''}">${rec.includes(p.id) ? '<span class="dfy-rec">Recommended</span>' : ''}<i>${on ? '✓' : ''}</i>${p.post_type === 'reel' ? REEL_ICON : ''}</span><small><span>${esc(fmtDay(p.post_date))}${fb && p.post_type === 'carousel' ? ' · Carousel' : ''}</span><span title="${esc(p.title || '')}">${esc(p.title || 'Untitled')}</span></small></button>`; }).join('')}</div>`,
         `<span class="left">Posts you keep keep their designs and captions.</span><button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="pick-save" ${n >= (paid ? least : 1) && n <= lim ? '' : 'disabled'}>Use ${n === 1 ? 'this one' : `these ${n || ''}`}</button>`, 'xl');
       $('dfy-pop-b').scrollTop = sc;
     }
 
     function postPop(id) {
-      const c = client(), r = ROWS.find((x) => x.id === id), p = srcOf(r), th = thumbOf(r);
-      pop(`${c.name} · ${fmtLong(r.post_date)}`, p.title || 'Post', `
+      const c = client(), r = ROWS.find((x) => x.id === id), p = srcOf(r), th = thumbOf(r), same = follows(r);
+      pop(`${c.name} · ${fmtLong(r.post_date)}${splitNow() ? (isFacebook(r) ? ' · Facebook' : ' · Instagram') : ''}`, p.title || 'Post', `
         <div class="dfy-pg">
           <div class="dfy-pg-art" style="${th ? `background-image:url('${esc(th)}')` : ''}"></div>
           <div class="dfy-pg-txt">
-            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, slidesOf(r.template_id || p.template_id)))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div>
+            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeOf(r))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div>
+              ${platLine(r) ? `<div class="dfy-fmt-f" id="dfy-plat">${platLine(r)}</div>` : ''}
               ${p.post_type === 'reel' && p.reel_prompt ? `<div class="dfy-fmt-f"><span class="mo-eye" style="margin:0">What to film</span><p>${esc(p.reel_prompt)}</p></div>` : ''}
-              ${routeLine(r) ? `<div class="dfy-fmt-f" id="dfy-route">${routeLine(r)}</div>` : ''}</div>
-            <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap">${esc(fillTags(r.caption, c))}</textarea></label>
+              ${!same && routeLine(r) ? `<div class="dfy-fmt-f" id="dfy-route">${routeLine(r)}</div>` : ''}</div>
+            <label class="fld dfy-pg-cap"><span>Caption</span><textarea id="dfy-cap" ${same ? 'readonly' : ''}>${esc(fillTags(r.caption, c))}</textarea></label>
           </div>
-          <button type="button" class="mbtn primary dfy-pg-btn" data-act="studio" data-id="${r.id}">${r.template_id ? 'Open their copy' : 'Open in the Studio'}</button>
-          <input class="dfy-pg-tags" id="dfy-tags" aria-label="Hashtags" value="${esc(r.hashtags || '')}" placeholder="Hashtags${kitOf(c).location ? `: #${esc(String(kitOf(c).location).replace(/\s+/g, ''))}` : ''}">
-          <label class="dfy-tick"><input type="checkbox" id="dfy-ddone" ${r.design_done ? 'checked' : ''}><span>Design finished</span></label>
-          <label class="dfy-tick"><input type="checkbox" id="dfy-cdone" ${r.caption_done ? 'checked' : ''}><span>Caption finished</span></label>
+          ${same ? `<button type="button" class="mbtn primary dfy-pg-btn" data-act="plat-open" data-id="${r.id}">Open the Instagram post</button>` : `<button type="button" class="mbtn primary dfy-pg-btn" data-act="studio" data-id="${r.id}">${r.template_id ? (splitNow() && isFacebook(r) ? 'Open their Facebook copy' : 'Open their copy') : 'Open in the Studio'}</button>`}
+          <input class="dfy-pg-tags" id="dfy-tags" ${same ? 'readonly' : ''} aria-label="Hashtags" value="${esc(r.hashtags || '')}" placeholder="Hashtags${kitOf(c).location ? `: #${esc(String(kitOf(c).location).replace(/\s+/g, ''))}` : ''}">
+          <label class="dfy-tick"><input type="checkbox" id="dfy-ddone" ${r.design_done ? 'checked' : ''} ${same ? 'disabled' : ''}><span>Design finished</span></label>
+          <label class="dfy-tick"><input type="checkbox" id="dfy-cdone" ${r.caption_done ? 'checked' : ''} ${same ? 'disabled' : ''}><span>Caption finished</span></label>
         </div>
         <div class="dfy-appr" id="dfy-appr">${approvalBox(r)}</div>
         <div class="dfy-appr dfy-sched" id="dfy-sched">${schedNote(r)}</div>`,
-        `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
+        same ? '<button type="button" class="mbtn primary" data-close>Close</button>' : `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="post-save" data-id="${r.id}">Save</button>`, 'fit');
       if (!restoring && postInAddress() !== id) history.pushState({ pop: true }, '', addressOf(id));
     }
     /* ---- Send for approval (Danielle, 8 Dec) ---- */
@@ -1055,6 +1178,7 @@ import "../../styles/money-os.css";
     function approvalBox(r, warn, picked) {
       const head = '<span class="mo-eye" style="margin:0">Approval</span>';
       if (!APPR) return `${head}<p>Send for approval needs supabase/dfy_approvals.sql to be run in the Supabase SQL editor first. It's on the SQL to run list.</p>`;
+      if (follows(r)) return `${head}<p>${((k) => (k === 'none' ? "The Instagram post hasn't been sent for approval yet." : k === 'waiting' ? 'The Instagram post is waiting for approval.' : k === 'feedback' ? 'The Instagram post has feedback to action.' : k === 'done' ? 'The changes to the Instagram post are marked as done.' : 'Approved with the Instagram post.'))(approvalOf(r).kind)} It's sent and answered there, and counts for Facebook too.</p>`;
       const a = approvalOf(r), names = (l) => esc(andList(l.map((x) => x.reviewer_name)));
       const last = (l) => esc(fmtWhen(l.map((x) => x.decided_at).sort().pop()));
       const quotes = (a.fb || []).map((x) => `<div class="dfy-appr-q"><span>Feedback from ${esc(x.reviewer_name)}, ${esc(fmtWhen(x.decided_at))}:</span><p>${esc(x.feedback).replace(/\n/g, '<br>')}</p></div>`).join('');
@@ -1148,7 +1272,7 @@ import "../../styles/money-os.css";
             ${drawn > n && n ? `<p class="dfy-appr-w">Only ${n === 1 ? 'the cover' : `${n} of the ${drawn} slides`} of this design ${n === 1 ? 'is' : 'are'} saved, so the rest can't be shown here. Press Back to the post, then Open their copy to see ${n === 1 ? 'them' : 'the others'}.</p>` : ''}
           </div>
           <div class="dfy-rv-txt">
-            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeName(p.post_type, drawn))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div></div>
+            <div class="dfy-fmt"><div class="dfy-fmt-h"><span class="mo-eye" style="margin:0">Format</span><b>${esc(typeOf(r))}</b>${p.pillar ? `<span>${esc(p.pillar)}</span>` : ''}</div></div>
             <div class="dfy-rv-f"><span class="mo-eye" style="margin:0">Caption</span><div class="dfy-rv-cap">${r.caption ? esc(r.caption) : 'No caption yet.'}</div></div>
             <div class="dfy-rv-f"><span class="mo-eye" style="margin:0">Hashtags</span><div class="dfy-rv-cap">${r.hashtags ? esc(r.hashtags) : 'No hashtags yet.'}</div></div>
           </div>
@@ -1177,7 +1301,7 @@ import "../../styles/money-os.css";
       if (e.key === 'ArrowRight') reviewGo(RV.at + 1); else if (e.key === 'ArrowLeft') reviewGo(RV.at - 1);
     });
     // Local testing only: the review drawn from made-up posts (never in the built site).
-    if (import.meta.env.DEV) window.__DFY_REVIEW_TEST__ = (o) => { CLIENTS = o.clients; cur = o.clients[0].id; ROWS = o.rows; SRC = o.src; APPR = o.appr; who = o.who; o.tpl.forEach((t) => TPL.set(t.id, t)); RV = { id: o.rows[0].id, slides: reviewSlides(o.rows[0]), at: 0 }; drawReview(); };
+    if (import.meta.env.DEV) window.__DFY_REVIEW_TEST__ = (o) => { CLIENTS = o.clients; cur = o.clients[0].id; ROWS = ALL = o.rows; SRC = o.src; APPR = o.appr; who = o.who; o.tpl.forEach((t) => TPL.set(t.id, t)); RV = { id: o.rows[0].id, slides: reviewSlides(o.rows[0]), at: 0 }; drawReview(); };
     async function reviewAnswer(btn) {
       const id = RV.id, r = ROWS.find((x) => x.id === id), how = btn.dataset.how;
       const from = firstName((approvalOf(r).rows[0] || {}).sent_by);
@@ -1271,7 +1395,7 @@ import "../../styles/money-os.css";
     function schedBar(r) {
       if (r.scheduled_at === undefined) return `<p>Scheduling a post needs supabase/dfy_portal.sql to be run in the Supabase SQL editor first. It's on the SQL to run list.</p>`;
       const first = firstOfClient(), p = srcOf(r), z = r.zernio || null, day = postDay(r);
-      const accounts = (ACC && ACC.for === client().id && ACC.accounts) || [];
+      const accounts = accountsFor(r), pair = pairToo(r);
       const hubReady = r.zernio !== undefined && accounts.length > 0;
       const editing = schedEdit.has(r.id);
       const where = z && Array.isArray(z.accounts) ? andWords(z.accounts.map((a) => PLAT[a.platform] || a.platform)) : '';
@@ -1279,7 +1403,8 @@ import "../../styles/money-os.css";
       const links = results.filter((x) => x.status === 'posted' && x.url).map((x) => `<a href="${esc(x.url)}" target="_blank" rel="noopener">See it on ${esc(PLAT[x.platform] || x.platform)}</a>`).join(' · ');
       const bad = results.filter((x) => x.status === 'failed');
       const form = (buttons) => {
-        const ticks = hubReady && !(z && z.status === 'partial') ? accounts.map((a) => `<label class="dfy-tick"><input type="checkbox" data-schacc="${r.id}" value="${esc(a.id)}" ${!z || !Array.isArray(z.accounts) || z.accounts.some((x) => x.id === a.id) ? 'checked' : ''}><span>${esc(PLAT[a.platform] || a.platform)}${a.name ? ` <small>${esc(a.name)}</small>` : ''}</span></label>`).join('') : '';
+        const too = pair ? `<label class="dfy-tick"><input type="checkbox" data-schpair="${r.id}" checked><span>${PLAT_LABEL(pair)} too</span></label>` : '';
+        const ticks = (splitNow() && accounts.length < 2) ? too : hubReady && !(z && z.status === 'partial') ? accounts.map((a) => `<label class="dfy-tick"><input type="checkbox" data-schacc="${r.id}" value="${esc(a.id)}" ${!z || !Array.isArray(z.accounts) || z.accounts.some((x) => x.id === a.id) ? 'checked' : ''}><span>${esc(PLAT[a.platform] || a.platform)}${a.name ? ` <small>${esc(a.name)}</small>` : ''}</span></label>`).join('') + too : too;
         return `<div class="dfy-appr-row"><span>Goes out</span><input type="date" data-schd="${r.id}" aria-label="Day it goes out" value="${esc(day || '')}"><input type="time" data-scht="${r.id}" aria-label="Time it goes out" value="${esc(r.scheduled_at ? londonTime(r.scheduled_at) : '09:00')}">${ticks ? `<span class="dfy-sacc">${ticks}</span>` : ''}<span class="dfy-appr-b">${buttons}</span></div>`;
       };
       const B = (act, label, primary, extra = '') => `<button type="button" class="mbtn${primary ? ' primary' : ''}" data-act="${act}" data-id="${r.id}" ${extra}>${label}</button>`;
@@ -1303,11 +1428,24 @@ import "../../styles/money-os.css";
       } else {
         body = form(`${B('sched-set', 'Mark as scheduled', !hubReady)}${hubReady ? `${B('sched-now', 'Post now')}${B('sched-hub', hubLabel, true)}` : ''}`);
       }
-      const video = p.post_type !== 'reel' ? '' : `<div class="dfy-sched-v">${r.video_url
+      const video = p.post_type !== 'reel' ? '' : follows(r) ? `<div class="dfy-sched-v"><span>${r.video_url ? "Plays the reel's video from the Instagram post." : "No video yet. Add it to the Instagram post and it's here too."}</span></div>` : `<div class="dfy-sched-v">${r.video_url
         ? `<video src="${esc(r.video_url)}" preload="metadata" controls playsinline></video><span>The reel's video: what goes out, and what ${esc(first)} watches in their portal.</span><span class="dfy-appr-b"><label class="mbtn">Replace<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label><button type="button" class="mbtn" data-act="reel-remove" data-id="${r.id}">Remove</button></span>`
         : `<span>No video added, so ${esc(first)} sees the reel's cover only, and it can't be scheduled from here yet.</span><span class="dfy-appr-b"><label class="mbtn">Add the reel's video<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" data-reel="${r.id}" hidden></label></span>`}</div>`;
       return `${concernsOf(r)}${body}${video}`;
     }
+    const PLAT_LABEL = (r) => (isFacebook(r) ? 'Facebook' : 'Instagram');
+    // Where this post can go: from January 2027 an Instagram post to Instagram only, a Facebook one to Facebook only.
+    const accountsFor = (r) => ((ACC && ACC.for === client().id && ACC.accounts) || []).filter((a) => !splitNow() || a.platform === (isFacebook(r) ? 'facebook' : 'instagram'));
+    /* The same post on the other side, still to schedule: offered in the same
+       go, for the same day and time, so a post that's the same on both isn't
+       scheduled twice by hand. Only when it can go the same way this one does. */
+    function pairToo(r) {
+      const t = twinOf(r);
+      if (!t || !(follows(r) || follows(t)) || r.scheduled_at || t.scheduled_at || t.zernio) return null;
+      return accountsFor(r).length && !accountsFor(t).length ? null : t;
+    }
+    const pairTicked = (id) => { const el = document.querySelector(`[data-schpair="${id}"]`), r = ROWS.find((x) => x.id === id); return el && el.checked && r ? pairToo(r) : null; };
+    const stillOn = (r) => { const t = twinOf(r); return t && t.scheduled_at && (follows(r) || follows(t)) ? ` It's still scheduled on ${PLAT_LABEL(t)}.` : ''; };
     const paintSched = (r) => { const bar = $('dfy-sbar-' + r.id); if (bar) bar.innerHTML = schedBar(r); const note = $('dfy-sched'); if (note) note.innerHTML = schedNote(r); };
     const schedField = (id, k) => { const el = document.querySelector(`[data-sch${k}="${id}"]`); return el ? el.value : ''; };
     /* The open client's linked accounts, asked for once each time their Download or Schedule opens. */
@@ -1317,6 +1455,7 @@ import "../../styles/money-os.css";
       catch (e) { ACC = { for: c.id, error: e.message, accounts: [] }; }
       if (view === 'client' && cur === c.id && step === 4) render();
     }
+    const PLAT_NAME = () => (SIDE === 'facebook' ? 'Facebook' : 'Instagram');
     function accountsLine(c) {
       const first = firstOfClient(), A = ACC && ACC.for === c.id ? ACC : null;
       const seen = isTestClient(c) ? `${esc(first)} is a test client, so a post shows in their portal, and on their own calendar, as soon as it's scheduled.` : `A post shows in ${esc(first)}'s portal, and on their own calendar, once it's scheduled: each week's posts on the Friday before.`;
@@ -1325,14 +1464,15 @@ import "../../styles/money-os.css";
       else if (A.error) how = `Couldn't check ${esc(first)}'s linked accounts (${esc(A.error)}). Posts can still be marked as scheduled by hand.`;
       else if (!A.login) how = `${esc(first)} has no member login linked to this profile, so there are no accounts to post through. Schedule in SocialPilot or Meta, then mark each post as scheduled.`;
       else if (A.configured === false) how = 'Scheduling from the hub isn\'t switched on. Schedule in SocialPilot or Meta, then mark each post as scheduled.';
+      else if (splitNow() && A.accounts.length && !A.accounts.some((a) => a.platform === SIDE)) how = `${esc(first)} hasn't linked ${PLAT_NAME()} yet, so schedule these in SocialPilot or Meta and mark each post as scheduled.`;
       else if (!A.accounts.length) how = `${esc(first)} hasn't linked Instagram or Facebook yet (they do it on the last step of their questionnaire, or on Your plan). Until then, schedule in SocialPilot or Meta and mark each post as scheduled.`;
       else if (!A.ready) how = `${esc(first)} has linked ${A.accounts.map((a) => `${esc(PLAT[a.platform] || a.platform)}${a.name ? ` (${esc(a.name)})` : ''}`).join(' and ')}. Scheduling to them from here needs supabase/dfy_schedule.sql to be run first; it's on the SQL to run list. Until then, mark each post as scheduled by hand.`;
-      else how = `Schedule sends a post to ${esc(first)}'s linked ${A.accounts.map((a) => `${esc(PLAT[a.platform] || a.platform)}${a.name ? ` (${esc(a.name)})` : ''}`).join(' and ')}. If it was scheduled in SocialPilot or Meta instead, mark it as scheduled.`;
+      else how = `Schedule sends a post to ${esc(first)}'s linked ${A.accounts.filter((a) => !splitNow() || a.platform === SIDE).map((a) => `${esc(PLAT[a.platform] || a.platform)}${a.name ? ` (${esc(a.name)})` : ''}`).join(' and ')}. If it was scheduled in SocialPilot or Meta instead, mark it as scheduled.`;
       return `<p class="dfy-snote">${seen} ${how}</p>`;
     }
     async function setScheduled(id, clear) {
-      const r = ROWS.find((x) => x.id === id);
-      let patch;
+      const r = ROWS.find((x) => x.id === id), pair = clear ? null : pairTicked(id), on = clear ? stillOn(r) : '';
+      let patch, also = '';
       if (clear) patch = { scheduled_at: null, scheduled_by: null, scheduled_via: null, updated_by: who, ...(r.zernio !== undefined ? { zernio: null } : {}) };
       else {
         const day = schedField(id, 'd'), time = schedField(id, 't') || '09:00';
@@ -1342,15 +1482,19 @@ import "../../styles/money-os.css";
       const { data, error } = await supabase.from('dfy_client_posts').update(patch).eq('id', id).select().maybeSingle();
       if (error || !data) return toast("Couldn't save that: " + ((error && error.message) || 'nothing came back.'), 7000);
       Object.assign(r, data); schedEdit.delete(id);
+      if (pair) {
+        const two = await supabase.from('dfy_client_posts').update(patch).eq('id', pair.id).select().maybeSingle();
+        if (two.data) Object.assign(pair, two.data); else also = ` ${PLAT_LABEL(pair)}'s couldn't be marked, so do that one on its own.`;
+      }
       ROWS.sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
       render();
-      toast(clear ? 'No longer marked as scheduled. They can no longer see this post.' : `Marked as scheduled. ${shownNow(r) ? 'They can see it in their portal now.' : 'They see it from ' + fmtLong(releaseDay(postDay(r))) + '.'}`, 6000);
+      toast(clear ? `No longer marked as scheduled.${on || ' They can no longer see this post.'}` : `Marked as scheduled${pair && !also ? ' on Instagram and Facebook' : ''}.${also} ${shownNow(r) ? 'They can see it in their portal now.' : 'They see it from ' + fmtLong(releaseDay(postDay(r))) + '.'}`, 6000);
     }
     /* Through the client's own linked accounts (worker/src/dfy-schedule.js). */
     async function scheduleHub(id, now) {
-      const r = ROWS.find((x) => x.id === id);
+      const r = ROWS.find((x) => x.id === id), pair = pairTicked(id);
       const picked = [...document.querySelectorAll(`[data-schacc="${id}"]`)];
-      const accountIds = picked.length ? picked.filter((x) => x.checked).map((x) => x.value) : ((ACC && ACC.accounts) || []).map((a) => a.id);
+      const accountIds = picked.length ? picked.filter((x) => x.checked).map((x) => x.value) : accountsFor(r).map((a) => a.id);
       if (!accountIds.length) return toast('Tick at least one account to post to.');
       const day = schedField(id, 'd'), time = schedField(id, 't') || '09:00';
       if (!now && !day) return toast('Choose the day it goes out first.');
@@ -1358,6 +1502,12 @@ import "../../styles/money-os.css";
       try { out = await api('/dfy/schedule/send', now ? { post_id: id, now: true, accountIds } : { post_id: id, day, time, accountIds }); }
       catch (e) { return toast(e.message, 9000); }
       Object.assign(r, out.post); schedEdit.delete(id);
+      // The same post on the other side, in the same go. If only this half goes through, it says so.
+      if (pair) {
+        const ids = accountsFor(pair).map((a) => a.id);
+        try { const two = await api('/dfy/schedule/send', now ? { post_id: pair.id, now: true, accountIds: ids } : { post_id: pair.id, day, time, accountIds: ids }); Object.assign(pair, two.post); }
+        catch (e) { render(); return toast(`${now ? 'Going out' : 'Scheduled'} on ${PLAT_LABEL(r)}, but not on ${PLAT_LABEL(pair)}: ${e.message}`, 12000); }
+      }
       ROWS.sort((a, b) => String(a.post_date || '9').localeCompare(String(b.post_date || '9')));
       render();
       const zs = r.zernio && r.zernio.status;
@@ -1368,7 +1518,7 @@ import "../../styles/money-os.css";
       let out;
       try { out = await api('/dfy/schedule/back', { post_id: id }); } catch (e) { return toast(e.message, 8000); }
       Object.assign(r, out.post); schedEdit.delete(id); render();
-      toast("Taken back. It won't go out, and they can no longer see this post.", 6000);
+      toast(`Taken back. It won't go out${PLAT_READY && splitNow() ? ` on ${PLAT_LABEL(r)}` : ''}.${stillOn(r) || ' They can no longer see this post.'}`, 6000);
     }
     // How a post that was going out got on: read it again.
     async function scheduleRefresh(id) {
@@ -1410,6 +1560,8 @@ import "../../styles/money-os.css";
 
     async function savePost(id, andThen) {
       const r = ROWS.find((x) => x.id === id);
+      if (follows(r)) return true;   // nothing of its own to save
+      if (isFacebook(r) && twinOf(r) && !r.template_id && $('dfy-ddone').checked) { $('dfy-ddone').checked = false; toast("Open it in the Studio first: its Facebook version hasn't been made yet.", 7000); return false; }
       const patch = { caption: $('dfy-cap').value, hashtags: $('dfy-tags').value.trim(), design_done: $('dfy-ddone').checked, caption_done: $('dfy-cdone').checked, updated_by: who };
       const { data, error } = await supabase.from('dfy_client_posts').update(patch).eq('id', id).select().maybeSingle();
       if (error || !data) { toast("Couldn't save: " + ((error && error.message) || 'nothing came back.'), 7000); return false; }
@@ -1420,18 +1572,20 @@ import "../../styles/money-os.css";
     /* Their copy of the design: made the first time it's opened, a template of
        its own (collection 'dfy'), then opened in the Studio with How to edit,
        saved to this client only. */
-    async function openStudio(id) {
+    async function openStudio(id, fresh) {
       const c = client(), r = ROWS.find((x) => x.id === id), p = srcOf(r), m = monthOf(OPEN_MONTH);
       if (!(await savePost(id, true))) return;
       let tid = r.template_id;
       if (!tid) {
-        if (!p.template_id) return toast("The month's post has no design yet.", 6000);
-        const FULL = 'id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants';
-        let { data: src, error } = await supabase.from('templates').select(FULL).eq('id', p.template_id).maybeSingle();
-        if (error) ({ data: src, error } = await supabase.from('templates').select('id, name, category, thumb_url, canvas, elements, pages').eq('id', p.template_id).maybeSingle());
+        // A Facebook version starts from their Instagram copy, already made theirs; `fresh` starts from the month's design.
+        const tw = isFacebook(r) && !fresh && twinOf(r), from = (tw && tw.template_id) || p.template_id;
+        if (!from) return toast("The month's post has no design yet.", 6000);
+        const FULL = `id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants${from !== p.template_id ? ', page_images' : ''}`;
+        let { data: src, error } = await supabase.from('templates').select(FULL).eq('id', from).maybeSingle();
+        if (error) ({ data: src, error } = await supabase.from('templates').select('id, name, category, thumb_url, canvas, elements, pages').eq('id', from).maybeSingle());
         if (error || !src) return toast("Couldn't copy the design: " + (error ? error.message : 'not found'), 7000);
         tid = 'tmpl-' + Math.random().toString(36).slice(2, 8);
-        const row = { ...src, id: tid, name: `${c.name} – ${p.title || 'Post'} – ${monthName(mKey(m.month))}`, status: 'draft', sort_order: 9500, collection: 'dfy', pack_id: null };
+        const row = { ...src, id: tid, name: `${c.name} – ${p.title || 'Post'} – ${monthName(mKey(m.month))}${isFacebook(r) ? ' – Facebook' : ''}`, status: 'draft', sort_order: 9500, collection: 'dfy', pack_id: null };
         const ins = await supabase.from('templates').insert(row);
         if (ins.error) return toast("Couldn't copy the design: " + ins.error.message + (/collection/.test(ins.error.message) ? ' (dfy_posts.sql needs running)' : ''), 8000);
         const up = await supabase.from('dfy_client_posts').update({ template_id: tid }).eq('id', id);
@@ -1452,9 +1606,9 @@ import "../../styles/money-os.css";
       if (!(await savePost(id, true))) return;
       const { error } = await supabase.from('dfy_client_posts').update({ template_id: null, updated_by: who }).eq('id', id);
       if (error) return toast("Couldn't start their copy again: " + error.message, 7000);
-      await supabase.from('templates').delete().eq('id', tid).eq('collection', 'dfy');
       r.template_id = null; TPL.delete(tid);
-      await openStudio(id);
+      await dropCopies([tid]);
+      await openStudio(id, true);
     }
 
     function downloadStep(c) {
@@ -1462,17 +1616,18 @@ import "../../styles/money-os.css";
       if (!m || !ROWS.length) return `<p class="empty">Open a month and choose their posts first. <button type="button" class="mbtn" data-step="2">Months</button></p>`;
       const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, cm = CMONTHS.find((x) => x.month_id === OPEN_MONTH);
       if (!ACC || ACC.for !== c.id) loadAccounts(c);
-      return `<div class="dfy-call"><div class="dfy-call-row"><h4>Download or schedule</h4>
+      return `<div class="dfy-call"><div class="dfy-call-row"><h4>Download or schedule${splitNow() ? ` for ${SIDE === 'facebook' ? 'Facebook' : 'Instagram'}` : ''}</h4>
           <div class="mo-acts"><button type="button" class="mbtn" data-act="dl-png">Download the images</button><button type="button" class="mbtn primary" data-act="dl-pdf">Download the PDF</button></div></div>
         <ul class="dfy-checks"><li class="${d === ROWS.length ? 'ok' : ''}">${ROWS.length} designs finished (${d} so far)</li><li class="${k === ROWS.length ? 'ok' : ''}">${ROWS.length} captions finished (${k} so far)</li><li class="${ROWS.every((r) => r.scheduled_at) ? 'ok' : ''}">${ROWS.length} scheduled (${ROWS.filter((r) => r.scheduled_at).length} so far)</li>${cm && cm.downloaded_at ? `<li class="ok">Downloaded ${esc(new Date(cm.downloaded_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</li>` : ''}</ul>
         ${d === ROWS.length && k === ROWS.length ? '' : '<p style="margin:0;color:var(--tx)">You can still download. A design not opened yet goes out as the month\'s own version.</p>'}</div>
-      <section class="section"><div class="strip"><span class="strip-t">Their posts</span><span class="aside">One row a post, in date order</span></div>
+      <section class="section"><div class="strip"><span class="strip-t">Their ${splitNow() ? (SIDE === 'facebook' ? 'Facebook ' : 'Instagram ') : ''}posts</span><span class="aside">One row a post, in date order</span></div>
         ${accountsLine(c)}
         <div class="tablewrap"><table class="dfy-stable"><thead><tr><th>Post on</th><th>Design</th><th>Caption and hashtags</th><th></th></tr></thead><tbody>
         ${ROWS.map((r) => { const p = srcOf(r), th = thumbOf(r); return `<tr class="dfy-prow"><td>${esc(fmtLong(r.post_date))}<small>${esc(p.title || '')}</small></td><td><span class="dfy-th" style="${th ? `background-image:url('${esc(th)}')` : ''}"></span></td><td class="dfy-capcell"><div class="dfy-capbox">${r.caption ? esc(r.caption).replace(/\n/g, '<br>') : '<span style="color:var(--tx)">No caption yet.</span>'}${r.hashtags ? `<br><br><span style="color:var(--tx)">${esc(r.hashtags)}</span>` : ''}</div></td><td class="dfy-rowact"><button type="button" class="mbtn" data-post="${r.id}">Edit</button></td></tr>
           <tr class="dfy-srow"><td colspan="4"><div class="dfy-sbar" id="dfy-sbar-${r.id}">${schedBar(r)}</div></td></tr>`; }).join('')}
         </tbody></table></div></section>`;
     }
+    const sideName = () => (splitNow() ? (SIDE === 'facebook' ? ' Facebook' : ' Instagram') : '');
     const safeName = (t) => String(t || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
     function saveBlob(blob, name) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
@@ -1481,7 +1636,7 @@ import "../../styles/money-os.css";
     const fetchBlob = async (url) => { if (!url) return null; const res = await fetch(url, { cache: 'no-store' }).catch(() => null); return res && res.ok ? res.blob() : null; };
     async function picOf(r, big) {
       await loadTemplates();
-      const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
+      const t = designOf(r) || {};
       return fetchBlob(big ? (t.render_url || t.thumb_url) : (t.thumb_url || t.render_url));
     }
     /* Every page of the client's copy, for the zip: page_images, which the
@@ -1489,7 +1644,7 @@ import "../../styles/money-os.css";
        before then, or never opened, has only its cover. */
     async function pagesOf(r) {
       await loadTemplates();
-      const t = TPL.get(r.template_id) || TPL.get(srcOf(r).template_id) || {};
+      const t = designOf(r) || {};
       const pics = Array.isArray(t.page_images) ? t.page_images.map((x) => x && (x.render || x.thumb)).filter(Boolean) : [];
       const urls = pics.length ? pics : [t.render_url || t.thumb_url].filter(Boolean);
       const out = [];
@@ -1514,7 +1669,7 @@ import "../../styles/money-os.css";
       }
       btn.disabled = false; btn.textContent = 'Download the images';
       if (!files.length) return toast("None of the designs could be fetched. Open one in the Studio and save it, then try again.", 7000);
-      saveBlob(zipFiles(files), `${safeName(c.name)} ${monthName(mKey(m.month))} designs.zip`);
+      saveBlob(zipFiles(files), `${safeName(c.name)} ${monthName(mKey(m.month))}${sideName()} designs.zip`);
       await markDownloaded(c);
       toast(missing.length ? `${ROWS.length - missing.length} designs saved (${files.length} pictures). Missing: ${missing.join(', ')}.` : `${ROWS.length} designs saved (${files.length} pictures).`, 7000);
     }
@@ -1525,7 +1680,7 @@ import "../../styles/money-os.css";
         const { jsPDF } = await import(/* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm');
         const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
         const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
-        const head = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(18); doc.setTextColor(55, 30, 40); doc.text(`${c.name} · ${monthName(mKey(m.month))}`, M, M + 10); doc.setFontSize(10); doc.setTextColor(126, 103, 101); doc.text(`${ROWS.length} posts · ${kitOf(c).company || ''}`, M, M + 28); doc.setDrawColor(201, 188, 183); doc.line(M, M + 38, W - M, M + 38); return M + 56; };
+        const head = () => { doc.setFont('helvetica', 'normal'); doc.setFontSize(18); doc.setTextColor(55, 30, 40); doc.text(`${c.name} · ${monthName(mKey(m.month))}${sideName()}`, M, M + 10); doc.setFontSize(10); doc.setTextColor(126, 103, 101); doc.text(`${ROWS.length} posts · ${kitOf(c).company || ''}`, M, M + 28); doc.setDrawColor(201, 188, 183); doc.line(M, M + 38, W - M, M + 38); return M + 56; };
         let y = head();
         const IMG_W = 96, IMG_H = 120, TX = M + 110 + IMG_W + 16, TW = W - M - TX;
         for (const r of ROWS) {
@@ -1545,7 +1700,7 @@ import "../../styles/money-os.css";
           doc.setFontSize(10); doc.setTextColor(43, 34, 38); doc.text(lines, TX, y + 12);
           y += h; doc.setDrawColor(234, 229, 225); doc.line(M, y - 9, W - M, y - 9);
         }
-        doc.save(`${safeName(c.name)} ${monthName(mKey(m.month))} posts.pdf`);
+        doc.save(`${safeName(c.name)} ${monthName(mKey(m.month))}${sideName()} posts.pdf`);
         await markDownloaded(c);
         toast('PDF saved.');
       } catch (e) { toast("Couldn't make the PDF: " + (e && e.message ? e.message : e), 8000); }
@@ -1563,7 +1718,7 @@ import "../../styles/money-os.css";
       rows.forEach((r) => {
         const miss = [!r.design_done && 'design', !r.caption_done && 'caption'].filter(Boolean);
         const due = r.post_date ? new Date(Date.parse(r.post_date + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10) : first;
-        out.push({ t: `${(r.src && r.src.title) || 'Post'}: ${miss.length ? miss.join(' and ') : 'done'}`, done: !miss.length, due, post: r.post_date });
+        out.push({ t: `${(r.src && r.src.title) || 'Post'}${isFacebook(r) ? ' (Facebook)' : ''}: ${miss.length ? miss.join(' and ') : 'done'}`, done: !miss.length, due, post: r.post_date });
       });
       return out;
     }
@@ -1573,8 +1728,8 @@ import "../../styles/money-os.css";
       return { pct: total ? Math.round(done / total * 100) : 0, late, left };
     }
     async function loadNowRows() {
-      const { data, error } = await supabase.from('dfy_client_posts').select('client_id, post_date, design_done, caption_done, src:content_month_posts(title), month:content_months!inner(month)').eq('month.month', NOW + '-01');
-      NOW_ROWS = error ? [] : (data || []);
+      const { data, error } = await supabase.from('dfy_client_posts').select('*, src:content_month_posts(title), month:content_months!inner(month)').eq('month.month', NOW + '-01');
+      NOW_ROWS = error ? [] : (data || []).filter((r) => !(isFacebook(r) && r.same_as_instagram));   // made once, on Instagram
       const done = await supabase.from('dfy_client_months').select('client_id, completed_at, month:content_months!inner(month)').eq('month.month', NOW + '-01').not('completed_at', 'is', null);
       NOW_DONE = new Set(done.error ? [] : (done.data || []).map((x) => x.client_id));
     }
@@ -2010,7 +2165,7 @@ import "../../styles/money-os.css";
         return loadWait({ open: !WAIT.open });
       }
       if (d.ltype) { listType = d.ltype; return render(); }
-      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client());
+      if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; ALL = []; SIDE = 'instagram'; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client());
         // Onboarded (questionnaire back, or the call done) and a month started: open on Months (Danielle, 15 Dec).
         { const c0 = client(); if (c0 && PART2 && (c0.story_submitted_at || c0.discovery_done) && CMONTHS.length) step = 2; }
         go('client', d.open); return; }
@@ -2023,6 +2178,7 @@ import "../../styles/money-os.css";
         step = s2; render(); window.scrollTo({ top: 0 }); return;
       }
       if (d.month) return openMonth(client(), d.month);
+      if (d.plat) { if (d.plat !== SIDE) await openMonth(client(), OPEN_MONTH, step, d.plat); return; }
       if (d.post) return postPop(d.post);
       if (d.pk) {
         const i = PICK.indexOf(d.pk);
@@ -2073,6 +2229,10 @@ import "../../styles/money-os.css";
           return;
         }
         case 'studio': t.disabled = true; await openStudio(d.id); t.disabled = false; return;
+        case 'plat-open': { const o = twinOf(ROWS.find((x) => x.id === d.id)); if (!o) return; $('dfy-pop').innerHTML = ''; await openMonth(client(), OPEN_MONTH, step, 'instagram'); return postPop(o.id); }
+        case 'plat-own': t.disabled = true; await ownVersion(d.id); t.disabled = false; return;
+        case 'plat-same': t.disabled = true; await sameVersion(d.id); t.disabled = false; return;
+        case 'plat-ask': case 'plat-keep': { const box = $('dfy-plat'); if (box) { box.innerHTML = platLine(ROWS.find((x) => x.id === d.id), d.act === 'plat-ask'); fitScrim(); } return; }
         case 'route-change': case 'route-keep': { const box = $('dfy-route'); if (box) { box.innerHTML = routeLine(ROWS.find((x) => x.id === d.id), d.act === 'route-change'); fitScrim(); } return; }
         case 'route-restart': t.disabled = true; await restartCopy(d.id); t.disabled = false; return;
         case 'sched-edit': case 'sched-keep': { d.act === 'sched-edit' ? schedEdit.add(d.id) : schedEdit.delete(d.id); return paintSched(ROWS.find((x) => x.id === d.id)); }
@@ -2103,7 +2263,7 @@ import "../../styles/money-os.css";
           const name = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim() || contact.email;
           const { data, error } = await supabase.from('dfy_clients').insert({ kind: add.kind, contact_id: contact.id, user_id: contact.user_id || null, name, edition, kit, photos: withHeadshot([], kit), kit_source: source, kit_pulled_at: new Date().toISOString(), months: add.kind === 'subscription' ? add.months : [], updated_by: who }).select().maybeSingle();
           if (error || !data) { t.disabled = false; t.textContent = 'Add and open'; return toast("Couldn't add them: " + ((error && error.message) || 'nothing came back.'), 7000); }
-          CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; SRC = []; cur = data.id; await loadMonths(data); go('client', data.id);
+          CLIENTS.push(data); closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; ALL = []; SRC = []; cur = data.id; await loadMonths(data); go('client', data.id);
           return toast(`${name} added. Their details and brand kit are copied in.`);
         }
         case 'kit': kitTab = 'details'; return kitPop();

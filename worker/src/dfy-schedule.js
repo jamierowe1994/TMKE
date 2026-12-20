@@ -32,7 +32,6 @@ const PLATFORMS = ["instagram", "facebook"];
 const NAMES = { instagram: "Instagram", facebook: "Facebook" };
 const MAX_SLIDES = 10;            // Instagram's carousel
 const AHEAD_MS = 10 * 60000;      // the same ten minutes a member's own post needs
-const POST_COLS = "id,client_id,month_id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,scheduled_by,scheduled_via,video_url,design_done,caption_done,zernio";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const firstOf = (c) => String((c && c.name) || "").replace(/\s*\(test\)\s*$/i, "").trim().split(/\s+/)[0] || "The client";
@@ -196,10 +195,11 @@ export async function dfyScheduleRoute(d, request, url, path) {
   const b = await request.json().catch(() => ({}));
   const pid = String(b.post_id || "");
   if (!UUID.test(pid)) return fail("post", 404);
-  const got = await d.sbGet("dfy_client_posts", `id=eq.${pid}&select=${POST_COLS}&limit=1`);
+  const got = await d.sbGet("dfy_client_posts", `id=eq.${pid}&select=*&limit=1`);
   if (got === null) return fail("notReady", 503);
   const post = got[0];
   if (!post) return fail("post", 404);
+  if (post.zernio === undefined) return fail("notReady", 503);   // dfy_schedule.sql hasn't run
   const c = ((await d.sbGet("dfy_clients", `id=eq.${post.client_id}&select=id,name,user_id,ended_on&limit=1`)) || [])[0];
   if (!c) return fail("client", 404);
   const V = { first: firstOf(c) };
@@ -238,7 +238,9 @@ export async function dfyScheduleRoute(d, request, url, path) {
   const prof = await profileOf(d, c.user_id, false);
   const owned = await accountsOf(d, prof);
   const picked = (Array.isArray(b.accountIds) ? b.accountIds : []).map(String);
-  let targets = owned.filter((a) => picked.includes(a.id));
+  // From January 2027 a post is for Instagram or for Facebook (dfy_platforms.sql), and only ever goes there.
+  const only = PLATFORMS.includes(post.platform) ? post.platform : null;
+  let targets = owned.filter((a) => picked.includes(a.id) && (!only || a.platform === only));
   if (!prof || !targets.length) return fail("accounts", 400, V);
 
   // Try again after a partly posted one goes only to the accounts that failed.

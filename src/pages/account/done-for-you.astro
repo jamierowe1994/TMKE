@@ -312,6 +312,8 @@ import "../../styles/account-sections.css";
         days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
         kinds: { single: "Post", carousel: "Carousel", reel: "Reel" },
         slides: "{n} slides",
+        // Where it goes out, from January 2027: Instagram, Facebook or both.
+        on: { instagram: "Instagram", facebook: "Facebook" }, onAnd: " and ",
       },
       messages: {
         fresh: "New", you: "You", team: "The TMKE team", fromYou: "From you", fromTeam: "From {name}",
@@ -389,6 +391,8 @@ import "../../styles/account-sections.css";
        soon flag. On a phone it's a list of the days that have something. */
     function monthBody(m) {
       const P = COPY.posts, month = monthLabel(m.key), V = { month };
+      // A post only for Facebook says so, so it isn't taken for a repeat of the Instagram one.
+      const kindOf = (p) => { const k = P.kinds[p.type] || P.kinds.single; return (p.on || []).length === 1 && p.on[0] === "facebook" ? `${P.on.facebook} ${k.toLowerCase()}` : k; };
       const soon = (m.soon || []).filter((x) => String(x.day).slice(0, 7) === m.key);
       const mine = m.posts.filter((p) => String(p.day).slice(0, 7) === m.key), other = m.posts.filter((p) => !mine.includes(p));
       if (mine.length || soon.length || other.length) {
@@ -406,14 +410,14 @@ import "../../styles/account-sections.css";
           if (!out.length && !next.length) { html += `<div class="dfc-day is-empty${cls}">${num}</div>`; continue; }
           html += `<div class="dfc-day${cls}">${num}${out.map((p) => `
             <button type="button" class="dfc-post" data-post="${esc(p.id)}" aria-label="${esc(`${p.title}, ${dayLabel(p.day, true)} at ${clock(p.time)}`)}" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}">
-              <span class="dfc-foot"><span>${esc(clock(p.time))}</span><span>${esc(P.kinds[p.type] || P.kinds.single)}</span></span>
+              <span class="dfc-foot"><span>${esc(clock(p.time))}</span><span>${esc(kindOf(p))}</span></span>
             </button>`).join("")}${next.map((p) => `
-            <div class="dfc-soon"><span class="dfc-flag">${esc(P.soon)}</span><span class="dfc-title">${esc(p.title || P.kinds[p.type] || P.kinds.single)}</span><span class="dfc-kind">${esc(P.kinds[p.type] || P.kinds.single)}</span></div>`).join("")}</div>`;
+            <div class="dfc-soon"><span class="dfc-flag">${esc(P.soon)}</span><span class="dfc-title">${esc(p.title || P.kinds[p.type] || P.kinds.single)}</span><span class="dfc-kind">${esc(kindOf(p))}</span></div>`).join("")}</div>`;
         }
         // A post moved into another month's day still shows, under the calendar.
         const extra = other.length ? `<div class="dfp-grid" style="margin-top:18px">${other.map((p) => `
           <button type="button" class="dfp-post" data-post="${esc(p.id)}">
-            <span class="dfp-art" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}"><span class="dfp-kind">${esc(P.kinds[p.type] || P.kinds.single)}</span></span>
+            <span class="dfp-art" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}"><span class="dfp-kind">${esc(kindOf(p))}</span></span>
             <span class="dfp-when">${esc(dayLabel(p.day))} · ${esc(clock(p.time))}</span>
             <span class="dfp-title">${esc(p.title)}</span>
           </button>`).join("")}</div>` : "";
@@ -485,7 +489,7 @@ import "../../styles/account-sections.css";
       const P = COPY.posts;
       $("dfv-when").textContent = fill(COPY.view.when, { day: dayLabel(p.day, true), time: clock(p.time) });
       $("dfv-title").textContent = p.title;
-      $("dfv-type").textContent = [P.kinds[p.type] || P.kinds.single, p.type === "carousel" && p.slides.length > 1 ? fill(P.slides, { n: p.slides.length }) : ""].filter(Boolean).join(" · ");
+      $("dfv-type").textContent = [P.kinds[p.type] || P.kinds.single, p.type === "carousel" && p.slides.length > 1 ? fill(P.slides, { n: p.slides.length }) : "", (p.on || []).map((k) => P.on[k] || k).join(P.onAnd)].filter(Boolean).join(" · ");
       $("dfv-cap").innerHTML = `${esc(p.caption)}${p.hashtags ? `<span class="dfv-tags">${esc(p.hashtags)}</span>` : ""}`;
       showSlide(); wrongBox();
       $("dfv").hidden = false;

@@ -3053,7 +3053,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       $postTitle.value = p.title || '';
       $postDate.value = p.scheduled_date || '';
       $postTime.value = (p.scheduled_time || '09:00').slice(0, 5);
-      $postPlat.textContent = platLabel(p.platform_hint);
+      // A Done For You post can go out on both (from January 2027).
+      $postPlat.textContent = isDfy(p) && Array.isArray(p.details.dfy_on) && p.details.dfy_on.length ? p.details.dfy_on.map(platLabel).join(' and ') : platLabel(p.platform_hint);
       $postCaption.value = p.caption || '';
       $postRemind.checked = p.reminder !== false; // default on (column may be absent)
       paintPostRemind();

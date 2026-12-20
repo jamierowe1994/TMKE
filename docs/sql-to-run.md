@@ -4,6 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
+- [ ] supabase/dfy_platforms.sql (20 Dec): Done For You's separate Instagram and Facebook posts, from January 2027. Marks each client post as Instagram or Facebook and keeps a Facebook post that uses the Instagram one the same as it. Until it runs, a January month says it needs this file and each post is for both, as before. December and earlier aren't changed. Sends nothing.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.
 - [ ] supabase/website_checks.sql (16 Dec): Admin › System › Website Checklist, the test list for The Marketing Experts website that you and Sam share. Keeps each check's owner, Tested, Works?, why not, and Fixed. Until it runs, the page shows the list but says ticks can't be saved yet. Changes nothing that exists. Sends nothing. Drop it once the site is tested.

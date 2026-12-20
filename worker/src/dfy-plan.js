@@ -53,12 +53,14 @@ async function gather(d, clientId, monthId) {
   const [cl, mo, rows] = await Promise.all([
     d.sbGet("dfy_clients", `id=eq.${clientId}&select=id,name,kit,user_id,kind`),
     d.sbGet("content_months", `id=eq.${monthId}&select=id,month`),
-    d.sbGet("dfy_client_posts", `client_id=eq.${clientId}&month_id=eq.${monthId}&select=id,source_post_id,post_date&order=post_date.asc`),
+    d.sbGet("dfy_client_posts", `client_id=eq.${clientId}&month_id=eq.${monthId}&select=*&order=post_date.asc`),
   ]);
   const c = cl && cl[0], m = mo && mo[0];
   if (!c) return { error: E.client };
   if (!m) return { error: E.month };
-  const posts = (rows || []).filter((r) => r.post_date);
+  // From January 2027 there's an Instagram set and a Facebook set: each design is shown once, plus any only on Facebook.
+  const dated = (rows || []).filter((r) => r.post_date);
+  const posts = dated.filter((r) => r.platform !== "facebook" || !dated.some((x) => x.platform !== "facebook" && x.source_post_id === r.source_post_id));
   if (!posts.length) return { error: E.none };
   const src = (await d.sbGet("content_month_posts", `id=${inList(posts.map((r) => r.source_post_id).filter(Boolean))}&select=id,title,post_type,template_id`)) || [];
   const tids = [...new Set(src.map((s) => s.template_id).filter(Boolean))];

@@ -13,7 +13,7 @@
 // What shows and when is decided here, never in the browser: a post is sent
 // only once it is scheduled and its week's Friday has come (src/lib/dfy-portal.js).
 // Needs supabase/dfy_portal.sql. Everything said to the team is in COPY.
-import { dfyBilling, dfyMonthsShown, isShown, postDay, releaseDay, londonYmd, londonTime, monthKey, monthLabel } from "../../src/lib/dfy-portal.js";
+import { dfyBilling, dfyMonthsShown, isShown, postDay, releaseDay, londonYmd, londonTime, monthKey, monthLabel, foldPlatforms, isFacebook, typeOn } from "../../src/lib/dfy-portal.js";
 import { storyAnswered, STORY, STORY_ASK } from "../../src/lib/dfy-story.js";
 import { DFY_STORY_TO, DFY_REVIEWERS } from "../../src/lib/team-roles.js";
 import { PRICES } from "../../src/data/dfy-waitlist.js";
@@ -106,16 +106,19 @@ async function monthFor(d, c, key, today) {
   const out = { key, label: monthLabel(key, true), posts: [], soon: [] };
   const cm = ((await d.sbGet("content_months", `edition=eq.${encodeURIComponent(EDITION[c.edition] || c.edition)}&month=eq.${key}-01&select=id&limit=1`)) || [])[0];
   if (!cm) return out;
-  const rows = await d.sbGet("dfy_client_posts", `client_id=eq.${c.id}&month_id=eq.${cm.id}&select=id,source_post_id,template_id,post_date,caption,hashtags,scheduled_at,video_url&order=post_date.asc`);
+  const rows = await d.sbGet("dfy_client_posts", `client_id=eq.${c.id}&month_id=eq.${cm.id}&select=*&order=post_date.asc`);
   // Before supabase/dfy_portal.sql has run nothing can be scheduled, so nothing shows: the rest of the page still opens.
   if (rows === null) return out;
-  const shown = rows.filter((r) => isShown(r, c, today));
+  // One post on Instagram and Facebook at the same time shows once, saying both.
+  const outNow = rows.filter((r) => isShown(r, c, today));
+  const shown = foldPlatforms(outNow);
   if (!rows.length) return out;
   const srcIds = [...new Set(rows.map((r) => r.source_post_id).filter(Boolean))];
   const src = srcIds.length ? ((await d.sbGet("content_month_posts", `id=${inList(srcIds)}&select=id,title,post_type,template_id`)) || []) : [];
-  out.soon = rows.filter((r) => !shown.includes(r) && postDay(r)).map((r) => {
+  const twin = (r) => isFacebook(r) && r.same_as_instagram && rows.some((x) => !isFacebook(x) && x.source_post_id === r.source_post_id && postDay(x) === postDay(r));
+  out.soon = rows.filter((r) => !outNow.includes(r) && postDay(r) && !twin(r)).map((r) => {
     const s = src.find((x) => x.id === r.source_post_id) || {};
-    return { day: postDay(r), title: s.title || "", type: s.post_type || "single" };
+    return { day: postDay(r), title: s.title || "", type: s.post_type || "single", on: r.platform === "instagram" || r.platform === "facebook" ? [r.platform] : [] };
   }).sort((a, b) => String(a.day).localeCompare(String(b.day)));
   if (!shown.length) return out;
   const tids = [...new Set([...shown.map((r) => r.template_id), ...shown.map((r) => (src.find((x) => x.id === r.source_post_id) || {}).template_id)].filter(Boolean))];
@@ -127,7 +130,7 @@ async function monthFor(d, c, key, today) {
     const pages = (Array.isArray(t.page_images) ? t.page_images : []).map((x) => x && (x.render || x.thumb)).filter(Boolean);
     const slides = pages.length ? pages : [t.render_url || t.thumb_url].filter(Boolean);
     return {
-      id: r.id, title: s.title || "", type: s.post_type || "single",
+      id: r.id, title: s.title || "", type: typeOn(r, s.post_type || "single", slides.length), on: r.on,
       day: postDay(r), time: londonTime(r.scheduled_at), scheduled_at: r.scheduled_at,
       cover: t.thumb_url || slides[0] || null, slides, video: r.video_url || null,
       caption: r.caption || "", hashtags: r.hashtags || "",
@@ -149,6 +152,8 @@ export async function dfyPortalRoute(d, request, url, path) {
   if (path.includes("/dfy/post/video-")) {
     const me = await d.user();
     if (!me) return d.json({ error: "Admins only." }, 403);
+    // A Facebook post can play the Instagram post's video: it's deleted only when no post has it any more.
+    const inUse = async (key) => { const r = await d.sbGet("dfy_client_posts", `video_key=eq.${encodeURIComponent(key)}&select=id&limit=1`); return r === null || r.length > 0; };
     const mine = (key) => /^dfy-posts\/[0-9a-f-]{36}\/[^/]+\.(mp4|mov)$/.test(key);
     if (path.endsWith("/video-start") && request.method === "POST") {
       const b = await request.json().catch(() => ({}));
@@ -178,7 +183,7 @@ export async function dfyPortalRoute(d, request, url, path) {
       const video_url = d.fileUrl(key);
       const res = await d.sbPatch("dfy_client_posts", `id=eq.${id}`, { video_url, video_key: key, updated_by: me });
       if (!res || !res.ok) { await d.bucket.delete(key); return fail("notReady", 503); }
-      if (old && old.video_key && old.video_key !== key && mine(old.video_key)) { try { await d.bucket.delete(old.video_key); } catch (_) {} }
+      if (old && old.video_key && old.video_key !== key && mine(old.video_key) && !(await inUse(old.video_key))) { try { await d.bucket.delete(old.video_key); } catch (_) {} }
       return d.json({ ok: true, video_url, video_key: key }, 200);
     }
     if (path.endsWith("/video-remove") && request.method === "POST") {
@@ -188,7 +193,7 @@ export async function dfyPortalRoute(d, request, url, path) {
       const old = ((await d.sbGet("dfy_client_posts", `id=eq.${id}&select=video_key&limit=1`)) || [])[0];
       const res = await d.sbPatch("dfy_client_posts", `id=eq.${id}`, { video_url: null, video_key: null, updated_by: me });
       if (!res || !res.ok) return fail("notReady", 503);
-      if (old && old.video_key && mine(old.video_key)) { try { await d.bucket.delete(old.video_key); } catch (_) {} }
+      if (old && old.video_key && mine(old.video_key) && !(await inUse(old.video_key))) { try { await d.bucket.delete(old.video_key); } catch (_) {} }
       return d.json({ ok: true }, 200);
     }
     return d.json({ error: "Not found" }, 404);
@@ -327,7 +332,7 @@ export async function dfyWeekly(d, today) {
   const t = today || londonYmd();
   const out = { sent: 0, failed: 0 };
   const from = new Date(Date.parse(`${t}T00:00:00Z`) - 86400000).toISOString();
-  const posts = (await d.sbGet("dfy_client_posts", `scheduled_at=gte."${from}"&select=id,client_id,month_id,source_post_id,post_date,scheduled_at&limit=2000`)) || [];
+  const posts = (await d.sbGet("dfy_client_posts", `scheduled_at=gte."${from}"&select=*&limit=2000`)) || [];
   if (!posts.length) return out;
   const uniq = (a) => [...new Set(a.filter(Boolean))];
   const [clients, cms, src] = await Promise.all([
@@ -340,10 +345,10 @@ export async function dfyWeekly(d, today) {
     // The same people the calendar job writes for: a login, still with us, a month they've paid for.
     if (!c.user_id || c.ended_on) continue;
     const paid = dfyMonthsShown(c.months, t);
-    const mine = posts.filter((p) => {
+    const mine = foldPlatforms(posts.filter((p) => {
       const cm = (cms || []).find((x) => x.id === p.month_id), day = postDay(p);
       return p.client_id === c.id && day && day >= t && isShown(p, c, t) && cm && paid.includes(monthKey(String(cm.month)));
-    });
+    }));
     if (!mine.length) continue;
     const told = new Set(((await d.sbGet("member_notifications", `user_id=eq.${c.user_id}&kind=eq.dfy_week_ready&select=meta&order=created_at.desc&limit=60`)) || []).flatMap((n) => (n.meta && n.meta.weeks) || []));
     const fresh = mine.filter((p) => !told.has(weekOf(postDay(p)))).sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
@@ -354,7 +359,7 @@ export async function dfyWeekly(d, today) {
     const to = await d.userEmail(c.user_id).catch(() => null);
     if (!to) { out.failed++; continue; }
     const first = nameOf(c).split(/\s+/)[0] || "";
-    const lines = fresh.map((p) => fill(W.line, { day: longDay(postDay(p), true), time: clockOf(londonTime(p.scheduled_at)), title: ((src || []).find((x) => x.id === p.source_post_id) || {}).title || "A post" }));
+    const lines = fresh.map((p) => fill(W.line, { day: longDay(postDay(p), true), time: clockOf(londonTime(p.scheduled_at)), title: `${((src || []).find((x) => x.id === p.source_post_id) || {}).title || "A post"}${isFacebook(p) ? " (Facebook)" : ""}` }));
     const html = `<div style="${S.WRAP}">
       <h1 style="${S.H1}">${esc(W.heading)}</h1>
       <p style="${S.P}">Hi${first ? " " + esc(first) : ""},</p>
