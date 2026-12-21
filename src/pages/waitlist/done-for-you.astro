@@ -85,7 +85,7 @@ const price = PRICES.subscription;
           <span class="sn-label">{DFY.featureLabel}</span>
           <div class="sn-feature-card">
             <span class="sn-feature-media"><img src={DFY.hero.src} alt={DFY.hero.alt} fetchpriority="high" /></span>
-            <span class="sn-feature-title">{DFY.heading}</span>
+            <span class="sn-feature-title">{DFY.heading.split(", ").map((l, i) => <>{i > 0 && <>, <br class="sn-phone-br" /></>}{l}</>)}</span>
             <span class="sn-feature-foot">
               <span class="sn-feature-meta"><span>{DFY.meta}</span><span id="dfy-left"></span></span>
               <span class="sn-feature-stand">{DFY.featureBody.map((t) => <span class="sn-para">{t}</span>)}</span>
@@ -410,6 +410,7 @@ const price = PRICES.subscription;
 
     /* ----- Narrower screens: the sections stack and scroll down ----- */
     .sn-short { display: none; }
+    .sn-phone-br { display: none; }
     @media (max-width: 1000px) {
       .sn { height: auto; overflow: visible; --band-h: auto; }
       .sn-rail { flex-direction: column; transform: none !important; height: auto; }
@@ -441,6 +442,8 @@ const price = PRICES.subscription;
       /* Shorter wording on phones (Danielle, 21 Dec). */
       .sn-long:has(+ .sn-short) { display: none; }
       .sn-short { display: inline !important; }
+      /* The heading over two lines, like Getting to Know You (21 Dec). */
+      .sn-phone-br { display: inline; }
       /* Phones only (Danielle, 21 Dec). Done For You as a stone-coloured
          deboss, so it can be read without the brightness up. */
       .sn-emboss {
