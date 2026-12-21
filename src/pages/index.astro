@@ -94,6 +94,38 @@ if (isCal) {
   <!-- The Marketing Experts hero (Danielle, 5 Dec): one photo in a frame,
        and one line of small words just below the middle, as her reference:
        the name on the left, three quick links on the right. -->
+  <script is:inline>
+    /* Phones (Danielle, 21 Dec): the screen is measured once, as the page
+       opens, and every section sized by the screen uses these fixed numbers, so
+       nothing resizes, rescales or shifts when the address bar comes and goes.
+       --scr-small: the bar showing. --scr-full: the bar hidden. Measured again
+       only if the width changes (the phone turned round). */
+    (function () {
+      var root = document.documentElement, lastW = 0;
+      function px(h) {
+        var d = document.createElement("div");
+        d.style.cssText = "position:absolute;visibility:hidden;width:0;height:" + h;
+        document.body.appendChild(d); var n = d.getBoundingClientRect().height; d.remove(); return n;
+      }
+      function set() {
+        if (innerWidth === lastW) return; lastW = innerWidth;
+        root.style.removeProperty("--scr-small"); root.style.removeProperty("--scr-full");
+        if (!matchMedia("(max-width: 600px)").matches) return;
+        var small = px("100svh"), full = px("100lvh");
+        if (!small) return;
+        // Some phone browsers resize the whole page with the bar and give one
+        // height for both; the phone's screen, less its status bar, is then
+        // the tallest the page can get.
+        if (full - small < 2 && Math.min(screen.width, screen.height) <= 600) {
+          var s = Math.max(screen.width, screen.height);
+          full = Math.max(full, s - (s >= 812 ? 44 : 20));
+        }
+        root.style.setProperty("--scr-small", small + "px");
+        root.style.setProperty("--scr-full", full + "px");
+      }
+      set(); addEventListener("resize", set);
+    })();
+  </script>
   <HomeIntro images={["c", "b", "a", "d", "ci", "bi", "ai"].map((l) => `/assets/tme-home/ch3-${l}-dec26.webp`)} hero={heroImg} />
   <section id="top" class="hero-static tme-hero" aria-label="The Marketing Experts">
     <div class="tme-hero-frame">
@@ -665,6 +697,7 @@ if (isCal) {
         cells.forEach((c, i) => c.style.setProperty("--cal-delay", (i * 0.075).toFixed(3) + "s"));
       }
       const update = () => {
+        if (window.innerWidth <= 600) return;   // phones swipe cards instead; this grid is hidden there
         const vh = window.innerHeight;
         if (calMotion && window.innerWidth > 980) {
           const r = section.getBoundingClientRect();
@@ -727,7 +760,7 @@ if (isCal) {
       // An IntersectionObserver starts/stops the loop so it costs nothing when
       // the gallery is off-screen.
       let running = false, rafId = 0;
-      const tick = () => { update(); rafId = requestAnimationFrame(tick); };
+      const tick = () => { if (window.innerWidth <= 600) { stop(); return; } update(); rafId = requestAnimationFrame(tick); };
       const start = () => { if (running) return; running = true; tick(); };
       const stop = () => { running = false; if (rafId) cancelAnimationFrame(rafId); };
       if ("IntersectionObserver" in window) {
@@ -1182,7 +1215,7 @@ if (isCal) {
     @media (max-width: 600px) {
       .tme-hero-frame { inset: 12px; }
       /* Moved down by its own height on phones (Danielle, 17 Dec): the name now starts where the links used to end. */
-      .tme-hero-line { left: 20px; right: 20px; flex-direction: column; gap: 14px; transform: translateY(100%); }
+      .tme-hero-line { left: 20px; right: 20px; flex-direction: column; gap: 14px; top: calc((var(--scr-small, 100svh) - 24px) * 0.58); transform: translateY(100%); }
       .tme-hero-name { font-size: 18px; }
       .tme-hero-nav a { font-size: 20px; }
       .tme-hero-nav { flex-wrap: wrap; gap: 10px 22px; }
@@ -1335,6 +1368,10 @@ if (isCal) {
       /* Fill the phone screen exactly — svh is the stable "bars visible" height,
          so the hero never overshoots the viewport (which made the scroll bounce). */
       .hero-static { height: 100svh; }
+      /* The Marketing Experts (Danielle, 21 Dec): as tall as the screen with
+         the address bar hidden, from the start; as the bar goes you see more
+         of the photo, and the photo itself doesn't change. */
+      .tme-hero { height: var(--scr-full, 100svh); }
 
       /* Hide every part of the desktop split-reveal on phones. */
       .hero-intro .hi-bg,
@@ -1795,8 +1832,8 @@ if (isCal) {
        bottom; tapping a bubble floods that photo across the frame (circular
        reveal). No more 4.6-screen scroll-jack on phones. ===== */
     @media (max-width: 600px) {
-      .ch4 { height: 100svh; }
-      .ch4-pin { height: 100svh; }
+      .ch4 { height: var(--scr-small, 100svh); }
+      .ch4-pin { height: var(--scr-small, 100svh); }
       /* Keep a small frame so the photo isn't edge-to-edge; playful entrance —
          the whole panel rises into place as the section scrolls in (app.js
          adds .in to reveal roots). */
@@ -1806,6 +1843,9 @@ if (isCal) {
         transition: transform 1s cubic-bezier(.16,1,.3,1), opacity 0.8s ease;
       }
       .ch4.in .ch4-panels { transform: none; opacity: 1; }
+      /* Fades in at its full size: growing into place while you scrolled past
+         it read as the photo jumping (Danielle, 21 Dec). */
+      :global(html[data-site="tme"]) .ch4-panels { transform: none; transition: opacity 0.6s ease; }
       .ch4-col--right { display: none; }
       /* Cells become stacked layers; one active at a time. The scroll
          controller's inline translate is neutralised. */
