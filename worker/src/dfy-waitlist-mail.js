@@ -227,8 +227,40 @@ EMAILS.dfy_pay_ended = {
     "The Marketing Experts Team",
   ],
 };
+// Cancelling (Danielle, 21 Dec 2026): from Your Account › Plan, or by the team
+// in admin for someone who emailed. {lateLine} is the "late" sentence when it
+// was after the 20th and one more payment is still to be taken, else nothing.
+EMAILS.dfy_cancel_confirmed = {
+  when: "When they cancel from Your Account › Plan, or the team cancel it for them in admin",
+  subject: "We've received your Done For You cancellation",
+  heading: "Your Cancellation Is Confirmed.",
+  body: [
+    "Hi {first},",
+    "We've received your request to cancel your Done For You Content Calendar subscription.",
+    "Your subscription will end on {endDay}. Until then, our creative team will continue to create and publish your content as planned.",
+    "{lateLine}",
+    "After {endDay}, your Instagram and Facebook accounts will be unlinked, and you'll still have access to the Content Calendar provided by your brand through the Studio.",
+    "If you change your mind, please get in touch at hello@themarketingexperts.co.uk.",
+    "The Marketing Experts Team",
+  ],
+  late: "As your cancellation was received after the 20th, your {month} payment of {amount} will still be collected on {date}, and your {month} content will be delivered.",
+};
+export function dfyCancelVars(V) {
+  return { ...V, lateLine: V.late ? fill(EMAILS.dfy_cancel_confirmed.late, V) : "" };
+}
+
 // To Danielle and Sam, by email and bell: a payment failed, and when it's cancelled.
 export const PAY_TEAM = {
+  cancelled: {
+    subject: "{test}{name} has cancelled Done For You",
+    heading: "{name} Has Cancelled Done For You.",
+    lines: ["{name} cancelled on {today}{byLine}. Their subscription ends on {endDay}, and they've been emailed.",
+      "{payLine}",
+      "Their space frees up on {freeDay}."],
+    button: "Open their profile",
+    bell: "{test}{name} has cancelled Done For You",
+    bellBody: "Ends {endDay}",
+  },
   failed: {
     subject: "{test}{name}'s Done For You payment didn't go through",
     heading: "{name}'s Payment Didn't Go Through.",
@@ -251,15 +283,18 @@ export const PAY_TEAM = {
   },
 };
 export function payTeamAlert(S, site, kind, r) {
-  const T = PAY_TEAM[kind], V = { test: r.test ? "Test: " : "", ...r };
+  const T = PAY_TEAM[kind], V = { test: r.test ? "Test: " : "", byLine: r.by ? ` (done in admin by ${r.by})` : "",
+    payLine: kind === "cancelled" ? (r.late ? "As it was after the 20th, their {month} payment of {amount} is still taken on {date}, and their {month} posts are delivered." : "No more payments will be taken.") : "", ...r };
+  V.payLine = fill(V.payLine, V);
   const href = kind === "ended" ? "/admin/done-for-you?tab=waitlist" : "/admin/done-for-you";
   return {
     subject: fill(T.subject, V),
-    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${T.lines.map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
+    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${T.lines.filter((t) => fill(t, V).trim()).map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
     bell: { title: fill(T.bell, V), body: fill(T.bellBody, V), href },
   };
 }
-export const SAMPLE_PAY = { name: "Alex Mercer", amount: "£118.80", month: "February", paidMonth: "January", date: "Friday 22 January", lastDay: "Friday 29 January", unlinkDay: "Monday 1 February", cancelBy: "Wednesday 20 January" };
+export const SAMPLE_PAY = { name: "Alex Mercer", amount: "£118.80", month: "February", paidMonth: "January", date: "Friday 22 January", lastDay: "Friday 29 January", unlinkDay: "Monday 1 February", cancelBy: "Wednesday 20 January",
+  today: "Thursday 21 January", endDay: "Sunday 28 February", freeDay: "Monday 1 March", late: true };
 
 // The last working day of a month ("YYYY-MM"): Monday to Friday, not an
 // England and Wales bank holiday. Days are UK calendar days as "YYYY-MM-DD".
@@ -384,7 +419,8 @@ const btn = (S) => S.BTN + "font-size:11px;padding:9px 18px;";
 // One email from EMAILS. V: { first, startMonth, price, deadline, link }.
 export function dfyMail(S, id, to, V) {
   const E = EMAILS[id];
-  const body = E.body.map((t) => {
+  // A paragraph that's only an empty {placeholder} is left out.
+  const body = E.body.filter((t) => fill(t, V).trim()).map((t) => {
     const b = /^\[(.+)\]$/.exec(t);
     return b ? `<p style="${S.P}"><a href="${esc(V.link || "#")}" style="${btn(S)}">${html(b[1], V)}</a></p>` : `<p style="${S.P}">${html(t, V)}</p>`;
   });
@@ -460,3 +496,6 @@ export const SAMPLE = { name: "Alex Mercer", email: "alex@example.com", brand: "
 export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/account/done-for-you/join?invite=sample",
   message: "Could you send us a photo of your office from the outside, and let us know which areas you cover?",
   amount: "£118.80", month: "February", paidMonth: "January", date: "Friday 22 January", lastDay: "Friday 29 January", cancelBy: "Wednesday 20 January" };
+// Built-in emails shows the cancellation as it reads after the 20th.
+SAMPLE_V.endDay = "Sunday 28 February"; SAMPLE_V.late = true;
+SAMPLE_V.lateLine = dfyCancelVars(SAMPLE_V).lateLine;

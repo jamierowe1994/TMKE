@@ -554,6 +554,8 @@ import "../../styles/account-sections.css";
       const dfyBlock = $('ya-dfy-block');
       // On Done For You already: no waitlist to join (Danielle, 14 Dec 2026).
       const dfy = !!(up && up.level === 'done_for_you');
+      // Done For You's cancel step, worked out by the Worker: the 20th rule and its end date (Danielle, 21 Dec).
+      const dx = (bill && bill.dfy_cancel) || {};
       const PLAN = upWord(up);
       if (dfyBlock) dfyBlock.hidden = dfy;
       if (!up && !offer) { block.hidden = true; return; }
@@ -594,7 +596,7 @@ import "../../styles/account-sections.css";
       } else if (up.status === 'cancelling') {
         left = `<div class="ya-box">${eyebrow('Your current plan')}
             <p class="ya-name">${PLAN} ends on ${esc(lastDay(up.ends_on))}.</p>
-            <p class="ya-blurb">You won't be charged again. Changed your mind? You can keep it.</p>
+            <p class="ya-blurb">${dfy ? 'Until then, nothing changes. Changed your mind? You can keep it.' : "You won't be charged again. Changed your mind? You can keep it."}</p>
             <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-resume">Keep ${PLAN}</button></div>
             <p class="ya-small" id="ya-up-msg" hidden></p>
           </div>`;
@@ -604,11 +606,11 @@ import "../../styles/account-sections.css";
         const retry = due.retry_on ? new Date(due.retry_on).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }) : 'the next try';
         left = `<div class="ya-box">${eyebrow('Your current plan')}
             <div id="ya-cx-idle"><p class="ya-name">Your payment for ${esc(due.month || 'this month')} is still due.</p>
-              <p class="ya-blurb">Try your card again now, or update it and we'll take the payment with the new one straight away. Otherwise we try again on ${esc(retry)}. If you'd rather stop ${PLAN}, you can cancel it instead: it ends straight away and there's nothing to pay. Your designs and Content Calendar stay as they are.</p>
+              <p class="ya-blurb">Try your card again now, or update it and we'll take the payment with the new one straight away. Otherwise we try again on ${esc(retry)}. ${dfy && dx.end_day ? `If you'd rather stop ${PLAN}, you can cancel it instead: there's nothing to pay for ${esc(due.month || 'next month')}, and it ends on ${esc(dx.end_day)}.` : `If you'd rather stop ${PLAN}, you can cancel it instead: it ends straight away and there's nothing to pay.`} Your designs and Content Calendar stay as they are.</p>
               <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" data-card-retry>Try my card again</button><button type="button" class="ws-btn ws-btn--ghost" data-card-go>Update card</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-go">Cancel ${PLAN}</button></div>
               <p class="ya-small" data-retry-msg hidden></p></div>
             <div class="ya-confirm" id="ya-cx-confirm" hidden>
-              <span><strong>Cancel ${PLAN} now?</strong> It ends straight away and your Instagram and Facebook are disconnected, so nothing scheduled will be published. There's nothing to pay for ${esc(due.month || 'this month')}.</span>
+              <span>${dfy && dx.end_day ? `<strong>Cancel ${PLAN}?</strong> Your subscription will end on ${esc(dx.end_day)}, and there's nothing to pay for ${esc(due.month || 'next month')}. Your remaining posts until then will still go out. After that, your Instagram and Facebook accounts will be disconnected.` : `<strong>Cancel ${PLAN} now?</strong> It ends straight away and your Instagram and Facebook are disconnected, so nothing scheduled will be published. There's nothing to pay for ${esc(due.month || 'this month')}.`}</span>
               <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-cx-yes">Confirm cancellation</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-no">Keep my plan</button></div>
             </div>
             <p class="ya-small" id="ya-up-msg" hidden></p>
@@ -630,15 +632,14 @@ import "../../styles/account-sections.css";
               <div class="ya-acts"><a class="ws-btn ws-btn--primary" href="/account/done-for-you">Open Done For You ${ARROW}</a><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-go">Cancel Done For You</button></div></div>
             <div class="ya-confirm" id="ya-cx-confirm" hidden>
               <span><strong>Cancel Done For You?</strong></span>
-              <span>Your Done For You subscription will end on ${esc(end)}. Until then, nothing changes.</span>
+              <span>Your Done For You subscription will end on ${esc(dx.end_day || end)}. Until then, nothing changes.</span>
+              <span>${dx.late ? `As it's after the 20th, your ${esc(dx.month)} payment of ${esc(dx.amount)} will still be collected on ${esc(dx.date)} and your ${esc(dx.month)} content will be delivered. You won't be charged after that.` : "You won't be charged again."}</span>
               <span>After that:</span>
               <ul class="ya-mp-list">
                 <li>Our team will no longer create your posts.</li>
                 <li>Your Instagram and Facebook accounts will be disconnected.</li>
-                <li>Any posts scheduled for after your end date won't be published.</li>
                 <li>Your existing designs and Content Calendar will remain available.</li>
               </ul>
-              <span>You won't be charged again.</span>
               <div class="ya-acts"><button type="button" class="ws-btn ws-btn--primary" id="ya-cx-yes">Confirm cancellation</button><button type="button" class="ws-btn ws-btn--ghost" id="ya-cx-no">Keep my plan</button></div>
             </div>
             <p class="ya-small" id="ya-up-msg" hidden></p>

@@ -332,6 +332,32 @@ export const EMAIL_CATALOG = [
     summary: "Cancelled and emailed; last paid posts still go out; accounts unlinked on the 1st; their space is free, so invite the next person. The button opens the Waitlist.",
     fields: ["name", "amount", "month", "paid_month", "last_working_day", "unlink_day"],
   },
+  {
+    id: "dfy_cancel_confirmed",
+    group: "Done For You",
+    name: "22 Cancellation confirmed",
+    audience: "client",
+    trigger: "They cancel from Your Account › Plan, or the team cancel it for them on their profile",
+    fires: "POST /billing/cancel or /dfy/story/cancel-subscription",
+    to: "The subscriber",
+    sender: "hello@themarketingexperts.co.uk",
+    subject: "We've received your Done For You cancellation",
+    summary: "Their end date (end of the paid month), posts carry on until then; after the 20th, one more payment and month still to come (the preview shows that version); accounts unlinked after; brand's Content Calendar stays.",
+    fields: ["first_name", "end_day", "month", "amount", "date"],
+  },
+  {
+    id: "dfy_cancelled_team",
+    group: "Done For You",
+    name: "23 Cancelled — team alert",
+    audience: "team",
+    trigger: "They cancel, or the team cancel it for them",
+    fires: "POST /billing/cancel or /dfy/story/cancel-subscription",
+    to: "Danielle and Sam, with a bell",
+    sender: "hello@themarketingexperts.co.uk",
+    subject: "{name} has cancelled Done For You",
+    summary: "When they cancelled (and who, if done in admin), their end date, whether one more payment is still taken, and the day their space frees up.",
+    fields: ["name", "today", "end_day", "free_day"],
+  },
 
   // ─────────────────────────── Social media ───────────────────────────
   {

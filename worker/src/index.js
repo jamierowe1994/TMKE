@@ -30,7 +30,7 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays, payTeamAlert, SAMPLE_PAY as DFYW_SAMPLE_PAY, dfyLastWorkingDay, dfyOutstandingDay } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays, payTeamAlert, SAMPLE_PAY as DFYW_SAMPLE_PAY, dfyLastWorkingDay, dfyOutstandingDay, dfyCancelVars } from "./dfy-waitlist-mail.js";
 import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
@@ -5879,6 +5879,7 @@ function emailPreviewSample(id) {
     dfy_onboard_ready_team: () => { const a = onboardTeamNote(DFYW_S(), "https://tmke.co.uk", ONBOARD_READY, DFYW_SAMPLE_REVIEW); return { subject: a.subject, html: a.html }; },
     dfy_onboard_reply_team: () => { const a = onboardTeamNote(DFYW_S(), "https://tmke.co.uk", ONBOARD_REPLIED, DFYW_SAMPLE_REVIEW); return { subject: a.subject, html: a.html }; },
     dfy_pay_failed_team: () => { const a = payTeamAlert(DFYW_S(), "https://tmke.co.uk", "failed", DFYW_SAMPLE_PAY); return { subject: a.subject, html: a.html }; },
+    dfy_cancelled_team: () => { const a = payTeamAlert(DFYW_S(), "https://tmke.co.uk", "cancelled", DFYW_SAMPLE_PAY); return { subject: a.subject, html: a.html }; },
     dfy_pay_ended_team: () => { const a = payTeamAlert(DFYW_S(), "https://tmke.co.uk", "ended", DFYW_SAMPLE_PAY); return { subject: a.subject, html: a.html }; },
     dfy_onboard_late_team: () => { const a = onboardingLateAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_ONBOARD); return { subject: a.subject, html: a.html }; },
     invoice_dd_reminder: () => ({ subject: "Direct Debit invoice TMKE1002 - Acme Estates (August 2026)", html: ddReminderHtml("Acme Estates", "August 2026", { number: "TMKE1002", total_pence: 90000, due_date: "2026-08-15" }) }),
@@ -7952,6 +7953,85 @@ async function runDfyPayments(env, nowIso, phase = "morning") {
   }
   return out;
 }
+/* Cancelling Done For You (Danielle, 21 Dec 2026; the agreement's
+   "Cancelling"). From the next payment due (the 22nd): cancelled by the 20th
+   of that month, it isn't taken and it ends at the end of the month already
+   paid for; after the 20th, it's still taken, that month is delivered, and it
+   ends at the end of it. Stripe stops the subscription at 8am on the 22nd of
+   the first payment not taken, so nothing more is charged; ours runs on to
+   the 1st, when runDfyEnds ends it (accounts unlinked, ccEndSubscription).
+   A payment already failed: written off, and it ends at the end of the month
+   that was paid for. */
+const dfyFirstOf = (month) => { const [y, m] = month.split("-").map(Number); return ccLondonToUtc(y, m, 1, 0, 0, 0); };
+function dfyCancelPlan(nextChargeIso, today, pence) {
+  const P = ukDayOf(new Date(nextChargeIso).getTime());
+  const late = today > `${P.slice(0, 8)}20` && today <= P;
+  const stop = late ? `${dfyMonthAfter(P)}-22` : P;
+  const [sy, sm] = stop.split("-").map(Number);
+  const endMonth = dfyMonthAfter(stop), endMs = dfyFirstOf(endMonth);
+  return { late, stopMs: ccLondonToUtc(sy, sm, 22, 8, 0, 0), endMs, endDay: dfyDayLabel(ukDayOf(endMs - 1000)), freeDay: dfyDayLabel(`${endMonth}-01`),
+    month: dfyMonthLabel(dfyMonthAfter(P)).split(" ")[0], date: dfyDayLabel(P), amount: `£${(pence / 100).toFixed(2)}`, today: dfyDayLabel(today) };
+}
+// The plan for a live row, past_due included (then the open invoice's month).
+async function dfyCancelPreview(env, row) {
+  if (row.status !== "past_due" && !row.current_period_end) throw new Error("There's no next payment date on this subscription.");
+  const today = ukDayOf(Date.now());
+  const pence = Math.round(Number(row.price_pence) * (1 + (Number(row.vat_rate) || 0) / 100));
+  if (row.status !== "past_due") return dfyCancelPlan(row.current_period_end, today, pence);
+  let chargeDay = today, invoices = [];
+  try {
+    const open = await ccStripe(env, row.mode, "GET", "invoices", { subscription: row.stripe_subscription_id, status: "open", limit: 10 });
+    invoices = (open && open.data) || [];
+    if (invoices[0]) chargeDay = ukDayOf(Number(invoices[0].created) * 1000);
+  } catch (_) {}
+  const endMonth = dfyMonthAfter(chargeDay), endMs = dfyFirstOf(endMonth);
+  return { late: false, unpaid: true, invoices, stopMs: endMs, endMs, endDay: dfyDayLabel(ukDayOf(endMs - 1000)), freeDay: dfyDayLabel(`${endMonth}-01`), today: dfyDayLabel(today),
+    month: dfyMonthLabel(endMonth).split(" ")[0] };
+}
+async function dfyCancel(env, row, by) {
+  const mode = row.mode, plan = await dfyCancelPreview(env, row);
+  for (const inv of plan.invoices || []) {
+    try { await ccStripe(env, mode, "POST", `invoices/${inv.id}`, { "metadata[ended]": "cancelled" }); } catch (_) {}
+    await ccStripe(env, mode, "POST", `invoices/${inv.id}/void`, {});
+  }
+  // Ours first, so the "updated" event Stripe sends back can't undo it.
+  await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { status: "cancelling", cancel_at_period_end: true, current_period_end: new Date(plan.endMs).toISOString(), ended_reason: null, updated_at: new Date().toISOString() });
+  await ccStripe(env, mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: String(Math.floor(plan.stopMs / 1000)), proration_behavior: "none" });
+  await ccLogLevel(env, { user_id: row.user_id, email: row.email, mode, from_level: row.level, to_level: row.level, source: by ? "admin" : "card",
+    reason: `Cancelled${by ? ` by ${by}` : ""}; Done For You ends ${plan.endDay}${plan.late ? `, ${plan.month} still paid` : ""}` });
+  const who = await dfyPayWho(env, row);
+  if (who.to) {
+    await loadEmailStyles(env);
+    try { await sendEmail(env, await dfyClientMail(env, "dfy_cancel_confirmed", who.to, dfyCancelVars({ ...plan, first: who.first }))); } catch (e) { console.warn("dfy cancel email", e && e.message); }
+  }
+  const byName = by ? String(by).split("@")[0].replace(/^./, (x) => x.toUpperCase()) : "";
+  await dfyPayTellTeam(env, "cancelled", who, { ...plan, by: byName }, mode, `dfy_cancelled:${row.id}`);
+  return plan;
+}
+// Changed their mind while Stripe still has it: back as it was.
+async function dfyKeep(env, row) {
+  const sub = await ccStripe(env, row.mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: "", cancel_at_period_end: "false" });
+  await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { ...ccSubFields(sub), ended_reason: null });
+  await ccLogLevel(env, { user_id: row.user_id, email: row.email, mode: row.mode, from_level: row.level, to_level: row.level, source: "card", reason: "Done For You cancellation undone" });
+  try {
+    const who = await dfyPayWho(env, row);
+    await sbPost(env, "admin_notifications", { area: "money", event: "dfy_kept", title: `${row.mode === "test" ? "Test: " : ""}${who.name} has kept Done For You`, body: "They undid their cancellation", href: "/admin/done-for-you",
+      recipients: DFY_WAITLIST_TO.map((x) => String(x).toLowerCase()), meta: { key: `dfy_kept:${row.id}:${Date.now()}` } });
+  } catch (_) {}
+}
+// Hourly: a cancelled Done For You whose last paid month is over ends now.
+async function runDfyEnds(env) {
+  const rows = (await sbGet(env, "member_subscriptions", `level=eq.done_for_you&status=eq.cancelling&current_period_end=lte.${encodeURIComponent(new Date().toISOString())}&select=*&limit=100`)) || [];
+  for (const row of rows) {
+    try {
+      // Stripe stopped it already (cancel_at); this is only a safety net.
+      if (row.stripe_subscription_id) { try { await ccStripe(env, row.mode, "DELETE", `subscriptions/${row.stripe_subscription_id}`); } catch (_) {} }
+      const now = ((await sbGet(env, "member_subscriptions", `id=eq.${row.id}&select=*`)) || [])[0];
+      if (now && now.status !== "ended") await ccEndSubscription(env, now, row.stripe_subscription_id, row.mode, row.ended_reason === "payment_failed" ? "payment_failed" : "cancelled");
+    } catch (e) { console.error("dfy end", row.id, e && e.message); }
+  }
+  return rows.length;
+}
 /* ==== Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov 2026) ====
    member_subscriptions.sql. TEG agents' brands pay for the calendar; an agent
    pays the difference for Scheduling by card. Billed on the monthly
@@ -8334,8 +8414,8 @@ async function ccBillingEvent(env, event, mode) {
     // Stripe doesn't send events in order: a late "updated" must never bring an
     // ended subscription back (Danielle's failed-card test, 11 Nov).
     if (row.status === "ended") return true;
-    // Done For You cancelled for an unpaid month runs to the 1st: ours stands.
-    if (row.level === "done_for_you" && row.status === "cancelling" && row.ended_reason === "payment_failed") return true;
+    // Done For You cancelled (by them, or for an unpaid month) runs to the 1st: ours stands.
+    if (row.level === "done_for_you" && row.status === "cancelling") return true;
     const f = ccSubFields(o);
     if (f.status === "pending") return true;
     await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { ...f, stripe_subscription_id: o.id });
@@ -8348,6 +8428,8 @@ async function ccBillingEvent(env, event, mode) {
     if (!(o.metadata && o.metadata.kind === "cc_upgrade")) return false;
     const row = await rowBySub(o.id);
     if (!row || row.status === "ended") return true;
+    // Done For You cancelled runs to the end of its paid month: runDfyEnds ends it then.
+    if (row.level === "done_for_you" && row.status === "cancelling") return true;
     await ccEndSubscription(env, row, o.id, mode, row.failed_attempts >= 2 || row.ended_reason === "payment_failed" ? "payment_failed" : "cancelled");
     return true;
   }
@@ -10448,6 +10530,8 @@ export default {
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyWaitChasers(env).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy wait chasers", JSON.stringify(o)); }).catch((e) => console.error("dfy wait chasers", e && e.message)));
       // Done For You monthly payments (21 Dec): the 16th's reminder, daily retries and the last warning at 8.30am; cancelling at 6pm on the last working day.
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyPayments(env, null, "morning").then((o) => { if (o.reminded || o.retried || o.warned || o.ended || o.failed) console.log("dfy payments", JSON.stringify(o)); }).catch((e) => console.error("dfy payments", e && e.message)));
+      // A cancelled Done For You whose last paid month is over ends (accounts unlinked), hourly.
+      if (mins === 0) ctx.waitUntil(runDfyEnds(env).catch((e) => console.error("dfy ends", e && e.message)));
       if (mins === 0 && ukHourNow() === 18) ctx.waitUntil(runDfyPayments(env, null, "evening").then((o) => { if (o.ended || o.failed) console.log("dfy payments evening", JSON.stringify(o)); }).catch((e) => console.error("dfy payments evening", e && e.message)));
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(dfyOnboardingChase(dfyStoryDeps(env)).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy onboarding", JSON.stringify(o)); }).catch((e) => console.error("dfy onboarding", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
@@ -11558,6 +11642,23 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         const questionnaire = { url: await dfyStoryUrl(dfyStoryDeps(env, request, url), c.id), answered: dfyStoryAnswered(c.story) };
         return json({ ok: true, client: { name: (kit.about && kit.about.name) || c.name || "", photo: photo || null, focus, months: Array.isArray(c.months) ? c.months : [], questionnaire } }, 200, request, env);
       }
+      // The team cancelling a client's Done For You for them, e.g. asked by
+      // email (Danielle, 21 Dec): same rules and emails as Your Account › Plan.
+      // { client_id, preview }: preview only says what would happen.
+      if (path.endsWith("/dfy/story/cancel-subscription") && request.method === "POST") {
+        const d = dfyStoryDeps(env, request, url), me = await d.user();
+        if (!me) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const c = ((await sbGet(env, "dfy_clients", `id=eq.${encodeURIComponent(String(b.client_id || ""))}&select=id,user_id&limit=1`)) || [])[0];
+        if (!c || !c.user_id) return json({ error: "They don't have a Member Hub account, so there's no subscription to cancel." }, 404, request, env);
+        const row = ((await sbGet(env, "member_subscriptions", `user_id=eq.${c.user_id}&level=eq.done_for_you&status=in.(active,past_due,cancelling)&select=*&order=created_at.desc&limit=1`)) || [])[0];
+        if (!row) return json({ error: "They don't have a Done For You subscription being paid by card." }, 404, request, env);
+        if (row.status === "cancelling") return json({ error: "It's already cancelled." }, 409, request, env);
+        try {
+          const p = b.preview ? await dfyCancelPreview(env, row) : await dfyCancel(env, row, String(me));
+          return json({ ok: true, done: !b.preview, end_day: p.endDay, late: p.late, month: p.month || null, date: p.date || null, amount: p.amount || null, unpaid: !!p.unpaid }, 200, request, env);
+        } catch (e) { return json({ error: `Couldn't cancel it: ${e.message}` }, 502, request, env); }
+      }
       // Their questionnaire itself, and an admin sending it (dfy-story.js).
       if (path.endsWith("/dfy/story") || path.includes("/dfy/story/")) {
         return dfyStoryRoute(dfyStoryDeps(env, request, url), request, url, path);
@@ -11810,7 +11911,16 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
               } catch (_) {}
             }
           }
-          return json({ ok: true, mode, level: a.level, source: a.source, upgrade: live, due, ended, vat_rate: vat,
+          // Done For You: what cancelling now would mean, for the confirm step.
+          let dfy_cancel = null;
+          if (live && live.level === "done_for_you" && live.status !== "cancelling") {
+            try {
+              const full = ((await sbGet(env, "member_subscriptions", `id=eq.${live.id}&select=*`)) || [])[0];
+              const p = await dfyCancelPreview(env, full);
+              dfy_cancel = { end_day: p.endDay, late: p.late, month: p.month || null, date: p.date || null, amount: p.amount || null, unpaid: !!p.unpaid };
+            } catch (_) {}
+          }
+          return json({ ok: true, mode, level: a.level, source: a.source, upgrade: live, due, ended, vat_rate: vat, dfy_cancel,
             offer: canUpgrade && price.pence != null ? {
               level: "scheduling", name: CC_LEVEL_NAME.scheduling,
               price_pence: price.pence, vat_rate: vat, total_pence: Math.round(price.pence * (1 + vat / 100)),
@@ -11882,6 +11992,15 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           if (!row || !row.stripe_subscription_id) return json({ error: "There's no subscription to change." }, 404, request, env);
           const cancel = path.endsWith("/billing/cancel");
           if (live.unpaid) return json({ error: "Your subscription has ended because we were unable to collect your payment. To rejoin, please email hello@themarketingexperts.co.uk." }, 409, request, env);
+          // Done For You's own rules: the 20th, and runs to the end of the paid month (Danielle, 21 Dec).
+          if (live.level === "done_for_you") {
+            const full = ((await sbGet(env, "member_subscriptions", `id=eq.${live.id}&select=*`)) || [])[0];
+            try {
+              if (cancel && full.status !== "cancelling") await dfyCancel(env, full, null);
+              else if (!cancel && full.status === "cancelling") await dfyKeep(env, full);
+            } catch (e) { return json({ error: cancel ? `Couldn't cancel it: ${e.message}` : "It's too late to keep it now. Please email hello@themarketingexperts.co.uk and we'll help." }, 502, request, env); }
+            return json({ ok: true, upgrade: await ccActiveUpgrade(env, user.id, mode) }, 200, request, env);
+          }
           // Cancelling while a payment is due ends it now, the unpaid month written off.
           if (cancel && live.status === "past_due") {
             try { await ccStripe(env, mode, "DELETE", `subscriptions/${row.stripe_subscription_id}`); }

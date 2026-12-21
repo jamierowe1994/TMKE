@@ -35,7 +35,10 @@ const client = [
   { step: "19", id: "dfy_pay_failed" },
   { step: "20", id: "dfy_pay_outstanding" },
   { step: "21", id: "dfy_pay_ended" },
-].map((e) => (e.id ? { ...e, ...EMAILS[e.id] } : e));
+  { step: "23", id: "dfy_cancel_confirmed" },
+].map((e) => (e.id ? { ...e, ...EMAILS[e.id] } : e))
+  // The cancellation's after-the-20th sentence, shown in place.
+  .map((e) => (e.late ? { ...e, body: e.body.map((t) => (t === "{lateLine}" ? `After the 20th only: ${e.late}` : t)) } : e));
 
 const card = (e, i) => `<div class="mail"><div class="mail-top"><span class="mail-n">${String(i + 1).padStart(2, "0")}</span><span class="mail-step">Step ${esc(e.step)}</span></div>
   <p class="mail-when">${esc(e.when)}</p>
@@ -58,13 +61,13 @@ const team = [
   ["15", "A client uses Notice something wrong? on a post", "Danielle, Angel", PORTAL.concern.subject, "Built"],
   ["19", "A payment fails", "Danielle, Sam", PAY_TEAM.failed.subject, "Built"],
   ["21", "Cancelled for non-payment, 6pm on the last working day", "Danielle, Sam", PAY_TEAM.ended.subject, "Built"],
-  ["22", "They tell us they're cancelling", "Danielle, Sam", "", "To build"],
+  ["22", "They cancel, or we cancel it for them", "Danielle, Sam", PAY_TEAM.cancelled.subject, "Built"],
   ["24", "Off-boarding questionnaire in", "Danielle, Sam", "", "To build"],
 ];
 
 const html = `
   <h2 class="sec">Every email to the client <i>${client.length} built · wording as sent</i></h2>
-  <p class="note" style="margin:0 0 12px">Words in <span class="ph">{braces}</span> are filled in when it goes. [ Button ] is the button. Still to write: cancellation acknowledged (23), £12 offer (25), goodbye (26).</p>
+  <p class="note" style="margin:0 0 12px">Words in <span class="ph">{braces}</span> are filled in when it goes. [ Button ] is the button. Still to write: £12 offer (25), goodbye (26).</p>
   <div class="mails">${client.map(card).join("")}</div>
   <h2 class="sec">Every alert to the team <i>by email and admin bell, plain team emails</i></h2>
   <table class="alerts"><tr><th>Step</th><th>When</th><th>Who</th><th>Subject</th><th></th></tr>

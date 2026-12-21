@@ -494,6 +494,7 @@ import "../../styles/money-os.css";
       const pay = PAY.get(c.user_id);
       if (pay === 'failed') return 'Payment failed: hold their posts';
       if (pay === 'unpaid') return 'Cancelled: unpaid';
+      if (pay === 'cancelling') return `Cancelled: ends ${PAY_END.get(c.user_id) || ''}`.trim();
       const k = checks(c);
       if (!k[0][1]) return 'Finish their brand kit';
       if (!c.discovery_call_at && !c.story_submitted_at) return c.story_sent_at ? 'Waiting for their onboarding' : 'Send their onboarding';   // "onboarding", not questionnaire (Danielle, 21 Dec)
@@ -804,6 +805,7 @@ import "../../styles/money-os.css";
       </div>
 
       ${onboardingBox(c)}
+      ${subBox(c)}
       <div class="dfy-call"><h4>Before you start their posts</h4>
         <div class="dfy-call-row"><ul class="dfy-checks">${checks(c).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
           <button type="button" class="mbtn wbtn${c.discovery_call_at ? '' : ' primary'}" data-act="call">${c.discovery_call_at ? 'Change the call' : 'Book the call'}</button></div>
@@ -2174,12 +2176,25 @@ import "../../styles/money-os.css";
     }
     /* Their monthly payment (Danielle, 21 Dec 2026): failed and being retried,
        or cancelled for an unpaid month and running to the 1st. */
-    const PAY = new Map();
+    const PAY = new Map(), PAY_END = new Map();
     async function loadPay() {
       const ids = CLIENTS.filter((c) => c.kind === 'subscription' && c.user_id).map((c) => c.user_id);
       if (!ids.length) return;
-      const { data } = await supabase.from('member_subscriptions').select('user_id, status, ended_reason').eq('level', 'done_for_you').in('status', ['past_due', 'cancelling']).in('user_id', ids);
-      for (const r of data || []) PAY.set(r.user_id, r.status === 'past_due' ? 'failed' : r.ended_reason === 'payment_failed' ? 'unpaid' : 'cancelling');
+      const { data } = await supabase.from('member_subscriptions').select('user_id, status, ended_reason, current_period_end').eq('level', 'done_for_you').in('status', ['active', 'past_due', 'cancelling']).in('user_id', ids);
+      for (const r of data || []) {
+        PAY.set(r.user_id, r.status === 'active' ? 'active' : r.status === 'past_due' ? 'failed' : r.ended_reason === 'payment_failed' ? 'unpaid' : 'cancelling');
+        if (r.status === 'cancelling' && r.current_period_end) PAY_END.set(r.user_id, new Date(new Date(r.current_period_end).getTime() - 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }));
+      }
+    }
+    /* Their subscription, and the team cancelling it for them, e.g. when they
+       email to cancel (Danielle, 21 Dec): the same rules and emails as the
+       button in their Your Account › Plan. */
+    function subBox(c) {
+      const pay = PAY.get(c.user_id);
+      if (c.kind !== 'subscription' || !pay) return '';
+      const words = { active: 'Active, paying monthly on the 22nd', failed: 'Payment failed: retrying daily until the last working day', unpaid: `Cancelled for non-payment: ends ${PAY_END.get(c.user_id) || ''}`, cancelling: `Cancelled: ends ${PAY_END.get(c.user_id) || ''}` }[pay];
+      const can = pay === 'active' || pay === 'failed';
+      return `<div class="dfy-call"><h4>Subscription</h4><div class="dfy-call-row"><p class="tx" style="margin:0">${esc(words)}</p>${can ? '<div class="mo-acts"><button type="button" class="mbtn wbtn" data-act="sub-cancel">Cancel their subscription</button></div>' : ''}</div></div>`;
     }
     async function loadSmm() {
       const teg = CLIENTS.filter((c) => c.kind === 'teg_social' && c.contact_id);
@@ -2461,6 +2476,23 @@ import "../../styles/money-os.css";
           if (!out.ok) return toast(out.error, 7000);
           c.onboarding = out.onboarding;
           closePop(); render(); toast(`Sent to ${out.to}.`);
+          return;
+        }
+        case 'sub-cancel': {
+          const c = client();
+          let out;
+          try { out = await storyApi('/cancel-subscription', { client_id: c.id, preview: true }); } catch (e) { out = { ok: false, error: e.message }; }
+          if (!out.ok) return toast(out.error, 7000);
+          const pay = out.late ? `As it's after the 20th, their ${esc(out.month)} payment of ${esc(out.amount)} is still taken on ${esc(out.date)} and their ${esc(out.month)} posts are delivered.` : out.unpaid ? `Their unpaid ${esc(out.month || '')} payment is written off.` : 'No more payments will be taken.';
+          return pop(c.name, 'Cancel their subscription?', `<p style="margin:0 0 10px">Their Done For You subscription will end on <b>${esc(out.end_day)}</b>. ${pay}</p><p style="margin:0">They'll be emailed "Your Cancellation Is Confirmed.", and you and Sam are told. Use this when they've asked us to cancel, for example by email.</p>`, '<button type="button" class="mbtn" data-close>Keep it</button><button type="button" class="mbtn primary" data-act="sub-cancel-go">Cancel and email them</button>');
+        }
+        case 'sub-cancel-go': {
+          const c = client();
+          let out;
+          try { out = await storyApi('/cancel-subscription', { client_id: c.id }); } catch (e) { out = { ok: false, error: e.message }; }
+          if (!out.ok) return toast(out.error, 7000);
+          PAY.set(c.user_id, 'cancelling'); PAY_END.set(c.user_id, out.end_day);
+          closePop(); render(); toast(`Cancelled. It ends on ${out.end_day}, and they've been emailed.`);
           return;
         }
         case 'onb-done': {
