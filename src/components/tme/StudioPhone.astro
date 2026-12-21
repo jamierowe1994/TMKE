@@ -38,6 +38,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
         <div class="spm-t">Every month, a new set of posts designed for your brand and ready to personalise. Tap one to see it.</div>
       </div>
       <div class="spm-three" aria-hidden="true"></div>
+      <span class="spm-hint" aria-hidden="true">Scroll</span>
     </div></div>
   </section>
 
@@ -68,7 +69,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
 <style is:global>
   .spm { display: none; }
   @media (max-width: 600px) {
-    .spm { display: block; background: var(--paper); padding-bottom: 64px; color: #1c1d22; font-family: var(--sans); }
+    .spm { display: block; background: var(--paper); padding-bottom: 48px; color: #1c1d22; font-family: var(--sans); }
     .spm-h { margin: 0; font-family: var(--sans); font-weight: 500; font-size: 30px; line-height: 1; letter-spacing: -0.03em; color: #1c1d22; }
     .spm-t { margin-top: 12px; font-family: var(--sans); font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); }
     .spm-track { position: relative; }
@@ -77,13 +78,14 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     .spm-head { position: absolute; left: 22px; right: 22px; }
     .spm-head .spm-t { margin-top: 8px; line-height: 1.4; }
     .spm-three { position: absolute; inset: 0; perspective: 900px; }
+    .spm-hint { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #7e6765; }
     .spm-pc { position: absolute; left: 0; top: 0; height: 140px; background-repeat: no-repeat; background-size: 112px 140px; will-change: transform; visibility: hidden; }
     .spm-hit { all: unset; position: absolute; z-index: 5; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .spm-hit:focus-visible { outline: 2px solid #371e28; outline-offset: 2px; }
     .spm-cell { position: absolute; border-radius: 2px; background: rgba(201,188,183,0.26); }
     .spm-cell i { position: absolute; left: 0; top: calc(100% + 2px); font-style: normal; font-size: 13px; line-height: 14px; color: #7e6765; }
     .spm-dow { position: absolute; font-size: 14px; line-height: 16px; color: #7e6765; }
-    .spm-part { padding-top: 48px; }
+    .spm-part { position: relative; z-index: 1; padding-top: 48px; }
     .spm-part > .spm-h { margin: 24px 22px 0; }
     .spm-part > .spm-t { margin-left: 22px; margin-right: 22px; }
     .spm-field { position: relative; height: 392px; overflow: hidden; }
@@ -112,7 +114,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     const phone = matchMedia("(max-width: 600px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const posts: Post[] = JSON.parse(root.dataset.posts!), cols = +root.dataset.cols!, rows = +root.dataset.rows!, month = root.dataset.month!;
-    const track = q(".spm-track"), stage = q(".spm-stage"), world = q(".spm-world"), three = q(".spm-three"), head = q(".spm-head"), sheet = q(".spm-sheet");
+    const track = q(".spm-track"), stage = q(".spm-stage"), world = q(".spm-world"), three = q(".spm-three"), head = q(".spm-head"), hint = q(".spm-hint"), sheet = q(".spm-sheet");
     const clamp = (v: number) => Math.min(1, Math.max(0, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (t: number) => t * t * (3 - 2 * t);
     const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     const N = 5;                 // the upright strips a card is made of, so it bends round the corners
@@ -137,11 +139,15 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
       const small = Math.max(520, px("100svh") || innerHeight); let full = Math.max(small, px("100lvh"));
       if (full - small < 2 && Math.min(screen.width, screen.height) <= 600) { const s = Math.max(screen.width, screen.height); full = Math.max(full, s - (s >= 812 ? 44 : 20)); }
       const W = track.clientWidth; H = full;
-      stage.style.height = `${H}px`; track.style.height = `${small * 3.6 + H}px`; world.style.height = `${small + H}px`;
+      stage.style.height = `${H}px`; track.style.height = `${small * 4.4 + H}px`; world.style.height = `${small + H}px`;
       drop = small * 0.92; const cy = small * 0.5;
       three.style.perspectiveOrigin = `50% ${cy}px`; head.style.top = `${drop + 64}px`;
       const headH = 64 + head.offsetHeight + 40, top = drop + headH, gy = 22, gx = cols > 5 ? 5 : 8;
       const ch = Math.min(((W - 44 - gx * (cols - 1)) / cols) * 1.25, (small - headH - 28) / rows - gy), cw = ch / 1.25, x0 = (W - cw * cols - gx * (cols - 1)) / 2, sc = cw / CW;
+      // The Design Studio follows one standard gap under the last row, not the
+      // empty foot of the stage (Danielle, 21 Dec).
+      track.style.marginBottom = `${Math.min(0, headH + rows * (ch + gy) - H)}px`;
+      hint.style.top = `${small - 64}px`;
       const add = (tag: string, c: string, x: number, y: number, w = 0, h = 0) => { const e = document.createElement(tag); e.className = c; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w) { e.style.width = `${w}px`; e.style.height = `${h}px`; } world.insertBefore(e, c === "spm-hit" ? null : three); return e; };
       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].slice(0, cols).forEach((d, i) => { add("span", "spm-dow", x0 + i * (cw + gx), top - 20).textContent = d; });
       posts.forEach((p) => {
@@ -173,7 +179,10 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
         const make = (w: number) => { const e = document.createElement("span"); e.className = "spm-pc"; e.style.width = `${w}px`; e.style.backgroundImage = `url("${p.s}")`; three.append(e); return e; };
         return { end: ends[i], flat: make(CW), strips: Array.from({ length: N }, () => ({ el: make(CW / N + 3), col: -1 })) };
       });
-      travel = u - line[Math.floor(24 * 8.6)][5];   // the front post starts most of the way round
+      // The front post waits just off the left edge, so the ribbon comes in with
+      // the first touch of the scroll (Danielle, 21 Dec).
+      const edge = line.find((p) => W / 2 + ((p[0] - W / 2) * 900) / (900 - p[2]) > -CW * 0.95)!;
+      travel = u - edge[5];
       tick();
     };
 
@@ -187,7 +196,8 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     };
     const paint = (p: number) => {
       const left = Math.pow(1 - p, 1.35) * travel, sw = CW / N;
-      world.style.transform = `translate3d(0, ${(-drop * ease(clamp((p - 0.2) / 0.5))).toFixed(1)}px, 0)`;
+      world.style.transform = `translate3d(0, ${(-drop * ease(clamp((p - 0.32) / 0.43))).toFixed(1)}px, 0)`;
+      hint.style.opacity = String(1 - clamp(p / 0.04));
       for (const c of cards) {
         const u = c.end - left, m = on(u), hide = u < -1, flat = m.w < 0.02;
         c.flat.style.visibility = flat && !hide ? "visible" : "hidden";
