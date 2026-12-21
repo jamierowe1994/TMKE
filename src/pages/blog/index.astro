@@ -75,6 +75,23 @@ if (IS_TME) {
   }
 }
 
+/* The Marketing Experts on phones (Danielle, 21 Dec): six articles, each a row
+   of its words and its own picture, swapping sides down the page, then View All.
+   The pictures are cut down here: the originals run to 9MB. */
+const SB_PUBLIC = "/storage/v1/object/public/";
+const small = async (src, width, height) => {
+  if (!src) return "";
+  // Pictures uploaded in the blog editor live in Supabase, which resizes them itself.
+  if (src.includes(SB_PUBLIC)) return `${src.split("?")[0].replace(SB_PUBLIC, "/storage/v1/render/image/public/")}?width=${width}&height=${height}&resize=cover&quality=74`;
+  return (await getImage({ src, width, height, quality: 74, format: "webp" })).src;
+};
+const phoneRows = IS_TME
+  ? await Promise.all(archivePosts.slice(0, 6).map(async (p, i) => ({
+      post: p, num: String(i + 1).padStart(2, "0"), img: await small(p.hero, 540, 540),
+    })))
+  : [];
+const featPhone = IS_TME && featured ? await small(featured.hero, 1040, 780) : "";
+
 // Lite data for the reader (full bodies embedded as <template>s below).
 const lite = posts.map((p) => ({
   slug: p.slug, title: p.title, eyebrow: p.eyebrow || p.category || "",
@@ -173,7 +190,7 @@ const featMeta = featured
                the standfirst (Dani, 7 Oct). -->
           {featured && (
             <button class="ins-feature-card" type="button" data-slug={featured.slug}>
-              <span class="ins-feature-media"><img src={featured.hero} alt={featured.title} loading="eager" /></span>
+              <span class="ins-feature-media"><picture>{featPhone && <source media="(max-width: 600px)" srcset={featPhone} />}<img src={featured.hero} alt={featured.title} loading="eager" /></picture></span>
               <span class="ins-feature-headline">
                 {/* Category eyebrow removed — it's already shown in the meta line
                     under the picture (avoids the duplicate above the title). */}
@@ -191,6 +208,20 @@ const featMeta = featured
       <!-- ===== Archive: the draggable grid, led by the 3 images ===== -->
       <div class="ins-archive" id="ins-archive">
         <span class="ins-label arc-title">Article Archive</span>
+        {IS_TME && (
+          <div class="arc-phone">
+            {phoneRows.map((it) => (
+              <button class="arc-row" type="button" data-slug={it.post.slug}>
+                <span class="arc-row-words">
+                  <span class="arc-tile-num">Article {it.num}</span>
+                  <span class="arc-row-name">{it.post.title}</span>
+                </span>
+                <span class="arc-row-pic"><img src={it.img} alt="" loading="lazy" /></span>
+              </button>
+            ))}
+            <a class="arc-row-all" href={VIEW_ALL}>View All <span aria-hidden="true">&rarr;</span></a>
+          </div>
+        )}
         <div class="arc-scroll" id="arc-scroll" data-lenis-prevent>
           <div class="arc-grid">
           {gridItems.map((it) => (
@@ -557,6 +588,8 @@ const featMeta = featured
     .ins-feature-media {
       flex: 1; min-height: 0; display: block; overflow: hidden; border-radius: 3px; background: rgba(28,29,34,0.05);
     }
+    .ins-feature-media picture { display: contents; }
+    .arc-phone { display: none; }
     .ins-feature-media img {
       width: 100%; height: 100%; object-fit: cover; display: block;
       transition: transform 1.2s cubic-bezier(.2,.7,.2,1);
@@ -785,6 +818,38 @@ const featMeta = featured
     @media (max-width: 600px) {
     /* The Marketing Experts on phones: small print at 14px, ink 72% (Danielle, 17 Dec). */
     :global(html[data-site="tme"]) .ins-feature-stand { font-size: 14px; line-height: 1.5; font-weight: 500; color: rgba(28,29,34,0.72); }
+    /* Phones (Danielle, 21 Dec): nothing here is sized by the screen's height,
+       so nothing moves when the browser's address bar comes and goes. */
+    :global(html[data-site="tme"]) .ins-home { min-height: 0; grid-template-rows: auto; padding: 90px 22px 48px; }
+    :global(html[data-site="tme"]) .ins-intro { min-height: calc((100vw - 44px) * 0.8); }
+    :global(html[data-site="tme"]) .ins-feature-card { gap: 16px; padding-top: 16px; }
+    /* The featured article has its picture. */
+    :global(html[data-site="tme"]) .ins-feature-media { display: block; flex: none; aspect-ratio: 4 / 3; }
+    /* The archive: words and picture, swapping sides, six rows. */
+    :global(html[data-site="tme"]) .ins-archive { padding: 0 22px 48px; }
+    :global(html[data-site="tme"]) .arc-scroll { display: none; }
+    :global(html[data-site="tme"]) .arc-phone { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--hairline); padding-top: 16px; }
+    .arc-row {
+      appearance: none; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; text-align: left; color: var(--english-violet);
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+    }
+    .arc-row-words { box-sizing: border-box; border: 1px solid var(--hairline); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+    .arc-row-name { font-family: var(--sans); font-size: 18px; line-height: 1.15; letter-spacing: -0.005em; }
+    .arc-row-pic { aspect-ratio: 1; overflow: hidden; border-radius: 2px; background: rgba(28,29,34,0.06); }
+    .arc-row-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .arc-row:nth-child(even) .arc-row-words { order: 2; }
+    .arc-row-all {
+      display: flex; align-items: center; justify-content: center; gap: 12px; height: 56px; box-sizing: border-box; margin-top: 10px;
+      border: 1px solid #371e28; color: #371e28; text-decoration: none;
+      font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+    }
+    /* The top bar is the page's own paper, texture included, from the start,
+       so it never changes as you scroll. */
+    :global(html[data-site="tme"] .nav) { background: var(--paper) !important; transition: none; }
+    :global(html[data-site="tme"] .nav::before) {
+      content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.14; background-size: 200px 200px;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch' seed='4'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+    }
   }
 </style>
 
