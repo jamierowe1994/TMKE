@@ -7732,7 +7732,7 @@ export class StrategyWriter extends DurableObject {
    (dfyPaidCount, Danielle 15 Dec). Joining once they're all paid for puts
    people on the reserve list. Closed (dfy_open false) until the
    page goes out, except for test logins and staff, so it can be tried. */
-const DFY_TEG_BRANDS = ["The Property Experts", "Prestige Property Experts"];
+const DFY_TEG_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts"];   // The Letting Experts added 21 Dec (Danielle)
 const DFY_OPTIONS = { subscription: "The Done For You subscription", add_on: "Done For You as a monthly add-on" };
 async function dfyCounts(env) {
   const rows = (await sbGetAll(env, "dfy_waitlist", "status=neq.removed&select=id,created_at&order=created_at.asc")) || [];
@@ -11390,13 +11390,15 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         if (!DFY_OPTIONS[option]) return json({ error: "Choose how you'd like Done For You." }, 400, request, env);
         const brands = S.dfy_audience === "teg" ? DFY_TEG_BRANDS : [...DFY_TEG_BRANDS, "Independent agent"];
         if (!brands.includes(brand)) return json({ error: S.dfy_audience === "teg"
-          ? "This waitlist is for The Property Experts and Prestige Property Experts agents for now. Independent agents can join from February."
+          ? "This waitlist is for agents of The Property Experts, Prestige Property Experts and The Letting Experts for now. Independent agents can join from February."
           : "Choose your brand." }, 400, request, env);
         // Who they are, if we know them: their contact, and whether they're an agent on that brand.
         const c = ((await sbGet(env, "contacts", `email=eq.${encodeURIComponent(email)}&select=id,user_id&limit=1`)) || [])[0] || null;
         let matched = false;
         if (c && brand !== "Independent agent") {
-          matched = !!(((await sbGet(env, "agent_profiles", `contact_id=eq.${c.id}&brand=eq.${encodeURIComponent(brand)}&left_at=is.null&select=id&limit=1`)) || []).length);
+          // The Letting Experts includes its Scottish brand.
+          const any = brand === "The Letting Experts" ? [brand, "The Letting Experts Scotland"] : [brand];
+          matched = !!(((await sbGet(env, "agent_profiles", `contact_id=eq.${c.id}&brand=in.(${any.map((x) => `"${encodeURIComponent(x)}"`).join(",")})&left_at=is.null&select=id&limit=1`)) || []).length);
         }
         // Closed until the page goes out, but test logins and staff can try it.
         if (!S.dfy_open) {

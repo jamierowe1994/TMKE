@@ -40,7 +40,7 @@ export const DFY = {
   ],
   button: "Join the waitlist",
 
-  brands: ["The Property Experts", "Prestige Property Experts"],
+  brands: ["The Property Experts", "Prestige Property Experts", "The Letting Experts"],
 
   panel: {
     heading: "Join the Done For You Waitlist",
