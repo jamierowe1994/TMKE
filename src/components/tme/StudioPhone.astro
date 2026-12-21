@@ -37,6 +37,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
         <h2 class="spm-h">Your Content Calendar</h2>
         <div class="spm-t">Every month, a new set of posts designed for your brand and ready to personalise. Tap one to see it.</div>
       </div>
+      <div class="spm-mid">Built exclusively for agents across The Experts Group to create, plan and manage their marketing</div>
       <div class="spm-three" aria-hidden="true"></div>
       <span class="spm-hint" aria-hidden="true">Scroll</span>
     </div></div>
@@ -74,6 +75,10 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     .spm-t { margin-top: 12px; font-family: var(--sans); font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); }
     .spm-track { position: relative; }
     .spm-stage { position: sticky; top: 0; overflow: hidden; }
+    /* Where a browser hides more than it says, the ribbon still runs to the foot of the screen. */
+    @supports (overflow: clip) { .spm-stage { overflow: visible; overflow-x: clip; } }
+    /* The laptop's opening words; they go as the ribbon turns its first bend (Danielle, 21 Dec). */
+    .spm-mid { position: absolute; left: 50%; transform: translate(-50%, -50%); width: 27ch; text-align: center; font-family: var(--sans); font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; text-wrap: balance; color: #1c1d22; }
     .spm-world { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
     .spm-head { position: absolute; left: 22px; right: 22px; }
     .spm-head .spm-t { margin-top: 8px; line-height: 1.4; }
@@ -86,6 +91,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     .spm-cell i { position: absolute; left: 0; top: calc(100% + 2px); font-style: normal; font-size: 13px; line-height: 14px; color: #7e6765; }
     .spm-dow { position: absolute; font-size: 14px; line-height: 16px; color: #7e6765; }
     .spm-part { position: relative; z-index: 1; padding-top: 48px; }
+    .spm-track + .spm-part { padding-top: 32px; }   /* the calendar keeps 16px of its own beneath it */
     .spm-part > .spm-h { margin: 24px 22px 0; }
     .spm-part > .spm-t { margin-left: 22px; margin-right: 22px; }
     .spm-field { position: relative; height: 392px; overflow: hidden; }
@@ -114,7 +120,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     const phone = matchMedia("(max-width: 600px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const posts: Post[] = JSON.parse(root.dataset.posts!), cols = +root.dataset.cols!, rows = +root.dataset.rows!, month = root.dataset.month!;
-    const track = q(".spm-track"), stage = q(".spm-stage"), world = q(".spm-world"), three = q(".spm-three"), head = q(".spm-head"), hint = q(".spm-hint"), sheet = q(".spm-sheet");
+    const track = q(".spm-track"), stage = q(".spm-stage"), world = q(".spm-world"), three = q(".spm-three"), head = q(".spm-head"), hint = q(".spm-hint"), words = q(".spm-mid"), sheet = q(".spm-sheet");
     const clamp = (v: number) => Math.min(1, Math.max(0, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (t: number) => t * t * (3 - 2 * t);
     const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
     const N = 5;                 // the upright strips a card is made of, so it bends round the corners
@@ -126,7 +132,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     // Across (page widths), down (screen heights), depth (px).
     const PTS = [[-1.5, -0.5, 40], [-0.95, -0.4, 70], [-0.45, -0.32, 95], [0.02, -0.25, 100], [0.42, -0.17, 10], [0.52, -0.08, -260], [0.18, -0.04, -540], [-0.3, -0.02, -560], [-0.58, 0.04, -270], [-0.42, 0.13, 20], [-0.02, 0.2, 100], [0.36, 0.29, 50], [0.62, 0.42, 0]];
     type Card = { end: number; flat: HTMLElement; strips: { el: HTMLElement; col: number }[] };
-    let line: number[][] = [], cards: Card[] = [], hits: HTMLElement[] = [], H = 0, drop = 0, travel = 0, cur = -1, raf = 0, lastW = 0;
+    let line: number[][] = [], cards: Card[] = [], hits: HTMLElement[] = [], H = 0, drop = 0, travel = 0, fade = [0, 1], cur = -1, raf = 0, lastW = 0;
 
     const px = (h: string) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;visibility:hidden;width:0;height:${h}`; document.body.appendChild(d); const n = d.getBoundingClientRect().height; d.remove(); return n; };
 
@@ -135,18 +141,20 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
       lastW = innerWidth; cancelAnimationFrame(raf); raf = 0; cur = -1; cards = []; hits = []; line = [];
       three.innerHTML = ""; world.querySelectorAll(".spm-cell, .spm-dow, .spm-hit").forEach((e) => e.remove());
       // Measured once, as on the home page, so the address bar changes nothing:
-      // the calendar fits the screen with the bar showing, the stage fills it without.
-      const small = Math.max(520, px("100svh") || innerHeight); let full = Math.max(small, px("100lvh"));
-      if (full - small < 2 && Math.min(screen.width, screen.height) <= 600) { const s = Math.max(screen.width, screen.height); full = Math.max(full, s - (s >= 812 ? 44 : 20)); }
-      const W = track.clientWidth; H = full;
+      // the ribbon is sized by the screen with the bar showing, the calendar by
+      // the screen without it, which is how it is once you have scrolled there.
+      const small = Math.max(520, px("100svh") || innerHeight), W = track.clientWidth;
+      H = Math.max(small, px("100lvh"));
       stage.style.height = `${H}px`; track.style.height = `${small * 4.4 + H}px`; world.style.height = `${small + H}px`;
       drop = small * 0.92; const cy = small * 0.5;
-      three.style.perspectiveOrigin = `50% ${cy}px`; head.style.top = `${drop + 64}px`;
-      const headH = 64 + head.offsetHeight + 40, top = drop + headH, gy = 22, gx = cols > 5 ? 5 : 8;
-      const ch = Math.min(((W - 44 - gx * (cols - 1)) / cols) * 1.25, (small - headH - 28) / rows - gy), cw = ch / 1.25, x0 = (W - cw * cols - gx * (cols - 1)) / 2, sc = cw / CW;
-      // The Design Studio follows one standard gap under the last row, not the
-      // empty foot of the stage (Danielle, 21 Dec).
-      track.style.marginBottom = `${Math.min(0, headH + rows * (ch + gy) - H)}px`;
+      three.style.perspectiveOrigin = `50% ${cy}px`;
+      const headH = 64 + head.offsetHeight + 40, gy = 22, gx = cols > 5 ? 5 : 8;
+      const ch = Math.min(((W - 44 - gx * (cols - 1)) / cols) * 1.25, (H - headH - 16) / rows - gy), cw = ch / 1.25, x0 = (W - cw * cols - gx * (cols - 1)) / 2, sc = cw / CW;
+      // The calendar sits at the foot of the screen, so the Design Studio is
+      // simply next as you scroll: nothing slides over it, and there is no empty
+      // foot beneath it (Danielle, 21 Dec).
+      const low = Math.max(0, H - 16 - headH - rows * (ch + gy)), top = drop + headH + low;
+      head.style.top = `${drop + 64 + low}px`; words.style.top = `${cy}px`;
       hint.style.top = `${small - 64}px`;
       const add = (tag: string, c: string, x: number, y: number, w = 0, h = 0) => { const e = document.createElement(tag); e.className = c; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w) { e.style.width = `${w}px`; e.style.height = `${h}px`; } world.insertBefore(e, c === "spm-hit" ? null : three); return e; };
       ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].slice(0, cols).forEach((d, i) => { add("span", "spm-dow", x0 + i * (cw + gx), top - 20).textContent = d; });
@@ -183,6 +191,10 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
       // the first touch of the scroll (Danielle, 21 Dec).
       const edge = line.find((p) => W / 2 + ((p[0] - W / 2) * 900) / (900 - p[2]) > -CW * 0.95)!;
       travel = u - edge[5];
+      // How far through the front post is at a point on the line: the words start
+      // to go at the first bend and are gone before it crosses in front of them.
+      const when = (k: number) => 1 - Math.pow((u - line[k * 24][5]) / travel, 1 / 1.35);
+      fade = [when(3.5), when(5.5)];
       tick();
     };
 
@@ -197,6 +209,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     const paint = (p: number) => {
       const left = Math.pow(1 - p, 1.35) * travel, sw = CW / N;
       world.style.transform = `translate3d(0, ${(-drop * ease(clamp((p - 0.32) / 0.43))).toFixed(1)}px, 0)`;
+      words.style.opacity = String(1 - ease(clamp((p - fade[0]) / (fade[1] - fade[0]))));
       hint.style.opacity = String(1 - clamp(p / 0.04));
       for (const c of cards) {
         const u = c.end - left, m = on(u), hide = u < -1, flat = m.w < 0.02;
@@ -218,7 +231,7 @@ const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
     };
     const tick = () => {
       raf = 0; if (!cards.length || !phone.matches) return;
-      const goal = still.matches ? 1 : clamp(-track.getBoundingClientRect().top / ((track.offsetHeight - H) * 0.93)), d = goal - cur;
+      const goal = still.matches ? 1 : clamp(-track.getBoundingClientRect().top / ((track.offsetHeight - H) * 0.96)), d = goal - cur;
       cur = cur < 0 || still.matches || Math.abs(d) < 0.0003 ? goal : cur + d * 0.16;
       paint(cur); if (cur !== goal) raf = requestAnimationFrame(tick);
     };
