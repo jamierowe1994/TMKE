@@ -30,7 +30,7 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays, payTeamAlert, SAMPLE_PAY as DFYW_SAMPLE_PAY, dfyLastWorkingDay, dfyOutstandingDay } from "./dfy-waitlist-mail.js";
 import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
@@ -5878,6 +5878,8 @@ function emailPreviewSample(id) {
     dfy_invite_deadline_team: () => { const a = deadlineAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_DEADLINE); return { subject: a.subject, html: a.html }; },
     dfy_onboard_ready_team: () => { const a = onboardTeamNote(DFYW_S(), "https://tmke.co.uk", ONBOARD_READY, DFYW_SAMPLE_REVIEW); return { subject: a.subject, html: a.html }; },
     dfy_onboard_reply_team: () => { const a = onboardTeamNote(DFYW_S(), "https://tmke.co.uk", ONBOARD_REPLIED, DFYW_SAMPLE_REVIEW); return { subject: a.subject, html: a.html }; },
+    dfy_pay_failed_team: () => { const a = payTeamAlert(DFYW_S(), "https://tmke.co.uk", "failed", DFYW_SAMPLE_PAY); return { subject: a.subject, html: a.html }; },
+    dfy_pay_ended_team: () => { const a = payTeamAlert(DFYW_S(), "https://tmke.co.uk", "ended", DFYW_SAMPLE_PAY); return { subject: a.subject, html: a.html }; },
     dfy_onboard_late_team: () => { const a = onboardingLateAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_ONBOARD); return { subject: a.subject, html: a.html }; },
     invoice_dd_reminder: () => ({ subject: "Direct Debit invoice TMKE1002 - Acme Estates (August 2026)", html: ddReminderHtml("Acme Estates", "August 2026", { number: "TMKE1002", total_pence: 90000, due_date: "2026-08-15" }) }),
   };
@@ -7840,6 +7842,116 @@ async function runDfyWaitChasers(env, nowIso) {
   }
   return out;
 }
+/* ==== Done For You monthly payments (Danielle, 21 Dec 2026) ====
+   Stripe takes each payment on the 22nd at 8.30am, for the month after. On
+   the 16th, a reminder. A failed payment: Stripe's own retries are switched
+   off for that invoice and we try the card every day at 8.30am, up to and
+   including the last working day of the month, with a last warning three
+   working days before it. Still unpaid at 6pm on the last working day: the
+   payment is written off, the subscription runs to the 1st so their paid
+   month's last posts still go out, and Stripe ends it then, which unlinks
+   their accounts (ccEndSubscription). Each step is marked on the invoice or
+   subscription in Stripe, so nothing goes twice. Danielle and Sam hear when
+   a payment fails and when it's cancelled. Wording in dfy-waitlist-mail.js. */
+const ukDayOf = (ms) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+const dfyMonthAfter = (day) => { const [y, m] = day.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
+// Everything the emails say, from the day the payment was due ("YYYY-MM-DD").
+function dfyPayVars(chargeDay, pence) {
+  const paid = chargeDay.slice(0, 7), month = dfyMonthAfter(chargeDay), last = dfyLastWorkingDay(paid);
+  const word = (m) => dfyMonthLabel(m).split(" ")[0];
+  return { amount: `£${(pence / 100).toFixed(2)}`, month: word(month), paidMonth: word(paid), date: dfyDayLabel(chargeDay), lastDay: dfyDayLabel(last),
+    unlinkDay: dfyDayLabel(`${month}-01`), cancelBy: dfyDayLabel(`${paid}-20`), _paid: paid, _month: month, _last: last };
+}
+async function dfyPayWho(env, row) {
+  const c = row.user_id ? ((await sbGet(env, "dfy_clients", `user_id=eq.${encodeURIComponent(row.user_id)}&select=name&limit=1`)) || [])[0] : null;
+  const u = row.user_id ? await ccUserById(env, row.user_id).catch(() => null) : null;
+  const name = (c && c.name) || (u && u.user_metadata && (u.user_metadata.full_name || u.user_metadata.first_name)) || row.email || "A client";
+  return { name, first: dfyFirst(name), to: (u && u.email) || row.email || null };
+}
+async function dfyPayMail(env, id, who, V) {
+  if (!who.to) return false;
+  await loadEmailStyles(env);
+  const s = await sendEmail(env, await dfyClientMail(env, id, who.to, { ...V, first: who.first, link: `${invSite(env)}/account/settings?tab=billing` })).catch((e) => ({ ok: false, error: e && e.message }));
+  return !!(s && s.ok !== false);
+}
+async function dfyPayTellTeam(env, kind, who, V, mode, key) {
+  const a = payTeamAlert(DFYW_S(), invSite(env), kind, { ...V, name: who.name, test: mode === "test" });
+  try { await sendEmail(env, { to: DFY_WAITLIST_TO, subject: a.subject, html: await wrapForTeam(env, a.html) }); } catch (e) { console.warn("dfy pay team email", e && e.message); }
+  try {
+    await sbPost(env, "admin_notifications", { area: "money", event: `dfy_pay_${kind}`, title: a.bell.title, body: a.bell.body, href: a.bell.href,
+      recipients: DFY_WAITLIST_TO.map((x) => String(x).toLowerCase()), meta: { key } });
+  } catch (e) { console.warn("dfy pay bell", e && e.message); }
+}
+// A monthly payment that didn't go through, the first time for that invoice:
+// Stripe stops retrying it (we do, daily), and the client and team are told.
+async function dfyPayFailed(env, row, inv, mode) {
+  if (inv.metadata && inv.metadata.dfy_told) return;
+  await ccStripe(env, mode, "POST", `invoices/${inv.id}`, { auto_advance: "false", "metadata[dfy_told]": ukDayOf(Date.now()) });
+  const V = dfyPayVars(ukDayOf((Number(inv.created) || Date.now() / 1000) * 1000), Number(inv.amount_due) || 0);
+  const who = await dfyPayWho(env, row);
+  await dfyPayMail(env, "dfy_pay_failed", who, V);
+  await dfyPayTellTeam(env, "failed", who, V, mode, `dfy_pay_failed:${inv.id}`);
+}
+// Still unpaid at 6pm on the last working day: written off, and it ends on the 1st.
+async function dfyPayEnd(env, row, inv, mode, V) {
+  const [y, m] = V._month.split("-").map(Number);
+  const endsMs = ccLondonToUtc(y, m, 1, 0, 0, 0);
+  // Ours first, so a Stripe "updated" event arriving meanwhile can't undo it.
+  await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { status: "cancelling", cancel_at_period_end: true, current_period_end: new Date(endsMs).toISOString(), ended_reason: "payment_failed", updated_at: new Date().toISOString() });
+  try { await ccStripe(env, mode, "POST", `invoices/${inv.id}`, { "metadata[ended]": "payment_failed" }); } catch (_) {}
+  await ccStripe(env, mode, "POST", `invoices/${inv.id}/void`, {});
+  await ccStripe(env, mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: String(Math.floor(endsMs / 1000)), proration_behavior: "none" });
+  await ccLogLevel(env, { user_id: row.user_id, email: row.email, mode, from_level: row.level, to_level: row.level, source: "card",
+    reason: `Done For You payment for ${V.month} not received by ${V.lastDay}; ends ${V.unlinkDay}` });
+  const who = await dfyPayWho(env, row);
+  await dfyPayMail(env, "dfy_pay_ended", who, V);
+  await dfyPayTellTeam(env, "ended", who, V, mode, `dfy_pay_ended:${inv.id}`);
+}
+// phase "morning" (8.30am UK): the reminder, retries and last warning, and any
+// cancellation missed the evening before. "evening" (6pm UK): cancellations.
+async function runDfyPayments(env, nowIso, phase = "morning") {
+  const out = { reminded: 0, retried: 0, warned: 0, ended: 0, failed: 0 };
+  const today = ukDayOf(nowIso ? new Date(nowIso).getTime() : Date.now());
+  const rows = (await sbGet(env, "member_subscriptions", "level=eq.done_for_you&status=in.(active,past_due)&stripe_subscription_id=not.is.null&select=*&limit=500")) || [];
+  for (const row of rows) {
+    try {
+      const mode = row.mode;
+      if (row.status === "active") {
+        // The 16th, for a payment due on the 22nd of this month.
+        if (phase !== "morning" || today.slice(8) !== "16" || !row.current_period_end) continue;
+        const charge = ukDayOf(new Date(row.current_period_end).getTime());
+        if (charge !== `${today.slice(0, 8)}22`) continue;
+        const sub = await ccStripe(env, mode, "GET", `subscriptions/${row.stripe_subscription_id}`);
+        if (!sub || sub.cancel_at_period_end || sub.cancel_at || (sub.metadata && sub.metadata.dfy_reminded === charge)) continue;
+        const V = dfyPayVars(charge, Math.round(Number(row.price_pence) * (1 + (Number(row.vat_rate) || 0) / 100)));
+        if (await dfyPayMail(env, "dfy_pay_reminder", await dfyPayWho(env, row), V)) {
+          await ccStripe(env, mode, "POST", `subscriptions/${sub.id}`, { "metadata[dfy_reminded]": charge });
+          out.reminded += 1;
+        }
+        continue;
+      }
+      const open = await ccStripe(env, mode, "GET", "invoices", { subscription: row.stripe_subscription_id, status: "open", limit: 1 });
+      const inv = open && open.data && open.data[0];
+      if (!inv) continue;
+      const chargeDay = ukDayOf(Number(inv.created) * 1000);
+      const V = dfyPayVars(chargeDay, Number(inv.amount_due) || 0);
+      if (!(inv.metadata && inv.metadata.dfy_told)) await dfyPayFailed(env, row, inv, mode);   // the webhook was missed
+      if (today > V._last || (today === V._last && phase === "evening")) { await dfyPayEnd(env, row, inv, mode, V); out.ended += 1; continue; }
+      if (phase !== "morning" || today <= chargeDay) continue;
+      let paid = false;
+      try { const p = await ccStripe(env, mode, "POST", `invoices/${inv.id}/pay`, {}); paid = !!(p && p.status === "paid"); } catch (_) {}
+      out.retried += 1;
+      if (paid) continue;
+      if (today >= dfyOutstandingDay(V._paid) && !(inv.metadata && inv.metadata.dfy_outstanding)) {
+        if (await dfyPayMail(env, "dfy_pay_outstanding", await dfyPayWho(env, row), V)) {
+          await ccStripe(env, mode, "POST", `invoices/${inv.id}`, { "metadata[dfy_outstanding]": today });
+          out.warned += 1;
+        }
+      }
+    } catch (e) { out.failed += 1; console.error("dfy payments", row.id, e && e.message); }
+  }
+  return out;
+}
 /* ==== Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov 2026) ====
    member_subscriptions.sql. TEG agents' brands pay for the calendar; an agent
    pays the difference for Scheduling by card. Billed on the monthly
@@ -7913,7 +8025,7 @@ async function ccStripe(env, mode, method, path, params) {
 // The upgrade they're paying for now, if any.
 async function ccActiveUpgrade(env, userId, mode) {
   const row = ((await sbGet(env, "member_subscriptions",
-    `user_id=eq.${encodeURIComponent(userId)}&mode=eq.${mode}&status=in.(active,past_due,cancelling)&select=id,level,status,current_period_end,cancel_at_period_end,price_pence,launch_offer&order=created_at.desc&limit=1`)) || [])[0];
+    `user_id=eq.${encodeURIComponent(userId)}&mode=eq.${mode}&status=in.(active,past_due,cancelling)&select=id,level,status,current_period_end,cancel_at_period_end,price_pence,launch_offer,ended_reason&order=created_at.desc&limit=1`)) || [])[0];
   if (!row) return null;
   // Cancelled and past the end of the paid month: over, even if a webhook was missed.
   if (row.status === "cancelling" && row.current_period_end && new Date(row.current_period_end).getTime() < Date.now()) return null;
@@ -7921,7 +8033,9 @@ async function ccActiveUpgrade(env, userId, mode) {
   // any time of day now, and the pages name the day in UK time.
   const day = row.current_period_end || null;
   return { id: row.id, level: row.level, status: row.status, price_pence: row.price_pence, launch_offer: !!row.launch_offer,
-    renews_on: row.status === "cancelling" ? null : day, ends_on: row.status === "cancelling" ? day : null };
+    renews_on: row.status === "cancelling" ? null : day, ends_on: row.status === "cancelling" ? day : null,
+    // Done For You cancelled for an unpaid month (runDfyPayments): it can't be kept.
+    unpaid: row.status === "cancelling" && row.ended_reason === "payment_failed" };
 }
 async function ccLogLevel(env, r) {
   try { await sbPost(env, "member_level_log", r); } catch (_) {}
@@ -8133,10 +8247,12 @@ async function ccEndSubscription(env, row, subId, mode, reason) {
   try { await zernioTakeBackAll(env, row.user_id); } catch (e) { console.warn("zernio take back", e && e.message); }
   // Their social accounts are disconnected the moment scheduling stops.
   try { await zernioDisconnectMember(env, row.user_id, reason === "payment_failed"); } catch (e) { console.warn("zernio disconnect", e && e.message); }
-  if (reason === "payment_failed") { try { await ccTellMember(env, row, "ended", { amount: owed.amount || "the payment", month: owed.month || "this month" }); } catch (e) { console.warn("cc tell ended", e && e.message); } }
+  // Done For You's client was told when it was cancelled (dfyPayEnd), not now.
+  if (reason === "payment_failed" && row.level !== "done_for_you") { try { await ccTellMember(env, row, "ended", { amount: owed.amount || "the payment", month: owed.month || "this month" }); } catch (e) { console.warn("cc tell ended", e && e.message); } }
   try {
+    const dfy = row.level === "done_for_you";
     await notifyAdmins(env, { area: "money", event: "cc_upgrade_ended", title: `${mode === "test" ? "Test: " : ""}${CC_LEVEL_NAME[row.level] || row.level} ended`,
-      body: [row.email, reason === "payment_failed" ? "payment failed twice" : "cancelled"].filter(Boolean).join(" · "), href: "/admin/content-calendar", key: `cc_upgrade_end:${row.id}` });
+      body: [row.email, reason === "payment_failed" ? (dfy ? "payment not received; accounts unlinked" : "payment failed twice") : "cancelled"].filter(Boolean).join(" · "), href: dfy ? "/admin/done-for-you" : "/admin/content-calendar", key: `cc_upgrade_end:${row.id}` });
   } catch (_) {}
 }
 /* Stripe tells us what happened (either mode). Returns true when the event was
@@ -8218,6 +8334,8 @@ async function ccBillingEvent(env, event, mode) {
     // Stripe doesn't send events in order: a late "updated" must never bring an
     // ended subscription back (Danielle's failed-card test, 11 Nov).
     if (row.status === "ended") return true;
+    // Done For You cancelled for an unpaid month runs to the 1st: ours stands.
+    if (row.level === "done_for_you" && row.status === "cancelling" && row.ended_reason === "payment_failed") return true;
     const f = ccSubFields(o);
     if (f.status === "pending") return true;
     await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { ...f, stripe_subscription_id: o.id });
@@ -8230,7 +8348,7 @@ async function ccBillingEvent(env, event, mode) {
     if (!(o.metadata && o.metadata.kind === "cc_upgrade")) return false;
     const row = await rowBySub(o.id);
     if (!row || row.status === "ended") return true;
-    await ccEndSubscription(env, row, o.id, mode, row.failed_attempts >= 2 ? "payment_failed" : "cancelled");
+    await ccEndSubscription(env, row, o.id, mode, row.failed_attempts >= 2 || row.ended_reason === "payment_failed" ? "payment_failed" : "cancelled");
     return true;
   }
 
@@ -8271,6 +8389,12 @@ async function ccBillingEvent(env, event, mode) {
     if (o.metadata && o.metadata.manual_last && String(o.metadata.manual_last) === String(o.attempt_count)) return true;
     const attempts = Math.max(1, (Number(o.attempt_count) || (row.failed_attempts + 1)) - manual);
     await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { failed_attempts: attempts, status: "past_due", updated_at: new Date().toISOString() });
+    // Done For You has its own rules (Danielle, 21 Dec): retried daily until the
+    // last working day, never ended by the second try (runDfyPayments).
+    if (row.level === "done_for_you") {
+      try { await dfyPayFailed(env, row, o, mode); } catch (e) { console.error("dfy pay failed", e && e.message); }
+      return true;
+    }
     if (attempts >= 2) {
       // The second try failed: it ends now (the deleted event does the rest).
       try { await ccStripe(env, mode, "DELETE", `subscriptions/${subId}`); } catch (e) { console.warn("cancel after 2 fails", e && e.message); }
@@ -10322,6 +10446,9 @@ export default {
       if (mins === 0) ctx.waitUntil(dfyReadyCheck(dfyStoryDeps(env)).then((o) => { if (o.told) console.log("dfy ready", JSON.stringify(o)); }).catch((e) => console.error("dfy ready", e && e.message)));
       // And the invite and payment chasers, with the deadline alert (21 Dec).
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyWaitChasers(env).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy wait chasers", JSON.stringify(o)); }).catch((e) => console.error("dfy wait chasers", e && e.message)));
+      // Done For You monthly payments (21 Dec): the 16th's reminder, daily retries and the last warning at 8.30am; cancelling at 6pm on the last working day.
+      if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyPayments(env, null, "morning").then((o) => { if (o.reminded || o.retried || o.warned || o.ended || o.failed) console.log("dfy payments", JSON.stringify(o)); }).catch((e) => console.error("dfy payments", e && e.message)));
+      if (mins === 0 && ukHourNow() === 18) ctx.waitUntil(runDfyPayments(env, null, "evening").then((o) => { if (o.ended || o.failed) console.log("dfy payments evening", JSON.stringify(o)); }).catch((e) => console.error("dfy payments evening", e && e.message)));
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(dfyOnboardingChase(dfyStoryDeps(env)).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy onboarding", JSON.stringify(o)); }).catch((e) => console.error("dfy onboarding", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
       ctx.waitUntil(pinArchiveFolders(env).catch(() => {}).then(() => runStarterPortalAdds(env)).catch(() => {}).then(() => runSmmPortalFlags(env)).catch(() => {}).then(() => runPortalDeliveries(env)).catch(() => {}).then(() => runPortalFolderNotices(env)).catch(() => {}));
@@ -11653,6 +11780,13 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
                 const line = inv.lines && inv.lines.data && inv.lines.data[0];
                 const start = (line && line.period && line.period.start) || inv.period_end || inv.created;
                 due = { amount_pence: inv.amount_due, month: ccPaidMonthName(start), retry_on: inv.next_payment_attempt ? new Date(inv.next_payment_attempt * 1000).toISOString() : null };
+                // Done For You: we try it ourselves at 8.30am each day until the last working day.
+                if (live.level === "done_for_you") {
+                  const charged = ukDayOf(Number(inv.created) * 1000), next = ukDayOf(Date.now() + 86400000);
+                  const [ny, nm, nd] = next.split("-").map(Number);
+                  due.month = dfyMonthLabel(dfyMonthAfter(charged));
+                  due.retry_on = next <= dfyLastWorkingDay(charged.slice(0, 7)) ? new Date(ccLondonToUtc(ny, nm, nd, 8, 30, 0)).toISOString() : null;
+                }
               }
             } catch (_) {}
             if (!due) due = { amount_pence: null, month: null, retry_on: null };
@@ -11747,6 +11881,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           const row = live && ((await sbGet(env, "member_subscriptions", `id=eq.${live.id}&select=stripe_subscription_id`)) || [])[0];
           if (!row || !row.stripe_subscription_id) return json({ error: "There's no subscription to change." }, 404, request, env);
           const cancel = path.endsWith("/billing/cancel");
+          if (live.unpaid) return json({ error: "Your subscription has ended because we were unable to collect your payment. To rejoin, please email hello@themarketingexperts.co.uk." }, 409, request, env);
           // Cancelling while a payment is due ends it now, the unpaid month written off.
           if (cancel && live.status === "past_due") {
             try { await ccStripe(env, mode, "DELETE", `subscriptions/${row.stripe_subscription_id}`); }

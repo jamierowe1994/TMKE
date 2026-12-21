@@ -169,6 +169,121 @@ EMAILS.dfy_onboard_complete = {
     SIGN,
   ],
 };
+// Monthly payments (Danielle, 21 Dec 2026). Taken on the 22nd for the month
+// after; a failed one is retried by us every day at 8.30am up to and
+// including the last working day, then cancelled at 6pm that day. Their
+// remaining posts for the paid month still go out; accounts unlinked on the 1st.
+EMAILS.dfy_pay_reminder = {
+  when: "On the 16th, to every Done For You client whose payment is due on the 22nd",
+  subject: "Your Done For You payment is due on the 22nd",
+  heading: "Your Upcoming Payment.",
+  body: [
+    "Hi {first},",
+    "Just a quick reminder that your Done For You Content Calendar subscription payment of {amount}, covering your {month} content, will be collected on {date} using your saved payment method.",
+    "If you need to update your payment details, you can do so in Your Account › Billing before then.",
+    "If you'd like to cancel your subscription, please do so by {cancelBy} through your Member Hub or by emailing hello@themarketingexperts.co.uk. Cancellations after this date will take effect following your next paid month of content.",
+    "[View Your Billing →]",
+    "The Marketing Experts Team",
+  ],
+};
+EMAILS.dfy_pay_failed = {
+  when: "When their monthly payment on the 22nd doesn't go through",
+  subject: "Your Done For You payment didn't go through",
+  heading: "Your Payment Didn't Go Through.",
+  body: [
+    "Hi {first},",
+    "We were unable to collect your Done For You Content Calendar subscription payment of {amount} for your {month} content.",
+    "We'll automatically retry your payment, but if you'd like to retry it sooner or update your card details, you can do so in Your Account › Billing.",
+    "Our creative team will begin preparing your {month} content once your payment has been received.",
+    "[Manage My Payment →]",
+    "If you're having any difficulties or have any questions, please email us at hello@themarketingexperts.co.uk.",
+    "The Marketing Experts Team",
+  ],
+};
+EMAILS.dfy_pay_outstanding = {
+  when: "Still unpaid three working days before the last working day of the month",
+  subject: "Your Done For You payment is still outstanding",
+  heading: "Your Payment Is Still Outstanding.",
+  body: [
+    "Hi {first},",
+    "We've been unable to collect your Done For You Content Calendar subscription payment of {amount} for your {month} content.",
+    "To retain your subscription, please ensure your payment is completed by {lastDay}. If we haven't received your payment by this date, your subscription will end and your space will be offered to another agent on our waitlist.",
+    "You can retry your payment or update your card details in Your Account › Billing.",
+    "[Manage My Payment →]",
+    "If you're having any difficulties completing your payment, please email us at hello@themarketingexperts.co.uk and we'll be happy to help.",
+    "The Marketing Experts Team",
+  ],
+};
+EMAILS.dfy_pay_ended = {
+  when: "Still unpaid at 6pm on the last working day of the month: their subscription ends",
+  subject: "Your Done For You subscription has ended",
+  heading: "Your Done For You Subscription Has Ended.",
+  body: [
+    "Hi {first},",
+    "Unfortunately, we were unable to collect your Done For You Content Calendar subscription payment of {amount} for your {month} content, and your subscription has now ended.",
+    "Your remaining posts for {paidMonth} will still go out as planned. After that, our creative team will no longer be creating, scheduling or publishing content on your behalf. You'll still have access to the Content Calendar provided by your brand through the Studio.",
+    "No further payments will be attempted for your {month} content.",
+    "If you'd like to rejoin Done For You in the future, please get in touch at hello@themarketingexperts.co.uk.",
+    "The Marketing Experts Team",
+  ],
+};
+// To Danielle and Sam, by email and bell: a payment failed, and when it's cancelled.
+export const PAY_TEAM = {
+  failed: {
+    subject: "{test}{name}'s Done For You payment didn't go through",
+    heading: "{name}'s Payment Didn't Go Through.",
+    lines: ["{name}'s payment of {amount} for their {month} content didn't go through on {date}.",
+      "We'll try their card again every day at 8.30am up to and including {lastDay}, and they've been emailed. If it's still unpaid at 6pm that day, their subscription is cancelled.",
+      "Please hold off on their {month} posts until it's paid."],
+    button: "Open their profile",
+    bell: "{test}{name}'s Done For You payment didn't go through",
+    bellBody: "{amount} for {month} · retrying daily until {lastDay}",
+  },
+  ended: {
+    subject: "{test}{name}'s Done For You subscription has been cancelled for non-payment",
+    heading: "{name}'s Subscription Has Been Cancelled.",
+    lines: ["We couldn't take {name}'s payment of {amount} for their {month} content by {lastDay}, so their subscription has been cancelled and they've been emailed.",
+      "Their remaining {paidMonth} posts still go out. Their Instagram and Facebook are unlinked on {unlinkDay}.",
+      "Their space is now free, so you can invite the next person from the Waitlist."],
+    button: "Open the Waitlist",
+    bell: "{test}{name}'s Done For You subscription has been cancelled",
+    bellBody: "Unpaid {month} · space free",
+  },
+};
+export function payTeamAlert(S, site, kind, r) {
+  const T = PAY_TEAM[kind], V = { test: r.test ? "Test: " : "", ...r };
+  const href = kind === "ended" ? "/admin/done-for-you?tab=waitlist" : "/admin/done-for-you";
+  return {
+    subject: fill(T.subject, V),
+    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${T.lines.map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
+    bell: { title: fill(T.bell, V), body: fill(T.bellBody, V), href },
+  };
+}
+export const SAMPLE_PAY = { name: "Alex Mercer", amount: "£118.80", month: "February", paidMonth: "January", date: "Friday 22 January", lastDay: "Friday 29 January", unlinkDay: "Monday 1 February", cancelBy: "Wednesday 20 January" };
+
+// The last working day of a month ("YYYY-MM"): Monday to Friday, not an
+// England and Wales bank holiday. Days are UK calendar days as "YYYY-MM-DD".
+const BANK_HOLIDAYS = new Set([
+  "2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28",
+  "2028-01-03", "2028-04-14", "2028-04-17", "2028-05-01", "2028-05-29", "2028-08-28", "2028-12-25", "2028-12-26",
+]);
+export function dfyWorkingDay(day) {
+  const dow = new Date(day + "T12:00:00Z").getUTCDay();
+  return dow !== 0 && dow !== 6 && !BANK_HOLIDAYS.has(day);
+}
+export function dfyLastWorkingDay(month) {
+  const [y, m] = month.split("-").map(Number);
+  let day = ymd(y, m, 0);
+  while (!dfyWorkingDay(day)) day = addDays(day, -1);
+  return day;
+}
+// Three working days before the last one: the "still outstanding" email.
+export function dfyOutstandingDay(month) {
+  let day = dfyLastWorkingDay(month), n = 0;
+  while (n < 3) { day = addDays(day, -1); if (dfyWorkingDay(day)) n += 1; }
+  return day;
+}
+
 // To Danielle, Sam and Angel, by email and bell.
 export const ONBOARD_READY = {
   subject: "{test}{name}'s Done For You onboarding is ready for review",
@@ -343,4 +458,5 @@ export function dfyOnboardDates(sentDay, startMonth) {
 // Sample values for Built-in emails' previews.
 export const SAMPLE = { name: "Alex Mercer", email: "alex@example.com", brand: "The Property Experts", matched: true, contact: true, created_at: "2026-12-21T19:42:00Z" };
 export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/account/done-for-you/join?invite=sample",
-  message: "Could you send us a photo of your office from the outside, and let us know which areas you cover?" };
+  message: "Could you send us a photo of your office from the outside, and let us know which areas you cover?",
+  amount: "£118.80", month: "February", paidMonth: "January", date: "Friday 22 January", lastDay: "Friday 29 January", cancelBy: "Wednesday 20 January" };

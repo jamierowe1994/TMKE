@@ -3,7 +3,7 @@
 //   node docs/done-for-you-process/build-comms.mjs
 // Writes between <!--GEN--> and <!--/GEN--> in index.html.
 import { readFileSync, writeFileSync } from "node:fs";
-import { EMAILS, TEAM, DEADLINE_TEAM, ONBOARD_TEAM, ONBOARD_READY, ONBOARD_REPLIED } from "../../worker/src/dfy-waitlist-mail.js";
+import { EMAILS, TEAM, DEADLINE_TEAM, ONBOARD_TEAM, ONBOARD_READY, ONBOARD_REPLIED, PAY_TEAM } from "../../worker/src/dfy-waitlist-mail.js";
 import { COPY as STORY } from "../../worker/src/dfy-story.js";
 import { COPY as PLAN } from "../../worker/src/dfy-plan.js";
 import { COPY as PORTAL } from "../../worker/src/dfy-portal.js";
@@ -31,6 +31,10 @@ const client = [
     body: ["Hi {first},", PLAN.intro, "(The posts, and the mix of post types)", PLAN.coming, PLAN.ask, `[${PLAN.button}]`, PLAN.sign] },
   { step: "15", when: "Fridays at 9am UK, when their next posts come out", subject: PORTAL.weekly.subject, heading: PORTAL.weekly.heading,
     body: ["Hi {first},", PORTAL.weekly.intro, PORTAL.weekly.coming, "{day} · {time} · {title} (one line a post)", PORTAL.weekly.ask, `[${PORTAL.weekly.button}]`] },
+  { step: "16", id: "dfy_pay_reminder" },
+  { step: "19", id: "dfy_pay_failed" },
+  { step: "20", id: "dfy_pay_outstanding" },
+  { step: "21", id: "dfy_pay_ended" },
 ].map((e) => (e.id ? { ...e, ...EMAILS[e.id] } : e));
 
 const card = (e, i) => `<div class="mail"><div class="mail-top"><span class="mail-n">${String(i + 1).padStart(2, "0")}</span><span class="mail-step">Step ${esc(e.step)}</span></div>
@@ -52,15 +56,15 @@ const team = [
   ["13", "Approved, or feedback given", "Whoever sent it", "Approved: {client}, {title}.", "Built"],
   ["14", "A scheduled post didn't go out", "Danielle, Angel", "{first}'s post didn't go out on {failed}", "Built"],
   ["15", "A client uses Notice something wrong? on a post", "Danielle, Angel", PORTAL.concern.subject, "Built"],
-  ["19", "A payment fails", "Danielle, Sam", "", "To build"],
-  ["21", "Cancelled for non-payment", "Danielle, Sam", "", "To build"],
+  ["19", "A payment fails", "Danielle, Sam", PAY_TEAM.failed.subject, "Built"],
+  ["21", "Cancelled for non-payment, 6pm on the last working day", "Danielle, Sam", PAY_TEAM.ended.subject, "Built"],
   ["22", "They tell us they're cancelling", "Danielle, Sam", "", "To build"],
   ["24", "Off-boarding questionnaire in", "Danielle, Sam", "", "To build"],
 ];
 
 const html = `
   <h2 class="sec">Every email to the client <i>${client.length} built · wording as sent</i></h2>
-  <p class="note" style="margin:0 0 12px">Words in <span class="ph">{braces}</span> are filled in when it goes. [ Button ] is the button. Still to write: payment reminder (16), payment failed (19), still not paid (20), cancelled (21), cancellation acknowledged (23), £12 offer (25), goodbye (26).</p>
+  <p class="note" style="margin:0 0 12px">Words in <span class="ph">{braces}</span> are filled in when it goes. [ Button ] is the button. Still to write: cancellation acknowledged (23), £12 offer (25), goodbye (26).</p>
   <div class="mails">${client.map(card).join("")}</div>
   <h2 class="sec">Every alert to the team <i>by email and admin bell, plain team emails</i></h2>
   <table class="alerts"><tr><th>Step</th><th>When</th><th>Who</th><th>Subject</th><th></th></tr>
