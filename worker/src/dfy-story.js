@@ -24,22 +24,23 @@ const MAX_PHOTOS = 45, MAX_VIDEOS = 12, MAX_PHOTO_BYTES = 12_000_000;
 const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 export const COPY = {
-  // Danielle's own wording, 15 Dec 2026.
+  // Danielle's own wording, 21 Dec 2026.
   welcome: {
     subject: "Welcome to Done For You: your first step",
-    heading: "Welcome to Done For You",
+    heading: "Welcome to Done For You.",
     paras: [
-      "Thanks for subscribing to Done For You! We're looking forward to getting to know you and making your social media a little easier to manage.",
-      "Each month, our creative team will personalise ten posts from your brand's Content Calendar, tailoring the artwork and captions to you, your business and your local area. We'll even take care of scheduling and publishing across Facebook and Instagram.",
+      "Thank you for subscribing to our Done For You Content Calendar subscription service. We're looking forward to making your social media a little easier to manage.",
+      "Each month, our creative team will personalise ten posts from your brand's Content Calendar, tailoring the artwork and captions to you, your business and your local area. We'll also take care of scheduling and publishing across Facebook and Instagram.",
     ],
     nextHeading: "Let's get to know you.",
     next: [
       "Before we get started, we'd love to learn a little more about you and your business. We've put together a questionnaire to help us create content that feels genuinely yours.",
-      "You can complete it in your own time, and your answers will automatically save as you go. Once you've submitted it, our creative team can get to work.",
+      "Your answers will automatically save as you go, so you don't need to complete everything in one sitting. Once you've submitted your questionnaire, our creative team can get to work.",
     ],
-    button: "Get Started",
-    small: "Your questionnaire link is personal to you, so please keep it to yourself.",
+    button: "Get Started →",
+    small: "Your questionnaire link is personal to you, so please don't forward it.",
     close: "We're looking forward to working with you!",
+    sign: "The Marketing Experts Team",
   },
   signup: {
     subject: "{test}New Done For You sign-up: {name}",
@@ -175,10 +176,10 @@ export async function dfyWelcome(d, c) {
     <p style="${S.P}"><a href="${esc(url)}" style="${S.BTN}">${esc(W.button)}</a></p>
     <p style="${S.P}">${esc(W.small)}</p>
     <p style="${S.P}">${esc(W.close)}</p>
-    <p style="${S.P}">The TMKE Team</p>
+    <p style="${S.P}">${esc(W.sign)}</p>
   </div>`;
   let out;
-  try { out = await d.sendEmail({ to, subject: W.subject, html: await d.wrap(html) }); } catch (e) { out = { ok: false, error: e && e.message }; }
+  try { out = await d.sendEmail({ to, subject: W.subject, html: await (d.wrapClient || d.wrap)(html) }); } catch (e) { out = { ok: false, error: e && e.message }; }
   if (!out || !out.ok) return { ok: false, error: (out && out.error) || "The email couldn't be sent." };
   try { await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { story_sent_at: new Date().toISOString() }); } catch (_) {}
   return { ok: true, to };

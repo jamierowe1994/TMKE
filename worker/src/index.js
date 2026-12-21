@@ -7692,6 +7692,7 @@ function dfyStoryDeps(env, request, url) {
     verify: (prefix, token) => invVerifyFor(env, prefix, token),
     sendEmail: (m) => sendEmail(env, m),
     wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
+    wrapClient: (h) => wrapInBrandedBase(asTme(env), h),   // the Videography client look (welcome email, 21 Dec)
     sbGet: (t, q) => sbGet(env, t, q),
     sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
     sbPatch: (t, q, b) => sbPatch(env, t, q, b),
@@ -10448,6 +10449,7 @@ Plan the edit:
           verify: (prefix, token) => invVerifyFor(env, prefix, token),
           sendEmail: (m) => sendEmail(env, m),
           wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
+    wrapClient: (h) => wrapInBrandedBase(asTme(env), h),   // the Videography client look (welcome email, 21 Dec)
           sbGet: (t, q) => sbGet(env, t, q),
           sbPost: (t, b, prefer) => sbPost(env, t, b, prefer),
           sbPatch: (t, q, b) => sbPatch(env, t, q, b),
@@ -16637,6 +16639,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           sbPatchReturn: (t, q, b) => sbPatchReturn(env, t, q, b),
           sendEmail: (m) => sendEmail(env, m),
           wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
+    wrapClient: (h) => wrapInBrandedBase(asTme(env), h),   // the Videography client look (welcome email, 21 Dec)
           seen: (m) => (env.EMAIL_BRAND === "tme" ? tmeEmail(m) : m), // the preview, as it'll arrive
           log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
           // The client's social media manager too, when it's one of their shoots.
@@ -16672,6 +16675,7 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
           },
           sendEmail: (m) => sendEmail(env, m),
           wrap: (h) => wrapInBrandedBase(env, h), wrapTeam: (h) => wrapForTeam(env, h),
+    wrapClient: (h) => wrapInBrandedBase(asTme(env), h),   // the Videography client look (welcome email, 21 Dec)
           log: (m) => logBookingMessage(env, { booking_source: "videography", ...m }),
         }, user.email, await request.json().catch(() => ({})));
         return json(out.ok ? out : { error: out.error }, out.ok ? 200 : out.code, request, env);
