@@ -7658,12 +7658,26 @@ import "./canvas-letter-spacing.js";
      is the same. Tidy up does both directions: items are sorted into rows,
      each row gets the same gap between its items, and the rows the same gap
      between them. */
+  /* A group counts as one (Danielle, 21 Dec): five title + line + text groups
+     selected together get the same gap between the groups, and nothing inside
+     a group moves. With only one group selected, its own pieces are spaced, as
+     before. */
   function spaceEvenly(mode) {
     const real = selectedElements().filter((e) => !isPinned(e));
     if (real.length < 3) return;
     if (lockBlocks(real)) return;
+    const byKey = new Map();
+    real.forEach((e) => {
+      const k = e.group ? "g:" + e.group : "e:" + e.id;
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(e);
+    });
+    let units = Array.from(byKey.values());
+    if (units.length === 1) units = real.map((e) => [e]);
+    if (units.length < 3) { toast("Pick three or more to space evenly. A group counts as one."); return; }
     // Worked out on the boxes you see, then each one is moved by as much.
-    const els = real.map((e) => { const b = visBox(e); return { x: b.x, y: b.y, w: b.w, h: b.h }; });
+    const boxOf = (u) => (u.length === 1 ? visBox(u[0]) : groupBoxOf(u));
+    const els = units.map((u) => { const b = boxOf(u); return { x: b.x, y: b.y, w: b.w, h: b.h }; });
     const spread = (list, S, Z) => {
       const sorted = list.slice().sort((a, b) => a[S] - b[S] || (a[S] + a[Z]) - (b[S] + b[Z]));
       const first = sorted[0], last = sorted[sorted.length - 1];
@@ -7701,10 +7715,12 @@ import "./canvas-letter-spacing.js";
         });
       }
     }
-    real.forEach((e, i) => {
-      const b = visBox(e), dx = els[i].x - b.x, dy = els[i].y - b.y;
-      if (dx) e.x = fine(e.x + dx);
-      if (dy) e.y = fine(e.y + dy);
+    units.forEach((u, i) => {
+      const b = boxOf(u), dx = els[i].x - b.x, dy = els[i].y - b.y;
+      u.forEach((e) => {
+        if (dx) e.x = fine(e.x + dx);
+        if (dy) e.y = fine(e.y + dy);
+      });
     });
     pushHistory();
     fullRender();
