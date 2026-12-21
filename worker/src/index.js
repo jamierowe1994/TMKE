@@ -8147,6 +8147,7 @@ async function ccBillingEvent(env, event, mode) {
           await dfyWaitLog(env, wid, "paid", `${mode === "test" ? "Test payment, " : ""}${o.metadata.start_month || ""}`.trim());
         } catch (e) { console.warn("dfy waitlist paid", e && e.message); }
       }
+      try { await dfyEndPlus(env, row, mode); } catch (e) { console.error("dfy end plus", e && e.message); }
       try { await dfySubscribed(dfyStoryDeps(env), { ...row, start_month: o.metadata.start_month || null }, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
     }
     return true;
@@ -8306,6 +8307,19 @@ function dfyMonthLabel(month) {
   const [y, m] = String(month || "").split("-").map(Number);
   return y && m ? new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "";
 }
+/* Joined Done For You from Content Calendar Plus (Danielle, 21 Dec): Plus
+   stops now, with no refund for unused days. Not through ccEndSubscription,
+   which unlinks their accounts and takes posts back: Done For You carries on
+   with both. The row is closed first, so Stripe's "deleted" event finds it
+   already ended and leaves it be. */
+async function dfyEndPlus(env, dfyRow, mode) {
+  const rows = (await sbGet(env, "member_subscriptions", `user_id=eq.${encodeURIComponent(dfyRow.user_id)}&mode=eq.${mode}&level=eq.scheduling&status=in.(active,past_due,cancelling)&select=*`)) || [];
+  for (const r of rows) {
+    await sbPatch(env, "member_subscriptions", `id=eq.${r.id}`, { status: "ended", ended_at: new Date().toISOString(), ended_reason: "moved_to_done_for_you", updated_at: new Date().toISOString() });
+    if (r.stripe_subscription_id) { try { await ccStripe(env, mode, "DELETE", `subscriptions/${r.stripe_subscription_id}`); } catch (e) { console.warn("end plus in stripe", e && e.message); } }
+    await ccLogLevel(env, { user_id: r.user_id, email: r.email, mode, from_level: "scheduling", to_level: "done_for_you", source: "card", reason: "Moved to Done For You; Content Calendar Plus stopped" });
+  }
+}
 // The first monthly charge: the 22nd of their start month, 8.30am UK.
 function dfyFirstCharge(month) {
   const [y, m] = month.split("-").map(Number);
@@ -8332,7 +8346,9 @@ async function dfyJoinState(env, user, token) {
   if (row.user_id && row.user_id !== user.id) return { ...out, state: "other_account" };
   const a = await memberAccess(env, user);
   if (a.upgrade && a.upgrade.level === "done_for_you") return { ...out, state: "paid" };
-  if (a.upgrade) return { ...out, state: "has_plus" };
+  // On Content Calendar Plus: they can join, and Plus stops once their first
+  // Done For You payment goes through (Danielle, 21 Dec; dfyEndPlus).
+  if (a.upgrade) out.plus = true;
   if (!(a.source === "teg" || a.source === "test")) return { ...out, state: "not_eligible" };
   out.mode = await ccStripeMode(env, user.id);
   return out;
@@ -8370,7 +8386,7 @@ async function dfyJoinRoute(env, request, url, path) {
       deadline: dfyDayLabel(row.invite_deadline), next_payment: month ? ccDayMonth(dfyFirstCharge(month)) : null,
       price_pence: pence, vat_rate: vat, total_pence: pence != null ? Math.round(pence * (1 + vat / 100)) : null,
       brands, brand: row.chosen_brand || (brands.includes(row.brand) ? row.brand : brands[0] || row.brand),
-      signed: !!row.signed_at, version: DFY_AGREEMENT_VERSION }, 200, request, env);
+      signed: !!row.signed_at, plus: !!J.plus, version: DFY_AGREEMENT_VERSION }, 200, request, env);
   }
 
   // POST: sign and go to payment.

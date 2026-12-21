@@ -87,6 +87,9 @@ import "../../../styles/account-sections.css";
   </div>
 
   <style>
+    /* The footer bar sits at the foot of the window however short the page. */
+    .ws { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+    .ws-main { flex: 1 0 auto; }
     .dj-loading { font-size: 14px; color: #7e6765; margin: 8px 0 24px; }
     .dj-banner { font-size: 14px; background: #eae5e1; color: #371e28; padding: 10px 14px; margin: 0 0 18px; border-left: 3px solid #371e28; }
     .dj-card { background: #fff; border: 1px solid #eae5e1; padding: 22px 24px; font-size: 14px; line-height: 1.5; color: #2b2226; }
@@ -134,6 +137,7 @@ import "../../../styles/account-sections.css";
         ["Today", `Your first payment, covering your ${o.start_label} content`],
         ["Then", `On the 22nd of each month for the month after, starting ${o.next_payment}`],
         ...(o.deadline ? [["Activate by", o.deadline]] : []),
+        ...(o.plus ? [["Content Calendar Plus", "Stops when your first Done For You payment goes through, as Done For You includes everything in it. Your social media accounts stay linked."]] : []),
       ],
       payNote: "You'll pay securely with Stripe.",
       preview: (o) => `Staff preview: this is the page ${o.first} sees. Staff logins can't sign it.`,
@@ -144,8 +148,7 @@ import "../../../styles/account-sections.css";
         slow: { h: "Your Payment is Being Confirmed.", p: () => "It's taking a little longer than usual. You'll get an email from us once it's confirmed, so there's no need to pay again.", go: ["Go to your Member Hub", "/account"] },
         closed: { h: "This Invite is No Longer Open.", p: () => "If you'd still like to join Done For You, please get in touch with us at hello@themarketingexperts.co.uk." },
         other_account: { h: "This Invite Belongs to Another Account.", p: () => "Please sign out, then sign in with the account you use for your Member Hub.", go: ["Sign out", "#signout"] },
-        has_plus: { h: "You Have Content Calendar Plus.", p: () => "Please get in touch with us at hello@themarketingexperts.co.uk and we'll move you across to Done For You." },
-        not_eligible: { h: "Done For You is for Agents of The Experts Group.", p: () => "If you think this is a mistake, please get in touch with us at hello@themarketingexperts.co.uk." },
+                not_eligible: { h: "Done For You is for Agents of The Experts Group.", p: () => "If you think this is a mistake, please get in touch with us at hello@themarketingexperts.co.uk." },
         not_found: { h: "We Couldn't Find This Invite.", p: () => "Please use the button in your invite email, or get in touch with us at hello@themarketingexperts.co.uk." },
         error: { h: "Something Went Wrong.", p: () => "We couldn't load your invite. Please refresh the page, or get in touch with us at hello@themarketingexperts.co.uk." },
       },
