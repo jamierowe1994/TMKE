@@ -202,6 +202,7 @@ export async function dfySubscribed(d, row, mode) {
     const now = new Date();
     const res = await d.sbPost("dfy_clients", {
       kind: "subscription", contact_id: contact ? contact.id : null, user_id: row.user_id, name, kit,
+      ...(row.edition ? { edition: row.edition } : {}),   // the brand they chose when signing (21 Dec)
       photos: kit.headshot ? [{ src: kit.headshot, tag: "agent", from: "kit", name: "Headshot", at: now.toISOString() }] : [],
       kit_source: "member_kit", kit_pulled_at: now.toISOString(), months: [row.start_month || now.toISOString().slice(0, 7)], updated_by: "sign-up",
     }, "return=representation");

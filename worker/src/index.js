@@ -8148,7 +8148,10 @@ async function ccBillingEvent(env, event, mode) {
         } catch (e) { console.warn("dfy waitlist paid", e && e.message); }
       }
       try { await dfyEndPlus(env, row, mode); } catch (e) { console.error("dfy end plus", e && e.message); }
-      try { await dfySubscribed(dfyStoryDeps(env), { ...row, start_month: o.metadata.start_month || null }, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
+      // Their edition from the brand they chose when signing (Danielle Law's test, 21 Dec, came out Property for Lettings).
+      let edition = null;
+      if (wid) { try { const w = ((await sbGet(env, "dfy_waitlist", `id=eq.${encodeURIComponent(wid)}&select=chosen_brand,brand&limit=1`)) || [])[0]; edition = w ? (ACCESS_EDITION_OF_BRAND[w.chosen_brand || w.brand] || null) : null; } catch (_) {} }
+      try { await dfySubscribed(dfyStoryDeps(env), { ...row, start_month: o.metadata.start_month || null, edition }, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
     }
     return true;
   }
