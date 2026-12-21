@@ -69,7 +69,7 @@ const price = PRICES.subscription;
               </form>
               <div class="sn-done" id="sn-done" hidden>
                 <h3 class="sn-done-h" id="sn-done-h"></h3>
-                <p class="sn-member-lede" id="sn-done-p"></p>
+                <div class="sn-done-p" id="sn-done-p"></div>
               </div>
               <!-- Done For You examples along the foot (Danielle, 16 Dec). -->
               <div class="sn-examples" aria-hidden="true">
@@ -295,6 +295,9 @@ const price = PRICES.subscription;
     .sn-join-err { margin: 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.45; color: #f2c6c6; }
     .sn-member-alt { margin: 2px 0 0; font-family: var(--sans); font-size: 12px; line-height: 1.45; color: rgba(244,242,241,0.55); }
     .sn-done { display: flex; flex-direction: column; gap: 10px; }
+    .sn-member-top.is-done > .sn-member-h, .sn-member-top.is-done > .sn-member-lede { display: none; }
+    .sn-member-top.is-done .sn-done { text-align: center; align-items: center; }
+    .sn-done-p { display: flex; flex-direction: column; gap: 10px; max-width: 620px; }
     /* More room between the heading, the words, each field and the button (Danielle, 16 Dec). */
     .sn-member-top { gap: 0; }
     .sn-member-h { margin-bottom: 16px; }
@@ -727,10 +730,26 @@ const price = PRICES.subscription;
         return;
       }
       track("dfy_waitlist_joined", { option: d.get("option"), reserve: !!body.reserve, already: !!body.already });
-      const m = body.already ? MSG.already : body.reserve ? MSG.reserve : MSG.space;
-      document.getElementById("sn-done-h").textContent = fillPlace(m.heading, body.place).replaceAll("{spaces}", String(body.spaces ?? ""));
-      document.getElementById("sn-done-p").textContent = fillPlace(m.line, body.place).replaceAll("{spaces}", String(body.spaces ?? ""));
-      form.hidden = true; doneEl.hidden = false;
+      showDone(body.already ? MSG.already : body.reserve ? MSG.reserve : MSG.space, body);
     });
+
+    // Joined: the form and the panel's own heading and intro go, and the
+    // message sits centred in their place (Danielle, 21 Dec).
+    function showDone(m, body) {
+      const fill = (t) => fillPlace(t, body.place).replaceAll("{spaces}", String(body.spaces ?? ""));
+      document.getElementById("sn-done-h").textContent = fill(m.heading);
+      const box = document.getElementById("sn-done-p");
+      box.innerHTML = "";
+      [].concat(m.line).forEach((t) => { const p = document.createElement("p"); p.className = "sn-member-lede"; p.textContent = fill(t); box.append(p); });
+      document.getElementById("sn-join").hidden = true;
+      document.querySelector("#sn-member .sn-member-top").classList.add("is-done");
+      document.getElementById("sn-done").hidden = false;
+    }
+    // ?preview=joined opens the message as someone who has just joined sees it.
+    // Shows only: nothing is sent or saved.
+    if (new URLSearchParams(location.search).get("preview") === "joined") {
+      showDone(MSG.space, { place: 2, spaces: 6 });
+      open();
+    }
   </script>
 </BaseLayout>
