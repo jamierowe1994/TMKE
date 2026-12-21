@@ -69,11 +69,11 @@ export const DFY = {
     heading: "Getting to Know You.\nThen Getting to Work.",
     intro: "Good marketing should feel like it comes from you.\nThat's why we take the time to understand your business before we start creating your content.",
     items: [
-      { title: "Getting Started", body: "Once you've subscribed, we'll guide you through a short, one-time onboarding process to collect everything we need to personalise your marketing." },
-      { title: "Getting to Know You", body: "Tell us about your business, your local area, your experience and your journey as an agent. You'll also have the opportunity to upload your own photography and visual content." },
-      { title: "Making It Yours", body: "Each month, our creative team selects ten posts from your brand's Content Calendar, covering educational, community, personal and service-led content. We personalise the designs and captions using the information you've shared with us." },
-      { title: "Keeping You in the Loop", body: "Your personalised posts and captions are added to your Marketing Planner, giving you full visibility of what's scheduled and the opportunity to review your content before it goes live." },
-      { title: "From Calendar to Social", body: "We take care of scheduling and publishing your content across your connected Instagram and Facebook accounts, keeping your social media moving consistently throughout the month." },
+      { title: "Getting Started", body: "We'll guide you through our onboarding process, gathering everything we need to personalise your content." },
+      { title: "Getting to Know You", body: "Tell us about yourself, your business and your local area, with the option to upload your photography." },
+      { title: "Making It Yours", body: "Each month, we personalise ten posts from your Content Calendar, tailoring the artwork and captions to you." },
+      { title: "Keeping You in the Loop", body: "View your personalised posts and captions in your Marketing Planner before they go live." },
+      { title: "From Calendar to Social", body: "We take care of scheduling and publishing your content across your connected Facebook and Instagram accounts." },
     ],
   },
 
@@ -109,7 +109,7 @@ export const DFY = {
     tiles: [
       { key: "Personalise", line: "Ten posts tailored to you and your area every month.", img: "/assets/signup/dfy-tile-personalise.webp" },
       { key: "Photography", line: "Your own images, incorporated into your content.", img: "/assets/signup/dfy-tile-photography.webp" },
-      { key: "Captions", line: "Written around you, your business and your area.", img: "/assets/signup/dfy-tile-captions.webp" },
+      { key: "Captions", line: "Written around you and your business.", img: "/assets/signup/dfy-tile-captions.webp" },
       { key: "Review", line: "See your content before it goes live.", img: "/assets/signup/dfy-tile-review.webp" },
       { key: "Plan", line: "Full visibility of your upcoming content.", img: "/assets/signup/dfy-tile-plan.webp" },
       { key: "Publish", line: "Scheduling and posting taken care of.", img: "/assets/signup/dfy-tile-publish.webp" },
