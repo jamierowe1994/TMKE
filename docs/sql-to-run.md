@@ -4,6 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
+- [ ] supabase/overview_ticks.sql (21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.
 - [ ] supabase/website_checks.sql (16 Dec): Admin › System › Website Checklist, the test list for The Marketing Experts website that you and Sam share. Keeps each check's owner, Tested, Works?, why not, and Fixed. Until it runs, the page shows the list but says ticks can't be saved yet. Changes nothing that exists. Sends nothing. Drop it once the site is tested.

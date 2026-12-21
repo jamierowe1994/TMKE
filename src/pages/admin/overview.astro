@@ -1,0 +1,241 @@
+---
+// Admin › Home › Overview (Danielle, 21 Dec 2026). Management only.
+//
+// One page for Danielle and Sam that says where every part of the business is
+// up to and who is behind: content calendars, agent support (blogs and
+// training guides), social media, Done For You, videography, The Edit, and
+// revenue and invoicing. Every piece of work has an owner, a due date and
+// done or not; the rules, owners and dates are in src/lib/overview.js, which
+// this page only feeds with rows and draws.
+//
+// Nothing here is typed in, apart from one tick: a pack on The Edit's plan is
+// "finished" when someone says so (table overview_ticks,
+// supabase/overview_ticks.sql). Everything else is read from where the work
+// is already done:
+//   content_months                       Content Calendar
+//   blog_posts, guides                   Blog, Training
+//   smm_leads, Worker /smm/todo-data     Social Media
+//   dfy_clients, dfy_client_posts,
+//   dfy_client_months, dfy_post_approvals  Done For You
+//   videography_bookings,
+//   videography_availability             Videography
+//   packs                                The Edit
+//   Worker /invoicing/monthly, /book     Invoicing (management only, as there)
+import AdminShell from "../../components/admin/AdminShell.astro";
+import "../../styles/money-os.css";
+---
+
+<AdminShell active="dashboard" title="Overview" skin="hub">
+  <div class="ash-panel ash-page">
+  <div class="mo ov" id="ov">
+    <section class="mo-head">
+      <div><p class="mo-eye">Home</p><div class="mo-title">Overview</div>
+        <p class="mo-sub" id="ov-sub">Where every part of the business is up to, and who&rsquo;s behind.</p></div>
+      <div class="mo-acts"><a class="mbtn" href="/admin">Dashboard</a><button type="button" class="mbtn" id="ov-refresh">Refresh</button></div>
+    </section>
+    <p class="state" id="ov-loading">Loading…</p>
+    <main id="ov-app" hidden></main>
+    <div class="ov-toast" id="ov-toast" hidden></div>
+  </div>
+  </div>
+
+  <style is:global>
+    .ov .ov-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 0 0 22px; }
+    .ov .ov-who { padding: 18px 20px; background: var(--wine); border-radius: 4px; color: #fff; }
+    .ov .ov-who p { margin: 0; color: rgba(255,255,255,.7); }
+    .ov .ov-who b { display: block; margin: 6px 0 4px; font-family: var(--serif); font-weight: 300; font-size: 26px; line-height: 1.1; letter-spacing: -0.04em; color: #fff; }
+    .ov .ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+    .ov .ov-col { display: grid; gap: 22px; min-width: 0; }
+    .ov .ov-card { background: #fff; border: 1px solid var(--edge); border-radius: 4px; min-width: 0; }
+    .ov .ov-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 16px 18px; background: var(--linen); border-radius: 3px 3px 0 0; }
+    .ov .ov-card-h h2 { margin: 0; font-family: var(--serif); font-weight: 300; font-size: 21px; line-height: 1.15; letter-spacing: -0.04em; color: var(--ink); }
+    .ov .ov-card-h span.who { margin-right: auto; color: var(--tx); }
+    .ov .ov-line { border-top: 1px solid var(--edge); }
+    .ov .ov-row { display: flex; align-items: center; gap: 12px; padding: 0 18px; }
+    .ov .ov-open { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .ov .ov-open[disabled] { cursor: default; }
+    .ov .ov-open > span:first-child { min-width: 0; }
+    .ov .ov-open b { display: block; font-weight: 400; color: var(--ink); }
+    .ov .ov-open small { display: block; margin-top: 2px; font-size: inherit; color: var(--tx); overflow-wrap: anywhere; }
+    .ov .ov-open:not([disabled]):hover b { color: var(--wine); text-decoration: underline; text-underline-offset: 3px; }
+    .ov .ov-items { margin: 0; padding: 0 18px 14px; list-style: none; display: grid; gap: 6px; }
+    .ov .ov-items li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--linen); border-radius: 4px; }
+    .ov .ov-items li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .ov .ov-items small { display: block; font-size: inherit; color: var(--tx); }
+    .ov .ov-items .more { background: none; padding: 2px 0 0; }
+    .ov .ov-err { margin: 0; padding: 16px 18px; color: var(--bad); }
+    .ov .ov-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 16px 18px 6px; }
+    .ov .ov-big b { font-family: var(--serif); font-weight: 300; font-size: 34px; line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
+    .ov .ov-big span { color: var(--tx); }
+    .ov .ov-said { margin: 0; padding: 0 18px 14px; color: var(--tx); max-width: 75%; }
+    .ov .ov-bars { display: grid; gap: 10px; padding: 0 18px 16px; }
+    .ov .ov-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+    .ov .ov-bar i { grid-column: 1 / -1; display: block; height: 6px; background: var(--linen); border-radius: 3px; overflow: hidden; }
+    .ov .ov-bar i u { display: block; height: 100%; background: var(--wine); border-radius: 3px; }
+    .ov .ov-bar span:last-of-type { color: var(--tx); white-space: nowrap; }
+    .ov .ov-sec { margin: 0; padding: 14px 18px 8px; border-top: 1px solid var(--edge); font-size: 11px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: var(--tx); }
+    .ov .ov-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 300; max-width: min(560px, calc(100% - 32px)); padding: 12px 16px; border-radius: 4px; background: var(--wine); color: #fff; }
+    @media (max-width: 1100px) { .ov .ov-grid { grid-template-columns: minmax(0, 1fr); } .ov .ov-said { max-width: none; } }
+  </style>
+
+  <script>
+    import { supabase } from "../../lib/supabase.js";
+    import { EDITIONS } from "../../lib/content-months.js";
+    import { packageBrief } from "../../lib/videography-config.js";
+    import * as O from "../../lib/overview.js";
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+    const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
+    const EDITION_NAMES = Object.fromEntries(EDITIONS.map((e) => [e.key, e.label]));
+    function toast(m, ms) { const t = $("ov-toast"); t.textContent = m; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms || 3600); }
+    async function api(path) {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(WORKER + path, { headers: { Authorization: "Bearer " + (data.session ? data.session.access_token : "") } });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `Something went wrong (${res.status}).`);
+      return body;
+    }
+    const rows = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data || []; };
+    const chunks = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
+
+    let who = "", today = O.ukToday(), D = null, TICKS_READY = true;
+    const opened = new Set();
+
+    /* ---------- Loading: every area on its own, so one that fails says so and the rest still show ---------- */
+    async function load() {
+      today = O.ukToday();
+      const ym = O.ymOf(today), next = O.ymAdd(ym, 1), prev = O.ymAdd(ym, -1), firsts = [`${ym}-01`, `${next}-01`];
+      const jobs = {
+        months: () => rows(supabase.from("content_months").select("id, month, edition, status, stage, published_at").gte("month", `${O.ymAdd(ym, -4)}-01`)),
+        blogs: () => rows(supabase.from("blog_posts").select("title, status, publish_date, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(80)),
+        guides: () => rows(supabase.from("guides").select("title, status, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(80)),
+        packs: () => rows(supabase.from("packs").select("title, status, created_at, updated_at")),
+        ticks: async () => {
+          const { data, error } = await supabase.from("overview_ticks").select("key, done_at, done_by");
+          TICKS_READY = !error;
+          return Object.fromEntries((data || []).map((t) => [t.key, t]));
+        },
+        leads: () => rows(supabase.from("smm_leads").select("*")),
+        todo: async () => (await api("/smm/todo-data")).byLead || {},
+        monthly: () => api(`/invoicing/monthly?from=${prev}`),
+        book: () => api("/invoicing/book"),
+        dfyClients: () => rows(supabase.from("dfy_clients").select("*").order("name")),
+        dfyPosts: async () => (await rows(supabase.from("dfy_client_posts").select("*, src:content_month_posts(title), m:content_months!inner(month)").in("m.month", firsts)))
+          .map((r) => ({ ...r, title: r.src && r.src.title, month: r.m && r.m.month })),
+        dfyDone: async () => (await rows(supabase.from("dfy_client_months").select("client_id, completed_at, m:content_months!inner(month)").in("m.month", firsts).not("completed_at", "is", null)))
+          .map((r) => ({ client_id: r.client_id, month: r.m && r.m.month })),
+        bookings: () => rows(supabase.from("videography_bookings").select("id, shoot_date, duration_min, service_type, service, package, payment_route, stage, client_name, client_company")
+          .gte("shoot_date", `${ym}-01`).lt("shoot_date", `${O.ymAdd(ym, 2)}-01`)),
+        availability: () => rows(supabase.from("videography_availability").select("*")),
+      };
+      const out = {}, err = {};
+      await Promise.all(Object.entries(jobs).map(async ([k, fn]) => { try { out[k] = await fn(); } catch (e) { err[k] = (e && e.message) || "no answer"; } }));
+      if (out.dfyPosts && out.dfyPosts.length) {
+        try {
+          out.dfyApprovals = (await Promise.all(chunks(out.dfyPosts.map((r) => r.id), 80).map((ids) =>
+            rows(supabase.from("dfy_post_approvals").select("post_id, round, status, reviewer_name").in("post_id", ids))))).flat();
+        } catch (e) { out.dfyApprovals = []; }
+      }
+      D = { ...out, err };
+    }
+
+    /* ---------- The cards ---------- */
+    const failed = (...keys) => { const k = keys.find((x) => D.err[x]); return k ? `Couldn't load this: ${D.err[k]}` : ""; };
+    function cards() {
+      const calInv = D.monthly ? O.invoiceItems({ monthly: D.monthly, today, pick: (r) => /calendar/i.test([r.client, r.payer, r.sub, r.auto && r.auto.line].join(" ")) }) : [];
+      const calendar = failed("months") ? [] : O.calendarLines({ months: D.months, editions: EDITION_NAMES, today });
+      if (!failed("months")) calendar.push({ label: `Calendar invoices sent, ${O.monthName(O.ymOf(today))}`, href: "/admin/invoicing", items: calInv, empty: D.monthly ? "No calendar invoice set up" : "Couldn't load" });
+      return [
+        { key: "calendars", title: "Content calendars", owner: O.OWNERS.calendars, error: failed("months"), lines: calendar },
+        { key: "support", title: "Agent support", owner: O.OWNERS.support, error: failed("blogs", "guides"), lines: failed("blogs", "guides") ? [] : O.supportLines({ blogs: D.blogs, guides: D.guides, today }) },
+        { key: "social", title: "Social media", owner: O.OWNERS.social, error: failed("leads", "todo"), lines: failed("leads", "todo") ? [] : O.socialLines({ leads: D.leads, todo: D.todo, monthly: D.monthly, today }) },
+        { key: "dfy", title: "Done For You", owner: O.OWNERS.dfy, error: failed("dfyClients", "dfyPosts"), lines: failed("dfyClients", "dfyPosts") ? [] : O.dfyLines({ clients: D.dfyClients, posts: D.dfyPosts, doneMonths: D.dfyDone || [], approvals: D.dfyApprovals || [], today }) },
+        { key: "video", title: "Videography and photography", owner: O.OWNERS.video, error: failed("bookings", "availability"), lines: [], video: true },
+        { key: "edit", title: "The Edit", owner: O.OWNERS.edit, error: failed("packs"), lines: failed("packs") ? [] : O.editLines({ packs: D.packs, ticks: D.ticks || {}, today }), empty: "Nothing due in the next hundred days." },
+        { key: "revenue", title: "Revenue and invoicing", owner: O.OWNERS.revenue, error: failed("monthly", "book"), lines: failed("monthly", "book") ? [] : O.revenueLines({ monthly: D.monthly, book: D.book, today }) },
+      ];
+    }
+
+    const chipHtml = (c) => `<span class="chip ${c.tone}">${esc(c.text)}</span>`;
+    const ORDER = { late: 0, soon: 1, ok: 2, open: 3, done: 4 };
+    function itemChip(it) {
+      return O.lineChip({ items: [it] }, today);
+    }
+    function lineHtml(card, l, i) {
+      const id = `${card.key}:${i}`, items = l.items || [], can = items.length > 0, open = can && opened.has(id);
+      const sorted = [...items].sort((a, b) => ORDER[O.stateOf(a, today)] - ORDER[O.stateOf(b, today)] || String(a.due || "").localeCompare(String(b.due || "")));
+      const left = sorted.filter((it) => !it.done), done = sorted.length - left.length;
+      const tick = l.tick ? `<button type="button" class="mbtn" data-tick="${esc(l.tick.key)}" data-on="${l.tick.on ? 1 : 0}">${l.tick.on ? "Not finished" : "Mark as finished"}</button>` : "";
+      return `<div class="ov-line"><div class="ov-row">
+        <button type="button" class="ov-open" data-line="${esc(id)}" ${can ? `aria-expanded="${open}"` : "disabled"}><span><b>${esc(l.label)}</b>${l.sub ? `<small>${esc(l.sub)}</small>` : ""}</span>${chipHtml(O.lineChip(l, today))}</button>${tick}</div>
+        ${open ? `<ul class="ov-items">${left.map((it) => `<li><span>${esc(it.label)}${it.note ? `<small>${esc(it.note)}</small>` : ""}</span>${chipHtml(itemChip(it))}</li>`).join("")}
+          ${done ? `<li class="more"><span style="color:var(--tx)">${left.length ? `And ${done} done.` : `All ${done} done.`}</span>${l.href ? `<a class="mbtn" href="${esc(l.href)}">Open</a>` : ""}</li>` : l.href ? `<li class="more"><span></span><a class="mbtn" href="${esc(l.href)}">Open</a></li>` : ""}</ul>` : ""}</div>`;
+    }
+
+    /* Jack's time: how full, with what, and what's coming up. */
+    const hoursOf = (b) => { const k = packageBrief(b.service_type, b.package); return k && k.shoot ? Number(k.shoot) || 0 : 0; };
+    const hrs = (n) => `${Math.round(n * 10) / 10} hour${Math.round(n * 10) / 10 === 1 ? "" : "s"}`;
+    function videoMonths() {
+      const ym = O.ymOf(today);
+      return [ym, O.ymAdd(ym, 1)].map((k) => O.videoMonth({ bookings: D.bookings, availability: D.availability, ym: k, today, hoursOf }));
+    }
+    function videoHtml() {
+      const when = (b) => new Date(b.shoot_date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London" });
+      const label = Object.fromEntries(O.SHOOT_KINDS);
+      return videoMonths().map((v, i) => `
+        <p class="ov-sec"${i ? "" : ' style="border-top:0"'}>${esc(O.monthName(v.ym))}</p>
+        <div class="ov-big"><b>${v.capHours ? `${v.pctHours}%` : "No hours set"}</b><span>${v.capHours ? "of his open hours booked" : "in Diary and availability"}</span></div>
+        <p class="ov-said">${v.shoots.length} shoot${v.shoots.length === 1 ? "" : "s"}, ${hrs(v.hours)} of filming out of ${hrs(v.capHours)} open. A shoot on ${v.days} of ${v.capDays} working days${v.capDays ? ` (${v.pctDays}%)` : ""}.</p>
+        ${v.shoots.length ? `<div class="ov-bars">${v.kinds.map((k) => `<div class="ov-bar"><span>${esc(k.label)}</span><span>${k.count} shoot${k.count === 1 ? "" : "s"}, ${hrs(k.hours)}${v.hours ? `, ${Math.round(k.hours / v.hours * 100)}%` : ""}</span><i><u style="width:${v.hours ? Math.round(k.hours / v.hours * 100) : 0}%"></u></i></div>`).join("")}</div>
+          <p class="ov-said">${esc(v.types.map((t) => `${t.count} ${t.name}`).join(", "))}.</p>` : ""}
+        ${i === 0 ? `<p class="ov-sec">Coming up</p>${(() => {
+          const up = videoMonths().flatMap((m) => m.upcoming).slice(0, 8);
+          return up.length ? `<ul class="ov-items" style="padding-top:2px">${up.map((b) => `<li><span>${esc(when(b))}: ${esc(b.client_company || b.client_name || "Client")}<small>${esc(b.service || b.service_type || "Shoot")}</small></span><span class="chip plain">${esc(label[b.kind])}</span></li>`).join("")}</ul>` : '<p class="ov-said">Nothing booked from today.</p>';
+        })()}` : ""}`).join("") + `<div class="ov-line"><div class="ov-row"><span class="ov-open" style="cursor:default"><span><b>Open the diary</b></span><a class="mbtn" href="/admin/videography">Open</a></span></div></div>`;
+    }
+
+    function render() {
+      const list = cards(), vm = D.bookings && D.availability ? videoMonths()[0] : null;
+      const ppl = O.people(list.filter((c) => !c.video), today);
+      const whoHtml = ppl.map((p) => `<div class="ov-who"><p>${esc(p.name)}</p><b>${p.late ? `${p.late} late` : "On track"}</b><p>${p.soon ? `${p.soon} due this week` : "Nothing due this week"}</p></div>`).join("")
+        + (vm ? `<div class="ov-who"><p>${esc(O.OWNERS.video)}</p><b>${vm.capHours ? `${vm.pctHours}% booked` : `${vm.shoots.length} shoots`}</b><p>${vm.shoots.length} shoot${vm.shoots.length === 1 ? "" : "s"} in ${esc(O.monthName(vm.ym))}</p></div>` : "");
+      const cardHtml = (c) => `<section class="ov-card" data-card="${c.key}"><div class="ov-card-h"><h2>${esc(c.title)}</h2><span class="who">${esc(c.owner)}</span>${c.error || c.video ? "" : chipHtml(O.cardChip(c.lines, today))}</div>
+        ${c.error ? `<p class="ov-err" role="alert">${esc(c.error)}</p>` : c.video ? videoHtml() : c.lines.length ? c.lines.map((l, i) => lineHtml(c, l, i)).join("") : `<p class="ov-said" style="padding-top:14px">${esc(c.empty || "Nothing due.")}</p>`}</section>`;
+      // Two columns, filled in turn, so a long card doesn't leave a hole beside it.
+      const cols = [[], []];
+      list.forEach((c, i) => cols[i % 2].push(c));
+      $("ov-app").innerHTML = `<div class="ov-people">${whoHtml}</div><div class="ov-grid">${cols.map((col) => `<div class="ov-col">${col.map(cardHtml).join("")}</div>`).join("")}</div>`;
+      $("ov-sub").textContent = `Where every part of the business is up to, and who's behind. Today is ${new Date(today + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}.`;
+      $("ov-loading").hidden = true; $("ov-app").hidden = false;
+    }
+
+    async function setTick(btn) {
+      const key = btn.dataset.tick, on = btn.dataset.on === "1";
+      if (!TICKS_READY) { toast("Ticking this needs one more step first: run supabase/overview_ticks.sql in the Supabase SQL editor. It's on the SQL to run list.", 8000); return; }
+      btn.disabled = true;
+      const { error } = on ? await supabase.from("overview_ticks").delete().eq("key", key)
+        : await supabase.from("overview_ticks").upsert({ key, done_at: new Date().toISOString(), done_by: who }, { onConflict: "key" });
+      if (error) { toast("Couldn't save that: " + error.message, 7000); btn.disabled = false; return; }
+      if (on) delete D.ticks[key]; else D.ticks[key] = { key, done_at: new Date().toISOString(), done_by: who };
+      render();
+    }
+
+    $("ov").addEventListener("click", (e) => {
+      const t = e.target.closest("[data-tick]"); if (t) return setTick(t);
+      const l = e.target.closest("[data-line]");
+      if (l && !l.disabled) { const id = l.dataset.line; opened.has(id) ? opened.delete(id) : opened.add(id); render(); document.querySelector(`[data-line="${CSS.escape(id)}"]`)?.focus(); }
+    });
+    $("ov-refresh").addEventListener("click", async () => { $("ov-refresh").disabled = true; await load(); render(); $("ov-refresh").disabled = false; toast("Up to date."); });
+
+    // Local testing only: the page drawn from made-up rows (never in the built site).
+    if (import.meta.env.DEV) window.__OV_TEST__ = (data, day) => { D = { err: {}, ...data }; today = day || O.ukToday(); render(); };
+
+    document.addEventListener("ash:ready", async (e) => {
+      // Danielle and Sam only: it shows everyone's work, and the invoicing.
+      if (!(e.detail && e.detail.isManagement)) { location.replace("/admin"); return; }
+      who = ((e.detail.session && e.detail.session.user && e.detail.session.user.email) || "").toLowerCase();
+      await load(); render();
+    });
+  </script>
+</AdminShell>
