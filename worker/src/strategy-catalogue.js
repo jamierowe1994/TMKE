@@ -38,7 +38,7 @@ export const CATALOGUE = {
   },
   "done_for_you": {
     "name": "Done For You",
-    "pence": 7900,
+    "pence": 9900,
     "unit": "month",
     "spend": "business",
     "covers": [

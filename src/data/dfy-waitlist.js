@@ -1,9 +1,9 @@
 /* The Done For You waitlist page (src/pages/waitlist/done-for-you.astro).
    Everything it says lives here. The price is in PRICES only. One subscription at
-   £79 + VAT a month from 14 Dec 2026; the monthly add-on was dropped. */
+   £99 + VAT a month from 21 Dec 2026 (was £79 from 14 Dec); the monthly add-on was dropped. */
 
 export const PRICES = {
-  subscription: { price: "£79", per: "+ VAT / month", term: "Rolling monthly subscription" },
+  subscription: { price: "£99", per: "+ VAT / month", term: "Rolling monthly subscription" },
 };
 
 export const DFY = {
