@@ -30,7 +30,7 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, onboardingLateAlert, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays } from "./dfy-waitlist-mail.js";
 import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
@@ -5875,6 +5875,7 @@ function emailPreviewSample(id) {
     ...Object.fromEntries(Object.keys(DFYW_EMAILS).map((k) => [k, () => dfyMail(DFYW_S(), k, DFYW_SAMPLE.email, DFYW_SAMPLE_V)])),
     dfy_waitlist_team: () => { const a = waitlistTeamAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE, 3); return { subject: a.subject, html: a.html }; },
     dfy_welcome: () => ({ subject: DFY_STORY_COPY.welcome.subject, html: dfyWelcomeHtml(DFYW_S(), "Alex", "https://tmke.co.uk/done-for-you/questionnaire?t=sample") }),
+    dfy_invite_deadline_team: () => { const a = deadlineAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_DEADLINE); return { subject: a.subject, html: a.html }; },
     dfy_onboard_late_team: () => { const a = onboardingLateAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_ONBOARD); return { subject: a.subject, html: a.html }; },
     invoice_dd_reminder: () => ({ subject: "Direct Debit invoice TMKE1002 - Acme Estates (August 2026)", html: ddReminderHtml("Acme Estates", "August 2026", { number: "TMKE1002", total_pence: 90000, due_date: "2026-08-15" }) }),
   };
@@ -7787,6 +7788,55 @@ async function dfyWaitTellTeam(env, r, place) {
       recipients: DFY_WAITLIST_TO.map((x) => String(x).toLowerCase()), meta: { key: `dfy_waitlist_join:${r.id}` } });
   } catch (e) { console.warn("dfy waitlist bell", e && e.message); }
   return ok;
+}
+/* Invite chasers and the deadline alert (Danielle, 21 Dec 2026), once a day at
+   8.30am UK. For everyone still Invited and unpaid, counted from their latest
+   invite email: not signed, invite chasers on day 2 and day 5; signed, payment
+   chasers the day after signing and day 3. Only the latest one due goes (a
+   missed day never sends two), none after the deadline, and each is recorded
+   in their audit. On the deadline day Danielle and Sam get an email and bell;
+   nothing moves by itself. Wording in dfy-waitlist-mail.js. */
+async function runDfyWaitChasers(env, nowIso) {
+  const out = { sent: 0, alerts: 0, failed: 0 };
+  const rows = (await sbGet(env, "dfy_waitlist", "status=eq.invited&paid_at=is.null&invite_token=not.is.null&select=id,name,email,start_month,invite_deadline,invite_token,signed_at&limit=500")) || [];
+  if (!rows.length) return out;
+  const evs = (await sbGet(env, "dfy_waitlist_events", `waitlist_id=in.(${rows.map((r) => r.id).join(",")})&select=waitlist_id,at,event,detail&order=at.asc&limit=5000`)) || [];
+  const ukDay = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const today = ukDay(nowIso || Date.now());
+  await loadEmailStyles(env);
+  const pence = await dfyInvitePrice(env).catch(() => null);
+  const price = pence != null ? `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}` : "£99";
+  for (const r of rows) {
+    try {
+      const mine = evs.filter((e) => e.waitlist_id === r.id);
+      const invite = mine.filter((e) => e.event === "email_sent" && e.detail === "dfy_waitlist_invited").pop();
+      if (!invite || !r.invite_deadline) continue;
+      const since = mine.filter((e) => e.at >= invite.at);
+      const has = (event, detail) => since.some((e) => e.event === event && (!detail || e.detail === detail));
+      const deadline = r.invite_deadline, startMonth = dfyMonthLabel(r.start_month).split(" ")[0];
+      // The chaser due today, if any.
+      const kind = r.signed_at ? "unpaid" : "invited";
+      const from = r.signed_at ? ukDay(r.signed_at) : ukDay(invite.at);
+      const days = dfyChaseDays(from, kind, "9999-12-31");
+      const n = today >= days[1] ? 2 : today >= days[0] ? 1 : 0;
+      const id = n ? `${kind === "unpaid" ? "dfy_unpaid_chase_" : "dfy_invite_chase_"}${n}` : null;
+      if (id && days[n - 1] <= deadline && today <= deadline && !has("email_sent", id)) {
+        const s = await sendEmail(env, await dfyClientMail(env, id, r.email, { first: dfyFirst(r.name), startMonth, price, deadline: dfyDayLabel(deadline), link: dfyInviteLink(env, r.invite_token) })).catch((e) => ({ ok: false, error: e && e.message }));
+        if (s && s.ok !== false) { await dfyWaitLog(env, r.id, "email_sent", id, null); out.sent += 1; } else out.failed += 1;
+      }
+      // Their deadline: Danielle and Sam decide.
+      if (today >= deadline && !has("deadline_told")) {
+        const a = deadlineAlert(DFYW_S(), invSite(env), { name: r.name, email: r.email, invited: dfyDayLabel(ukDay(invite.at)), startMonth, deadline: dfyDayLabel(deadline), signed: !!r.signed_at });
+        try { await sendEmail(env, { to: DFY_WAITLIST_TO, subject: a.subject, html: await wrapForTeam(env, a.html) }); } catch (e) { console.warn("dfy deadline email", e && e.message); }
+        try {
+          await sbPost(env, "admin_notifications", { area: "social", event: "dfy_invite_deadline", title: a.bell.title, body: a.bell.body, href: a.bell.href,
+            recipients: DFY_WAITLIST_TO.map((x) => String(x).toLowerCase()), meta: { key: `dfy_invite_deadline:${r.id}:${deadline}` } });
+        } catch (e) { console.warn("dfy deadline bell", e && e.message); }
+        await dfyWaitLog(env, r.id, "deadline_told", deadline, null); out.alerts += 1;
+      }
+    } catch (e) { out.failed += 1; console.error("dfy wait chase", r.id, e && e.message); }
+  }
+  return out;
 }
 /* ==== Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov 2026) ====
    member_subscriptions.sql. TEG agents' brands pay for the calendar; an agent
@@ -10266,6 +10316,8 @@ export default {
       // Done For You: "your next posts are ready to look at", once a week to each client, at 9am UK (Danielle, 15 Dec; dfy-portal.js).
       if (mins === 0 && ukHourNow() === 9) ctx.waitUntil(dfyWeekly(dfyStoryDeps(env)).then((o) => { if (o.sent || o.failed) console.log("dfy weekly", JSON.stringify(o)); }).catch((e) => console.error("dfy weekly", e && e.message)));
       // Done For You onboarding reminders (day 2, day 4) and the day-6 team alert, at 8.30am UK (Danielle, 21 Dec; dfy-story.js).
+      // And the invite and payment chasers, with the deadline alert (21 Dec).
+      if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyWaitChasers(env).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy wait chasers", JSON.stringify(o)); }).catch((e) => console.error("dfy wait chasers", e && e.message)));
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(dfyOnboardingChase(dfyStoryDeps(env)).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy onboarding", JSON.stringify(o)); }).catch((e) => console.error("dfy onboarding", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
       ctx.waitUntil(pinArchiveFolders(env).catch(() => {}).then(() => runStarterPortalAdds(env)).catch(() => {}).then(() => runSmmPortalFlags(env)).catch(() => {}).then(() => runPortalDeliveries(env)).catch(() => {}).then(() => runPortalFolderNotices(env)).catch(() => {}));

@@ -142,6 +142,29 @@ export const EMAILS = {
   },
 };
 
+// To Danielle and Sam, by email and bell, on an invite's deadline day if they
+// haven't signed and paid (21 Dec). Nothing moves by itself.
+export const DEADLINE_TEAM = {
+  subject: "{test}{name}'s Done For You invite has run out",
+  heading: "{name}'s Invite Has Run Out.",
+  who: "{name} ({email}) was invited on {invited} to start in {startMonth}, and hasn't {what} by their deadline today.",
+  next: "Move them to Removed to free up the space. To give them longer, move them to Waiting and then Invited again: they'll get a fresh invite with a new deadline.",
+  button: "Open the Waitlist",
+  bell: "{test}{name}'s Done For You invite has run out",
+  bellBody: "{short} · deadline {deadline}",
+};
+export function deadlineAlert(S, site, r) {
+  const T = DEADLINE_TEAM, V = { test: r.test ? "Test: " : "", ...r,
+    what: r.signed ? "paid" : "signed their agreement or paid", short: r.signed ? "Signed, not paid" : "Not signed" };
+  const href = "/admin/done-for-you?tab=waitlist";
+  return {
+    subject: fill(T.subject, V),
+    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${[T.who, T.next].map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
+    bell: { title: fill(T.bell, V), body: fill(T.bellBody, V), href },
+  };
+}
+export const SAMPLE_DEADLINE = { name: "Alex Mercer", email: "alex@example.com", invited: "Monday 21 December", startMonth: "January", deadline: "Monday 28 December", signed: false };
+
 // To Danielle and Sam, by email and bell, on day 6 if the questionnaire still isn't back.
 export const ONBOARD_TEAM = {
   subject: "{test}{name} hasn't completed their Done For You onboarding",
