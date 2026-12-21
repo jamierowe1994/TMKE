@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Done For You: the flow, start to finish</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300&family=Darker+Grotesque:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --wine:#371e28; --taupe:#7e6765; --stone:#c9bcb7; --linen:#eae5e1; --paper:#f4f2f1; --ink:#2b2226; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Darker Grotesque", system-ui, sans-serif; font-size: 14px; line-height: 1.3; }
+  .wrap { width: 1240px; margin: 0 auto; padding: 32px 32px 40px; }
+  h1 { margin: 0 0 6px; font-family: Fraunces, Georgia, serif; font-weight: 300; font-size: 34px; line-height: 1.1; color: var(--wine); }
+  .lede { margin: 0 0 18px; max-width: 75%; color: var(--taupe); font-size: 16px; }
+  .key { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 0 0 22px; color: var(--taupe); }
+  .key span { display: inline-flex; gap: 6px; align-items: center; }
+  .sw { display: inline-block; width: 26px; height: 16px; border-radius: 2px; }
+
+  /* Three lanes: when | the path | where they drop off */
+  .grid { display: grid; grid-template-columns: 210px 430px 1fr; column-gap: 0; }
+  .lane-h { padding: 0 0 8px; margin-bottom: 10px; border-bottom: 1px solid var(--stone); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--wine); }
+  .lane-h.c { text-align: center; }
+  .phase { grid-column: 1 / -1; margin: 18px 0 12px; padding: 9px 14px; background: var(--wine); color: var(--paper); border-radius: 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; display: flex; justify-content: space-between; }
+  .phase i { font-style: normal; letter-spacing: 0.06em; color: rgba(244,242,241,0.75); }
+
+  .when { padding: 10px 14px 0 0; color: var(--taupe); text-align: right; }
+  .when b { display: block; color: var(--wine); font-weight: 700; }
+  .mid { position: relative; display: flex; flex-direction: column; align-items: center; padding-bottom: 26px; }
+  /* the down arrow between steps */
+  .mid::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--stone); z-index: 0; }
+  .mid.end::after { display: none; }
+  .mid > * { position: relative; z-index: 1; }
+  .mid .arrow { position: absolute; bottom: 2px; left: 50%; margin-left: -6px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--stone); z-index: 1; }
+
+  .box { width: 100%; background: #fff; border: 1px solid var(--linen); border-radius: 2px; padding: 10px 14px; }
+  .box .t { display: block; font-weight: 700; color: var(--ink); }
+  .box .d { display: block; color: var(--taupe); }
+  .box .m { display: block; margin-top: 4px; }
+  .pill { display: inline-block; min-width: 44px; margin-right: 5px; padding: 0 6px; border-radius: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; }
+  .em { border: 1px solid var(--wine); color: var(--wine); }
+  .tm { background: var(--stone); color: var(--wine); border: 1px solid var(--stone); }
+  .todo { border: 1.5px dashed var(--wine); }
+  .todo .t::after { content: "To build"; margin-left: 8px; padding: 0 6px; border-radius: 2px; background: var(--wine); color: var(--paper); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .start { background: var(--wine); border-color: var(--wine); }
+  .start .t, .start .d { color: var(--paper); }
+
+  /* a decision */
+  .q { margin: 0; padding: 8px 16px; background: var(--linen); color: var(--wine); font-weight: 700; border-radius: 18px; border: 1px solid var(--stone); text-align: center; max-width: 340px; }
+  .yes { margin: 4px 0 6px; padding: 0 6px; background: var(--paper); color: var(--taupe); font-weight: 700; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  /* where they drop off, joined to the path by a line */
+  .side { position: relative; padding: 0 0 26px 46px; }
+  .side::before { content: ""; position: absolute; left: 0; top: 22px; width: 40px; height: 2px; background: var(--stone); }
+  .side .no { position: absolute; left: 4px; top: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--taupe); }
+  .side.none::before { display: none; }
+  .drop { background: #fff; border: 1px solid var(--stone); border-left: 4px solid var(--wine); border-radius: 2px; padding: 9px 13px; }
+  .drop + .drop { margin-top: 8px; }
+  .drop .t { display: block; font-weight: 700; color: var(--wine); }
+  .drop .d { display: block; color: var(--taupe); }
+  .drop .m { display: block; margin-top: 4px; }
+  .drop.loop { border-left-color: var(--stone); }
+  .drop.out { background: var(--linen); }
+  .drop.todo { border: 1.5px dashed var(--wine); border-left: 4px solid var(--wine); }
+
+  .loopback { text-align: center; color: var(--taupe); font-weight: 700; margin: 0 0 4px; }
+  .notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .note { background: #fff; border: 1px solid var(--linen); border-radius: 2px; padding: 14px 16px; }
+  .note h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--wine); }
+  .note ul { margin: 0; padding-left: 18px; } .note li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Done For You: The Flow, Start to Finish.</h1>
+  <p class="lede">Every step from joining the waitlist to leaving, with when it happens down the left and every point someone can drop off to the right. Updated 21 December 2026.</p>
+  <div class="key">
+    <span><i class="sw" style="background:#fff;border:1px solid #eae5e1"></i>A step</span>
+    <span><i class="sw" style="background:#eae5e1;border-radius:9px;border:1px solid #c9bcb7"></i>A question</span>
+    <span><i class="sw" style="background:#fff;border:1px solid #c9bcb7;border-left:4px solid #371e28"></i>A drop-off</span>
+    <span><i class="sw" style="background:#fff;border:1.5px dashed #371e28"></i>To build</span>
+    <span><span class="pill em">Email</span>to the client</span>
+    <span><span class="pill tm">Team</span>alert to us, email and bell</span>
+  </div>
+
+  <div class="grid">
+    <div class="lane-h">When</div><div class="lane-h c">The path</div><div class="lane-h" style="padding-left:46px">Drop-offs and detours</div>
+
+    <!-- ============ JOINING ============ -->
+    <div class="phase">Joining <i>waitlist to first payment</i></div>
+
+    <div class="when"><b>Any time</b>Waitlist page open (TEG brands only for now)</div>
+    <div class="mid"><div class="box start"><span class="t">Agent joins the waitlist</span><span class="d">Name, email, brand. Status: Waiting.</span></div><span class="arrow"></span></div>
+    <div class="side none"><div class="drop loop"><span class="m"><span class="pill em">Email</span>&ldquo;You&rsquo;re on the Waitlist.&rdquo;</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam</span></div></div>
+
+    <div class="when"><b>Same day</b>On the Waitlist tab</div>
+    <div class="mid"><div class="q">Are they an agent on that brand?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span><div class="drop out"><span class="t">We check them by hand</span><span class="d">Not found on the brand: confirm, or move to Removed.</span></div></div>
+
+    <div class="when"><b>When a space frees up</b>Spaces set on the Waitlist tab</div>
+    <div class="mid"><div class="q">Is a space free?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span><div class="drop loop"><span class="t">At capacity</span><span class="d">Stays on the list until a space frees up, then back here.</span><span class="m"><span class="pill em">Email</span>&ldquo;An Update on Your Waitlist Place&rdquo;</span></div></div>
+
+    <div class="when"><b>Day 0</b>Deadline: 7 days on, never after the 22nd before their start month (28 Dec for January)</div>
+    <div class="mid"><div class="box"><span class="t">We invite them</span><span class="d">Moved to Invited: their own link, start month and deadline.</span><span class="m"><span class="pill em">Email</span>&ldquo;Your Space is Available&rdquo;</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <div class="when"><b>Day 2 and day 5</b>8.30am, if nothing done</div>
+    <div class="mid"><div class="q">Do they sign the agreement by the deadline?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span>
+      <div class="drop loop"><span class="t">Chased</span><span class="m"><span class="pill em">Email</span>Day 2 &ldquo;Your Space is Waiting&rdquo;, day 5 &ldquo;There&rsquo;s Still Time to Get Started&rdquo;</span></div>
+      <div class="drop out"><span class="t">Deadline day: invite runs out</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam decide</span><span class="d">Removed (the space goes to the next person), or Waiting then Invited again for a fresh deadline. Nothing moves by itself.</span></div></div>
+
+    <div class="when"><b>Day 1 and day 3 after signing</b>8.30am, if not paid</div>
+    <div class="mid"><div class="q">Do they pay the first month by the deadline?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span>
+      <div class="drop loop"><span class="t">Chased</span><span class="m"><span class="pill em">Email</span>Day 1 &ldquo;You&rsquo;re Almost There&rdquo;, day 3 &ldquo;Let&rsquo;s Get You Started&rdquo;</span><span class="d">A card that fails at payment can try again from the same link.</span></div>
+      <div class="drop out"><span class="t">Deadline day: invite runs out</span><span class="d">As above: the team decide.</span></div></div>
+
+    <div class="when"><b>The moment they pay</b>First payment covers their start month; the next is the 22nd of that month</div>
+    <div class="mid"><div class="box start"><span class="t">Joined</span><span class="d">Their profile is made with the brand they chose. Content Calendar Plus stops, if they had it.</span><span class="m" style="color:#f4f2f1"><span class="pill" style="border:1px solid #f4f2f1;color:#f4f2f1">Email</span>&ldquo;Welcome to Done For You.&rdquo; with their questionnaire link</span></div><span class="arrow"></span></div>
+    <div class="side none"><div class="drop loop"><span class="m"><span class="pill tm">Team</span>Danielle, Sam and Angel</span></div></div>
+
+    <!-- ============ ONBOARDING ============ -->
+    <div class="phase">Onboarding <i>questionnaire, accounts and review · due by the 28th before their start month</i></div>
+
+    <div class="when"><b>Day 2 and day 4 after the welcome</b>8.30am, if not back</div>
+    <div class="mid"><div class="q">Do they send their questionnaire back?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span>
+      <div class="drop loop"><span class="t">Reminded</span><span class="m"><span class="pill em">Email</span>Day 2 &ldquo;Let&rsquo;s Get to Know You.&rdquo;, day 4 &ldquo;We&rsquo;re Ready When You Are.&rdquo;</span></div>
+      <div class="drop out"><span class="t">Day 6: still not back</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam chase personally</span></div>
+      <div class="drop todo"><span class="t">Still not back by the 28th</span><span class="d">Fit their posts in, or move their start a month: their first payment carries forward (manual hold in admin).</span></div></div>
+
+    <div class="when"><b>When they send it</b></div>
+    <div class="mid"><div class="box"><span class="t">Questionnaire back</span><span class="d">Onboarding column: For review.</span><span class="m"><span class="pill tm">Team</span>Danielle and Angel: &ldquo;questionnaire is in&rdquo;</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <div class="when"><b>Checked hourly</b></div>
+    <div class="mid"><div class="q">Have they linked Instagram and Facebook?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span><div class="drop loop"><span class="t">We ask them to link</span><span class="d">Request further information, already worded to ask them to link. They link, and it carries on.</span><span class="m"><span class="pill em">Email</span>&ldquo;We Just Need a Little More Information.&rdquo;</span></div></div>
+
+    <div class="when"><b>Once linked</b></div>
+    <div class="mid"><div class="box"><span class="t">Ready for review</span><span class="d">On their profile: answers, photos, accounts, the conversation.</span><span class="m"><span class="pill tm">Team</span>Danielle, Sam and Angel</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <div class="when"><b>As soon as we've looked</b></div>
+    <div class="mid"><div class="q">Have we got everything we need?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span><div class="drop loop"><span class="t">Request further information</span><span class="d">What we type is emailed and shows under Your messages. Info requested until they reply, then back to For review.</span><span class="m"><span class="pill em">Email</span>&ldquo;We Just Need a Little More Information.&rdquo;</span><span class="m"><span class="pill tm">Team</span>Their reply: Danielle, Sam and Angel</span></div></div>
+
+    <div class="when"><b>When we confirm</b></div>
+    <div class="mid"><div class="box start"><span class="t">Onboarding complete</span><span class="d">Onboarding column: Complete.</span><span class="m" style="color:#f4f2f1"><span class="pill" style="border:1px solid #f4f2f1;color:#f4f2f1">Email</span>&ldquo;You&rsquo;re All Set.&rdquo;</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <!-- ============ EVERY MONTH ============ -->
+    <div class="phase">Every month <i>repeats until they leave</i></div>
+
+    <div class="when"><b>Within a couple of days</b>Of onboarding; then before each month</div>
+    <div class="mid"><div class="box"><span class="t">We pick their ten posts</span><span class="m"><span class="pill em">Email</span>&ldquo;Your {month} Content Plan.&rdquo;</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <div class="when"><b>Through the month</b></div>
+    <div class="mid"><div class="box"><span class="t">Angel builds, we approve, Angel schedules</span><span class="d">Approval from Danielle, Sam or Abigail; amends by Angel.</span></div><span class="arrow"></span></div>
+    <div class="side none"><div class="drop loop"><span class="m"><span class="pill tm">Team</span>A post that didn&rsquo;t go out: Danielle and Angel</span></div></div>
+
+    <div class="when"><b>Every Friday, 9am</b></div>
+    <div class="mid"><div class="box"><span class="t">Their week ahead</span><span class="m"><span class="pill em">Email</span>&ldquo;Your Content for the Week Ahead&rdquo;</span></div><span class="arrow"></span></div>
+    <div class="side"><span class="no">Issue</span><div class="drop loop"><span class="t">Notice something wrong?</span><span class="d">Factual errors only. We reply on the post.</span><span class="m"><span class="pill tm">Team</span>Danielle and Angel</span></div></div>
+
+    <div class="when"><b>Any time</b></div>
+    <div class="mid"><div class="q">Are they still with their brand?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span><div class="drop out"><span class="t">Left their brand</span><span class="d">We post to the end of the month they've paid for, unless they ask us to stop. No refund.</span></div></div>
+
+    <div class="when"><b>The 16th</b></div>
+    <div class="mid"><div class="box todo"><span class="t">Payment reminder</span><span class="m"><span class="pill em">Email</span>Payment due on the 22nd; to cancel, tell us by the 20th</span></div><span class="arrow"></span></div>
+    <div class="side none"></div>
+
+    <div class="when"><b>By the 20th</b>Last day to cancel before next month</div>
+    <div class="mid"><div class="q">Do they cancel?</div><span class="yes">No</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">Yes</span>
+      <div class="drop todo"><span class="t">Cancellation</span><span class="d">From their Member Hub, or hello@. This month is delivered; no more payments.</span><span class="m"><span class="pill em">Email</span>Cancellation acknowledged, with the off-boarding questionnaire</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam</span></div>
+      <div class="drop todo"><span class="t">Content Calendar Plus at £12?</span><span class="d">Asked in the questionnaire, then one more email if no.</span></div>
+      <div class="drop out"><span class="t">Leaves, or moves to Plus</span><span class="m"><span class="pill em">Email</span>Goodbye: last post date, accounts unlinked by date, come back any time (to build)</span></div></div>
+
+    <div class="when"><b>The 22nd, 8.30am</b>Payment for the month ahead</div>
+    <div class="mid"><div class="q">Does the payment go through?</div><span class="yes">Yes</span><span class="arrow"></span></div>
+    <div class="side"><span class="no">No</span>
+      <div class="drop todo"><span class="t">Payment failed</span><span class="d">Retried every day.</span><span class="m"><span class="pill em">Email</span>Your payment didn&rsquo;t go through</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam</span></div>
+      <div class="drop todo"><span class="t">Still not paid</span><span class="m"><span class="pill em">Email</span>You could lose your space</span></div>
+      <div class="drop out todo"><span class="t">Last working day: cancelled</span><span class="d">Space released to the next person on the waitlist; posts taken off; accounts unlinked.</span><span class="m"><span class="pill em">Email</span>Cancelled</span><span class="m"><span class="pill tm">Team</span>Danielle and Sam</span></div></div>
+
+    <div class="when"></div>
+    <div class="mid end"><div class="box start"><span class="t">Next month opens</span><span class="d">Back to &ldquo;We pick their ten posts&rdquo;.</span></div></div>
+    <div class="side none"></div>
+  </div>
+
+  <div class="notes">
+    <div class="note"><h3>The dates</h3><ul>
+      <li><b>The 22nd:</b> sign and pay by then to start the next month (January 2027 only: 28 December). Monthly payments are taken on the 22nd for the month after.</li>
+      <li><b>The 28th:</b> onboarding due, before their start month.</li>
+      <li><b>The 20th:</b> last day to cancel before the next payment.</li>
+      <li><b>Last working day:</b> a failed payment is retried until then.</li>
+    </ul></div>
+    <div class="note"><h3>Times</h3><ul>
+      <li>Emails we trigger go straight away: invite, At capacity, welcome, requests, You&rsquo;re All Set.</li>
+      <li>Chasers and reminders go at 8.30am UK; the ready-for-review check is hourly; the week ahead is Fridays at 9am.</li>
+      <li>No chaser goes after a deadline, and nobody is removed automatically.</li>
+    </ul></div>
+    <div class="note"><h3>Still to build</h3><ul>
+      <li>Payment reminder, failed payments and cancelling for non-payment, before 22 January.</li>
+      <li>Cancelling by the 20th, off-boarding and the £12 offer.</li>
+      <li>The manual hold for a postponed start.</li>
+    </ul></div>
+  </div>
+</div>
+</body>
+</html>
