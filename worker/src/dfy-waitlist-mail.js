@@ -201,4 +201,4 @@ export function dfyChaseDays(fromDay, kind, deadline) {
 
 // Sample values for Built-in emails' previews.
 export const SAMPLE = { name: "Alex Mercer", email: "alex@example.com", brand: "The Property Experts", matched: true, contact: true, created_at: "2026-12-21T19:42:00Z" };
-export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/done-for-you/invite?t=sample" };
+export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/account/done-for-you/join?invite=sample" };

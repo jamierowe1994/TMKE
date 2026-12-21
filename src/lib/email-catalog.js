@@ -76,7 +76,6 @@ export const EMAIL_CATALOG = [
     subject: "Your Done For You space is available!",
     summary: "A space is available from their start month: activate the subscription (price + VAT) by the deadline using the button, which opens their invite page with the agreement and the first payment.",
     fields: ["first_name", "start_month", "monthly_price", "deadline_date", "invite_link"],
-    notLive: "waiting for the invite page (agreement and first payment).",
   },
   {
     id: "dfy_invite_chase_1",
@@ -90,7 +89,7 @@ export const EMAIL_CATALOG = [
     subject: "Ready to get started with Done For You?",
     summary: "A reminder that a space is reserved for them from their start month, with the button to secure it.",
     fields: ["first_name", "start_month", "invite_link"],
-    notLive: "waiting for the invite page and the chaser timings.",
+    notLive: "waiting for the daily 8.30am run, which sends chasers on their dates.",
   },
   {
     id: "dfy_invite_chase_2",
@@ -104,7 +103,7 @@ export const EMAIL_CATALOG = [
     subject: "A reminder to secure your Done For You space",
     summary: "There's still time: activate by the deadline, after which the space goes to another agent on the waitlist.",
     fields: ["first_name", "start_month", "deadline_date", "invite_link"],
-    notLive: "waiting for the invite page and the chaser timings.",
+    notLive: "waiting for the daily 8.30am run, which sends chasers on their dates.",
   },
   {
     id: "dfy_unpaid_chase_1",
@@ -118,7 +117,7 @@ export const EMAIL_CATALOG = [
     subject: "One last step to get started with Done For You",
     summary: "Thanks them for the agreement; all that's left is to activate the subscription (price + VAT).",
     fields: ["first_name", "monthly_price", "invite_link"],
-    notLive: "waiting for the invite page and the chaser timings.",
+    notLive: "waiting for the daily 8.30am run, which sends chasers on their dates.",
   },
   {
     id: "dfy_unpaid_chase_2",
@@ -132,7 +131,7 @@ export const EMAIL_CATALOG = [
     subject: "Don't forget to confirm your Done For You space",
     summary: "Payment is still outstanding: pay by the deadline or the space goes to another agent on the waitlist.",
     fields: ["first_name", "start_month", "deadline_date", "invite_link"],
-    notLive: "waiting for the invite page and the chaser timings.",
+    notLive: "waiting for the daily 8.30am run, which sends chasers on their dates.",
   },
 
   // ─────────────────────────── Social media ───────────────────────────

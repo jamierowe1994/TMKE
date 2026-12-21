@@ -30,7 +30,8 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline } from "./dfy-waitlist-mail.js";
+import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
 import { strategyRoute, strategyAlarm } from "./strategy.js";
@@ -8079,7 +8080,9 @@ async function ccBillingEvent(env, event, mode) {
     if (o.payment_status !== "paid") return true;
     // A month is paid from today: they have it now, to the same date next month.
     const cust = ((await sbGet(env, "member_billing", `user_id=eq.${row.user_id}&mode=eq.${mode}&select=stripe_customer_id,test_clock_id`)) || [])[0] || { stripe_customer_id: o.customer };
-    const anchor = ccNextMonthly(await ccNow(env, mode, cust));
+    // Done For You's invite page sends its own: the 22nd of their start month.
+    const dfyAnchor = Number(o.metadata.anchor) > 0 ? Number(o.metadata.anchor) * 1000 : null;
+    const anchor = dfyAnchor || ccNextMonthly(await ccNow(env, mode, cust));
     await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { status: "active", stripe_customer_id: o.customer || row.stripe_customer_id,
       current_period_end: new Date(anchor).toISOString(), started_at: new Date().toISOString(), updated_at: new Date().toISOString() });
     // Then the monthly charge from that date, on the card they just used.
@@ -8093,7 +8096,10 @@ async function ccBillingEvent(env, event, mode) {
         customer: o.customer, "items[0][price]": price, "default_tax_rates[0]": tax,
         // No card pinned on the subscription: it pays with the customer's default,
         // so a card changed on Stripe's page is the one charged (Danielle's test, 11 Nov).
-        billing_cycle_anchor: Math.floor(anchor / 1000), proration_behavior: "none",
+        // Done For You's first charge can be over a month away (signed 21 Dec,
+        // next on 22 Jan), further than Stripe lets an anchor go, so the time
+        // before it is a no-charge trial that ends on the anchor.
+        ...(dfyAnchor ? { trial_end: Math.floor(anchor / 1000) } : { billing_cycle_anchor: Math.floor(anchor / 1000), proration_behavior: "none" }),
         description: ccPayLabel(row.level, null, "subscription"),
         "metadata[kind]": "cc_upgrade", "metadata[sub_row]": row.id, "metadata[user_id]": row.user_id, "metadata[level]": row.level,
       });
@@ -8115,7 +8121,14 @@ async function ccBillingEvent(env, event, mode) {
     // Done For You: their welcome and questionnaire, and Danielle, Sam and Angel
     // are told (Danielle, 14 Dec 2026; dfy-story.js). Never holds the payment up.
     if (row.level === "done_for_you") {
-      try { await dfySubscribed(dfyStoryDeps(env), row, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
+      const wid = o.metadata.waitlist_id;
+      if (wid) {
+        try {
+          await sbPatch(env, "dfy_waitlist", `id=eq.${encodeURIComponent(wid)}`, { status: "joined", paid_at: new Date().toISOString(), user_id: row.user_id });
+          await dfyWaitLog(env, wid, "paid", `${mode === "test" ? "Test payment, " : ""}${o.metadata.start_month || ""}`.trim());
+        } catch (e) { console.warn("dfy waitlist paid", e && e.message); }
+      }
+      try { await dfySubscribed(dfyStoryDeps(env), { ...row, start_month: o.metadata.start_month || null }, mode); } catch (e) { console.error("dfy sign-up", e && e.message); }
     }
     return true;
   }
@@ -8155,7 +8168,8 @@ async function ccBillingEvent(env, event, mode) {
         try {
           const line = o.lines && o.lines.data && o.lines.data[0];
           const start = (line && line.period && line.period.start) || o.period_end || o.created;
-          const month = new Date(start * 1000).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+          // Done For You's payment on the 22nd is for the month after it.
+          const month = new Date((start + (row.level === "done_for_you" ? 12 * 86400 : 0)) * 1000).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
           const label = ccPayLabel(row.level, month, "monthly", row.basis);
           let pi = typeof o.payment_intent === "string" ? o.payment_intent : o.payment_intent && o.payment_intent.id;
           if (!pi) {
@@ -8203,7 +8217,12 @@ async function ccBillingEvent(env, event, mode) {
 }
 
 // Start a card upgrade: a Stripe Checkout page, then billed on the same date each month. Returns its address.
-async function ccStartUpgrade(env, user, mode, level, back) {
+/* dfy (Done For You's invite page, 21 Dec 2026): { anchor (ms), startMonth
+   "YYYY-MM", waitlistId, success, cancel }. The first payment covers their
+   start month, and the monthly charge begins on the 22nd of that month for
+   the month after, so the anchor rides through Checkout's metadata to the
+   webhook instead of being "a month from today". */
+async function ccStartUpgrade(env, user, mode, level, back, dfy) {
   const vat = await ccVatRate(env);
   const c0 = ((await sbGet(env, "contacts", `user_id=eq.${user.id}&select=first_name,last_name&limit=1`)) || [])[0];
   const cust = await ccCustomer(env, mode, user, c0 ? [c0.first_name, c0.last_name].filter(Boolean).join(" ") : null);
@@ -8211,8 +8230,8 @@ async function ccStartUpgrade(env, user, mode, level, back) {
   const price = await ccUpgradePrice(env, level, now);
   if (price.pence == null) { const e = new Error("The price for this isn't set yet."); e.status = 503; throw e; }
   const tax = await ccTaxRate(env, mode, vat);
-  const anchor = ccNextMonthly(now);
-  const monthLabel = new Date(now).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const anchor = dfy ? dfy.anchor : ccNextMonthly(now);
+  const monthLabel = dfy ? dfyMonthLabel(dfy.startMonth) : new Date(now).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
   const ins = await sbPost(env, "member_subscriptions", { user_id: user.id, email: user.email || null, mode, level, basis: "teg_upgrade",
     price_pence: price.pence, vat_rate: vat, launch_offer: price.launch_offer, stripe_customer_id: cust.stripe_customer_id, status: "pending" }, "return=representation");
   if (!ins || !ins.ok) { const e = new Error("Run member_subscriptions.sql first. It's on the SQL to run list."); e.status = 503; throw e; }
@@ -8238,9 +8257,15 @@ async function ccStartUpgrade(env, user, mode, level, back) {
       "invoice_creation[invoice_data][description]": ccPayLabel(level, monthLabel, "first", "teg_upgrade"),
       "invoice_creation[enabled]": "true",
       "invoice_creation[invoice_data][metadata][kind]": "cc_upgrade",
-      "custom_text[submit][message]": `Then ${gbp(price.pence)} + VAT on the same date each month, next on ${ccDayMonth(anchor)}. Cancel anytime, and you'll keep access until the end of your paid month.`,
+      "custom_text[submit][message]": dfy
+        ? `This covers your ${monthLabel} content. Then ${gbp(price.pence)} + VAT on the 22nd of each month for the month after, next on ${ccDayMonth(anchor)}.`
+        : `Then ${gbp(price.pence)} + VAT on the same date each month, next on ${ccDayMonth(anchor)}. Cancel anytime, and you'll keep access until the end of your paid month.`,
       "metadata[kind]": "cc_upgrade", "metadata[sub_row]": row.id, "metadata[level]": level,
-      success_url: `${back}${back.includes("?") ? "&" : "?"}upgrade=done`, cancel_url: `${back}${back.includes("?") ? "&" : "?"}upgrade=cancelled`,
+      "metadata[anchor]": dfy ? Math.floor(anchor / 1000) : undefined,
+      "metadata[start_month]": dfy ? dfy.startMonth : undefined,
+      "metadata[waitlist_id]": dfy ? dfy.waitlistId : undefined,
+      success_url: dfy ? dfy.success : `${back}${back.includes("?") ? "&" : "?"}upgrade=done`,
+      cancel_url: dfy ? dfy.cancel : `${back}${back.includes("?") ? "&" : "?"}upgrade=cancelled`,
     });
   } catch (e) {
     await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { status: "ended", ended_reason: "checkout_failed", ended_at: new Date().toISOString() });
@@ -8248,6 +8273,117 @@ async function ccStartUpgrade(env, user, mode, level, back) {
   }
   await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { stripe_checkout_id: sess.id });
   return sess.url;
+}
+
+/* ---- Done For You: the invite page (Danielle, 21 Dec 2026; dfy_join.sql) ----
+   Moving someone to Invited on the Waitlist gives them a link,
+   /account/done-for-you/join?invite=<token>, in the Invited email. Signed in
+   to their Member Hub, they read the agreement (src/lib/dfy-agreement.js),
+   choose a brand if they're in two, tick, type their name and go to Stripe
+   for the first month. What they agreed to is kept word for word in
+   dfy_agreements. Nothing closes at the deadline: the invite stays open until
+   the team move them off Invited (Danielle, 21 Dec). */
+function dfyMonthLabel(month) {
+  const [y, m] = String(month || "").split("-").map(Number);
+  return y && m ? new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "";
+}
+// The first monthly charge: the 22nd of their start month, 8.30am UK.
+function dfyFirstCharge(month) {
+  const [y, m] = month.split("-").map(Number);
+  return ccLondonToUtc(y, m, 22, 8, 30, 0);
+}
+function dfyInviteLink(env, token) { return `${invSite(env)}/account/done-for-you/join?invite=${encodeURIComponent(token)}`; }
+// "Monday 28 December" from "2026-12-28".
+function dfyDayLabel(day) {
+  return day ? new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) : "";
+}
+async function dfyInvitePrice(env) {
+  const p = await ccUpgradePrice(env, "done_for_you", Date.now());
+  return p.pence;
+}
+// Who they are against the invite, and what the page should show.
+async function dfyJoinState(env, user, token) {
+  const W = "id,name,email,brand,status,user_id,invite_token,start_month,invite_deadline,signed_at,paid_at,chosen_brand";
+  const row = token ? ((await sbGet(env, "dfy_waitlist", `invite_token=eq.${encodeURIComponent(token)}&select=${W}&limit=1`)) || [])[0] : null;
+  if (!row) return { state: "not_found" };
+  const out = { row, state: "open" };
+  if (row.status === "joined" || row.paid_at) return { ...out, state: "paid" };
+  if (row.status !== "invited") return { ...out, state: "closed" };
+  if (user._isAdmin) return { ...out, state: "open", preview: true };
+  if (row.user_id && row.user_id !== user.id) return { ...out, state: "other_account" };
+  const a = await memberAccess(env, user);
+  if (a.upgrade && a.upgrade.level === "done_for_you") return { ...out, state: "paid" };
+  if (a.upgrade) return { ...out, state: "has_plus" };
+  if (!(a.source === "teg" || a.source === "test")) return { ...out, state: "not_eligible" };
+  out.mode = await ccStripeMode(env, user.id);
+  return out;
+}
+// The brands they could have it for: their live agent profiles with a Content Calendar.
+async function dfyJoinBrands(env, user) {
+  let c = ((await sbGet(env, "contacts", `user_id=eq.${encodeURIComponent(user.id)}&select=id&limit=1`)) || [])[0];
+  if (!c && user.email) c = ((await sbGet(env, "contacts", `email=eq.${encodeURIComponent(String(user.email).toLowerCase())}&select=id&limit=1`)) || [])[0];
+  if (!c) return [];
+  const rows = (await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(c.id)}&left_at=is.null&select=brand,is_primary`)) || [];
+  const out = [];
+  rows.sort((x, y) => (y.is_primary ? 1 : 0) - (x.is_primary ? 1 : 0)).forEach((r) => { if (r.brand && ACCESS_EDITION_OF_BRAND[r.brand] && !out.includes(r.brand)) out.push(r.brand); });
+  return out;
+}
+async function dfyJoinRoute(env, request, url, path) {
+  const user = await getUser(request, env);
+  if (!user) return json({ error: "Sign in again." }, 401, request, env);
+  const S = await ccSettings(env);
+  if (!S.dfy_ready) return json({ error: "Done For You isn't open yet." }, 503, request, env);
+  const b = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+  const token = String(b.invite || url.searchParams.get("invite") || "").slice(0, 80);
+  const J = await dfyJoinState(env, user, token);
+  const row = J.row;
+  const pence = await dfyInvitePrice(env);
+  const vat = await ccVatRate(env);
+  const brands = J.state === "open" && !J.preview ? await dfyJoinBrands(env, user) : (row ? [row.brand] : []);
+
+  if (request.method === "GET") {
+    if (!row) return json({ ok: true, state: J.state }, 200, request, env);
+    const first = dfyFirst(row.name);
+    if (J.state !== "open") return json({ ok: true, state: J.state, first }, 200, request, env);
+    const month = row.start_month;
+    return json({ ok: true, state: "open", preview: !!J.preview, test: J.mode === "test", first,
+      start_month: month, start_label: month ? dfyMonthLabel(month).split(" ")[0] : null, start_label_full: month ? dfyMonthLabel(month) : null,
+      deadline: dfyDayLabel(row.invite_deadline), next_payment: month ? ccDayMonth(dfyFirstCharge(month)) : null,
+      price_pence: pence, vat_rate: vat, total_pence: pence != null ? Math.round(pence * (1 + vat / 100)) : null,
+      brands, brand: row.chosen_brand || (brands.includes(row.brand) ? row.brand : brands[0] || row.brand),
+      signed: !!row.signed_at, version: DFY_AGREEMENT_VERSION }, 200, request, env);
+  }
+
+  // POST: sign and go to payment.
+  if (J.state !== "open") return json({ error: { paid: "You've already joined Done For You.", closed: "This invite is no longer open. Please get in touch with us.",
+    other_account: "This invite belongs to another account. Please sign in with the account you use for the Member Hub.",
+    has_plus: "You have Content Calendar Plus, so please get in touch and we'll move you across.", not_eligible: "Done For You is for agents of The Experts Group.",
+    not_found: "We couldn't find this invite." }[J.state] || "This invite can't be used.", state: J.state }, 409, request, env);
+  if (J.preview) return json({ error: "Staff logins can preview this page but can't sign it." }, 403, request, env);
+  if (!row.start_month) return json({ error: "This invite has no start month. Please get in touch with us." }, 409, request, env);
+  if (b.version !== DFY_AGREEMENT_VERSION) return json({ error: "The agreement has been updated. Please reload the page and read it again." }, 409, request, env);
+  if (b.agree !== true) return json({ error: "Please tick to agree to the agreement." }, 400, request, env);
+  const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (name.length < 3 || !/\s/.test(name)) return json({ error: "Please type your full name." }, 400, request, env);
+  const brand = brands.length > 1 ? String(b.brand || "") : (brands[0] || row.brand);
+  if (brands.length > 1 && !brands.includes(brand)) return json({ error: "Please choose which brand it's for." }, 400, request, env);
+  if (pence == null) return json({ error: "The price isn't set yet. Please get in touch with us." }, 503, request, env);
+  const anchor = dfyFirstCharge(row.start_month);
+  if (anchor <= Date.now()) return json({ error: "This invite's start month has passed. Please get in touch with us." }, 409, request, env);
+
+  const ins = await sbPost(env, "dfy_agreements", { waitlist_id: row.id, user_id: user.id, email: user.email || null, full_name: name, brand,
+    version: DFY_AGREEMENT_VERSION, title: DFY_AGREEMENT_TITLE, terms: { note: DFY_AGREEMENT_NOTE, clauses: DFY_AGREEMENT, sign: DFY_AGREEMENT_SIGN },
+    start_month: row.start_month, price_pence: pence, vat_rate: vat, mode: J.mode,
+    ip: request.headers.get("CF-Connecting-IP") || null, user_agent: String(request.headers.get("User-Agent") || "").slice(0, 300) || null });
+  if (!ins || !ins.ok) return json({ error: "Run dfy_join.sql first. It's on the SQL to run list." }, 503, request, env);
+  await sbPatch(env, "dfy_waitlist", `id=eq.${row.id}`, { signed_at: new Date().toISOString(), chosen_brand: brand, user_id: user.id });
+  await dfyWaitLog(env, row.id, "signed", `${name}${J.mode === "test" ? " (test login)" : ""}`);
+  const here = `${invSite(env)}/account/done-for-you/join?invite=${encodeURIComponent(token)}`;
+  try {
+    const go = await ccStartUpgrade(env, user, J.mode, "done_for_you", here, { anchor, startMonth: row.start_month, waitlistId: row.id, success: `${here}&paid=1`, cancel: here });
+    await dfyWaitLog(env, row.id, "payment_opened", null);
+    return json({ ok: true, url: go }, 200, request, env);
+  } catch (e) { return json({ error: e.message }, e.status || 502, request, env); }
 }
 
 /* A month published ahead of its go-live date (Danielle, 18 Nov): until that
@@ -11224,6 +11360,11 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         return json({ ok: true, focus: out }, 200, request, env);
       }
 
+      // ---- Done For You: the invite page (signed in) ----
+      if ((path.endsWith("/dfy/join") && request.method === "GET") || (path.endsWith("/dfy/join/sign") && request.method === "POST")) {
+        return dfyJoinRoute(env, request, url, path);
+      }
+
       // ---- Done For You waitlist: the website's page (public) ----
       if (path.endsWith("/dfy/waitlist/status") && request.method === "GET") {
         const S = await ccSettings(env);
@@ -11316,14 +11457,24 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             const patch = {};
             if (b.status) {
               patch.status = b.status;
-              if (b.status === "invited") patch.invited_at = new Date().toISOString();
+              // Invited: their own link, start month and deadline (dfy_join.sql).
+              // A fresh link each time, so an old one stops working.
+              if (b.status === "invited" && was.status !== "invited") {
+                const today = londonParts(new Date()).ymd;
+                patch.invited_at = new Date().toISOString();
+                patch.invite_token = crypto.randomUUID().replace(/-/g, "");
+                patch.start_month = dfyStartMonth(today);
+                patch.invite_deadline = dfyDeadline(today);
+                patch.signed_at = null;
+              }
               if (b.status === "at_capacity") patch.capacity_at = new Date().toISOString();
             }
             if (typeof b.note === "string") patch.note = b.note.trim().slice(0, 500) || null;
             const r = await sbPatch(env, "dfy_waitlist", `id=eq.${encodeURIComponent(b.id)}`, patch);
             if (!r || !r.ok) {
               const t = r ? await r.text().catch(() => "") : "";
-              return json({ error: /capacity|check constraint/i.test(t) ? "At capacity needs dfy_waitlist_capacity.sql running first. It's on the SQL to run list." : "Couldn't save the change." }, 502, request, env);
+              return json({ error: /invite_token|start_month|invite_deadline|signed_at/i.test(t) ? "Inviting needs dfy_join.sql running first. It's on the SQL to run list."
+                : /capacity|check constraint/i.test(t) ? "At capacity needs dfy_waitlist_capacity.sql running first. It's on the SQL to run list." : "Couldn't save the change." }, 502, request, env);
             }
             if (b.status && b.status !== was.status) {
               await dfyWaitLog(env, was.id, "status", b.status, user.email);
@@ -11335,11 +11486,33 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
                 if (sent && sent.ok !== false) await dfyWaitLog(env, was.id, "email_sent", "dfy_waitlist_capacity", user.email);
                 else return json({ error: `${was.name} is At capacity, but their update email couldn't be sent.` }, 502, request, env);
               }
+              // Invited: the Invited email with their link (Danielle's copy, 21 Dec).
+              if (patch.invite_token) {
+                let sent = null;
+                try {
+                  await loadEmailStyles(env);
+                  const pence = await dfyInvitePrice(env);
+                  sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_invited", was.email, {
+                    first: dfyFirst(was.name), startMonth: dfyMonthLabel(patch.start_month).split(" ")[0],
+                    price: pence != null ? `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}` : "£99",
+                    deadline: dfyDayLabel(patch.invite_deadline), link: dfyInviteLink(env, patch.invite_token) }));
+                } catch (e) { console.warn("dfy invited email", e && e.message); }
+                if (sent && sent.ok !== false) await dfyWaitLog(env, was.id, "email_sent", "dfy_waitlist_invited", user.email);
+                else return json({ error: `${was.name} is Invited, but their invite email couldn't be sent. Copy their link from the Waitlist and send it yourself.` }, 502, request, env);
+              }
             }
           }
         }
         const S = await ccSettings(env, true);
-        const list = (await sbGetAll(env, "dfy_waitlist", "select=id,created_at,name,email,brand,option,matched,status,invited_at,note,source&order=created_at.asc")) || [];
+        const COLS = "id,created_at,name,email,brand,option,matched,status,invited_at,note,source";
+        // The invite's columns once dfy_join.sql has run; the list without them before.
+        const list = (await sbGetAll(env, "dfy_waitlist", `select=${COLS},invite_token,start_month,invite_deadline,signed_at,paid_at,chosen_brand&order=created_at.asc`))
+          || (await sbGetAll(env, "dfy_waitlist", `select=${COLS}&order=created_at.asc`)) || [];
+        list.forEach((r) => {
+          r.invite_link = r.invite_token && r.status === "invited" ? dfyInviteLink(env, r.invite_token) : null;
+          r.start_label = r.start_month ? dfyMonthLabel(r.start_month) : null;
+          delete r.invite_token;
+        });
         let n = 0;
         list.forEach((r) => { if (r.status !== "removed") { n += 1; r.place = n; r.reserve = false; } else r.place = null; });
         const paid = await dfyPaidCount(env);

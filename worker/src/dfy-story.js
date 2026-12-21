@@ -203,7 +203,7 @@ export async function dfySubscribed(d, row, mode) {
     const res = await d.sbPost("dfy_clients", {
       kind: "subscription", contact_id: contact ? contact.id : null, user_id: row.user_id, name, kit,
       photos: kit.headshot ? [{ src: kit.headshot, tag: "agent", from: "kit", name: "Headshot", at: now.toISOString() }] : [],
-      kit_source: "member_kit", kit_pulled_at: now.toISOString(), months: [now.toISOString().slice(0, 7)], updated_by: "sign-up",
+      kit_source: "member_kit", kit_pulled_at: now.toISOString(), months: [row.start_month || now.toISOString().slice(0, 7)], updated_by: "sign-up",
     }, "return=representation");
     const rows = res && res.ok ? await res.json().catch(() => null) : null;
     c = rows && rows[0];

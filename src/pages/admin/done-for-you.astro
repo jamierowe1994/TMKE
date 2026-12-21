@@ -69,6 +69,8 @@ import "../../styles/money-os.css";
     .dfy .dfw-tx p + p { margin-top: 2px; color: var(--tx); }
     .dfy .dfw-row label { display: flex; align-items: center; gap: 8px; color: var(--tx); }
     .dfy .dfw-row input, .dfy .dfw-row select, .dfy .dfw-st { height: 36px; padding: 0 8px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; }
+    .dfy .dfw-inv { display: block; margin-top: 4px; color: var(--taupe, #7e6765); }
+    .dfy .dfw-copy { display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--wine, #371e28); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .dfy .dfw-row input { width: 80px; }
     .dfy tr.dfw-gone td { color: var(--tx); text-decoration: line-through; }
     .dfy .fig { min-height: 110px; }
@@ -617,6 +619,17 @@ import "../../styles/money-os.css";
       waitBusy = false;
       if (view === 'list') render();
     }
+    // Under an invited person's status: their start month, deadline, how far
+    // they've got, and their invite link to copy (Danielle, 21 Dec; dfy_join.sql).
+    function inviteLine(r, day) {
+      const bits = [];
+      if (r.start_label && (r.status === 'invited' || r.status === 'joined')) bits.push(`Starts ${r.start_label}`);
+      if (r.status === 'invited' && r.invite_deadline) bits.push(`by ${day(r.invite_deadline)}`);
+      if (r.paid_at) bits.push(`Paid ${day(r.paid_at)}`);
+      else if (r.signed_at) bits.push(`Signed ${day(r.signed_at)}, not paid`);
+      return (bits.length ? `<small class="dfw-inv">${esc(bits.join(' · '))}</small>` : '')
+        + (r.invite_link ? `<button type="button" class="dfw-copy" data-wcopy="${esc(r.invite_link)}">Copy invite link</button>` : '');
+    }
     function waitlistView() {
       if (!WAIT) { if (!waitErr && !waitBusy) setTimeout(() => loadWait(), 0); return `<p class="state">${esc(waitErr || 'Loading the waitlist…')}</p>`; }
       if (!WAIT.ready) return '<p class="state">Run dfy_waitlist.sql first. It\'s on the SQL to run list.</p>';
@@ -636,7 +649,7 @@ import "../../styles/money-os.css";
         <td>${r.place || '–'}</td><td>${esc(r.name)}</td><td class="tx">${esc(r.email)}</td><td class="tx">${esc(r.brand)}</td>
         <td>${r.brand === 'Independent agent' ? '<span class="tx">–</span>' : `<span class="chip ${r.matched ? 'good' : 'wait'}">${r.matched ? 'Agent found' : 'Not found'}</span>`}</td>
         <td class="tx">${day(r.created_at)}</td>
-        <td><select class="dfw-st" data-wst="${esc(r.id)}">${Object.entries(WAIT_STATUS).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></td></tr>`).join('')
+        <td><select class="dfw-st" data-wst="${esc(r.id)}">${Object.entries(WAIT_STATUS).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select>${inviteLine(r, day)}</td></tr>`).join('')
         || '<tr><td colspan="7" class="tx">Nobody on the waitlist yet.</td></tr>'}
       </tbody></table></div></div>
       ${waitMsg ? `<p class="state bad">${esc(waitMsg)}</p>` : ''}`;
@@ -2152,6 +2165,7 @@ import "../../styles/money-os.css";
         // At capacity emails them, so it's checked first (Danielle, 21 Dec).
         const r = (WAIT.list || []).find((x) => x.id === el.dataset.wst);
         if (el.value === 'at_capacity' && !confirm(`Move ${r ? r.name : 'them'} to At capacity? They'll be emailed "An Update on Your Waitlist Place".`)) { el.value = r ? r.status : 'waiting'; return; }
+        if (el.value === 'invited' && !confirm(`Invite ${r ? r.name : 'them'}? They'll be emailed "Your Space is Available" with their own link to sign and pay.`)) { el.value = r ? r.status : 'waiting'; return; }
         return loadWait({ id: el.dataset.wst, status: el.value });
       }
       if (el.dataset.reel) return reelUpload(el);
@@ -2169,6 +2183,10 @@ import "../../styles/money-os.css";
       const d = t.dataset || {};
       if (d.close !== undefined) return closePop();
       if (d.tab) { listTab = d.tab; return render(); }
+      if (d.wcopy) {
+        try { await navigator.clipboard.writeText(d.wcopy); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy invite link'; }, 1600); } catch (_) { prompt('Their invite link:', d.wcopy); }
+        return;
+      }
       if (d.wopen !== undefined) {
         if (!WAIT.open && !confirm('Start taking sign-ups? Anyone with the waitlist page can join once it\'s on.')) return;
         return loadWait({ open: !WAIT.open });
