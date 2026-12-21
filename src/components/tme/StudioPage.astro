@@ -508,11 +508,50 @@ const inside = [
     .sp-plus[data-picked="dfy"] .sp-half--ccp .sp-half-face, .sp-plus[data-picked="ccp"] .sp-half--dfy .sp-half-face { display: none; }
     .sp-plus[data-picked] .sp-half-info[aria-hidden="false"] { position: relative; }
   }
+  /* Phones (Danielle, 21 Dec): each opens as a full page that fades in, with
+     nothing sliding or growing; the member-area view shows from the start. */
+  @media (max-width: 600px) {
+    .sp-open, .sp-half-info.is-sheet-on, .sp-half-info { transition: opacity .3s ease; }
+    .sp-open { clip-path: none; opacity: 0; pointer-events: none; overscroll-behavior: contain; background: var(--paper); }
+    .sp-open.is-sheet-on { opacity: 1; pointer-events: auto; }
+    .sp-open .sp-open-copy { opacity: 1; transform: none; transition: none; }
+    .sp-open .sp-open-media img { transition: none; }
+    .sp-open .sp-open-media img.sp-open-tall { opacity: 1; transition: none; }
+    :global(body) > .sp-half-info { --sp-pad: 22px; position: fixed; inset: 0; z-index: 1300; visibility: visible; opacity: 0; pointer-events: none; overscroll-behavior: contain; }
+    :global(body) > .sp-half-info.is-sheet-on { opacity: 1; pointer-events: auto; }
+    :global(body) > .sp-half-info .sp-info-in { padding: 88px 22px 40px; justify-content: flex-start; }
+  }
   /* Phones: standard body text (Danielle, 17 Dec). */
   @media (max-width: 600px) { .sp-sign-text { font-family: var(--sans); font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); } }
 </style>
 
 <script>
+  // Phones (Danielle, 21 Dec): the six, Done For You and Content Calendar Plus
+  // each open as a full page that fades in over this one, so nothing beneath
+  // moves; the phone's own back button closes it, as the button on it does.
+  const phone = matchMedia("(max-width: 600px)");
+  let sheetOff: (() => void) | null = null;
+  const lenisNow = () => (window as any).__lenis;
+  const sheetOpen = (el: HTMLElement, off: () => void) => {
+    document.body.appendChild(el);   // out of the sections, which would clip it
+    el.scrollTop = 0;
+    void el.offsetWidth;
+    el.classList.add("is-sheet-on");
+    document.documentElement.style.overflow = "hidden";
+    lenisNow()?.stop();
+    sheetOff = () => {
+      sheetOff = null;
+      el.classList.remove("is-sheet-on");
+      document.documentElement.style.overflow = "";
+      lenisNow()?.start();
+      off();
+    };
+    history.pushState({ spSheet: 1 }, "");
+  };
+  const sheetClose = () => { if (sheetOff) history.back(); };
+  addEventListener("popstate", () => sheetOff?.());
+  if (history.state?.spSheet) history.replaceState(null, "");   // reloaded with one open
+
   // Done For You / Content Calendar Plus snaps into place (Danielle, 12 Dec):
   // stop scrolling with its frame within a third of a screen of where it
   // sits, and it glides there. Scrolling on carries it away as before.
@@ -540,14 +579,24 @@ const inside = [
   {
     const plus = document.querySelector<HTMLElement>("[data-plus]");
     if (plus) {
+      const infos = [...plus.querySelectorAll<HTMLElement>("[data-info]")];
       const set = (k: string) => {
+        if (phone.matches) {
+          if (!k) return sheetClose();
+          const el = infos.find((x) => x.dataset.info === k);
+          if (!el || sheetOff) return;
+          const home = el.parentElement!;
+          el.setAttribute("aria-hidden", "false");
+          sheetOpen(el, () => { el.setAttribute("aria-hidden", "true"); setTimeout(() => { if (el.getAttribute("aria-hidden") === "true") home.appendChild(el); }, 320); });
+          return;
+        }
         if (k) plus.dataset.picked = k; else delete plus.dataset.picked;
         plus.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.pick === k)));
         plus.querySelectorAll<HTMLElement>("[data-info]").forEach((el) => el.setAttribute("aria-hidden", String(el.dataset.info !== k)));
       };
       plus.querySelectorAll<HTMLElement>("[data-pick]").forEach((b) => b.addEventListener("click", () => set(plus.dataset.picked === b.dataset.pick ? "" : b.dataset.pick || "")));
       plus.querySelectorAll("[data-unpick]").forEach((b) => b.addEventListener("click", () => set("")));
-      addEventListener("keydown", (e) => { if (e.key === "Escape" && plus.dataset.picked) set(""); });
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && (plus.dataset.picked || sheetOff)) set(""); });
     }
   }
 
@@ -760,8 +809,14 @@ const inside = [
       if (!open || !grid) return;
       clearTimeout(hideT);
       openIdx = i;
+      if (phone.matches && sheetOff) return;
       items.forEach((it) => (it.hidden = Number(it.dataset.open) !== i));
       open.hidden = false;
+      if (phone.matches) {
+        const home = open.parentElement!;
+        sheetOpen(open, () => { hideT = window.setTimeout(() => { open.hidden = true; home.appendChild(open); }, 320); });
+        return;
+      }
       const img = pic(i);
       open.style.transition = "none";
       pics(i).forEach((im) => (im.style.transition = "none"));
@@ -775,6 +830,7 @@ const inside = [
     };
     const closeBox = () => {
       if (!open || open.hidden) return;
+      if (phone.matches) return sheetClose();
       const img = pic(openIdx);
       const f = fromBox(openIdx);
       open.style.setProperty("--sp-from", f.clip);
