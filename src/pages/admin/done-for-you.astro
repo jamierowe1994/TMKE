@@ -955,8 +955,12 @@ import "../../styles/money-os.css";
       const from = follows(r) ? twinOf(r).id : r.id, mine = (APPR || []).filter((a) => a.post_id === from);
       if (!mine.length) return { kind: 'none', rows: [] };
       const round = Math.max(...mine.map((a) => a.round)), rows = mine.filter((a) => a.round === round);
-      const waiting = rows.filter((a) => a.status === 'pending'), fb = rows.filter((a) => a.status === 'feedback'), ok = rows.filter((a) => a.status === 'approved');
-      const kind = r.signed_off_at ? 'done' : fb.length ? 'feedback' : waiting.length ? 'waiting' : 'approved';
+      /* One approval is enough (Danielle, 21 Dec): approved as soon as one of
+         those asked approves, and nobody else is waited on. Feedback from
+         anyone still counts until it's dealt with. */
+      const fb = rows.filter((a) => a.status === 'feedback'), ok = rows.filter((a) => a.status === 'approved');
+      const waiting = ok.length ? [] : rows.filter((a) => a.status === 'pending');
+      const kind = r.signed_off_at ? 'done' : fb.length ? 'feedback' : ok.length ? 'approved' : waiting.length ? 'waiting' : 'approved';
       return { kind, rows, waiting, fb, ok, again: fb.filter((a) => a.rereview) };
     }
     const APPR_BADGE = { waiting: 'Awaiting approval', approved: 'Approved', feedback: 'Feedback to action', done: 'Changes done' };
@@ -1184,7 +1188,7 @@ import "../../styles/money-os.css";
       const quotes = (a.fb || []).map((x) => `<div class="dfy-appr-q"><span>Feedback from ${esc(x.reviewer_name)}, ${esc(fmtWhen(x.decided_at))}:</span><p>${esc(x.feedback).replace(/\n/g, '<br>')}</p></div>`).join('');
       const changed = a.kind === 'approved' && a.rows.some((x) => (x.caption || '') !== (r.caption || '') || (x.hashtags || '') !== (r.hashtags || ''));
       const line = a.kind === 'none' ? "This post hasn't been sent for approval yet."
-        : a.kind === 'waiting' ? (a.ok.length ? `Approved by ${names(a.ok)}. Waiting for ${names(a.waiting)}.` : `Waiting for ${names(a.waiting)}. Sent ${esc(fmtWhen(a.rows[0].sent_at))}.`)
+        : a.kind === 'waiting' ? `Waiting for ${names(a.waiting)}. Sent ${esc(fmtWhen(a.rows[0].sent_at))}.${a.waiting.length > 1 ? " It's approved as soon as one of them approves it." : ''}`
         : a.kind === 'approved' ? `Approved by ${names(a.ok)}, ${last(a.ok)}.${changed ? ' The caption has been changed since this was approved. Send it again if it needs another look.' : ''}`
         : a.kind === 'done' ? `Changes marked as done by ${esc(firstName(r.signed_off_by))}, ${esc(fmtWhen(r.signed_off_at))}.`
         : a.again.length ? `${names(a.again)} would like to see it again. Make the changes, then press Send back for approval.` : "They don't need to see it again. Make the changes, then press Mark as done.";
@@ -1321,7 +1325,7 @@ import "../../styles/money-os.css";
       RV = null;
       await loadApprovals(); closePop(); render();
       toast(how === 'feedback' ? `Feedback sent to ${from}.${again ? " It'll come back to you once it's changed." : ''}`
-        : out.waiting && out.waiting.length ? `Approved. It's still waiting for ${andList(out.waiting)}.` : `Approved. ${from} has been told.`, 4200);
+        : `Approved. ${from} has been told.`, 4200);
     }
     // After feedback that doesn't need another look: the post is finished.
     async function approvalDone(id) {

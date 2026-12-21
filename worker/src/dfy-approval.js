@@ -1,7 +1,8 @@
 // Done For You: Send for approval (Danielle, 8 Dec 2026).
 //
 // Angel sends a client's post to Abigail, Sam, Danielle or any mix of them
-// (supabase/dfy_approvals.sql); it's approved once everyone asked has approved.
+// (supabase/dfy_approvals.sql); it's approved as soon as one of them approves
+// (21 Dec; before, once everyone asked had).
 // Each gets an email with every slide, the caption and three buttons, and an
 // admin centre notification. Review opens the post in the admin centre. Approve
 // and Send feedback open a private page, no sign-in, with just that on it: a
@@ -39,8 +40,9 @@ const COPY = {
       intro: "{sender} has made the changes you asked for on “{title}” for {whose} social media. The post will be scheduled to go out on {date}, and the full design, caption and hashtags are below.",
       introNoDate: "{sender} has made the changes you asked for on “{title}” for {whose} social media. The full design, caption and hashtags are below.",
     },
-    both: "{other} has been asked too, and the post is approved once you've both approved it.",
-    all: "{other} have been asked too, and the post is approved once you've all approved it.",
+    // One approval is enough (Danielle, 21 Dec): whoever answers first.
+    both: "{other} has been asked too, and the post is approved as soon as one of you approves it.",
+    all: "{other} have been asked too, and the post is approved as soon as one of you approves it.",
     buttons: "Review opens the post in the admin centre, where you'll need to sign in. Approve and Send feedback each open a page where you give your answer, and you won't need to sign in for either.",
     review: "Review",
   },
@@ -58,6 +60,7 @@ const COPY = {
     sentAgain: { title: "Feedback sent", line: "You'll get a new email once the changes have been made, so you can look at it again." },
     sentSmall: { title: "Feedback sent", line: "{sender} will make your changes, and you won't need to look at this post again." },
     used: { title: "You've already answered this one", line: "Your answer has been recorded, so there's nothing more to do here." },
+    taken: { title: "This post has already been approved", line: "{other} has approved it, so there's nothing more for you to do here." },
     replaced: { title: "This post has been updated", line: "This link is for an earlier version. Use the link in your most recent email to review the latest one." },
     bad: { title: "This link isn't working", line: "Check you've used the full link from your email, or open the post in the admin centre." },
     failed: { title: "That didn't save", line: "Your answer wasn't recorded. Go back and press the button again." },
@@ -65,7 +68,6 @@ const COPY = {
   answer: {
     button: "Open the post",
     approved: { subject: "Approved: {client}, {title}.", heading: "Your Post Is Approved.", body: "{reviewer} has approved “{title}” for {client}. There's nothing you need to change." },
-    oneOfTwo: { subject: "Approved by {reviewer}, waiting for {other}: {client}, {title}.", heading: "Approved by {reviewer}.", body: "{reviewer} has approved “{title}” for {client}. It's still waiting for {other}, and it'll show as approved once everyone has approved it." },
     again: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} would like to see it again, so once you've made the changes, press **Send back for approval**." },
     small: { subject: "Feedback from {reviewer}: {client}, {title}.", heading: "Feedback on Your Post.", body: "{reviewer} has sent feedback on “{title}” for {client}:", after: "{reviewer} doesn't need to see it again. Once you've made the changes, press **Mark as done**." },
   },
@@ -136,8 +138,8 @@ export function reviewerEmail(p, { name, sender, others, again, url, site }, S) 
   };
 }
 
-export function answerEmail(p, { kind, sender, reviewer, other, feedback, site }, S) {
-  const c = COPY.answer[kind], v = { sender, reviewer, other, client: p.client, title: p.title };
+export function answerEmail(p, { kind, sender, reviewer, feedback, site }, S) {
+  const c = COPY.answer[kind], v = { sender, reviewer, client: p.client, title: p.title };
   return {
     subject: fill(c.subject, v),
     html: `<div style="${S.WRAP}">
@@ -249,11 +251,31 @@ export async function sendForApproval(d, me, body) {
   return { ok: true, sent, failed, unsure, why };
 }
 
+/* One approval is enough (Danielle, 21 Dec 2026): a post sent to several
+   people is approved as soon as one of them approves it, and the others'
+   requests close. A closed request is "superseded" like one from an earlier
+   send, and told apart by its round: the newest round with an approval in it
+   was closed by that approval. Returns who approved, [] if nobody has, or
+   null when the post has been sent again since. */
+async function approvedInRound(d, ap) {
+  const rows = (await d.sbGet("dfy_post_approvals", `post_id=eq.${ap.post_id}&select=round,status,reviewer_name`)) || [];
+  if (rows.some((x) => x.round > ap.round)) return null;
+  return rows.filter((x) => x.round === ap.round && x.status === "approved").map((x) => x.reviewer_name);
+}
+
 export async function decide(d, apId, { action, feedback, again }) {
   const ap = (await d.sbGet("dfy_post_approvals", `id=eq.${encodeURIComponent(apId)}&select=*`))?.[0];
   const p = ap && await loadPost(d, ap.post_id);
   if (!ap || !p) return { page: said(COPY.page.bad), status: 404 };
   const who = { sender: nameFor(ap.sent_by), reviewer: ap.reviewer_name };
+  if (ap.status === "superseded" || ap.status === "pending") {
+    const by = await approvedInRound(d, ap);
+    if (by && by.length) {
+      // Still open from before this rule: someone else approved it, so it closes now.
+      if (ap.status === "pending") await d.sbPatch("dfy_post_approvals", `id=eq.${ap.id}&status=eq.pending`, { status: "superseded" });
+      return { page: said(COPY.page.taken, { other: by.join(" and ") }), status: 409, taken: by };
+    }
+  }
   if (ap.status === "superseded") return { page: said(COPY.page.replaced), status: 410 };
   if (ap.status !== "pending") return { page: said(COPY.page.used, who), status: 409 };
   if (!action) return { ap, p };
@@ -269,16 +291,16 @@ export async function decide(d, apId, { action, feedback, again }) {
 
   // Feedback from the second person after it was marked as done reopens it.
   if (!ok) await d.sbPatch("dfy_client_posts", `id=eq.${ap.post_id}`, { signed_off_at: null, signed_off_by: null });
-  const rest = (await d.sbGet("dfy_post_approvals", `post_id=eq.${ap.post_id}&round=eq.${ap.round}&status=eq.pending&select=reviewer_name`)) || [];
-  const other = rest.map((x) => x.reviewer_name).join(" and ");
-  const kind = ok ? (rest.length ? "oneOfTwo" : "approved") : again ? "again" : "small";
-  const mail = answerEmail(p, { kind, ...who, other, feedback: ok ? "" : feedback, site: d.site }, d.styles);
+  // Approved: nobody else asked needs to answer now.
+  else await d.sbPatch("dfy_post_approvals", `post_id=eq.${ap.post_id}&round=eq.${ap.round}&status=eq.pending`, { status: "superseded" });
+  const kind = ok ? "approved" : again ? "again" : "small";
+  const mail = answerEmail(p, { kind, ...who, feedback: ok ? "" : feedback, site: d.site }, d.styles);
   try {
     const out = await d.sendEmail({ to: ap.sent_by, subject: mail.subject, html: await d.wrapTeam(mail.html) });
     if (!out || !out.ok) console.error("dfy approval answer email", out && out.error);
   } catch (e) { console.error("dfy approval answer email", e && e.message); }
   await bell(d, { event: ok ? "dfy_approved" : "dfy_feedback", key: `answered:${ap.id}`, to: ap.sent_by, href: adminHref(p),
-    title: fill(ok ? COPY.bell.approved : COPY.bell.feedback, { reviewer: who.reviewer, client: p.client, title: p.title }), body: ok ? (other ? `Waiting for ${other}.` : null) : feedback.slice(0, 200) });
+    title: fill(ok ? COPY.bell.approved : COPY.bell.feedback, { reviewer: who.reviewer, client: p.client, title: p.title }), body: ok ? null : feedback.slice(0, 200) });
   return { page: said(ok ? COPY.page.thanks : again ? COPY.page.sentAgain : COPY.page.sentSmall, who), status: 200 };
 }
 
@@ -297,11 +319,11 @@ export async function answerMine(d, me, body) {
   const ap = (await d.sbGet("dfy_post_approvals", `post_id=eq.${post}&reviewer_email=eq.${encodeURIComponent(mine)}&status=eq.pending&select=id,round&order=round.desc&limit=1`))?.[0];
   if (!ap) return { code: 404, error: "This one isn't waiting for you any more." };
   const out = await decide(d, ap.id, { action, feedback: text, again });
+  if (out.taken) return { code: 409, error: `${out.taken.join(" and ")} ${out.taken.length > 1 ? "have" : "has"} already approved this one, so there's nothing more to do.` };
   if (out.status !== 200) {
     return { code: out.status || 502, error: out.status === 409 ? "You've already answered this one." : out.status === 410 ? "This post has been sent again since. Close it and open it again." : out.status === 404 ? "That post isn't there any more." : "That didn't save, so your answer wasn't recorded. Try again." };
   }
-  const rest = (await d.sbGet("dfy_post_approvals", `post_id=eq.${post}&round=eq.${ap.round}&status=eq.pending&select=reviewer_name`)) || [];
-  return { ok: true, action, again, waiting: rest.map((x) => x.reviewer_name) };
+  return { ok: true, action, again };
 }
 
 /* The routes. `d.user()` gives the signed-in admin, or null. */

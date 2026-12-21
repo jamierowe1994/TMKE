@@ -6,8 +6,10 @@
 --
 --   dfy_post_approvals          one row per reviewer, per time it's sent
 --                               (round). The post's status is read from its
---                               newest round: approved once everyone asked has
---                               approved; feedback from anyone counts at once.
+--                               newest round: approved as soon as one of those
+--                               asked approves (21 Dec 2026; the others'
+--                               requests are then closed as superseded);
+--                               feedback from anyone counts at once.
 --   dfy_client_posts.signed_off_at / signed_off_by
 --                               Mark as done, after feedback that doesn't need
 --                               another look. Cleared when it's sent again.
