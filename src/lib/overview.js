@@ -21,7 +21,7 @@
 
 export const OWNERS = { calendars: "Danni", support: "Danni", social: "Abbie", dfy: "Angel", video: "Jack", edit: "Danni", revenue: "Danni" };
 
-export const RULES = { calendarDay: 18, blogDays: [5, 21], guideDay: 21, planDay: 25, reportDay: 10, postLeadDays: 7, soonDays: 7 };
+export const RULES = { calendarDay: 18, blogDays: [5, 21], guideDay: 21, planDay: 25, reportDay: 10, postLeadDays: 7, soonDays: 7, promptGapDays: 21, promptLeadDays: 7 };
 
 /* The Edit's packs for the year (Danielle, 21 Dec 2026): finished by one date,
    out by another. `match` finds the pack in The Edit by its title. */
@@ -139,7 +139,34 @@ export function calendarLines({ months = [], editions = {}, today }) {
    Two blogs a month, by the 5th and the 21st, and one training guide by the
    21st. A blog counts on the day it's dated; a guide on the day it was
    published. Last month's shortfall is carried as a line of its own. */
-export function supportLines({ blogs = [], guides = [], today }) {
+/* The Community's fortnight topics are written ahead (Danielle, 21 Dec 2026).
+   The next one is needed by the day the last one in the diary ends; after
+   that the Community has no topic, and it's late. */
+export function communityLine({ topics, today }) {
+  const href = "/admin/community", label = "Community: next topic needed";
+  if (!topics) return { label, href, items: [], chip: { tone: "plain", text: "Couldn't load" } };
+  const last = topics.filter((t) => !t.pinned && !t.hidden && t.starts_on && t.ends_on).map((t) => String(t.ends_on).slice(0, 10)).sort().pop() || "";
+  return { label, href, sub: !last ? "No topic has been set" : last >= today ? `Topics are in until ${dayShort(last)}` : `The last topic ended ${dayShort(last)}`,
+    items: [{ id: "community:next", label: "The next Community topic", due: last || addDays(today, -1), done: false }] };
+}
+/* Dated prompts (Danielle, 21 Dec 2026): there are prompts in the diary or
+   there aren't. They repeat every year, so there is always something twelve
+   months out; what runs out is the stretch that has been written. The diary
+   runs to the last prompt before the first three weeks with nothing in them,
+   and more are wanted a week before it gets there. `days` are the dates of
+   the prompts ahead, as members see them. */
+export function promptsLine({ days, today }) {
+  const href = "/admin/prompts", label = "Prompts: more needed";
+  if (!days) return { label, href, items: [], chip: { tone: "plain", text: "Couldn't load" } };
+  let until = "", from = today;
+  for (const d of [...new Set(days.map((x) => String(x).slice(0, 10)))].filter((x) => x >= today).sort()) {
+    if (daysFrom(from, d) >= RULES.promptGapDays) break;
+    until = from = d;
+  }
+  return { label, href, sub: until ? `Prompts are in the diary until ${dayShort(until)}` : "Nothing in the diary for the next three weeks",
+    items: [{ id: "prompts:next", label: "More dated prompts", due: until ? addDays(until, -RULES.promptLeadDays) : addDays(today, -1), done: false }] };
+}
+export function supportLines({ blogs = [], guides = [], topics, promptDays, today }) {
   const ym = ymOf(today), prev = ymAdd(ym, -1);
   const blogDay = (b) => String(b.publish_date || ukDay(b.published_at) || "").slice(0, 10);
   const live = (rows, day) => rows.filter((r) => r.status === "published").map((r) => ({ ...r, on: day(r) })).filter((r) => r.on).sort((a, b) => a.on.localeCompare(b.on));
@@ -151,6 +178,8 @@ export function supportLines({ blogs = [], guides = [], today }) {
     items: [{ label: `Blog ${i + 1}`, due: dayIn(ym, day), done: b.length > i, doneOn: b[i] ? b[i].on : "" }], sub: b[i] ? b[i].title || "" : "",
   }));
   lines.push({ label: `Training guide, by the ${RULES.guideDay}st`, href: "/admin/guides", items: [{ label: "Training guide", due: dayIn(ym, RULES.guideDay), done: g.length > 0, doneOn: g[0] ? g[0].on : "" }], sub: g[0] ? g[0].title || "" : "" });
+  if (topics !== undefined) lines.push(communityLine({ topics, today }));
+  if (promptDays !== undefined) lines.push(promptsLine({ days: promptDays, today }));
   const pb = inYm(B, prev).length, pg = inYm(G, prev).length;
   if (pb < 2 || pg < 1) {
     lines.push({ label: `${monthName(prev)} fell short`, href: "/admin/blog", items: [], chip: { tone: "bad", text: [pb < 2 ? `${pb} of 2 blogs` : "", pg < 1 ? "no training guide" : ""].filter(Boolean).join(", ") } });

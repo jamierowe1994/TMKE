@@ -8,12 +8,17 @@
 // done or not; the rules, owners and dates are in src/lib/overview.js, which
 // this page only feeds with rows and draws.
 //
+// It is the first of two views for them (Danielle, 21 Dec 2026): this one,
+// "is the work getting done", and the Dashboard at /admin?view=business,
+// "how is the business doing". Home opens on this one for management.
+//
 // Nothing here is typed in, apart from one tick: a pack on The Edit's plan is
 // "finished" when someone says so (table overview_ticks,
 // supabase/overview_ticks.sql). Everything else is read from where the work
 // is already done:
 //   content_months                       Content Calendar
 //   blog_posts, guides                   Blog, Training
+//   community_posts, content_prompts     Community topics, Prompts
 //   smm_leads, Worker /smm/todo-data     Social Media
 //   dfy_clients, dfy_client_posts,
 //   dfy_client_months, dfy_post_approvals  Done For You
@@ -25,13 +30,17 @@ import AdminShell from "../../components/admin/AdminShell.astro";
 import "../../styles/money-os.css";
 ---
 
-<AdminShell active="dashboard" title="Overview" skin="hub">
+<AdminShell active="dashboard" title="Team overview" skin="hub">
   <div class="ash-panel ash-page">
   <div class="mo ov" id="ov">
+    <nav class="ov-tabs" aria-label="Home views">
+      <a href="/admin/overview" aria-current="page">Team overview</a>
+      <a href="/admin?view=business">Business overview</a>
+    </nav>
     <section class="mo-head">
-      <div><p class="mo-eye">Home</p><div class="mo-title">Overview</div>
+      <div><p class="mo-eye">Home</p><div class="mo-title">Team overview</div>
         <p class="mo-sub" id="ov-sub">Where every part of the business is up to, and who&rsquo;s behind.</p></div>
-      <div class="mo-acts"><a class="mbtn" href="/admin">Dashboard</a><button type="button" class="mbtn" id="ov-refresh">Refresh</button></div>
+      <div class="mo-acts"><button type="button" class="mbtn" id="ov-refresh">Refresh</button></div>
     </section>
     <p class="state" id="ov-loading">Loading…</p>
     <main id="ov-app" hidden></main>
@@ -40,6 +49,10 @@ import "../../styles/money-os.css";
   </div>
 
   <style is:global>
+    .ov .ov-tabs { display: flex; gap: 4px; width: max-content; max-width: 100%; margin: 0 0 16px; padding: 4px; background: var(--linen); border-radius: 4px; }
+    .ov .ov-tabs a { padding: 9px 16px; border-radius: 3px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; color: var(--tx); white-space: nowrap; }
+    .ov .ov-tabs a:hover { color: var(--wine); }
+    .ov .ov-tabs a[aria-current="page"] { background: var(--wine); color: #fff; }
     .ov .ov-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 0 0 22px; }
     .ov .ov-who { padding: 18px 20px; background: var(--wine); border-radius: 4px; color: #fff; }
     .ov .ov-who p { margin: 0; color: rgba(255,255,255,.7); }
@@ -82,6 +95,7 @@ import "../../styles/money-os.css";
     import { supabase } from "../../lib/supabase.js";
     import { EDITIONS } from "../../lib/content-months.js";
     import { packageBrief } from "../../lib/videography-config.js";
+    import { loadPrompts, upcomingFrom } from "../../data/content-calendar.js";
     import * as O from "../../lib/overview.js";
 
     const $ = (id) => document.getElementById(id);
@@ -110,6 +124,10 @@ import "../../styles/money-os.css";
         months: () => rows(supabase.from("content_months").select("id, month, edition, status, stage, published_at").gte("month", `${O.ymAdd(ym, -4)}-01`)),
         blogs: () => rows(supabase.from("blog_posts").select("title, status, publish_date, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(80)),
         guides: () => rows(supabase.from("guides").select("title, status, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(80)),
+        topics: () => rows(supabase.from("community_posts").select("starts_on, ends_on, pinned, hidden").eq("kind", "topic")),
+        // The dated prompts ahead, from the same place members' dashboards read them.
+        promptDays: async () => upcomingFrom((await loadPrompts(supabase)).days, new Date(), 400)
+          .map((d) => `${d.when.getFullYear()}-${String(d.when.getMonth() + 1).padStart(2, "0")}-${String(d.when.getDate()).padStart(2, "0")}`),
         packs: () => rows(supabase.from("packs").select("title, status, created_at, updated_at")),
         ticks: async () => {
           const { data, error } = await supabase.from("overview_ticks").select("key, done_at, done_by");
@@ -148,7 +166,7 @@ import "../../styles/money-os.css";
       if (!failed("months")) calendar.push({ label: `Brand invoices sent, ${O.monthName(O.ymOf(today))}`, sub: "What each brand pays for its agents", href: "/admin/invoicing", items: calInv, empty: D.monthly ? "None due" : "Couldn't load" });
       return [
         { key: "calendars", title: "Content calendars", owner: O.OWNERS.calendars, error: failed("months"), lines: calendar },
-        { key: "support", title: "Agent support", owner: O.OWNERS.support, error: failed("blogs", "guides"), lines: failed("blogs", "guides") ? [] : O.supportLines({ blogs: D.blogs, guides: D.guides, today }) },
+        { key: "support", title: "Agent support", owner: O.OWNERS.support, error: failed("blogs", "guides"), lines: failed("blogs", "guides") ? [] : O.supportLines({ blogs: D.blogs, guides: D.guides, topics: D.err.topics ? null : D.topics, promptDays: D.err.promptDays ? null : D.promptDays, today }) },
         { key: "social", title: "Social media", owner: O.OWNERS.social, error: failed("leads", "todo"), lines: failed("leads", "todo") ? [] : O.socialLines({ leads: D.leads, todo: D.todo, monthly: D.monthly, today }) },
         { key: "dfy", title: "Done For You", owner: O.OWNERS.dfy, error: failed("dfyClients", "dfyPosts"), lines: failed("dfyClients", "dfyPosts") ? [] : O.dfyLines({ clients: D.dfyClients, posts: D.dfyPosts, doneMonths: D.dfyDone || [], approvals: D.dfyApprovals || [], today }) },
         { key: "video", title: "Videography and photography", owner: O.OWNERS.video, error: failed("bookings", "availability"), lines: [], video: true },
@@ -233,7 +251,9 @@ import "../../styles/money-os.css";
 
     document.addEventListener("ash:ready", async (e) => {
       // Danielle and Sam only: it shows everyone's work, and the invoicing.
-      if (!(e.detail && e.detail.isManagement)) { location.replace("/admin"); return; }
+      // (The flag is what sends Home here straight away; clear it first, or the two pages would pass them back and forth.)
+      if (!(e.detail && e.detail.isManagement)) { try { localStorage.removeItem("tmke.home.team"); } catch (_) {} location.replace("/admin"); return; }
+      try { localStorage.setItem("tmke.home.team", "1"); } catch (_) {}
       who = ((e.detail.session && e.detail.session.user && e.detail.session.user.email) || "").toLowerCase();
       await load(); render();
     });

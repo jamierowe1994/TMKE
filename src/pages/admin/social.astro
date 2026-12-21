@@ -1695,6 +1695,7 @@ const mgmtPackages = (management && management.packages) || [];
 
   <script>
     import { requireAdmin, isManagementUser } from "../../lib/admin-gate.js";
+    import { RULES as DUE } from "../../lib/overview.js"; // the 25th for plans, the 10th for reports: the same dates as Home › Team overview
     import { supabase } from "../../lib/supabase.js";
     /* Only management raise, change, void or mark invoices paid. Everyone
        else sees a client's invoices, opens them and resends a sent one as it
@@ -1843,6 +1844,9 @@ const mgmtPackages = (management && management.packages) || [];
     const tdDay = (d) => { const x = typeof d === "string" ? sfDate(d) : d; return x ? x.toISOString().slice(0, 10) : ""; };
     const tdMon = (ym) => sfYmName(ym).split(" ")[0];
     function tdPlanYms(T) { return (T.plans || []).map((p) => { const m = String(p.title || "").match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/i); return m ? `${m[2]}-${String(RI_MONTHS.findIndex((x) => x.toLowerCase() === m[1].toLowerCase()) + 1).padStart(2, "0")}` : String(p.at || "").slice(0, 7); }); }
+    // When a month's plan and report are due (YYYY-MM-DD).
+    const tdPlanDue = (ym) => `${sfYmAdd(ym, -1)}-${String(DUE.planDay).padStart(2, "0")}`;
+    const tdReportDue = (ym) => `${sfYmAdd(ym, 1)}-${String(DUE.reportDay).padStart(2, "0")}`;
     function tdFor(r) {
       const T = (tdData && tdData[r.id]) || { plans: [], notes: {}, emails: [], reports: {}, reached: {}, shoots: [] };
       const st = bdStageOf(r), now = new Date(), today = tdDay(now), ym = sfYm(now), in14 = tdDay(sfAddDays(today, 14));
@@ -1892,7 +1896,7 @@ const mgmtPackages = (management && management.packages) || [];
       if (st === "contract_signed" && !T.agreement) chase(T.reached.contract_signed, "contract");
       if (st === "onboarding") {
         const fp = sfFirstPlanYm(r, { ym });
-        if (!tdPlanYms(T).includes(fp)) { const due = `${fp}-02`; if (due < today) add("bad", "plan", `First plan, for ${tdMon(fp)}, not uploaded`); else soonAdd(due, `First content plan due, for ${tdMon(fp)}`); }
+        if (!tdPlanYms(T).includes(fp)) { const due = tdPlanDue(fp); if (due < today) add("bad", "plan", `First plan, for ${tdMon(fp)}, not uploaded, was due ${sfDay(due)}`); else soonAdd(due, `First content plan due, for ${tdMon(fp)}`); }
       }
       if (st === "active_client" || st === "onboarding") {
         (bdInv[r.id] || []).forEach((v) => {
@@ -1902,12 +1906,16 @@ const mgmtPackages = (management && management.packages) || [];
         });
       }
       if (st === "active_client") {
-        const plans = tdPlanYms(T), next = sfYmAdd(ym, 1);
-        if (now.getDate() > 2 && !plans.includes(ym)) add("bad", "plan", `${tdMon(ym)} plan not uploaded`);
-        if (!plans.includes(next)) soonAdd(`${next}-02`, `${tdMon(next)} content plan due`);
-        const prev = sfYmAdd(ym, -1);
-        if (!(prev in (T.reports || {}))) add("info", "report", `${tdMon(prev)} report missing`);
-        else if (!T.reports[prev]) add("info", "report", `${tdMon(prev)} report not published`);
+        /* Danielle, 21 Dec 2026: a month's plan is due by the 25th of the
+           month before, and last month's report is to be published by the
+           10th. Late after that, as on Home › Team overview (same rules,
+           src/lib/overview.js). A month before the client started isn't asked for. */
+        const plans = tdPlanYms(T), next = sfYmAdd(ym, 1), prev = sfYmAdd(ym, -1);
+        const started = (k) => !r.start_date || String(r.start_date).slice(0, 7) <= k;
+        if (started(ym) && !plans.includes(ym)) add("bad", "plan", `${tdMon(ym)} plan not uploaded, was due ${sfDay(tdPlanDue(ym))}`);
+        if (!plans.includes(next)) { const due = tdPlanDue(next); if (due < today) add("bad", "plan", `${tdMon(next)} plan not uploaded, was due ${sfDay(due)}`); else soonAdd(due, `${tdMon(next)} content plan due`); }
+        const repState = !(prev in (T.reports || {})) ? "not uploaded" : !T.reports[prev] ? "built, not published" : "";
+        if (repState && started(prev)) { const due = tdReportDue(prev); if (due < today) add("bad", "report", `${tdMon(prev)} report ${repState}, was due ${sfDay(due)}`); else add("due", "report", `${tdMon(prev)} report ${repState}, due by ${sfDay(due)}`); }
       }
       // Video shoots to book, or booked (Dani, 5 Nov 2026), on packages with video.
       if ((st === "active_client" || st === "onboarding") && (isShotAndScheduled(r.package_name) || (r.package_details || {}).video === true)) {
@@ -2718,9 +2726,10 @@ const mgmtPackages = (management && management.packages) || [];
       const now = F.now, lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       const rep = F.reps.find((x) => x.year === lm.getFullYear() && x.month === lm.getMonth());
       const items = [];
-      if (sfData.reports) items.push(rep && rep.published_at ? li(1, `${RI_MONTHS[lm.getMonth()]} report published ${esc(sfDay(rep.published_at))}`) : li(0, `${RI_MONTHS[lm.getMonth()]} report ${rep ? "built, not published" : "not uploaded yet"}`));
+      const repDue = tdReportDue(sfYm(lm)), repLate = repDue < tdDay(now);
+      if (sfData.reports) items.push(rep && rep.published_at ? li(1, `${RI_MONTHS[lm.getMonth()]} report published ${esc(sfDay(rep.published_at))}`) : li(0, `${RI_MONTHS[lm.getMonth()]} report ${rep ? "built, not published" : "not uploaded yet"}: ${repLate ? "was due" : "due by"} ${esc(sfDay(repDue))}`));
       const plan = F.plans.find((p) => p.ym === F.ym);
-      items.push(plan ? li(1, `${RI_MONTHS[now.getMonth()]} plan on file`) : li(0, `${RI_MONTHS[now.getMonth()]} plan: due by the 2nd`));
+      items.push(plan ? li(1, `${RI_MONTHS[now.getMonth()]} plan on file`) : li(0, `${RI_MONTHS[now.getMonth()]} plan: was due ${esc(sfDay(tdPlanDue(F.ym)))}`));
       let acts = "";
       if (r.inter_brand_invoice && !r.billed_brand && F.cs !== "internal") { items.push(li(0, "Inter-brand: choose the brand that pays")); acts += sfHb(true, 'data-sf="edit"', "Choose the brand"); }
       if (F.cs !== "internal" && sfData.invoices !== null && sfData.recurring !== undefined) {
@@ -2763,7 +2772,7 @@ const mgmtPackages = (management && management.packages) || [];
         const rep = F.reps.find((x) => x.year === lm.getFullYear() && x.month === lm.getMonth());
         const due = !sfData.reports ? none("Loading…") : F.cs === "paused" && F.client ? none("Nothing due while they're paused.")
           : rep && rep.published_at ? none(`Nothing outstanding. ${RI_MONTHS[lm.getMonth()]}'s is published.`)
-          : card(`data-sf="upload-report"`, `<h4>${RI_MONTHS[lm.getMonth()]}</h4>${sfChip("wait", rep ? "Not published" : "Not uploaded")}`, `<p class="sf-c-p">${rep ? `Built, and not yet published to ${first}'s hub.` : `Upload ${RI_MONTHS[lm.getMonth()]}'s SocialPilot export and the report builds from it, one platform at a time.`}</p>`, `<span></span>${sfHb(true, 'data-sf="upload-report"', rep ? "Open" : "Upload")}`, " is-todo");
+          : card(`data-sf="upload-report"`, `<h4>${RI_MONTHS[lm.getMonth()]}</h4>${sfChip(tdReportDue(sfYm(lm)) < tdDay(new Date()) ? "bad" : "wait", `${rep ? "Not published" : "Not uploaded"}, ${tdReportDue(sfYm(lm)) < tdDay(new Date()) ? "was due" : "due by"} ${sfDay(tdReportDue(sfYm(lm)))}`)}`, `<p class="sf-c-p">${rep ? `Built, and not yet published to ${first}'s hub.` : `Upload ${RI_MONTHS[lm.getMonth()]}'s SocialPilot export and the report builds from it, one platform at a time.`}</p>`, `<span></span>${sfHb(true, 'data-sf="upload-report"', rep ? "Open" : "Upload")}`, " is-todo");
         const pub = F.reps.filter((x) => x.published_at);
         const figs = (x) => { const p = (x.data || {}).profile || {}, po = (x.data || {}).posts || {}, re = (x.data || {}).reels || {};
           const cells = [];
@@ -2781,7 +2790,7 @@ const mgmtPackages = (management && management.packages) || [];
         // start, and never overdue. Clients: this month's and next month's.
         const onb = F.st === "onboarding" && !F.lost;
         const need = (onb ? [sfFirstPlanYm(r, F)] : [F.ym, sfYmAdd(F.ym, 1)]).filter((ym) => !F.plans.some((p) => p.ym === ym));
-        const dueCards = loading ? none("Loading…") : need.length ? need.map((ym) => { const late = !onb && ym === F.ym && F.now.getDate() > 2; return card(`data-sf="plan-upload" data-ym="${ym}"`, `<h4>${esc(sfYmName(ym).split(" ")[0])}</h4>${sfChip(late ? "bad" : "wait", late ? "Overdue, was due the 2nd" : onb && ym === F.ym ? "Due before they start" : `Due by 2 ${sfMon(ym)}`)}`, `<p class="sf-c-p">Upload ${esc(sfYmName(ym).split(" ")[0])}'s plan. It needs to be in before the report that says what's coming next.</p>`, `<span></span>${sfHb(true, `data-sf="plan-upload" data-ym="${ym}"`, "Upload the plan")}`, " is-todo"); }).join("") : none(onb ? "Their first plan is in." : "Nothing outstanding. This month's and next month's plans are in.");
+        const dueCards = loading ? none("Loading…") : need.length ? need.map((ym) => { const due = tdPlanDue(ym), late = !onb && due < tdDay(F.now); return card(`data-sf="plan-upload" data-ym="${ym}"`, `<h4>${esc(sfYmName(ym).split(" ")[0])}</h4>${sfChip(late ? "bad" : "wait", late ? `Overdue, was due ${sfDay(due)}` : onb && ym === F.ym ? "Due before they start" : `Due by ${sfDay(due)}`)}`, `<p class="sf-c-p">Upload ${esc(sfYmName(ym).split(" ")[0])}'s plan. It needs to be in before the report that says what's coming next.</p>`, `<span></span>${sfHb(true, `data-sf="plan-upload" data-ym="${ym}"`, "Upload the plan")}`, " is-todo"); }).join("") : none(onb ? "Their first plan is in." : "Nothing outstanding. This month's and next month's plans are in.");
         // No upload date on a plan (Danielle, 9 Dec): only who uploaded it.
         const doneCards = loading ? none("Loading…") : F.plans.length ? F.plans.map((p) => card(`data-sf-card="plan" data-id="${esc(p.id)}"`, `<h4>${esc(sfYmName(p.ym).split(" ")[0])}</h4>${sfChip("good", "On file")}`, `<p class="sf-c-file">${esc(p.title || p.file_name)}</p>`, `<span>${p.uploaded_by && p.uploaded_by !== "system" ? esc(sfStaff(p.uploaded_by)) : ""}</span>${sfHb(false, `data-sf-doc="${esc(p.id)}" data-name="${esc(p.file_name || "plan")}"`, "Open")}`)).join("") : none("No plans uploaded yet.");
         rows = two("Outstanding", dueCards, "On file", doneCards);
@@ -2957,7 +2966,7 @@ const mgmtPackages = (management && management.packages) || [];
         const months = first && first > sfYmAdd(F.ym, 2) ? [F.ym, sfYmAdd(F.ym, 1), sfYmAdd(F.ym, 2), first] : [F.ym, sfYmAdd(F.ym, 1), sfYmAdd(F.ym, 2)];
         const pick = arg && months.includes(arg) ? arg : first && !F.plans.some((p) => p.ym === first) ? first : (months.find((ym) => !F.plans.some((p) => p.ym === ym)) || months[1]);
         sfShell(eye("Content plan"), "Upload a plan", "", "",
-          sfSec("The plan", sfPF("For", `<select class="sf-in" id="sfp-month">${months.map((ym) => `<option value="${ym}"${ym === pick ? " selected" : ""}>${esc(sfYmName(ym))}</option>`).join("")}</select>`, "Due by the 2nd of the month it's for.") + sfPF("File", `<input class="sf-file" id="sfp-file" type="file">`, "A PDF, a spreadsheet or a deck."))
+          sfSec("The plan", sfPF("For", `<select class="sf-in" id="sfp-month">${months.map((ym) => `<option value="${ym}"${ym === pick ? " selected" : ""}>${esc(sfYmName(ym))}</option>`).join("")}</select>`, "Due by the 25th of the month before.") + sfPF("File", `<input class="sf-file" id="sfp-file" type="file">`, "A PDF, a spreadsheet or a deck."))
           + `<p class="sf-say sf-note">It goes in Paperwork too, as a content plan.</p>`,
           `<span class="sf-say" id="sf-save-msg"></span>${sfFootBtn(false, "data-sf-close", "Cancel")}${sfFootBtn(true, 'data-sf="save-plan"', "Upload")}`, { edit: true });
       } else if (key === "msg" || key === "write") {

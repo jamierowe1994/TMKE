@@ -3,24 +3,35 @@ import AdminShell from "../components/admin/AdminShell.astro";
 ---
 
 <AdminShell active="dashboard" title="Dashboard" skin="hub">
+  <!-- Home has two views for Danielle and Sam (21 Dec 2026): the Team overview
+       (/admin/overview: is the work getting done) comes first, and this
+       dashboard is the second, "Business overview" (?view=business: how is
+       the business doing). Everyone else gets this dashboard as before. Once
+       the Team overview has opened for someone, this sends them there before
+       anything is drawn; the page itself checks who they are (see ash:ready). -->
+  <script is:inline>
+    try { if (localStorage.getItem("tmke.home.team") === "1" && new URLSearchParams(location.search).get("view") !== "business") location.replace("/admin/overview"); } catch (_) {}
+  </script>
+  <nav class="dash-tabs" aria-label="Home views" data-mgmt hidden>
+    <a href="/admin/overview">Team overview</a>
+    <a href="/admin?view=business" aria-current="page">Business overview</a>
+  </nav>
   <div class="page-header">
     <div class="page-header-top">
       <div class="page-header-left">
         <div>
-          <div class="page-header-title">Dashboard</div>
+          <div class="page-header-title" id="dash-title">Dashboard</div>
           <div class="page-header-sub" id="dash-date"></div>
         </div>
-      </div>
-      <!-- Danielle and Sam: where every part of the business is up to (21 Dec 2026). -->
-      <div class="page-header-right" data-mgmt hidden>
-        <a class="admin-btn" href="/admin/overview">Overview &rarr;</a>
       </div>
     </div>
   </div>
 
   <!-- How far the content calendar runs. It is checked-in data, so nothing
        refills it on its own — this is the only thing that will say so before a
-       member opens the hub to a week with nothing in it. -->
+       member opens the hub to a week with nothing in it.
+       Not shown to management: theirs is "Prompts: more needed" under Agent
+       support on the Team overview. -->
   <div class="card mb20" id="dash-calendar">
     <div class="card-head">
       <div class="card-title">Content calendar</div>
@@ -64,6 +75,7 @@ import AdminShell from "../components/admin/AdminShell.astro";
           <span><span class="dash-pkg-legend-dot" style="background:var(--series-1)"></span>Contacts</span>
           <span><span class="dash-pkg-legend-dot" style="background:var(--series-2)"></span>Members</span>
           <span><span class="dash-pkg-legend-dot" style="background:var(--series-3)"></span>Clients</span>
+          <span class="dash-tip-hint">Hover over a month for the figures</span>
         </div>
       </div>
     </button>
@@ -211,6 +223,29 @@ import AdminShell from "../components/admin/AdminShell.astro";
        6th category folds into "Other" one slot earlier than the general
        8-hue default. */
     .card { --series-1: #97355c; --series-2: #3c60aa; --series-3: #268254; --series-4: #b48b2d; --series-5: #a83c38; --series-other: #898781; }
+
+    /* The two Home views, for management. */
+    .dash-tabs { display: flex; gap: 4px; width: max-content; max-width: 100%; margin: 0 0 18px; padding: 4px; background: var(--primary-light, #f3eeef); border-radius: 4px; }
+    .dash-tabs[hidden] { display: none; }
+    .dash-tabs a { padding: 9px 16px; border-radius: 3px; font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; color: var(--muted); white-space: nowrap; }
+    .dash-tabs a:hover { color: var(--primary, #371e28); }
+    .dash-tabs a[aria-current="page"] { background: var(--primary, #371e28); color: #fff; }
+
+    /* The figures behind a bar, on hover (Danielle, 21 Dec 2026). One box for
+       every chart; it sits outside the cards, so it carries the series
+       colours itself. */
+    .dash-tip { --series-1: #97355c; --series-2: #3c60aa; --series-3: #268254; --series-4: #b48b2d; --series-5: #a83c38; --series-other: #898781;
+      position: fixed; z-index: 600; pointer-events: none; min-width: 150px; max-width: 280px; padding: 10px 12px; border-radius: 4px;
+      background: #371e28; color: #fff; font-family: var(--sans, inherit); font-size: 12.5px; line-height: 1.4; box-shadow: 0 6px 18px rgba(43, 34, 38, .25); }
+    .dash-tip[hidden] { display: none; }
+    .dash-tip b { display: block; margin-bottom: 6px; font-weight: 600; }
+    .dash-tip span { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+    .dash-tip i { width: 9px; height: 9px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85); }
+    .dash-tip em { margin-left: auto; padding-left: 14px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dash-tip small { min-width: 4ch; font-size: inherit; text-align: right; color: rgba(255, 255, 255, .75); font-variant-numeric: tabular-nums; }
+    .dash-rev-bar-wrap[data-tip]:hover .dash-rev-bar, .dash-rev-bar-wrap[data-tip]:hover .dash-rev-bar-stack { filter: brightness(1.12); }
+    .dash-legend-row .dash-tip-hint { margin-left: auto; }
+    @media (hover: none) { .dash-tip-hint { display: none !important; } }
 
     .dash-glance { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 28px; }
     .dash-glance[hidden] { display: none; }
@@ -377,6 +412,26 @@ import AdminShell from "../components/admin/AdminShell.astro";
       `;
     }
 
+    /* The figures behind a bar: each column carries what to say (data-tip),
+       and one box shows it over whichever the pointer is on. */
+    const num = (n) => Number(n || 0).toLocaleString("en-GB");
+    const monthFull = (b) => new Date(b.year, b.month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const tipAttr = (head, rows) => ` data-tip="${JSON.stringify({ head, rows }).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"`;
+    const tipEl = document.createElement("div");
+    tipEl.className = "dash-tip"; tipEl.hidden = true; tipEl.setAttribute("role", "status");
+    document.body.appendChild(tipEl);
+    function showTip(col) {
+      let d; try { d = JSON.parse(col.dataset.tip); } catch (_) { return; }
+      tipEl.innerHTML = `<b>${esc(d.head)}</b>` + d.rows.map((r) => `<span>${r.color ? `<i style="background:${esc(r.color)}"></i>` : ""}${esc(r.label)}<em>${esc(r.value)}</em>${r.delta ? `<small>${esc(r.delta)}</small>` : ""}</span>`).join("");
+      tipEl.hidden = false;
+      const a = col.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+      const y = a.top - t.height - 8;
+      tipEl.style.left = Math.max(8, Math.min(a.left + a.width / 2 - t.width / 2, window.innerWidth - t.width - 8)) + "px";
+      tipEl.style.top = (y < 8 ? a.bottom + 8 : y) + "px";
+    }
+    document.addEventListener("pointerover", (e) => { const col = e.target.closest && e.target.closest("[data-tip]"); if (col) showTip(col); else tipEl.hidden = true; });
+    window.addEventListener("scroll", () => { tipEl.hidden = true; }, true);
+
     // Last n calendar months (oldest first), for any monthly bar chart.
     function monthBuckets(n, refDate) {
       const buckets = [];
@@ -425,21 +480,23 @@ import AdminShell from "../components/admin/AdminShell.astro";
     }
 
     // Single-series month bars — same visual language as the Revenue graph.
-    function renderMonthBars(el, buckets, values, emptyText) {
+    function renderMonthBars(el, buckets, values, emptyText, what = "Total") {
       if (!el) return;
       if (values.every((v) => v === 0)) { el.innerHTML = `<span style="font-size:11px;color:var(--muted)">${emptyText}</span>`; return; }
       const max = Math.max(1, ...values);
       el.innerHTML = buckets.map((b, i) => `
-        <div class="dash-rev-bar-wrap">
-          <div class="dash-rev-bar${i === buckets.length - 1 ? " is-current" : ""}" style="height:${Math.max(3, (values[i] / max) * 100)}%" title="${b.label}: ${values[i]}"></div>
+        <div class="dash-rev-bar-wrap"${tipAttr(monthFull(b), [{ label: what, value: num(values[i]) }])}>
+          <div class="dash-rev-bar${i === buckets.length - 1 ? " is-current" : ""}" style="height:${Math.max(3, (values[i] / max) * 100)}%"></div>
           <div class="dash-rev-bar-label">${b.label}</div>
         </div>
       `).join("");
     }
 
     // Multi-series stacked month bars (Edit's gift/sale, CRM's contacts/
-    // members/clients) — each series is { values, color }, same order as
-    // rendered bottom-to-top so the legend row matches the stack visually.
+    // members/clients) — each series is { values, color, label }, same order
+    // as rendered bottom-to-top so the legend row matches the stack visually.
+    // A series with `prev` (its figure the month before each bar) also says
+    // how much it changed.
     function renderStackedMonthBars(el, buckets, series, emptyText) {
       if (!el) return;
       const totals = buckets.map((_, i) => series.reduce((s, ser) => s + ser.values[i], 0));
@@ -449,11 +506,15 @@ import AdminShell from "../components/admin/AdminShell.astro";
         const segs = series.map((ser) => {
           const v = ser.values[i];
           const pct = totals[i] ? (v / totals[i]) * 100 : 0;
-          return `<div class="dash-rev-bar-seg" style="height:${pct}%;background:${ser.color}" title="${b.label}: ${v}"></div>`;
+          return `<div class="dash-rev-bar-seg" style="height:${pct}%;background:${ser.color}"></div>`;
         }).join("");
+        const tip = series.map((ser) => {
+          const v = ser.values[i], d = ser.prev ? v - ser.prev[i] : null;
+          return { label: ser.label || "", value: num(v), color: ser.color, delta: d == null ? "" : d > 0 ? `+${num(d)}` : d < 0 ? `−${num(-d)}` : "no change" };
+        });
         const totalPct = Math.max(3, (totals[i] / max) * 100);
         return `
-          <div class="dash-rev-bar-wrap">
+          <div class="dash-rev-bar-wrap"${tipAttr(monthFull(b), tip)}>
             <div class="dash-rev-bar-stack" style="height:${totalPct}%">${segs}</div>
             <div class="dash-rev-bar-label">${b.label}</div>
           </div>
@@ -468,10 +529,10 @@ import AdminShell from "../components/admin/AdminShell.astro";
       if (!el) return;
       if (values.every((v) => v === 0)) { el.innerHTML = `<span style="font-size:11px;color:var(--muted)">No views yet this month.</span>`; return; }
       const max = Math.max(1, ...values);
-      const today = values.length;
+      const today = values.length, monthNow = new Date().toLocaleDateString("en-GB", { month: "long" });
       el.innerHTML = values.map((v, i) => `
-        <div class="dash-rev-bar-wrap">
-          <div class="dash-rev-bar${i + 1 === today ? " is-current" : ""}" style="height:${Math.max(3, (v / max) * 100)}%" title="${i + 1}: ${v} view${v === 1 ? "" : "s"}"></div>
+        <div class="dash-rev-bar-wrap"${tipAttr(`${i + 1} ${monthNow}`, [{ label: "Views", value: num(v) }])}>
+          <div class="dash-rev-bar${i + 1 === today ? " is-current" : ""}" style="height:${Math.max(3, (v / max) * 100)}%"></div>
           <div class="dash-rev-bar-label">${i + 1}</div>
         </div>
       `).join("");
@@ -492,7 +553,9 @@ import AdminShell from "../components/admin/AdminShell.astro";
     function wireSlideCard(cardId) {
       const card = document.getElementById(cardId);
       if (!card) return;
-      card.addEventListener("click", () => {
+      card.addEventListener("click", (e) => {
+        // A tap on a bar is for its figures (there's no hover on a phone).
+        if (e.target.closest("[data-tip]")) return;
         const s1 = card.querySelector('[data-slide="1"]');
         const s2 = card.querySelector('[data-slide="2"]');
         const title = card.querySelector("[data-slide-title]");
@@ -506,9 +569,27 @@ import AdminShell from "../components/admin/AdminShell.astro";
     }
     ["dash-website-card", "dash-crm-card", "dash-edit-card", "dash-vid-card", "dash-social-card", "dash-blog-card"].forEach(wireSlideCard);
 
+    // Local testing only: the charts drawn from made-up figures (never in the built site).
+    if (import.meta.env.DEV) window.__DASH_TEST__ = () => {
+      const b7 = monthBuckets(7, new Date()), up = (from, steps) => steps.map((_, i) => from + steps.slice(0, i + 1).reduce((s, n) => s + n, 0));
+      const g = (label, all, color) => ({ label, color, values: all.slice(1), prev: all.slice(0, -1) });
+      renderStackedMonthBars(document.getElementById("dash-crm-chart"), b7.slice(1), [g("Contacts", up(1100, [0, 22, 31, 18, 40, 27, 38]), "var(--series-1)"), g("Members", up(240, [0, 9, 12, 0, 15, 11, 14]), "var(--series-2)"), g("Clients", up(30, [0, 1, 0, 2, -1, 1, 2]), "var(--series-3)")], "No data yet.");
+      renderStackedMonthBars(document.getElementById("dash-edit-chart"), b7.slice(1), [{ label: "Sales", values: [3, 5, 2, 8, 6, 4], color: "var(--series-1)" }, { label: "Gifts", values: [1, 0, 2, 0, 1, 0], color: "var(--series-other)" }], "No purchases yet.");
+      renderMonthBars(document.getElementById("dash-vid-chart"), b7.slice(1), [2, 4, 3, 6, 5, 4], "No bookings yet.", "Bookings");
+      renderDayBars(document.getElementById("dash-website-chart"), [40, 52, 31, 60, 75, 48, 39, 66, 80, 71]);
+    };
+
     document.addEventListener("ash:ready", async (e) => {
       const isManagement = !!(e.detail && e.detail.isManagement);
-      if (isManagement) document.querySelectorAll("[data-mgmt]").forEach((el) => { el.hidden = false; });
+      // Management's Home opens on the Team overview; this is their second view.
+      const business = new URLSearchParams(location.search).get("view") === "business";
+      try { isManagement ? localStorage.setItem("tmke.home.team", "1") : localStorage.removeItem("tmke.home.team"); } catch (_) {}
+      if (isManagement && !business) { location.replace("/admin/overview"); return; }
+      if (isManagement) {
+        document.querySelectorAll("[data-mgmt]").forEach((el) => { el.hidden = false; });
+        document.getElementById("dash-title").textContent = "Business overview";
+        document.getElementById("dash-calendar").hidden = true;
+      }
 
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -577,7 +658,8 @@ import AdminShell from "../components/admin/AdminShell.astro";
 
       // ---- CRM growth by month (cumulative — "growth", not new-per-month) ----
       {
-        const buckets = monthBuckets(6, now);
+        // Seven months worked out, six shown: the extra one is what the first bar grew from.
+        const buckets = monthBuckets(7, now);
         const cutoffOf = (b) => new Date(b.year, b.month + 1, 1);
         const contactsSeries = buckets.map(() => 0);
         const membersSeries = buckets.map(() => 0);
@@ -610,10 +692,11 @@ import AdminShell from "../components/admin/AdminShell.astro";
             clientsSeries[i] += emails.size;
           });
         }
-        renderStackedMonthBars(document.getElementById("dash-crm-chart"), buckets, [
-          { values: contactsSeries, color: "var(--series-1)" },
-          { values: membersSeries, color: "var(--series-2)" },
-          { values: clientsSeries, color: "var(--series-3)" },
+        const grown = (label, all, color) => ({ label, color, values: all.slice(1), prev: all.slice(0, -1) });
+        renderStackedMonthBars(document.getElementById("dash-crm-chart"), buckets.slice(1), [
+          grown("Contacts", contactsSeries, "var(--series-1)"),
+          grown("Members", membersSeries, "var(--series-2)"),
+          grown("Clients", clientsSeries, "var(--series-3)"),
         ], "No data yet.");
       }
 
@@ -675,8 +758,8 @@ import AdminShell from "../components/admin/AdminShell.astro";
           }
         }
         renderStackedMonthBars(document.getElementById("dash-edit-chart"), buckets, [
-          { values: saleSeries, color: "var(--series-1)" },
-          { values: giftSeries, color: "var(--series-other)" },
+          { label: "Sales", values: saleSeries, color: "var(--series-1)" },
+          { label: "Gifts", values: giftSeries, color: "var(--series-other)" },
         ], "No purchases yet.");
       }
 
@@ -730,7 +813,7 @@ import AdminShell from "../components/admin/AdminShell.astro";
             if (idx !== -1) values[idx]++;
           }
         }
-        renderMonthBars(document.getElementById("dash-vid-chart"), buckets, values, "No bookings yet.");
+        renderMonthBars(document.getElementById("dash-vid-chart"), buckets, values, "No bookings yet.", "Bookings");
       }
 
       // ---- Blog ----
@@ -818,8 +901,8 @@ import AdminShell from "../components/admin/AdminShell.astro";
         const graphEl = document.getElementById("dash-rev-graph");
         if (graphEl) {
           graphEl.innerHTML = monthTotals.map((total, i) => `
-            <div class="dash-rev-bar-wrap">
-              <div class="dash-rev-bar${i === now.getMonth() ? " is-current" : ""}" style="height:${Math.max(3, (total / max) * 100)}%" title="${MONTH_LABELS[i]}: ${gbpFromPence(total)}"></div>
+            <div class="dash-rev-bar-wrap"${tipAttr(monthFull({ year: now.getFullYear(), month: i }), [{ label: "Revenue", value: gbpFromPence(total) || "£0" }])}>
+              <div class="dash-rev-bar${i === now.getMonth() ? " is-current" : ""}" style="height:${Math.max(3, (total / max) * 100)}%"></div>
               <div class="dash-rev-bar-label">${MONTH_LABELS[i]}</div>
             </div>
           `).join("");
