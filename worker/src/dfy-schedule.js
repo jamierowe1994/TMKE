@@ -106,6 +106,11 @@ async function accountsOf(d, prof) {
     .filter((a) => PLATFORMS.includes(a.platform))
     .map((a) => ({ id: String(a._id || a.id), platform: a.platform, name: a.username || a.displayName || a.name || "", picture: a.profilePicture || a.avatar || "" }));
 }
+// Their linked Instagram / Facebook, for onboarding's "ready for review" (dfy-story.js).
+export async function linkedAccounts(d, userId) {
+  if (!userId || !d.zernioOn) return [];
+  return accountsOf(d, await profileOf(d, userId, false));
+}
 const whenWords = (iso) => {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return `${p.weekday} ${p.day} ${p.month} at ${Number(p.hour)}:${p.minute}`;

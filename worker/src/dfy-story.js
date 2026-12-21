@@ -16,7 +16,8 @@
 // Needs supabase/dfy_story_questionnaire.sql. Everything said is in COPY.
 import { STORY, cleanStory, storyAnswered } from "../../src/lib/dfy-story.js";
 import { DFY_SIGNUP_TO, DFY_STORY_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, dfyOnboardDates, onboardingLateAlert } from "./dfy-waitlist-mail.js";
+import { dfyMail, dfyOnboardDates, onboardingLateAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED } from "./dfy-waitlist-mail.js";
+import { linkedAccounts } from "./dfy-schedule.js";
 
 const SIGN = "dfystory";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -274,9 +275,119 @@ export async function dfyOnboardingChase(d, nowIso) {
   return out;
 }
 
+/* ---- Onboarding review (Danielle, 21 Dec 2026) ----
+   Once their questionnaire is back the team review it on their profile:
+   Confirm onboarding complete (they get "You're All Set."), or Request further
+   information (what's typed is emailed to them and shows under Your messages
+   on their Done For You page, where they reply). A reply puts it back in For
+   review and tells Danielle, Sam and Angel. When the questionnaire is back and
+   Instagram or Facebook linked, the same three hear it's ready for review
+   (checked hourly). Kept in dfy_clients.onboarding (dfy_onboarding_review.sql):
+   { state: "requested" | "review" | "complete", messages: [{ from, at,
+   message, by, seen_at }], ready_told_at, complete_at, complete_by }. */
+const startWord = (c) => {
+  const months = (Array.isArray(c.months) ? c.months : []).slice().sort();
+  const now = new Date().toISOString().slice(0, 7);
+  const m = months.find((x) => x >= now) || months[months.length - 1] || now;
+  return monthWord(m);
+};
+async function onbOf(d, id) {
+  const r = await d.sbGet("dfy_clients", `id=eq.${id}&select=onboarding&limit=1`);
+  return r === null ? null : ((r[0] && r[0].onboarding) || {});
+}
+const onbSave = async (d, id, o) => { const res = await d.sbPatch("dfy_clients", `id=eq.${id}`, { onboarding: o }); return !!(res && res.ok); };
+const linkedWords = (acc) => { const p = [...new Set(acc.map((a) => a.platform))]; return p.length ? p.map((x) => (x === "instagram" ? "Instagram" : "Facebook")).join(" and ") : ""; };
+const isTest = (c) => /\(test\)\s*$/i.test(c.name || "");
+
+// Their side: the conversation, as one of Your messages ("onboarding" in place of a post).
+export async function onboardingThread(d, c, teamName) {
+  const o = await onbOf(d, c.id);
+  const list = (o && Array.isArray(o.messages) ? o.messages : []).filter((x) => x && x.message);
+  if (!list.length) return null;
+  const items = list.map((x) => ({ from: x.from === "team" ? "team" : "you", name: x.from === "team" ? teamName(x.by) : "", at: x.at, message: String(x.message) }));
+  return { post_id: "onboarding", title: "Your onboarding", day: null, items, unread: list.filter((x) => x.from === "team" && !x.seen_at).length, last_at: items[items.length - 1].at, onboarding: true };
+}
+export async function onboardingSeen(d, c) {
+  const o = await onbOf(d, c.id);
+  if (!o || !Array.isArray(o.messages)) return;
+  const at = new Date().toISOString();
+  if (o.messages.some((x) => x.from === "team" && !x.seen_at)) await onbSave(d, c.id, { ...o, messages: o.messages.map((x) => (x.from === "team" && !x.seen_at ? { ...x, seen_at: at } : x)) });
+}
+// They reply: back to For review, and the team hear.
+export async function onboardingReply(d, c, message, by) {
+  const o = await onbOf(d, c.id);
+  if (o === null) return { ok: false, error: "notReady" };
+  const at = new Date().toISOString();
+  const next = { ...o, state: o.state === "complete" ? "complete" : "review", messages: [...(o.messages || []), { from: "client", at, message, by: by || null }] };
+  if (!(await onbSave(d, c.id, next))) return { ok: false };
+  const a = onboardTeamNote(d.styles, d.site, ONBOARD_REPLIED, { test: isTest(c), name: nameOf(c), reply: message, href: adminHref(c) });
+  try { await d.sendEmail({ to: DFY_SIGNUP_TO, subject: a.subject, html: await d.wrapTeam(a.html) }); } catch (e) { console.error("dfy onboarding reply", e && e.message); }
+  await bell(d, { event: "dfy_onboarding_reply", key: `onboarding_reply:${c.id}:${at}`, to: DFY_SIGNUP_TO, href: a.bell.href, title: a.bell.title, body: a.bell.body });
+  return { ok: true };
+}
+// Hourly: questionnaire back and accounts linked, not yet told.
+export async function dfyReadyCheck(d) {
+  const out = { told: 0 };
+  if (!d.zernioOn) return out;
+  const rows = await d.sbGet("dfy_clients", "kind=eq.subscription&ended_on=is.null&story_submitted_at=not.is.null&user_id=not.is.null&select=id,name,kit,user_id,contact_id,story,photos,videos,onboarding&limit=500");
+  if (rows === null) return out;
+  for (const c of rows) {
+    const o = c.onboarding || {};
+    if (o.ready_told_at || o.state === "complete") continue;
+    try {
+      const acc = await linkedAccounts(d, c.user_id);
+      if (!acc.length) continue;
+      const n = counts(c);
+      const a = onboardTeamNote(d.styles, d.site, ONBOARD_READY, { test: isTest(c), name: nameOf(c), answered: n.answered, photos: n.photos, linked: linkedWords(acc), href: adminHref(c) });
+      try { await d.sendEmail({ to: DFY_SIGNUP_TO, subject: a.subject, html: await d.wrapTeam(a.html) }); } catch (e) { console.error("dfy ready", e && e.message); }
+      await bell(d, { event: "dfy_onboarding_ready", key: `onboarding_ready:${c.id}`, to: DFY_SIGNUP_TO, href: a.bell.href, title: a.bell.title, body: a.bell.body });
+      await onbSave(d, c.id, { ...o, state: o.state || "review", ready_told_at: new Date().toISOString() });
+      out.told += 1;
+    } catch (e) { console.error("dfy ready", c.id, e && e.message); }
+  }
+  return out;
+}
+// The team, from their profile.
+async function onboardingAdmin(d, request, path) {
+  const me = await d.user();
+  if (!me) return d.json({ error: "Admins only." }, 403);
+  const b = await request.json().catch(() => ({}));
+  const id = String(b.client_id || "");
+  if (!UUID.test(id)) return d.json({ error: "Which client?" }, 400);
+  const c = ((await d.sbGet("dfy_clients", `id=eq.${id}&select=${COLS},months&limit=1`)) || [])[0];
+  if (!c || c.ended_on) return d.json({ error: "That profile isn't open." }, 404);
+  const o = await onbOf(d, c.id);
+  if (o === null) return d.json({ error: "This needs supabase/dfy_onboarding_review.sql run first. It's on the SQL to run list." }, 503);
+  const to = await emailOf(d, c);
+  if (!to) return d.json({ error: "They have no email address." }, 400);
+  const at = new Date().toISOString();
+  if (path.endsWith("/onboarding-request")) {
+    const message = String(b.message || "").trim().slice(0, 2000);
+    if (!message) return d.json({ error: "Type what you need from them first." }, 400);
+    const m = dfyMail(d.styles, "dfy_onboard_request", to, { first: firstOf(c), message, link: `${d.site}/account/done-for-you?thread=onboarding` });
+    const r = await d.sendEmail({ ...m, html: await (d.wrapClient || d.wrap)(m.html) }).catch((e) => ({ ok: false, error: e && e.message }));
+    if (!r || r.ok === false) return d.json({ error: "The email couldn't be sent, so nothing was saved. Please try again." }, 502);
+    const next = { ...o, state: "requested", messages: [...(o.messages || []), { from: "team", at, message, by: me }] };
+    await onbSave(d, c.id, next);
+    if (c.user_id && d.notifyMember) { try { await d.notifyMember(c.user_id, { kind: "dfy_onboarding_request", title: "We need a little more information", body: message.slice(0, 200), href: "/account/done-for-you?thread=onboarding" }); } catch (_) {} }
+    return d.json({ ok: true, onboarding: next, to }, 200);
+  }
+  if (path.endsWith("/onboarding-complete")) {
+    const m = dfyMail(d.styles, "dfy_onboard_complete", to, { first: firstOf(c), startMonth: startWord(c) });
+    const r = await d.sendEmail({ ...m, html: await (d.wrapClient || d.wrap)(m.html) }).catch((e) => ({ ok: false, error: e && e.message }));
+    if (!r || r.ok === false) return d.json({ error: "Their email couldn't be sent, so it isn't marked complete. Please try again." }, 502);
+    const next = { ...o, state: "complete", complete_at: at, complete_by: me };
+    await onbSave(d, c.id, next);
+    return d.json({ ok: true, onboarding: next, to }, 200);
+  }
+  return d.json({ error: "Not found" }, 404);
+}
+
 export async function dfyStoryRoute(d, request, url, path) {
   const E = COPY.errors;
   const fail = (code, status) => d.json({ error: E[code] || code, code }, status || 400);
+
+  if (path.endsWith("/dfy/story/onboarding-request") || path.endsWith("/dfy/story/onboarding-complete")) return onboardingAdmin(d, request, path);
 
   // ---- Admins: send someone their welcome and questionnaire, or read their link ----
   if (path.endsWith("/dfy/story/send") || path.endsWith("/dfy/story/link")) {

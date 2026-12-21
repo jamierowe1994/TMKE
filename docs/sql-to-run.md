@@ -4,6 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
+- [ ] supabase/dfy_onboarding_review.sql (21 Dec): Done For You onboarding review. Adds the Onboarding box on a subscriber's profile: Confirm onboarding complete, Request further information, and the conversation with them. Until it runs, both buttons say this file is needed and the ready-for-review alert doesn't send.
 - [ ] supabase/dfy_onboarding.sql (21 Dec): Done For You onboarding reminders. Records which reminders (day 2, day 4) and which day-6 team alert have gone to each subscriber whose questionnaire isn't back, so none goes twice. Until it runs, the 8.30am run sends nothing.
 
 - [x] supabase/overview_ticks.sql (21 Dec, run 21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.

@@ -142,6 +142,63 @@ export const EMAILS = {
   },
 };
 
+// Onboarding review (Danielle, 21 Dec): the team ask for more, or confirm it's complete.
+EMAILS.dfy_onboard_request = {
+  when: "The team ask for more onboarding information (Request further information on their profile)",
+  subject: "A little more information for your Done For You content",
+  heading: "We Just Need a Little More Information.",
+  body: [
+    "Hi {first},",
+    "Thank you for completing your Done For You onboarding questionnaire. Before our creative team can start creating your content, we just need a little more information:",
+    "{message}",
+    "You can reply from Done For You in your Member Hub, where you'll find this message under Your messages. You can also update your questionnaire or add more photos at any time.",
+    "[Reply in Done For You →]",
+    "If you have any questions, please email us at hello@themarketingexperts.co.uk.",
+    SIGN,
+  ],
+};
+EMAILS.dfy_onboard_complete = {
+  when: "The team confirm onboarding complete on their profile",
+  subject: "Your Done For You onboarding is complete",
+  heading: "You're All Set.",
+  body: [
+    "Hi {first},",
+    "Thank you for completing your onboarding. We've got all the information we need, and our creative team will now start creating your {startMonth} content.",
+    "You'll receive an email from us over the next couple of days to confirm your {startMonth} content schedule.",
+    "If you have any questions in the meantime, just reply to this email.",
+    SIGN,
+  ],
+};
+// To Danielle, Sam and Angel, by email and bell.
+export const ONBOARD_READY = {
+  subject: "{test}{name}'s Done For You onboarding is ready for review",
+  heading: "{name}'s Onboarding Is Ready for Review.",
+  lines: ["They've sent their questionnaire ({answered} of 15 questions answered, {photos} photos) and linked {linked}.",
+    "Check their profile, then confirm their onboarding is complete or ask them for more information."],
+  button: "Open their profile",
+  bell: "{test}{name}'s onboarding is ready for review",
+  bellBody: "{answered} of 15 answered · {photos} photos · {linked} linked",
+};
+export const ONBOARD_REPLIED = {
+  subject: "{test}{name} has sent the information you asked for",
+  heading: "{name} Has Replied.",
+  lines: ["{name} replied to your request for more information:", "{reply}", "Their onboarding is back in For review."],
+  button: "Open their profile",
+  bell: "{test}{name} has sent the information you asked for",
+  bellBody: "{short}",
+};
+export function onboardTeamNote(S, site, T, r) {
+  const V = { test: r.test ? "Test: " : "", short: String(r.reply || "").slice(0, 160), ...r };
+  return {
+    subject: fill(T.subject, V),
+    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${T.lines.map((t) => `<p style="${S.P}">${html(t, V).replace(/\n/g, "<br>")}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + r.href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
+    bell: { title: fill(T.bell, V), body: fill(T.bellBody, V), href: r.href },
+  };
+}
+export const SAMPLE_REVIEW = { name: "Alex Mercer", answered: 15, photos: 12, linked: "Instagram and Facebook", reply: "Our office moved to 12 High Street last month, so please use that address.", href: "/admin/done-for-you" };
+// Ready for "Request further information" when they haven't linked their accounts (Danielle, 21 Dec).
+export const ONBOARD_LINK_ASK = "Please link your Instagram and Facebook accounts so we can schedule your posts. You can do this on the last step of your questionnaire, or from Your Account in your Member Hub.";
+
 // To Danielle and Sam, by email and bell, on an invite's deadline day if they
 // haven't signed and paid (21 Dec). Nothing moves by itself.
 export const DEADLINE_TEAM = {
@@ -285,4 +342,5 @@ export function dfyOnboardDates(sentDay, startMonth) {
 
 // Sample values for Built-in emails' previews.
 export const SAMPLE = { name: "Alex Mercer", email: "alex@example.com", brand: "The Property Experts", matched: true, contact: true, created_at: "2026-12-21T19:42:00Z" };
-export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/account/done-for-you/join?invite=sample" };
+export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/account/done-for-you/join?invite=sample",
+  message: "Could you send us a photo of your office from the outside, and let us know which areas you cover?" };

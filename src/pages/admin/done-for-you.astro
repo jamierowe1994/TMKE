@@ -86,6 +86,12 @@ import "../../styles/money-os.css";
     .dfy .fig { min-height: 110px; }
     .dfy .fig.static { cursor: default; }
     .dfy .dfy-month + .dfy-month { margin-top: 24px; }
+    .dfy .dfy-onb .mo-acts { flex-wrap: wrap; justify-content: flex-end; }
+    .dfy .dfy-onb-msgs { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+    .dfy .dfy-onb-msgs li { padding: 10px 14px; border: 1px solid var(--edge); background: #fff; }
+    .dfy .dfy-onb-msgs li.is-team { background: var(--soft); }
+    .dfy .dfy-onb-msgs span { color: var(--tx); }
+    .dfy .dfy-onb-msgs p { margin: 4px 0 0; }
     .dfy tbody td { height: 58px; }
     .dfy td small { display: block; color: var(--tx); font-size: 14px; }
 
@@ -488,6 +494,7 @@ import "../../styles/money-os.css";
       const k = checks(c);
       if (!k[0][1]) return 'Finish their brand kit';
       if (!c.discovery_call_at && !c.story_submitted_at) return c.story_sent_at ? 'Waiting for their onboarding' : 'Send their onboarding';   // "onboarding", not questionnaire (Danielle, 21 Dec)
+      if (c.kind === 'subscription' && c.story_submitted_at && (c.onboarding || {}).state !== 'complete') return (c.onboarding || {}).state === 'requested' ? 'Waiting for their reply' : 'Review their onboarding';
       if (!k[2][1]) return `Answer ${15 - storyCount(c)} more questions`;
       if (!k[3][1]) return 'Add their headshot';
       if (!k[4][1]) return 'Add their photos';
@@ -698,22 +705,50 @@ import "../../styles/money-os.css";
        yet; Started = some answers in, or sent back without Instagram or
        Facebook linked; Complete = sent back and accounts linked. Linking is
        asked of the Worker once per subscriber whose questionnaire is back. */
+    /* Onboarding (Danielle, 21 Dec): Not sent; Sent (emailed, nothing filled in);
+       Started (some answers in); For review (questionnaire back); Info requested
+       (we've asked them for more); Complete (the team confirmed it on their
+       profile). Whether Instagram or Facebook is linked is asked of the Worker
+       once per client whose questionnaire is back, for their review box. */
     const LINKED = {};
-    function onboarding(c) {
-      if (c.kind !== 'subscription') return '<span class="tx">–</span>';
-      const n = storyCount(c), back = !!c.story_submitted_at;
-      if (back && LINKED[c.id] === undefined) {
+    function linkedOf(c) {
+      if (LINKED[c.id] === undefined) {
         LINKED[c.id] = null;
         api('/dfy/schedule/accounts?client=' + encodeURIComponent(c.id))
-          .then((A) => { LINKED[c.id] = !!(A && A.accounts && A.accounts.length); })
-          .catch(() => { LINKED[c.id] = false; })
-          .finally(() => { if (view === 'list') render(); });
+          .then((A) => { LINKED[c.id] = [...new Set(((A && A.accounts) || []).map((a) => a.platform))]; })
+          .catch(() => { LINKED[c.id] = []; })
+          .finally(() => render());
       }
-      if (back && LINKED[c.id] === null) return '<span class="tx">Checking…</span>';
-      if (back && LINKED[c.id]) return '<span class="chip good">Complete</span>';
-      if (back || n > 0) return '<span class="chip wait">Started</span>';
+      return LINKED[c.id];
+    }
+    const onbOf = (c) => (c.onboarding && typeof c.onboarding === 'object' ? c.onboarding : {});
+    function onboarding(c) {
+      if (c.kind !== 'subscription') return '<span class="tx">–</span>';
+      const o = onbOf(c), n = storyCount(c), back = !!c.story_submitted_at;
+      if (o.state === 'complete') return '<span class="chip good">Complete</span>';
+      if (o.state === 'requested') return '<span class="chip plain">Info requested</span>';
+      if (back) return '<span class="chip wait">For review</span>';
+      if (n > 0) return '<span class="chip plain">Started</span>';
       if (c.story_sent_at) return '<span class="chip plain">Sent</span>';
       return '<span class="tx">Not sent</span>';
+    }
+    // Ready in the request box when they haven't linked their accounts (same words as worker/src/dfy-waitlist-mail.js ONBOARD_LINK_ASK).
+    const ONB_LINK_ASK = 'Please link your Instagram and Facebook accounts so we can schedule your posts. You can do this on the last step of your questionnaire, or from Your Account in your Member Hub.';
+    function onboardingBox(c) {
+      if (c.kind !== 'subscription' || !c.story_submitted_at || c.ended_on) return '';
+      const o = onbOf(c), L = linkedOf(c), msgs = Array.isArray(o.messages) ? o.messages : [];
+      const linked = L === null ? 'Checking their accounts…' : L.length ? `${L.map((p) => (p === 'instagram' ? 'Instagram' : 'Facebook')).join(' and ')} linked` : 'Instagram and Facebook not linked yet';
+      const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+      const state = o.state === 'complete' ? `Complete${o.complete_at ? `, confirmed ${when(o.complete_at)}${o.complete_by ? ` by ${esc(String(o.complete_by).split('@')[0])}` : ''}` : ''}`
+        : o.state === 'requested' ? 'Waiting for their reply' : 'Ready for you to review';
+      return `<div class="dfy-call dfy-onb"><h4>Onboarding</h4>
+        <div class="dfy-call-row"><ul class="dfy-checks">
+          <li class="ok">Questionnaire back, ${esc(shortDay(c.story_submitted_at))}: ${storyCount(c)} of 15 answered, ${photos(c).length} photos</li>
+          <li class="${L && L.length ? 'ok' : ''}">${esc(linked)}</li>
+          <li class="${o.state === 'complete' ? 'ok' : ''}">${esc(state)}</li></ul>
+          ${o.state === 'complete' ? '' : `<div class="mo-acts"><button type="button" class="mbtn wbtn" data-act="onb-ask">Request further information</button><button type="button" class="mbtn primary wbtn" data-act="onb-done">Confirm onboarding complete</button></div>`}</div>
+        ${msgs.length ? `<ol class="dfy-onb-msgs">${msgs.map((m) => `<li class="${m.from === 'team' ? 'is-team' : ''}"><span>${esc(m.from === 'team' ? `We asked${m.by ? ` (${String(m.by).split('@')[0]})` : ''}` : 'They replied')} · ${esc(when(m.at))}</span><p>${esc(m.message).replace(/\n/g, '<br>')}</p></li>`).join('')}</ol>` : ''}
+      </div>`;
     }
     function table(rows, kind) {
       const head = kind === 'historic' ? '<th>With us</th><th>Ended</th><th>Why</th>' : '<th>Profile</th><th>Next step</th>';
@@ -765,6 +800,7 @@ import "../../styles/money-os.css";
         <div class="dfy-who-a"><button type="button" class="mbtn primary wbtn" data-act="kit">Brand kit</button>${c.contact_id ? '<button type="button" class="mbtn wbtn" data-act="repull">Pull again</button>' : ''}</div>
       </div>
 
+      ${onboardingBox(c)}
       <div class="dfy-call"><h4>Before you start their posts</h4>
         <div class="dfy-call-row"><ul class="dfy-checks">${checks(c).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
           <button type="button" class="mbtn wbtn${c.discovery_call_at ? '' : ' primary'}" data-act="call">${c.discovery_call_at ? 'Change the call' : 'Book the call'}</button></div>
@@ -2400,6 +2436,32 @@ import "../../styles/money-os.css";
           if (!out.ok) return toast(out.error, 7000);
           if (!out.to) return toast("They have no email address to send it to. Add one to their contact first.", 7000);
           return pop(c.name, c.story_sent_at ? 'Send their questionnaire again?' : 'Send them their questionnaire?', `<p style="margin:0">An email goes to <b>${esc(out.to)}</b> now: a welcome to Done For You, what happens next, and the link to their fifteen questions. What they answer and upload comes straight into this profile, and you and Angel are told when they send it.</p>`, `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="story-send-go">${c.story_sent_at ? 'Send it again' : 'Send it'}</button>`);
+        }
+        case 'onb-ask': {
+          const c = client(), L = LINKED[c.id];
+          const ready = L && !L.length ? ONB_LINK_ASK : '';
+          return pop(c.name, 'Request further information', `<p style="margin:0 0 10px">What do you need from them? This is emailed to them, and shows under Your messages on their Done For You page, where they can reply.</p><textarea id="dfy-onb-msg" rows="6" style="width:100%;box-sizing:border-box">${esc(ready)}</textarea>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="onb-ask-go">Send to them</button>');
+        }
+        case 'onb-ask-go': {
+          const c = client(), message = ($('dfy-onb-msg').value || '').trim();
+          if (!message) { $('dfy-onb-msg').focus(); return; }
+          const out = await storyApi('/onboarding-request', { client_id: c.id, message });
+          if (!out.ok) return toast(out.error, 7000);
+          c.onboarding = out.onboarding;
+          closePop(); render(); toast(`Sent to ${out.to}.`);
+          return;
+        }
+        case 'onb-done': {
+          const c = client();
+          return pop(c.name, 'Confirm onboarding complete?', `<p style="margin:0">They'll be emailed "You're All Set.": we've got everything we need and our creative team will start creating their content, with their content schedule to follow in the next couple of days.</p>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="onb-done-go">Confirm and email them</button>');
+        }
+        case 'onb-done-go': {
+          const c = client();
+          const out = await storyApi('/onboarding-complete', { client_id: c.id });
+          if (!out.ok) return toast(out.error, 7000);
+          c.onboarding = out.onboarding;
+          closePop(); render(); toast(`Onboarding complete. ${out.to} has been emailed.`);
+          return;
         }
         case 'story-send-go': {
           const c = client();

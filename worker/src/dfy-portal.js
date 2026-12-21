@@ -17,7 +17,7 @@ import { dfyBilling, dfyMonthsShown, isShown, postDay, releaseDay, londonYmd, lo
 import { storyAnswered, STORY, STORY_ASK } from "../../src/lib/dfy-story.js";
 import { DFY_STORY_TO, DFY_REVIEWERS } from "../../src/lib/team-roles.js";
 import { PRICES } from "../../src/data/dfy-waitlist.js";
-import { storyUrl } from "./dfy-story.js";
+import { storyUrl, onboardingThread, onboardingSeen, onboardingReply } from "./dfy-story.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDITION = { property: "property", prestige: "prestige", lettings: "lettings", independent: "independent" };
@@ -255,7 +255,8 @@ export async function dfyPortalRoute(d, request, url, path) {
       client: { name: nameOf(c), first: nameOf(c).split(/\s+/)[0] || "", photo: photo || null, focus: photo ? await d.focus(photo) : null },
       questionnaire: { url: await storyUrl(d, c.id), answered: storyAnswered(c.story), parts, sent: !!c.story_submitted_at, sent_at: c.story_submitted_at || null,
         photos: pics.filter((p) => p.from === "questionnaire").length },
-      billing, months, messages: await threadsFor(d, c),
+      // Onboarding's own conversation sits with the posts' (Danielle, 21 Dec).
+      billing, months, messages: await threadsFor(d, c).then(async (t) => { const o = await onboardingThread(d, c, teamName).catch(() => null); return o ? [o, ...t].sort((a, b) => String(b.last_at).localeCompare(String(a.last_at))) : t; }),
     }, 200);
   }
 
@@ -264,6 +265,7 @@ export async function dfyPortalRoute(d, request, url, path) {
     if (got.error) return fail("none", 404);
     const b = await request.json().catch(() => ({}));
     const id = String(b.post_id || "");
+    if (id === "onboarding") { await onboardingSeen(d, got.c).catch(() => {}); return d.json({ ok: true }, 200); }
     if (!UUID.test(id)) return fail("post", 404);
     const row = ((await d.sbGet("dfy_client_posts", `id=eq.${id}&client_id=eq.${got.c.id}&select=id,concerns&limit=1`)) || [])[0];
     if (!row) return fail("post", 404);
@@ -281,6 +283,8 @@ export async function dfyPortalRoute(d, request, url, path) {
     const b = await request.json().catch(() => ({}));
     const id = String(b.post_id || ""), message = String(b.message || "").trim().slice(0, 1500);
     if (!message) return fail("empty");
+    // A reply about their onboarding (dfy-story.js).
+    if (id === "onboarding") { const r = await onboardingReply(d, c, message, user.email); return r.ok ? d.json({ ok: true }, 200) : fail("send", 502); }
     if (!UUID.test(id)) return fail("post", 404);
     const row = ((await d.sbGet("dfy_client_posts", `id=eq.${id}&client_id=eq.${c.id}&select=id,source_post_id,post_date,scheduled_at,concerns&limit=1`)) || [])[0];
     // Only a post they can see: nothing about one that hasn't come out yet.

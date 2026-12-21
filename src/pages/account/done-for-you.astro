@@ -320,6 +320,7 @@ import "../../styles/account-sections.css";
         about: "About your post for {day}",
         hint: "Reply to the team", send: "Send reply", sending: "Sending…", failed: "That didn't send. Please try again.",
         viewPost: "View the post",
+        updateQ: "Update your questionnaire",   // on the onboarding conversation (21 Dec)
       },
       view: {
         when: "Scheduled for {day} at {time}",
@@ -539,7 +540,7 @@ import "../../styles/account-sections.css";
         <div class="dft-body">${esc(m.message).replace(/\n/g, "<br>")}</div></li>`).join("");
       const canSee = (DATA.months || []).some((m) => m.posts.some((p) => p.id === t.post_id));
       $("dft-reply").innerHTML = `<label for="dft-msg">${esc(M.hint)}</label><textarea id="dft-msg" maxlength="1500"></textarea>
-        <div class="dfv-wrong-acts"><button type="button" class="ws-btn ws-btn--primary" data-treply>${esc(M.send)}</button>${canSee ? `<button type="button" class="ws-btn ws-btn--ghost" data-tpost="${esc(t.post_id)}">${esc(M.viewPost)}</button>` : ""}${msg ? `<span class="dfv-err" role="alert">${esc(msg)}</span>` : ""}</div>`;
+        <div class="dfv-wrong-acts"><button type="button" class="ws-btn ws-btn--primary" data-treply>${esc(M.send)}</button>${canSee ? `<button type="button" class="ws-btn ws-btn--ghost" data-tpost="${esc(t.post_id)}">${esc(M.viewPost)}</button>` : ""}${t.onboarding && DATA.questionnaire && DATA.questionnaire.url ? `<a class="ws-btn ws-btn--ghost" href="${esc(DATA.questionnaire.url)}">${esc(M.updateQ)}</a>` : ""}${msg ? `<span class="dfv-err" role="alert">${esc(msg)}</span>` : ""}</div>`;
     }
     function openThread(id) {
       const t = (DATA.messages || []).find((x) => x.post_id === id);
