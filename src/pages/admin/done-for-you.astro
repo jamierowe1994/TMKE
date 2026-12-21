@@ -533,7 +533,7 @@ import "../../styles/money-os.css";
     function addressOf(post, href) {
       const u = new URL(location.href), was = href && new URL(href).searchParams;
       const on = view === 'client' && cur;
-      const now = was ? Object.fromEntries(ADDRESS.map((k) => [k, was.get(k)])) : { c: on ? cur : null, step: on && step > 1 ? String(step) : null, m: on && step > 2 ? OPEN_MONTH : null, on: on && step > 2 && splitNow() && SIDE === 'facebook' ? 'facebook' : null };
+      const now = was ? Object.fromEntries(ADDRESS.map((k) => [k, was.get(k)])) : { c: on ? cur : null, step: on && step >= 1 ? String(step) : null, m: on && step > 2 ? OPEN_MONTH : null, on: on && step > 2 && splitNow() && SIDE === 'facebook' ? 'facebook' : null };
       now.post = post;
       ADDRESS.forEach((k) => { u.searchParams.delete(k); if (now[k]) u.searchParams.set(k, now[k]); });
       return u.pathname + u.search;
@@ -554,6 +554,8 @@ import "../../styles/money-os.css";
         $('dfy-app').innerHTML = '<p class="state">Opening their profile…</p>';
         view = 'client'; cur = id; step = 0; storyAt = 0; picFilter = 'all'; OPEN_MONTH = null; ROWS = []; ALL = []; SIDE = 'instagram'; SRC = []; MONTHS = []; CMONTHS = [];
         await loadMonths(client());
+        // No step in the address: a client with a month started opens on Months, profile finished or not (Danielle, 21 Dec).
+        if (!q.get('step') && PART2 && CMONTHS.length) s2 = 2;
       }
       // ?post= on its own: the link in an approval email or the bell, or back from the Studio.
       if (postId && PART2 && !(mId && s2 >= 3)) {
@@ -653,7 +655,7 @@ import "../../styles/money-os.css";
     }
 
     function clientView(c) {
-      const steps = ['Profile', 'Months', `The ${postLimit(c)}`, 'Download or Schedule'];
+      const steps = ['Profile', 'Months', 'The posts', 'Download or Schedule'];   // "The posts", not The 10 or 15 (Danielle, 21 Dec)
       const pics = photos(c);
       const cover = c.cover_url || (pics.find((p) => p.tag === 'lifestyle') || pics[0] || {}).src || kitOf(c).headshot || '';
       return `
@@ -2164,8 +2166,8 @@ import "../../styles/money-os.css";
       }
       if (d.ltype) { listType = d.ltype; return render(); }
       if (d.open) { closePop(); storyAt = 0; picFilter = 'all'; step = 1; OPEN_MONTH = null; ROWS = []; ALL = []; SIDE = 'instagram'; SRC = []; cur = d.open; MONTHS = []; CMONTHS = []; await loadMonths(client());
-        // Onboarded (questionnaire back, or the call done) and a month started: open on Months (Danielle, 15 Dec).
-        { const c0 = client(); if (c0 && PART2 && (c0.story_submitted_at || c0.discovery_done) && CMONTHS.length) step = 2; }
+        // A month started: open on Months, profile finished or not (Danielle, 21 Dec; from 15 Dec it waited for the profile).
+        if (PART2 && CMONTHS.length) step = 2;
         go('client', d.open); return; }
       if (d.step) {
         const s2 = +d.step, c = client();

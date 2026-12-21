@@ -2853,6 +2853,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const off = row.needs && !l[row.needs];
       if (row.kind === 'price') {
         if (l.key === 'free') return '<span class="ccl-fixed">Free</span>';
+        // Done For You is for TEG agents only (Danielle, 21 Dec), so there's no card price to set.
+        if (l.key === 'done_for_you' && k === 'price_card') return '<span class="ccl-fixed">TEG agents only</span>';
         return `<label class="ccl-price">£<input type="number" min="0" step="0.01" inputmode="decimal" data-l="${i}" data-k="${k}" value="${money(l[k])}" placeholder="Not set" aria-label="${esc(row.label)}, ${esc(l.name)}" /></label>`;
       }
       if (row.kind === 'note') return l.key === 'free' ? '<span class="ccl-fixed">–</span>' : `<textarea class="ccl-note-in" data-l="${i}" data-k="${k}" rows="3" aria-label="Price note, ${esc(l.name)}">${esc(l[k] || '')}</textarea>`;
