@@ -437,6 +437,20 @@ const price = PRICES.subscription;
       .sn-home { padding: 84px 16px 40px; }
       .sn-panel, .sn-panel + .sn-panel { padding: 8px 16px 40px; }
       .sn-board { min-height: 64vh; }
+      /* Phones only (Danielle, 21 Dec). Done For You as a stone-coloured
+         deboss, so it can be read without the brightness up. */
+      .sn-emboss {
+        color: rgba(201,188,183,0.34);
+        text-shadow: 0 -1px 0 rgba(0,0,0,0.6), 0 1px 0 rgba(255,235,240,0.12);
+      }
+      /* The flips: no zoom, and the template fades as the post comes in,
+         so no pale edge shows round a tile while it settles. */
+      .sn-tile { -webkit-mask-image: -webkit-radial-gradient(white, black); }
+      .sn-tile img:first-child { transition: opacity 0.9s ease 0.15s; }
+      .sn-tile.is-after img:first-child { opacity: 0; }
+      .sn-tile-after { transform: none; transition: opacity 0.9s ease; }
+      /* Bigger section titles. */
+      .sn-feature-title, .sn-more-h { font-size: 27px; }
     }
   </style>
 
@@ -644,7 +658,8 @@ const price = PRICES.subscription;
         on = true; stop();
         tiles.forEach((t) => t.classList.remove("is-after"));
         board.classList.add("is-reel");
-        const start = reduce ? 900 : 2400;   // the templates are all up, and have been seen
+        // the templates are all up, and have been seen; phones start half a second sooner (21 Dec)
+        const start = reduce ? 900 : (hover.matches ? 2400 : 1900);
         const gap = reduce ? 0 : 650;
         order.forEach((n, k) => later(() => tiles[n] && tiles[n].classList.add("is-after"), start + k * gap));
         if (thenBack) later(reset, start + order.length * gap + 5500);
