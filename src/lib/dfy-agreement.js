@@ -9,7 +9,7 @@
 // `confirm` marks wording Danielle still needs to decide; it is shown
 // highlighted in the draft and must be gone before the agreement goes live.
 
-export const DFY_AGREEMENT_VERSION = "draft-2026-12-21b";
+export const DFY_AGREEMENT_VERSION = "draft-2026-12-21c";
 export const DFY_AGREEMENT_TITLE = "The Marketing Experts — Done For You Content Calendar Subscription Agreement";
 export const DFY_AGREEMENT_NOTE = "A plain-English summary of how we work together, written to set clear expectations. This is a working draft for review — the final wording will be confirmed by The Marketing Experts and takes precedence.";
 
@@ -31,7 +31,7 @@ export const DFY_AGREEMENT = [
   { h: "When you start", p: [
     "If you sign and pay by the <strong>22nd</strong> of the month, your content starts the following month, providing your onboarding is completed by the <strong>28th</strong>. This gives us time to get to know you and prepare your first posts.",
     "If there's ever an exception to these dates, we'll let you know.",
-  ], confirm: "Your answer said \"sign and pay by the 28th\". I've kept signing and paying by the 22nd, with onboarding finished by the 28th. Is that right?" },
+  ] },
   { h: "Getting started", p: [
     "Once your payment is confirmed, we'll send your onboarding details. You'll tell us about yourself, your business and your local area, with the option to upload your photography, and link your Facebook and Instagram accounts.",
     "We start creating your posts once onboarding is complete. If it's completed a little late, we'll still work with you to fit in your full month of posts, which may mean more posts each week. If it's completed much later, we'll move your start to the following month, and you won't be charged for the month you've missed.",
@@ -59,8 +59,8 @@ export const DFY_AGREEMENT = [
     "After your last paid month, your final posts go out as planned, your Facebook and Instagram accounts are unlinked from our scheduling, and your subscription returns to the Content Calendar included with your brand.",
   ] },
   { h: "Missed payments", p: [
-    "We start creating each month's posts once that month's payment has been collected. If a payment doesn't go through, we'll let you know and try again each day for up to a week. If it still hasn't been paid by the <strong>28th</strong>, your subscription is cancelled and your space is offered to another agent on our waitlist.",
-  ], confirm: "Your answer said \"the 28th or the last working day of the month\". I've used the 28th. If the 28th is a weekend, should it be the working day before?" },
+    "We start creating each month's posts once that month's payment has been collected. If a payment doesn't go through, we'll let you know and try again each day until the <strong>last working day of the month</strong>. If it still hasn't been paid by then, your subscription is cancelled and your space is offered to another agent on our waitlist.",
+  ] },
   { h: "Liability & circumstances beyond our control", p: [
     "The Marketing Experts is not liable for delays or missed posts caused by circumstances beyond our reasonable control, including outages or changes at Facebook, Instagram or our scheduling partners. We can't guarantee particular results, such as reach, engagement or enquiries. Our total liability is limited to the fees paid for the affected month.",
   ] },
