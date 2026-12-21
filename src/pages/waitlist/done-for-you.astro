@@ -108,7 +108,7 @@ const price = PRICES.subscription;
               <li class="sn-step">
                 <span class="sn-cap-num">{String(i + 1).padStart(2, "0")}.</span>
                 <h3 class="sn-step-h">{t.title}</h3>
-                <p class="sn-card-p">{t.body}</p>
+                <p class="sn-card-p"><span class="sn-long">{t.body}</span>{t.short && <span class="sn-short">{t.short}</span>}</p>
               </li>
             ))}
           </ol>
@@ -148,7 +148,7 @@ const price = PRICES.subscription;
                 <span class="sn-hub-img"><img src={t.img} alt="" loading="lazy" /></span>
                 <span class="sn-cap">
                   <span class="sn-cap-num">{t.key}</span>
-                  <span class="sn-hub-line">{t.line}</span>
+                  <span class="sn-hub-line"><span class="sn-long">{t.line}</span>{t.short && <span class="sn-short">{t.short}</span>}</span>
                 </span>
               </div>
             ))}
@@ -409,6 +409,7 @@ const price = PRICES.subscription;
     :global(body.sn-across .nav-logo) { opacity: 0; pointer-events: none; }
 
     /* ----- Narrower screens: the sections stack and scroll down ----- */
+    .sn-short { display: none; }
     @media (max-width: 1000px) {
       .sn { height: auto; overflow: visible; --band-h: auto; }
       .sn-rail { flex-direction: column; transform: none !important; height: auto; }
@@ -437,6 +438,9 @@ const price = PRICES.subscription;
       .sn-home { padding: 84px 16px 40px; }
       .sn-panel, .sn-panel + .sn-panel { padding: 8px 16px 40px; }
       .sn-board { min-height: 64vh; }
+      /* Shorter wording on phones (Danielle, 21 Dec). */
+      .sn-long:has(+ .sn-short) { display: none; }
+      .sn-short { display: inline !important; }
       /* Phones only (Danielle, 21 Dec). Done For You as a stone-coloured
          deboss, so it can be read without the brightness up. */
       .sn-emboss {
