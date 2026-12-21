@@ -1,0 +1,231 @@
+---
+// The Studio page's opening on phones (Danielle, 21 Dec), in place of the six
+// boxes: this month's posts come round as one unbroken line and wind down into
+// their dates on the calendar, any of which opens; then the Design Studio, the
+// Marketing Planner, and training with articles. Laptops keep their own.
+interface Post { post_date: string; title: string; post_type: string; image?: string }
+interface Props { posts: Post[] }
+
+// One post a day, Monday to Friday unless a month has weekend posts.
+const byDay = new Map<number, Post>();
+for (const p of Astro.props.posts) {
+  const d = Number(p.post_date.slice(8, 10));
+  if (p.image && !byDay.has(d)) byDay.set(d, p);
+}
+const first = Astro.props.posts[0].post_date;
+const [Y, M] = first.split("-").map(Number);
+const lead = (new Date(Date.UTC(Y, M - 1, 1)).getUTCDay() + 6) % 7;   // the 1st's weekday, Monday 0
+const month = new Date(Date.UTC(Y, M - 1, 1)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TYPES: Record<string, string> = { single: "Single post", carousel: "Carousel", reel: "Reel" };
+const size = (u: string, w: number, h: number) => u.replace("/object/public/", "/render/image/public/") + (u.includes("?") ? "&" : "?") + `width=${w}&height=${h}&resize=cover&quality=78`;
+const posts = [...byDay.entries()].sort((a, b) => a[0] - b[0]).map(([d, p]) => {
+  const i = lead + d - 1;
+  return { d, col: i % 7, row: Math.floor(i / 7), day: DAYS[i % 7], title: p.title, type: TYPES[p.post_type] || "Post", s: size(p.image!, 300, 375), l: size(p.image!, 800, 1000) };
+});
+const minRow = Math.min(...posts.map((p) => p.row));
+posts.forEach((p) => (p.row -= minRow));
+const cols = Math.max(...posts.map((p) => p.col)) > 4 ? 7 : 5;
+const rows = Math.max(...posts.map((p) => p.row)) + 1;
+
+const A = (n: string) => `/assets/tme-studio/phone-${n}-dec26.webp`;
+---
+<div class="spm" data-spm data-month={month} data-cols={cols} data-rows={rows} data-posts={JSON.stringify(posts)}>
+  <section class="spm-track" aria-label="Your Content Calendar">
+    <div class="spm-stage"><div class="spm-world">
+      <div class="spm-head">
+        <h2 class="spm-h">Your Content Calendar</h2>
+        <div class="spm-t">Every month, a new set of posts designed for your brand and ready to personalise. Tap one to see it.</div>
+      </div>
+      <div class="spm-three" aria-hidden="true"></div>
+    </div></div>
+  </section>
+
+  <section class="spm-part">
+    <div class="spm-field spm-field--design">
+      <img src={A("post")} alt="A post open in the Design Studio" loading="lazy" decoding="async" />
+      <img src={A("panel")} alt="The panel where you change its photo and words" loading="lazy" decoding="async" />
+    </div>
+    <h2 class="spm-h">The Design Studio</h2>
+    <div class="spm-t">Choose a post from your calendar and make it yours. Your brand kit and personal details are already set up, so you can change the photo and the words, then download it or copy the caption.</div>
+  </section>
+  <section class="spm-part">
+    <div class="spm-field spm-field--plan"><img src={A("week")} alt="Three days of the planner, with a post on the Thursday" loading="lazy" decoding="async" /></div>
+    <h2 class="spm-h">Your Marketing Planner</h2>
+    <div class="spm-t">Plan your marketing activity, from social media and new property listings to open houses, seasonal campaigns and email marketing, with guided checklists and prompts to help you stay organised.</div>
+  </section>
+  <section class="spm-part">
+    <div class="spm-field spm-field--train">
+      <img src={A("train")} alt="The Getting Started course" loading="lazy" decoding="async" />
+      <img src={A("blog")} alt="A members' article: Should you leave Instagram?" loading="lazy" decoding="async" />
+    </div>
+    <h2 class="spm-h">Training and Articles</h2>
+    <div class="spm-t">Build your marketing knowledge with practical Studio tutorials, digital marketing and strategy training, brand webinars, and articles that are only available to members.</div>
+  </section>
+  <div class="spm-sheet" role="dialog" aria-modal="true" aria-label="A post from the calendar"></div>
+</div>
+
+<style is:global>
+  .spm { display: none; }
+  @media (max-width: 600px) {
+    .spm { display: block; background: var(--paper); padding-bottom: 64px; color: #1c1d22; font-family: var(--sans); }
+    .spm-h { margin: 0; font-family: var(--sans); font-weight: 500; font-size: 30px; line-height: 1; letter-spacing: -0.03em; color: #1c1d22; }
+    .spm-t { margin-top: 12px; font-family: var(--sans); font-size: 16px; line-height: 1.6; font-weight: 500; letter-spacing: -0.17px; color: rgba(28,29,34,0.72); }
+    .spm-track { position: relative; }
+    .spm-stage { position: sticky; top: 0; overflow: hidden; }
+    .spm-world { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+    .spm-head { position: absolute; left: 22px; right: 22px; }
+    .spm-head .spm-t { margin-top: 8px; line-height: 1.4; }
+    .spm-three { position: absolute; inset: 0; perspective: 900px; }
+    .spm-pc { position: absolute; left: 0; top: 0; height: 140px; background-repeat: no-repeat; background-size: 112px 140px; will-change: transform; visibility: hidden; }
+    .spm-hit { all: unset; position: absolute; z-index: 5; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .spm-hit:focus-visible { outline: 2px solid #371e28; outline-offset: 2px; }
+    .spm-cell { position: absolute; border-radius: 2px; background: rgba(201,188,183,0.26); }
+    .spm-cell i { position: absolute; left: 0; top: calc(100% + 2px); font-style: normal; font-size: 13px; line-height: 14px; color: #7e6765; }
+    .spm-dow { position: absolute; font-size: 14px; line-height: 16px; color: #7e6765; }
+    .spm-part { padding-top: 48px; }
+    .spm-part > .spm-h { margin: 24px 22px 0; }
+    .spm-part > .spm-t { margin-left: 22px; margin-right: 22px; }
+    .spm-field { position: relative; height: 392px; overflow: hidden; }
+    .spm-field img { position: absolute; display: block; height: auto; max-width: none; border-radius: 3px; box-shadow: 0 18px 36px -16px rgba(28,29,34,0.45); }
+    .spm-field--design { background: #eae5e1; }
+    .spm-field--design img:first-child { left: 22px; top: 36px; width: 62%; }
+    .spm-field--design img:last-child { right: 22px; top: 74px; width: 43%; }
+    .spm-field--plan { background: #371e28; }
+    .spm-field--plan img { left: 22px; top: 50%; transform: translateY(-50%); width: calc(100% + 40px); }
+    .spm-field--train { background: #c9bcb7; }
+    .spm-field--train img:first-child { left: 22px; top: 40px; width: 47%; }
+    .spm-field--train img:last-child { right: 22px; bottom: 40px; width: 45%; }
+    .spm-sheet { position: fixed; inset: 0; z-index: 1300; box-sizing: border-box; padding: 16px 22px 40px; background: #f4f2f1; color: #1c1d22; overflow-y: auto; overscroll-behavior: contain; opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+    .spm-sheet.is-sheet-on { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity .3s ease; }
+    .spm-sheet button { all: unset; cursor: pointer; display: inline-flex; align-items: center; min-height: 44px; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+    .spm-sheet img { display: block; width: 82%; aspect-ratio: 4 / 5; margin: 8px auto 22px; border-radius: 3px; background: #eae5e1; box-shadow: 0 0 0 1px rgba(55,30,40,0.1); }
+    .spm-sheet .spm-lab { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: #7e6765; margin-bottom: 12px; }
+    .spm-step { display: flex; justify-content: space-between; margin-top: 20px; border-top: 1px solid #c9bcb7; }
+  }
+</style>
+
+<script>
+  type Post = { d: number; col: number; row: number; day: string; title: string; type: string; s: string; l: string };
+  const root = document.querySelector<HTMLElement>("[data-spm]");
+  if (root) {
+    const phone = matchMedia("(max-width: 600px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+    const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const posts: Post[] = JSON.parse(root.dataset.posts!), cols = +root.dataset.cols!, rows = +root.dataset.rows!, month = root.dataset.month!;
+    const track = q(".spm-track"), stage = q(".spm-stage"), world = q(".spm-world"), three = q(".spm-three"), head = q(".spm-head"), sheet = q(".spm-sheet");
+    const clamp = (v: number) => Math.min(1, Math.max(0, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t, ease = (t: number) => t * t * (3 - 2 * t);
+    const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+    const N = 5;                 // the upright strips a card is made of, so it bends round the corners
+    const CW = 112, STEP = 122;  // a card's width on the ribbon, and from one to the next
+
+    // The line: in from the top left, across the front, round the back, across
+    // the front again, then down into the calendar and along its rows, turning
+    // at each end. Every post stays on it, in order, the whole way.
+    // Across (page widths), down (screen heights), depth (px).
+    const PTS = [[-1.5, -0.5, 40], [-0.95, -0.4, 70], [-0.45, -0.32, 95], [0.02, -0.25, 100], [0.42, -0.17, 10], [0.52, -0.08, -260], [0.18, -0.04, -540], [-0.3, -0.02, -560], [-0.58, 0.04, -270], [-0.42, 0.13, 20], [-0.02, 0.2, 100], [0.36, 0.29, 50], [0.62, 0.42, 0]];
+    type Card = { end: number; flat: HTMLElement; strips: { el: HTMLElement; col: number }[] };
+    let line: number[][] = [], cards: Card[] = [], hits: HTMLElement[] = [], H = 0, drop = 0, travel = 0, cur = -1, raf = 0, lastW = 0;
+
+    const px = (h: string) => { const d = document.createElement("div"); d.style.cssText = `position:absolute;visibility:hidden;width:0;height:${h}`; document.body.appendChild(d); const n = d.getBoundingClientRect().height; d.remove(); return n; };
+
+    const build = () => {
+      if (!phone.matches || innerWidth === lastW) return;
+      lastW = innerWidth; cancelAnimationFrame(raf); raf = 0; cur = -1; cards = []; hits = []; line = [];
+      three.innerHTML = ""; world.querySelectorAll(".spm-cell, .spm-dow, .spm-hit").forEach((e) => e.remove());
+      // Measured once, as on the home page, so the address bar changes nothing:
+      // the calendar fits the screen with the bar showing, the stage fills it without.
+      const small = Math.max(520, px("100svh") || innerHeight); let full = Math.max(small, px("100lvh"));
+      if (full - small < 2 && Math.min(screen.width, screen.height) <= 600) { const s = Math.max(screen.width, screen.height); full = Math.max(full, s - (s >= 812 ? 44 : 20)); }
+      const W = track.clientWidth; H = full;
+      stage.style.height = `${H}px`; track.style.height = `${small * 3.6 + H}px`; world.style.height = `${small + H}px`;
+      drop = small * 0.92; const cy = small * 0.5;
+      three.style.perspectiveOrigin = `50% ${cy}px`; head.style.top = `${drop + 64}px`;
+      const headH = 64 + head.offsetHeight + 40, top = drop + headH, gy = 22, gx = cols > 5 ? 5 : 8;
+      const ch = Math.min(((W - 44 - gx * (cols - 1)) / cols) * 1.25, (small - headH - 28) / rows - gy), cw = ch / 1.25, x0 = (W - cw * cols - gx * (cols - 1)) / 2, sc = cw / CW;
+      const add = (tag: string, c: string, x: number, y: number, w = 0, h = 0) => { const e = document.createElement(tag); e.className = c; e.style.left = `${x}px`; e.style.top = `${y}px`; if (w) { e.style.width = `${w}px`; e.style.height = `${h}px`; } world.insertBefore(e, c === "spm-hit" ? null : three); return e; };
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].slice(0, cols).forEach((d, i) => { add("span", "spm-dow", x0 + i * (cw + gx), top - 20).textContent = d; });
+      posts.forEach((p) => {
+        const x = x0 + p.col * (cw + gx), y = top + p.row * (ch + gy);
+        const n = document.createElement("i"); n.textContent = String(p.d); add("span", "spm-cell", x, y, cw, ch).append(n);
+        const b = add("button", "spm-hit", x, y, cw, ch); b.setAttribute("aria-label", `${p.d} ${month}: ${p.title}`); b.addEventListener("click", () => openPost(posts.indexOf(p))); hits.push(b);
+      });
+      // Row one runs right to left (the line comes in on the right), the next left to right, and so on.
+      const order = [...posts].sort((a, b) => a.row - b.row || (a.row % 2 ? a.col - b.col : b.col - a.col));
+      const mid = (p: Post) => [x0 + p.col * (cw + gx) + cw / 2, top + p.row * (ch + gy) + ch / 2];
+      // Each point: x, y, z, size, bend (1 on the ribbon, 0 in the calendar).
+      const K = PTS.map((p) => [W / 2 + p[0] * W, cy + p[1] * small, p[2], 1, 1]);
+      K.push([W * 1.1, mix(K[K.length - 1][1], mid(order[0])[1], 0.62), 0, mix(1, sc, 0.65), 0.35]);
+      const firstCell = K.length; order.forEach((p) => K.push([...mid(p), 0, sc, 0]));
+      let u = 0; const ends: number[] = [];
+      for (let i = 0; i < K.length - 1; i++) {
+        const a = K[Math.max(0, i - 1)], b = K[i], c = K[i + 1], d = K[Math.min(K.length - 1, i + 2)], seg: number[][] = [], grid = i >= firstCell;
+        if (grid) ends.push(u);
+        for (let j = 0; j < 24; j++) { const t = j / 24; seg.push([...[0, 1, 2].map((k) => (grid ? mix(b[k], c[k], t) : cr(a[k], b[k], c[k], d[k], t))), mix(b[3], c[3], t), mix(b[4], c[4], t)]); }
+        seg.push(c);
+        let len = 0; const L = [0];
+        for (let j = 1; j < seg.length; j++) L.push((len += Math.hypot(seg[j][0] - seg[j - 1][0], seg[j][1] - seg[j - 1][1], seg[j][2] - seg[j - 1][2])));
+        const units = grid ? 1 : len / ((STEP * (b[3] + c[3])) / 2);
+        for (let j = 0; j < 24; j++) line.push([...seg[j], u + (units * L[j]) / len]);
+        u += units;
+      }
+      ends.push(u); line.push([...K[K.length - 1], u]);
+      cards = order.map((p, i) => {
+        const make = (w: number) => { const e = document.createElement("span"); e.className = "spm-pc"; e.style.width = `${w}px`; e.style.backgroundImage = `url("${p.s}")`; three.append(e); return e; };
+        return { end: ends[i], flat: make(CW), strips: Array.from({ length: N }, () => ({ el: make(CW / N + 3), col: -1 })) };
+      });
+      travel = u - line[Math.floor(24 * 8.6)][5];   // the front post starts most of the way round
+      tick();
+    };
+
+    const on = (u: number) => {
+      const l = line, hiN = l.length - 1;
+      if (u <= 0) return { x: l[0][0] + u * STEP, y: l[0][1] + u * 18, z: l[0][2], s: 1, w: 1, dx: 1, dy: 0.15, dz: 0 };
+      if (u >= l[hiN][5]) { const e = l[hiN]; return { x: e[0], y: e[1], z: 0, s: e[3], w: 0, dx: 1, dy: 0, dz: 0 }; }
+      let lo = 0, hi = hiN; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (l[m][5] <= u) lo = m; else hi = m; }
+      const A = l[lo], B = l[hi], f = (u - A[5]) / (B[5] - A[5] || 1);
+      return { x: mix(A[0], B[0], f), y: mix(A[1], B[1], f), z: mix(A[2], B[2], f), s: mix(A[3], B[3], f), w: mix(A[4], B[4], f), dx: B[0] - A[0], dy: B[1] - A[1], dz: B[2] - A[2] };
+    };
+    const paint = (p: number) => {
+      const left = Math.pow(1 - p, 1.35) * travel, sw = CW / N;
+      world.style.transform = `translate3d(0, ${(-drop * ease(clamp((p - 0.2) / 0.5))).toFixed(1)}px, 0)`;
+      for (const c of cards) {
+        const u = c.end - left, m = on(u), hide = u < -1, flat = m.w < 0.02;
+        c.flat.style.visibility = flat && !hide ? "visible" : "hidden";
+        if (flat) c.flat.style.transform = `translate3d(${(m.x - CW / 2).toFixed(2)}px, ${(m.y - 70).toFixed(2)}px, 0) scale(${m.s.toFixed(4)})`;
+        c.strips.forEach((st, k) => {
+          if (hide || flat) { st.el.style.visibility = "hidden"; return; }
+          const off = (k + 0.5 - N / 2) * sw, r = on(u + off / STEP);
+          let yaw = Math.atan2(-r.dz, r.dx), roll = Math.atan2(r.dy, Math.hypot(r.dx, r.dz)), col = k;
+          // Round the back, show the picture the right way round.
+          if (Math.abs(yaw) > Math.PI / 2) { yaw -= Math.sign(yaw) * Math.PI; roll = -roll; col = N - 1 - k; }
+          const w = m.w, x = mix(m.x + (col !== k ? -off : off) * m.s, r.x, w), y = mix(m.y, r.y, w), z = mix(m.z, r.z, w);
+          if (st.col !== col) { st.col = col; st.el.style.backgroundPosition = `${1.5 - col * sw}px 0`; }
+          st.el.style.visibility = "visible";
+          st.el.style.transform = `translate3d(${(x - sw / 2 - 1.5).toFixed(2)}px, ${(y - 70).toFixed(2)}px, ${z.toFixed(1)}px) rotateY(${(yaw * w).toFixed(3)}rad) rotateZ(${(roll * w).toFixed(3)}rad) scale(${m.s.toFixed(4)})`;
+        });
+      }
+      hits.forEach((b) => { b.style.pointerEvents = p > 0.97 ? "auto" : "none"; b.tabIndex = p > 0.97 ? 0 : -1; });
+    };
+    const tick = () => {
+      raf = 0; if (!cards.length || !phone.matches) return;
+      const goal = still.matches ? 1 : clamp(-track.getBoundingClientRect().top / ((track.offsetHeight - H) * 0.93)), d = goal - cur;
+      cur = cur < 0 || still.matches || Math.abs(d) < 0.0003 ? goal : cur + d * 0.16;
+      paint(cur); if (cur !== goal) raf = requestAnimationFrame(tick);
+    };
+    addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
+    addEventListener("resize", build);
+    build();
+
+    // A post, opened from the calendar.
+    const fill = (i: number) => {
+      const p = posts[i]; sheet.replaceChildren(); sheet.scrollTop = 0;
+      const btn = (t: string, go: () => void) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", go); return b; };
+      const div = (c: string, t: string, tag = "div") => { const e = document.createElement(tag); e.className = c; e.textContent = t; return e; };
+      const img = new Image(); img.alt = ""; img.src = p.l;
+      const step = div("spm-step", "");
+      step.append(i ? btn("← Previous", () => fill(i - 1)) : document.createElement("span"), i < posts.length - 1 ? btn("Next →", () => fill(i + 1)) : document.createElement("span"));
+      sheet.append(btn("← Back to the calendar", () => history.back()), img, div("spm-lab", `${p.day} ${p.d} ${month} · ${p.type}`), div("spm-h", p.title, "h2"), div("spm-t", "Open it in the Studio to change the words and photos and make it yours."), step);
+    };
+    const openPost = (i: number) => { fill(i); (window as any).__spSheet?.(sheet); };
+  }
+</script>

@@ -4,6 +4,7 @@
 // and spacious, in the About page's manner. Only The Marketing Experts build
 // renders this; TMKE's /studio stays the redirect to /account/studio.
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import StudioPhone from "./StudioPhone.astro";
 import { memberHref } from "../../data/site-brand.mjs";
 
 // The Content Calendar card shows a real post from the live Property month,
@@ -92,6 +93,9 @@ const inside = [
   description="The Studio gives you a clearer way to do your marketing. It's yours to use as part of The Experts Group."
 >
   <h1 class="sp-vh">The Studio</h1>
+
+  <!-- Phones only (Danielle, 21 Dec), in place of the section below. -->
+  <StudioPhone posts={data.posts} />
 
   <!-- What's Inside, played on the scroll (Danielle, 11 Dec): the two words
        come in from either side, this month's posts sweep through in a ribbon,
@@ -488,7 +492,7 @@ const inside = [
     .sp-lede, .sp-intro, .sp-inside, .sp-cta { padding-left: 22px; padding-right: 22px; }
     .sp-intro { padding-top: 64px; }
     .sp-wide { margin-top: 36px; }
-    .sp-show { padding: 72px 22px 0; }
+    .sp-show { display: none; }   /* phones have StudioPhone instead */
     .sp-boxes { grid-template-columns: 1fr; }
     .sp-cta { padding-top: 88px; }
     .sp-cta-pair { grid-template-columns: 1fr; }
@@ -548,6 +552,7 @@ const inside = [
     };
     history.pushState({ spSheet: 1 }, "");
   };
+  (window as any).__spSheet = (el: HTMLElement) => { if (!sheetOff) sheetOpen(el, () => {}); };   // the calendar's posts (StudioPhone)
   const sheetClose = () => { if (sheetOff) history.back(); };
   addEventListener("popstate", () => sheetOff?.());
   if (history.state?.spSheet) history.replaceState(null, "");   // reloaded with one open
