@@ -96,7 +96,7 @@ import "../../../styles/account-sections.css";
     .ws-hero { margin-bottom: -9px; }   /* intro to Step 01: a quarter less than the usual 36px (Danielle, 21 Dec) */
     .dj-sub :global(p) { margin: 0 0 10px; }
     .dj-sub :global(p:last-child) { margin-bottom: 0; }
-    #dj-scroll-hint { margin-top: 22px; }   /* the card's own gap, as above the agreement */
+    #dj-scroll-hint { margin-top: 18px; }   /* the card's 22px gap less a fifth (Danielle, 21 Dec) */
     .dj-loading { font-size: 14px; color: #7e6765; margin: 8px 0 24px; }
     .dj-banner { font-size: 14px; background: #eae5e1; color: #371e28; padding: 10px 14px; margin: 0 0 18px; border-left: 3px solid #371e28; }
     .dj-card { background: #fff; border: 1px solid #eae5e1; padding: 22px 24px; font-size: 14px; line-height: 1.5; color: #2b2226; }
@@ -215,8 +215,25 @@ import "../../../styles/account-sections.css";
       };
       terms.addEventListener("scroll", unlock);
       requestAnimationFrame(unlock);
+      parkWheel(terms);
     }
 
+    /* The agreement takes the wheel (Danielle, 21 Dec): once the whole box is
+       on screen, scrolling moves the agreement first, and at its end (or its
+       top, going back up) the page scrolls on as normal. Caught on window
+       before Lenis's smooth scroll sees it, the way The Edit's packs do. */
+    function parkWheel(box) {
+      window.addEventListener("wheel", (e) => {
+        if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+        const r = box.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) return;       // not wholly on screen yet: the page scrolls
+        const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+        const atTop = box.scrollTop <= 0;
+        if ((e.deltaY > 0 && atEnd) || (e.deltaY < 0 && atTop)) return; // done with the box: back to the page
+        e.preventDefault(); e.stopImmediatePropagation();
+        box.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      }, { capture: true, passive: false });
+    }
     function brand() { const b = document.querySelector('input[name="dj-brand"]:checked'); return b ? b.value : (DATA && DATA.brand) || null; }
     function check() {
       const name = $("dj-name").value.replace(/\s+/g, " ").trim();
