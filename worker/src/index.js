@@ -11529,7 +11529,12 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         // The invite's columns once dfy_join.sql has run; the list without them before.
         const list = (await sbGetAll(env, "dfy_waitlist", `select=${COLS},invite_token,start_month,invite_deadline,signed_at,paid_at,chosen_brand&order=created_at.asc`))
           || (await sbGetAll(env, "dfy_waitlist", `select=${COLS}&order=created_at.asc`)) || [];
+        // Each person's audit: every step recorded for them, oldest first (dfy_waitlist_capacity.sql).
+        const evs = (await sbGetAll(env, "dfy_waitlist_events", "select=waitlist_id,at,event,detail,by_email&order=at.asc")) || [];
+        const byRow = {};
+        evs.forEach((e) => { (byRow[e.waitlist_id] = byRow[e.waitlist_id] || []).push({ at: e.at, event: e.event, detail: e.detail, by: e.by_email }); });
         list.forEach((r) => {
+          r.events = byRow[r.id] || [];
           r.invite_link = r.invite_token && r.status === "invited" ? dfyInviteLink(env, r.invite_token) : null;
           r.start_label = r.start_month ? dfyMonthLabel(r.start_month) : null;
           delete r.invite_token;

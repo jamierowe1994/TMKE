@@ -69,8 +69,18 @@ import "../../styles/money-os.css";
     .dfy .dfw-tx p + p { margin-top: 2px; color: var(--tx); }
     .dfy .dfw-row label { display: flex; align-items: center; gap: 8px; color: var(--tx); }
     .dfy .dfw-row input, .dfy .dfw-row select, .dfy .dfw-st { height: 36px; padding: 0 8px; border: 1px solid var(--stone); border-radius: 4px; background: #fff; }
-    .dfy .dfw-inv { display: block; margin-top: 4px; color: var(--taupe, #7e6765); }
-    .dfy .dfw-copy { display: block; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; color: var(--wine, #371e28); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .dfy tr.dfw-audit td { background: var(--paper, #f4f2f1); padding: 16px 18px; }
+    .dfy .dfw-a { display: flex; flex-direction: column; gap: 12px; }
+    .dfy .dfw-a-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+    .dfy .dfw-a-facts dt { color: var(--taupe, #7e6765); }
+    .dfy .dfw-a-facts dd { margin: 0; }
+    .dfy .dfw-a-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .dfy .dfw-a-steps li { display: flex; gap: 18px; }
+    .dfy .dfw-a-when { flex: 0 0 170px; color: var(--taupe, #7e6765); }
+    .dfy .dfw-a-steps em { font-style: normal; color: var(--taupe, #7e6765); }
+    .dfy .dfw-a-btn { white-space: nowrap; }
+    .dfy .dfw-a .dfw-copy { align-self: flex-start; }
+    .dfy .dfw-copy { display: inline-block; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--wine, #371e28); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .dfy .dfw-row input { width: 80px; }
     .dfy tr.dfw-gone td { color: var(--tx); text-decoration: line-through; }
     .dfy .fig { min-height: 110px; }
@@ -619,16 +629,35 @@ import "../../styles/money-os.css";
       waitBusy = false;
       if (view === 'list') render();
     }
-    // Under an invited person's status: their start month, deadline, how far
-    // they've got, and their invite link to copy (Danielle, 21 Dec; dfy_join.sql).
-    function inviteLine(r, day) {
-      const bits = [];
-      if (r.start_label && (r.status === 'invited' || r.status === 'joined')) bits.push(`Starts ${r.start_label}`);
-      if (r.status === 'invited' && r.invite_deadline) bits.push(`by ${day(r.invite_deadline)}`);
-      if (r.paid_at) bits.push(`Paid ${day(r.paid_at)}`);
-      else if (r.signed_at) bits.push(`Signed ${day(r.signed_at)}, not paid`);
-      return (bits.length ? `<small class="dfw-inv">${esc(bits.join(' · '))}</small>` : '')
-        + (r.invite_link ? `<button type="button" class="dfw-copy" data-wcopy="${esc(r.invite_link)}">Copy invite link</button>` : '');
+    /* Each person's audit (Danielle, 21 Dec): every row stays one height; "See
+       audit" in the last column opens a full-width panel under the row with
+       their invite details and every step recorded, oldest first. */
+    const AUDIT_OPEN = new Set();
+    const AUDIT_EMAIL = { dfy_waitlist_joined: 'Waitlist confirmation', dfy_waitlist_capacity: 'At capacity update', dfy_waitlist_invited: 'Invite',
+      dfy_invite_chase_1: 'Invite chaser 1', dfy_invite_chase_2: 'Invite chaser 2', dfy_unpaid_chase_1: 'Payment chaser 1', dfy_unpaid_chase_2: 'Payment chaser 2' };
+    function auditWords(e) {
+      if (e.event === 'joined') return `Joined the waitlist${e.detail ? ` (${e.detail})` : ''}`;
+      if (e.event === 'team_told') return 'Danielle and Sam told';
+      if (e.event === 'email_sent') return `Email sent: ${AUDIT_EMAIL[e.detail] || e.detail || 'email'}`;
+      if (e.event === 'status') return `Status changed to ${WAIT_STATUS[e.detail] || e.detail}`;
+      if (e.event === 'signed') return `Signed the agreement${e.detail ? ` as ${e.detail}` : ''}`;
+      if (e.event === 'payment_opened') return 'Went to payment';
+      if (e.event === 'paid') return `Paid${e.detail ? ` (${e.detail})` : ''}`;
+      return [e.event, e.detail].filter(Boolean).join(': ');
+    }
+    function auditRow(r, day) {
+      const when = (iso) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+      const facts = [];
+      if (r.start_label) facts.push(['Starts', r.start_label]);
+      if (r.invite_deadline) facts.push(['Activate by', day(r.invite_deadline)]);
+      if (r.chosen_brand && r.chosen_brand !== r.brand) facts.push(['Brand chosen', r.chosen_brand]);
+      facts.push(['Signed', r.signed_at ? when(r.signed_at) : 'Not yet'], ['Paid', r.paid_at ? when(r.paid_at) : 'Not yet']);
+      const steps = (r.events || []).map((e) => `<li><span class="dfw-a-when">${esc(when(e.at))}</span><span>${esc(auditWords(e))}${e.by ? ` <em>by ${esc(e.by.split('@')[0])}</em>` : ''}</span></li>`).join('');
+      return `<tr class="dfw-audit"><td colspan="8"><div class="dfw-a">
+        <dl class="dfw-a-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        ${r.invite_link ? `<button type="button" class="dfw-copy" data-wcopy="${esc(r.invite_link)}">Copy invite link</button>` : ''}
+        ${steps ? `<ol class="dfw-a-steps">${steps}</ol>` : '<p class="tx">Nothing recorded yet. Steps are recorded from 21 Dec.</p>'}
+      </div></td></tr>`;
     }
     function waitlistView() {
       if (!WAIT) { if (!waitErr && !waitBusy) setTimeout(() => loadWait(), 0); return `<p class="state">${esc(waitErr || 'Loading the waitlist…')}</p>`; }
@@ -644,13 +673,15 @@ import "../../styles/money-os.css";
           <select data-waud><option value="teg"${W.audience === 'teg' ? ' selected' : ''}>TEG agents only</option><option value="all"${W.audience === 'all' ? ' selected' : ''}>Everyone</option></select></div>
       </div>
       <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">Waitlist</span><span class="aside">${W.taken} of ${W.spaces} spaces paid for · ${W.joined ?? 0} on the list</span></div>
-      <div class="tablewrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Brand</th><th>Agent check</th><th>Joined</th><th>Status</th></tr></thead><tbody>
+      <div class="tablewrap"><table><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Brand</th><th>Agent check</th><th>Joined</th><th>Status</th><th>Audit</th></tr></thead><tbody>
       ${(W.list || []).map((r) => `<tr class="${r.status === 'removed' ? 'dfw-gone' : ''}">
         <td>${r.place || '–'}</td><td>${esc(r.name)}</td><td class="tx">${esc(r.email)}</td><td class="tx">${esc(r.brand)}</td>
         <td>${r.brand === 'Independent agent' ? '<span class="tx">–</span>' : `<span class="chip ${r.matched ? 'good' : 'wait'}">${r.matched ? 'Agent found' : 'Not found'}</span>`}</td>
         <td class="tx">${day(r.created_at)}</td>
-        <td><select class="dfw-st" data-wst="${esc(r.id)}">${Object.entries(WAIT_STATUS).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select>${inviteLine(r, day)}</td></tr>`).join('')
-        || '<tr><td colspan="7" class="tx">Nobody on the waitlist yet.</td></tr>'}
+        <td><select class="dfw-st" data-wst="${esc(r.id)}">${Object.entries(WAIT_STATUS).map(([k, t]) => `<option value="${k}"${k === r.status ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+        <td><button type="button" class="dfw-copy dfw-a-btn" data-waudit="${esc(r.id)}" aria-expanded="${AUDIT_OPEN.has(r.id)}">${AUDIT_OPEN.has(r.id) ? 'Hide audit' : 'See audit'} <span aria-hidden="true">${AUDIT_OPEN.has(r.id) ? '▴' : '▾'}</span></button></td></tr>
+        ${AUDIT_OPEN.has(r.id) ? auditRow(r, day) : ''}`).join('')
+        || '<tr><td colspan="8" class="tx">Nobody on the waitlist yet.</td></tr>'}
       </tbody></table></div></div>
       ${waitMsg ? `<p class="state bad">${esc(waitMsg)}</p>` : ''}`;
     }
@@ -2183,6 +2214,7 @@ import "../../styles/money-os.css";
       const d = t.dataset || {};
       if (d.close !== undefined) return closePop();
       if (d.tab) { listTab = d.tab; return render(); }
+      if (d.waudit) { AUDIT_OPEN.has(d.waudit) ? AUDIT_OPEN.delete(d.waudit) : AUDIT_OPEN.add(d.waudit); return render(); }
       if (d.wcopy) {
         try { await navigator.clipboard.writeText(d.wcopy); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy invite link'; }, 1600); } catch (_) { prompt('Their invite link:', d.wcopy); }
         return;
