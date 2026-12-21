@@ -96,7 +96,10 @@ export function people(cards, today) {
   cards.forEach((c) => {
     if (!c.owner) return;
     const p = by.get(c.owner) || { name: c.owner, late: 0, soon: 0, areas: [] };
-    const t = tally((c.lines || []).flatMap((l) => l.items || []), today);
+    // The same piece of work on two of their cards (an invoice) counts once.
+    p.seen = p.seen || new Set();
+    const items = (c.lines || []).flatMap((l) => l.items || []).filter((it) => !it.id || (!p.seen.has(it.id) && p.seen.add(it.id)));
+    const t = tally(items, today);
     p.late += t.late; p.soon += t.soon; p.areas.push(c.title);
     by.set(c.owner, p);
   });
@@ -106,9 +109,10 @@ export function people(cards, today) {
 /* ---------- Content calendars ----------
    Next month's content is finished by the 18th: finished means published
    (a month can be published ahead with a later go-live date). A month that
-   should already be out and isn't stays on the list, late. Only editions that
-   are in use are expected: one with a row this month or next, or one
-   published in the last three months. */
+   was started, should already be out and isn't stays on the list, late; an
+   edition whose first month is next month has no this month to be late.
+   Only editions that are in use are expected: one with a row this month or
+   next, or one published in the last three months. */
 const STAGES = ["Not started", "Initial planning", "Creation", "Captioning and guidance", "Final checks"];
 export function calendarLines({ months = [], editions = {}, today }) {
   const ym = ymOf(today), next = ymAdd(ym, 1), since = ymAdd(ym, -3);
@@ -119,12 +123,12 @@ export function calendarLines({ months = [], editions = {}, today }) {
   const item = (ed, forYm, due) => {
     const m = rows.find((x) => x.edition === ed && x.ym === forYm);
     const done = !!m && m.status === "published";
-    return { label: `${monthName(forYm)}: ${editions[ed] || ed}`, due, done, doneOn: done ? ukDay(m.published_at) : "", note: m ? `At ${STAGES[m.stage >= 1 && m.stage <= 4 ? m.stage : 1]}` : STAGES[0], id: m && m.id };
+    return { label: `${monthName(forYm)}: ${editions[ed] || ed}`, due, done, doneOn: done ? ukDay(m.published_at) : "", note: m ? `At ${STAGES[m.stage >= 1 && m.stage <= 4 ? m.stage : 1]}` : STAGES[0], started: !!m };
   };
   const lines = [];
   inUse.forEach((ed) => {
     const now = item(ed, ym, dayIn(ymAdd(ym, -1), RULES.calendarDay));
-    if (!now.done) lines.push({ label: now.label, items: [now], sub: now.note, href: "/admin/content-calendar" });
+    if (!now.done && now.started) lines.push({ label: now.label, items: [now], sub: now.note, href: "/admin/content-calendar" });
     const nx = item(ed, next, dayIn(ym, RULES.calendarDay));
     lines.push({ label: nx.label, items: [nx], sub: nx.done ? "" : nx.note, href: "/admin/content-calendar" });
   });
@@ -249,9 +253,11 @@ export function dfyLines({ clients = [], posts = [], doneMonths = [], approvals 
 
 /* ---------- Videography and photography ----------
    Not a to-do list: how full Jack's time is, and with what (Danielle, 21 Dec).
-   His time is the hours open in Diary and availability (a list of bookable
-   hours for each weekday). A shoot takes the slot it was booked for, else its
-   package's filming time. Three kinds: brand shoots, filming for a social
+   His time is the days open in Diary and availability, and "full" is the
+   share of those days with a shoot on them: most bookings have no length
+   recorded (found on the real ones, 21 Dec), so hours can't be the measure.
+   Where a length is known (the slot it was booked for, else its package's
+   filming time) the hours are added up beside it. Three kinds: brand shoots, filming for a social
    media client's package ("shot and scheduled"), and agent shoots, which is
    everything else. Discovery calls and cancelled bookings aren't shoots. */
 export const SHOOT_KINDS = [["agent", "Agent shoots"], ["brand", "Brand shoots"], ["smm", "Shot and scheduled"]];
@@ -265,13 +271,14 @@ export function videoMonth({ bookings = [], availability = [], ym, today, hoursO
   }
   const shoots = bookings.filter((b) => b.shoot_date && ymOf(ukDay(b.shoot_date)) === ym && b.stage !== "cancelled" && b.service_type !== "discovery")
     .map((b) => ({ ...b, on: ukDay(b.shoot_date), kind: shootKind(b), hours: b.duration_min ? b.duration_min / 60 : hoursOf(b) || 0 }));
-  const hours = shoots.reduce((s, b) => s + b.hours, 0), days = new Set(shoots.map((b) => b.on)).size;
+  const hours = shoots.reduce((s, b) => s + b.hours, 0), days = new Set(shoots.map((b) => b.on)).size, timed = shoots.filter((b) => b.hours > 0).length;
   const kinds = SHOOT_KINDS.map(([key, label]) => { const mine = shoots.filter((b) => b.kind === key); return { key, label, count: mine.length, hours: mine.reduce((s, b) => s + b.hours, 0) }; });
   const types = new Map();
   shoots.forEach((b) => { const t = String(b.service || b.service_type || "Shoot").trim(); types.set(t, (types.get(t) || 0) + 1); });
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   return {
-    ym, shoots, hours, days, capHours, capDays, pctHours: pct(hours, capHours), pctDays: pct(days, capDays), kinds,
+    ym, shoots, hours, timed, days, capHours, capDays, pctHours: pct(hours, capHours), pctDays: pct(days, capDays),
+    kinds: kinds.map((k) => ({ ...k, share: pct(k.count, shoots.length) })),
     types: [...types].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
     upcoming: shoots.filter((b) => b.on >= today).sort((a, b) => String(a.shoot_date).localeCompare(String(b.shoot_date))),
   };
@@ -308,11 +315,14 @@ export function invoiceItems({ monthly, today, pick = () => true, months }) {
     const done = c.k === "paid" || c.k === "sent";
     if (m !== ym && done) return;
     const day = (r.auto && r.auto.day_of_month) || 5;
-    out.push({ label: `${r.client || r.payer || "Invoice"}, ${monthName(m)}`, due: dayIn(m, day), done, note: c.k === "draft" ? "Draft, not sent" : c.k === "paid" ? "Paid" : "", row: r.id, ym: m });
+    out.push({ id: `inv:${r.id}:${m}`, label: `${r.client || r.payer || "Invoice"}, ${monthName(m)}`, due: dayIn(m, day), done, note: c.k === "draft" ? "Draft, not sent" : c.k === "paid" ? "Paid" : "", row: r.id, ym: m });
   }));
   return out;
 }
 const pounds = (p) => "£" + Math.round((p || 0) / 100).toLocaleString("en-GB");
+/* What a brand pays each month for its agents (their calendar and hub): the
+   regular invoices to the three brands, as they're named in Invoicing. */
+export const isBrandInvoice = (r) => r.kind === "recurring" && r.sub !== "social" && /agent assets|marketing hub|calendar/i.test([r.client, r.auto && r.auto.line].join(" "));
 export function revenueLines({ monthly, book, today }) {
   const ym = ymOf(today), href = "/admin/invoicing";
   const lines = [

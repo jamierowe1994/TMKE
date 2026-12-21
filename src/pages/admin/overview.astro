@@ -143,9 +143,9 @@ import "../../styles/money-os.css";
     /* ---------- The cards ---------- */
     const failed = (...keys) => { const k = keys.find((x) => D.err[x]); return k ? `Couldn't load this: ${D.err[k]}` : ""; };
     function cards() {
-      const calInv = D.monthly ? O.invoiceItems({ monthly: D.monthly, today, pick: (r) => /calendar/i.test([r.client, r.payer, r.sub, r.auto && r.auto.line].join(" ")) }) : [];
+      const calInv = D.monthly ? O.invoiceItems({ monthly: D.monthly, today, pick: O.isBrandInvoice }) : [];
       const calendar = failed("months") ? [] : O.calendarLines({ months: D.months, editions: EDITION_NAMES, today });
-      if (!failed("months")) calendar.push({ label: `Calendar invoices sent, ${O.monthName(O.ymOf(today))}`, href: "/admin/invoicing", items: calInv, empty: D.monthly ? "No calendar invoice set up" : "Couldn't load" });
+      if (!failed("months")) calendar.push({ label: `Brand invoices sent, ${O.monthName(O.ymOf(today))}`, sub: "What each brand pays for its agents", href: "/admin/invoicing", items: calInv, empty: D.monthly ? "None due" : "Couldn't load" });
       return [
         { key: "calendars", title: "Content calendars", owner: O.OWNERS.calendars, error: failed("months"), lines: calendar },
         { key: "support", title: "Agent support", owner: O.OWNERS.support, error: failed("blogs", "guides"), lines: failed("blogs", "guides") ? [] : O.supportLines({ blogs: D.blogs, guides: D.guides, today }) },
@@ -185,9 +185,9 @@ import "../../styles/money-os.css";
       const label = Object.fromEntries(O.SHOOT_KINDS);
       return videoMonths().map((v, i) => `
         <p class="ov-sec"${i ? "" : ' style="border-top:0"'}>${esc(O.monthName(v.ym))}</p>
-        <div class="ov-big"><b>${v.capHours ? `${v.pctHours}%` : "No hours set"}</b><span>${v.capHours ? "of his open hours booked" : "in Diary and availability"}</span></div>
-        <p class="ov-said">${v.shoots.length} shoot${v.shoots.length === 1 ? "" : "s"}, ${hrs(v.hours)} of filming out of ${hrs(v.capHours)} open. A shoot on ${v.days} of ${v.capDays} working days${v.capDays ? ` (${v.pctDays}%)` : ""}.</p>
-        ${v.shoots.length ? `<div class="ov-bars">${v.kinds.map((k) => `<div class="ov-bar"><span>${esc(k.label)}</span><span>${k.count} shoot${k.count === 1 ? "" : "s"}, ${hrs(k.hours)}${v.hours ? `, ${Math.round(k.hours / v.hours * 100)}%` : ""}</span><i><u style="width:${v.hours ? Math.round(k.hours / v.hours * 100) : 0}%"></u></i></div>`).join("")}</div>
+        <div class="ov-big"><b>${v.capDays ? `${v.pctDays}%` : "No days set"}</b><span>${v.capDays ? "of his working days have a shoot" : "in Diary and availability"}</span></div>
+        <p class="ov-said">${v.shoots.length} shoot${v.shoots.length === 1 ? "" : "s"} on ${v.days} of ${v.capDays} working days.${v.timed ? ` ${v.timed === v.shoots.length ? "Filming time" : `Filming time is recorded for ${v.timed} of them`}: ${hrs(v.hours)}.` : v.shoots.length ? " None has a length recorded, so this goes by days." : ""}</p>
+        ${v.shoots.length ? `<div class="ov-bars">${v.kinds.map((k) => `<div class="ov-bar"><span>${esc(k.label)}</span><span>${k.count} shoot${k.count === 1 ? "" : "s"}, ${k.share}%</span><i><u style="width:${k.share}%"></u></i></div>`).join("")}</div>
           <p class="ov-said">${esc(v.types.map((t) => `${t.count} ${t.name}`).join(", "))}.</p>` : ""}
         ${i === 0 ? `<p class="ov-sec">Coming up</p>${(() => {
           const up = videoMonths().flatMap((m) => m.upcoming).slice(0, 8);
@@ -199,7 +199,7 @@ import "../../styles/money-os.css";
       const list = cards(), vm = D.bookings && D.availability ? videoMonths()[0] : null;
       const ppl = O.people(list.filter((c) => !c.video), today);
       const whoHtml = ppl.map((p) => `<div class="ov-who"><p>${esc(p.name)}</p><b>${p.late ? `${p.late} late` : "On track"}</b><p>${p.soon ? `${p.soon} due this week` : "Nothing due this week"}</p></div>`).join("")
-        + (vm ? `<div class="ov-who"><p>${esc(O.OWNERS.video)}</p><b>${vm.capHours ? `${vm.pctHours}% booked` : `${vm.shoots.length} shoots`}</b><p>${vm.shoots.length} shoot${vm.shoots.length === 1 ? "" : "s"} in ${esc(O.monthName(vm.ym))}</p></div>` : "");
+        + (vm ? `<div class="ov-who"><p>${esc(O.OWNERS.video)}</p><b>${vm.capDays ? `${vm.pctDays}% of days` : `${vm.shoots.length} shoots`}</b><p>${vm.shoots.length} shoot${vm.shoots.length === 1 ? "" : "s"} in ${esc(O.monthName(vm.ym))}</p></div>` : "");
       const cardHtml = (c) => `<section class="ov-card" data-card="${c.key}"><div class="ov-card-h"><h2>${esc(c.title)}</h2><span class="who">${esc(c.owner)}</span>${c.error || c.video ? "" : chipHtml(O.cardChip(c.lines, today))}</div>
         ${c.error ? `<p class="ov-err" role="alert">${esc(c.error)}</p>` : c.video ? videoHtml() : c.lines.length ? c.lines.map((l, i) => lineHtml(c, l, i)).join("") : `<p class="ov-said" style="padding-top:14px">${esc(c.empty || "Nothing due.")}</p>`}</section>`;
       // Two columns, filled in turn, so a long card doesn't leave a hole beside it.
