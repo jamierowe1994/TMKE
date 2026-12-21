@@ -4,9 +4,6 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
-- [ ] supabase/dfy_onboarding_review.sql (21 Dec): Done For You onboarding review. Adds the Onboarding box on a subscriber's profile: Confirm onboarding complete, Request further information, and the conversation with them. Until it runs, both buttons say this file is needed and the ready-for-review alert doesn't send.
-- [ ] supabase/dfy_onboarding.sql (21 Dec): Done For You onboarding reminders. Records which reminders (day 2, day 4) and which day-6 team alert have gone to each subscriber whose questionnaire isn't back, so none goes twice. Until it runs, the 8.30am run sends nothing.
-
 - [x] supabase/overview_ticks.sql (21 Dec, run 21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.
@@ -18,6 +15,8 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Done
 
+- [x] supabase/dfy_onboarding_review.sql (21 Dec): Done For You onboarding review. Adds the Onboarding box on a subscriber's profile: Confirm onboarding complete, Request further information, and the conversation with them. Until it runs, both buttons say this file is needed and the ready-for-review alert doesn't send. Run 21 Dec.
+- [x] supabase/dfy_onboarding.sql (21 Dec): Done For You onboarding reminders. Records which reminders (day 2, day 4) and which day-6 team alert have gone to each subscriber whose questionnaire isn't back, so none goes twice. Until it runs, the 8.30am run sends nothing. Run 21 Dec.
 - [x] supabase/dfy_waitlist_capacity.sql (21 Dec): Admin › Done For You › Waitlist. Adds the At capacity status (moving someone to it emails them the update) and a record of what's happened to each person on the list: joined, the team told, each email sent, each status change and who made it. Until it runs, At capacity says this file is needed, and joining still sends its emails but isn't recorded. Sends nothing itself. Run 21 Dec.
 - [x] supabase/dfy_join.sql (21 Dec, run after dfy_waitlist_capacity.sql): the Done For You invite page. Each invite gets its own link, start month and deadline, and the agreement each person signs is kept word for word. Until it runs, moving someone to Invited says this file is needed. Sends nothing itself. Run 21 Dec.
 
