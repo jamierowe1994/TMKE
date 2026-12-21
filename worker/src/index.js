@@ -8008,6 +8008,40 @@ async function dfyCancel(env, row, by) {
   await dfyPayTellTeam(env, "cancelled", who, { ...plan, by: byName }, mode, `dfy_cancelled:${row.id}`);
   return plan;
 }
+/* Hold a month (Danielle, 21 Dec 2026): onboarding running late, so their
+   start moves on a month. The month their last payment covers, not yet
+   begun, becomes the month after (dfy_clients.months), and their next
+   payment moves from the 22nd to the 22nd a month later (a no-charge trial
+   in Stripe until then), so what they've paid carries forward. Undo moves
+   both back, while the earlier payment date is still ahead. Held count on
+   the Stripe subscription. */
+const dfyAddMonths = (month, n) => { const [y, m] = month.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+async function dfyHold(env, row, client, undo, preview, by) {
+  if (row.status !== "active") throw new Error(row.status === "cancelling" ? "Their subscription is cancelled." : "Their payment is overdue, so it can't be held.");
+  if (!row.current_period_end) throw new Error("There's no next payment date on this subscription.");
+  const today = ukDayOf(Date.now());
+  const P = ukDayOf(new Date(row.current_period_end).getTime());
+  const covered = P.slice(0, 7);   // the month their last payment covers
+  const sub = await ccStripe(env, row.mode, "GET", `subscriptions/${row.stripe_subscription_id}`);
+  const held = Number((sub.metadata && sub.metadata.dfy_held) || 0);
+  const to = dfyAddMonths(covered, undo ? -1 : 1);
+  const nextPay = `${dfyAddMonths(covered, undo ? -1 : 1)}-22`;
+  const word = (m) => dfyMonthLabel(m).split(" ")[0];
+  const info = { from: word(covered), to: word(to), from_pay: dfyDayLabel(P), to_pay: dfyDayLabel(nextPay), held, can_undo: false };
+  info.can_undo = held > 0 && today < `${dfyAddMonths(covered, -1)}-01` && today < `${dfyAddMonths(covered, -1)}-22`;
+  const months = (Array.isArray(client.months) ? client.months : []).slice();
+  if (!undo && today >= `${covered}-01`) throw new Error(`${info.from} has already started, so it can't be held.`);
+  if (undo && !info.can_undo) throw new Error("There's no hold to undo, or it's too late to bring it forward.");
+  if (preview) return info;
+  const [y, m] = nextPay.split("-").map(Number);
+  await ccStripe(env, row.mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { trial_end: String(Math.floor(ccLondonToUtc(y, m, 22, 8, 30, 0) / 1000)), proration_behavior: "none", "metadata[dfy_held]": String(Math.max(0, held + (undo ? -1 : 1))) });
+  await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { current_period_end: new Date(ccLondonToUtc(y, m, 22, 8, 30, 0)).toISOString(), updated_at: new Date().toISOString() });
+  const nextMonths = [...new Set(months.map((k) => (k === covered ? to : k)).concat(months.includes(covered) ? [] : [to]))].sort();
+  await sbPatch(env, "dfy_clients", `id=eq.${client.id}`, { months: nextMonths, updated_by: by || "hold" });
+  await ccLogLevel(env, { user_id: row.user_id, email: row.email, mode: row.mode, from_level: row.level, to_level: row.level, source: "admin",
+    reason: `${undo ? "Hold undone" : "Month held"} by ${by}: ${info.from} → ${info.to}; next payment ${info.to_pay}` });
+  return { ...info, held: Math.max(0, held + (undo ? -1 : 1)) };
+}
 // Changed their mind while Stripe still has it: back as it was.
 async function dfyKeep(env, row) {
   const sub = await ccStripe(env, row.mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: "", cancel_at_period_end: "false" });
@@ -11658,6 +11692,22 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           const p = b.preview ? await dfyCancelPreview(env, row) : await dfyCancel(env, row, String(me));
           return json({ ok: true, done: !b.preview, end_day: p.endDay, late: p.late, month: p.month || null, date: p.date || null, amount: p.amount || null, unpaid: !!p.unpaid }, 200, request, env);
         } catch (e) { return json({ error: `Couldn't cancel it: ${e.message}` }, 502, request, env); }
+      }
+      // Hold a month while onboarding runs late, or undo it (Danielle, 21 Dec; dfyHold).
+      // { client_id, preview, undo }
+      if (path.endsWith("/dfy/story/hold-month") && request.method === "POST") {
+        const d = dfyStoryDeps(env, request, url), me = await d.user();
+        if (!me) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const c = ((await sbGet(env, "dfy_clients", `id=eq.${encodeURIComponent(String(b.client_id || ""))}&select=id,user_id,months&limit=1`)) || [])[0];
+        if (!c || !c.user_id) return json({ error: "They don't have a Member Hub account, so there's no payment to hold." }, 404, request, env);
+        const row = ((await sbGet(env, "member_subscriptions", `user_id=eq.${c.user_id}&level=eq.done_for_you&status=in.(active,past_due,cancelling)&select=*&order=created_at.desc&limit=1`)) || [])[0];
+        if (!row) return json({ error: "They don't have a Done For You subscription being paid by card." }, 404, request, env);
+        try {
+          const out = await dfyHold(env, row, c, !!b.undo, !!b.preview, String(me).split("@")[0]);
+          if (!b.preview) { const fresh = ((await sbGet(env, "dfy_clients", `id=eq.${c.id}&select=months&limit=1`)) || [])[0]; out.months = fresh ? fresh.months : null; }
+          return json({ ok: true, ...out }, 200, request, env);
+        } catch (e) { return json({ error: e.message }, 409, request, env); }
       }
       // Their questionnaire itself, and an admin sending it (dfy-story.js).
       if (path.endsWith("/dfy/story") || path.includes("/dfy/story/")) {

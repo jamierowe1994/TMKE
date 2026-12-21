@@ -2176,13 +2176,14 @@ import "../../styles/money-os.css";
     }
     /* Their monthly payment (Danielle, 21 Dec 2026): failed and being retried,
        or cancelled for an unpaid month and running to the 1st. */
-    const PAY = new Map(), PAY_END = new Map();
+    const PAY = new Map(), PAY_END = new Map(), PAY_NEXT = new Map();
     async function loadPay() {
       const ids = CLIENTS.filter((c) => c.kind === 'subscription' && c.user_id).map((c) => c.user_id);
       if (!ids.length) return;
       const { data } = await supabase.from('member_subscriptions').select('user_id, status, ended_reason, current_period_end').eq('level', 'done_for_you').in('status', ['active', 'past_due', 'cancelling']).in('user_id', ids);
       for (const r of data || []) {
         PAY.set(r.user_id, r.status === 'active' ? 'active' : r.status === 'past_due' ? 'failed' : r.ended_reason === 'payment_failed' ? 'unpaid' : 'cancelling');
+        if (r.status === 'active' && r.current_period_end) PAY_NEXT.set(r.user_id, new Date(r.current_period_end).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }));
         if (r.status === 'cancelling' && r.current_period_end) PAY_END.set(r.user_id, new Date(new Date(r.current_period_end).getTime() - 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }));
       }
     }
@@ -2192,9 +2193,10 @@ import "../../styles/money-os.css";
     function subBox(c) {
       const pay = PAY.get(c.user_id);
       if (c.kind !== 'subscription' || !pay) return '';
-      const words = { active: 'Active, paying monthly on the 22nd', failed: 'Payment failed: retrying daily until the last working day', unpaid: `Cancelled for non-payment: ends ${PAY_END.get(c.user_id) || ''}`, cancelling: `Cancelled: ends ${PAY_END.get(c.user_id) || ''}` }[pay];
+      const paidFor = (Array.isArray(c.months) ? c.months : []).slice().sort();
+      const words = { active: `Active. Paid for: ${paidFor.map((k) => monthName(k).split(' ')[0]).join(', ') || 'none yet'}. Next payment ${PAY_NEXT.get(c.user_id) || 'on the 22nd'}.`, failed: 'Payment failed: retrying daily until the last working day', unpaid: `Cancelled for non-payment: ends ${PAY_END.get(c.user_id) || ''}`, cancelling: `Cancelled: ends ${PAY_END.get(c.user_id) || ''}` }[pay];
       const can = pay === 'active' || pay === 'failed';
-      return `<div class="dfy-call"><h4>Subscription</h4><div class="dfy-call-row"><p class="tx" style="margin:0">${esc(words)}</p>${can ? '<div class="mo-acts"><button type="button" class="mbtn wbtn" data-act="sub-cancel">Cancel their subscription</button></div>' : ''}</div></div>`;
+      return `<div class="dfy-call"><h4>Subscription</h4><div class="dfy-call-row"><p class="tx" style="margin:0">${esc(words)}</p>${can ? `<div class="mo-acts">${pay === 'active' ? '<button type="button" class="mbtn wbtn" data-act="sub-hold">Hold a month</button>' : ''}<button type="button" class="mbtn wbtn" data-act="sub-cancel">Cancel their subscription</button></div>` : ''}</div></div>`;
     }
     async function loadSmm() {
       const teg = CLIENTS.filter((c) => c.kind === 'teg_social' && c.contact_id);
@@ -2476,6 +2478,28 @@ import "../../styles/money-os.css";
           if (!out.ok) return toast(out.error, 7000);
           c.onboarding = out.onboarding;
           closePop(); render(); toast(`Sent to ${out.to}.`);
+          return;
+        }
+        /* Hold a month while onboarding runs late (Danielle, 21 Dec): their
+           start and next payment both move on a month; undo while it can be. */
+        case 'sub-hold': {
+          const c = client();
+          const out = await storyApi('/hold-month', { client_id: c.id, preview: true });
+          if (!out.ok) {
+            const back = await storyApi('/hold-month', { client_id: c.id, preview: true, undo: true });
+            if (back.ok && back.can_undo) return pop(c.name, 'Undo their hold?', `<p style="margin:0">${esc(out.error)} You can still undo their last hold: their start moves back from ${esc(back.from)} to ${esc(back.to)}, and their next payment from ${esc(back.from_pay)} to ${esc(back.to_pay)}.</p>`, '<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" data-act="sub-hold-undo">Undo the hold</button>');
+            return toast(out.error, 7000);
+          }
+          return pop(c.name, 'Hold a month?', `<p style="margin:0 0 10px">Their start moves from <b>${esc(out.from)}</b> to <b>${esc(out.to)}</b>. The payment they've made carries forward to cover ${esc(out.to)}, and their next payment moves from ${esc(out.from_pay)} to <b>${esc(out.to_pay)}</b>.</p><p style="margin:0">Use this when their onboarding is running late. Nothing is emailed to them, so let them know yourself.${out.held ? ` Held ${out.held} ${out.held === 1 ? 'month' : 'months'} already.` : ''}</p>`, `<button type="button" class="mbtn" data-close>Cancel</button>${out.can_undo ? '<button type="button" class="mbtn" data-act="sub-hold-undo">Undo the last hold</button>' : ''}<button type="button" class="mbtn primary" data-act="sub-hold-go">Hold a month</button>`);
+        }
+        case 'sub-hold-go':
+        case 'sub-hold-undo': {
+          const c = client(), undo = d.act === 'sub-hold-undo';
+          const out = await storyApi('/hold-month', { client_id: c.id, undo });
+          if (!out.ok) return toast(out.error, 7000);
+          if (Array.isArray(out.months)) c.months = out.months;
+          PAY_NEXT.set(c.user_id, out.to_pay);
+          closePop(); render(); toast(`${undo ? 'Hold undone' : 'Held'}. They now start in ${out.to}, and their next payment is ${out.to_pay}.`);
           return;
         }
         case 'sub-cancel': {
