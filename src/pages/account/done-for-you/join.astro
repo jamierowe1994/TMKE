@@ -97,20 +97,30 @@ import "../../../styles/account-sections.css";
     .dj-sub :global(p) { margin: 0 0 10px; }
     .dj-sub :global(p:last-child) { margin-bottom: 0; }
     #dj-scroll-hint { margin-top: 18px; }   /* the card's 22px gap less a fifth (Danielle, 21 Dec) */
+    /* Phones (Danielle, 21 Dec): the intro runs the width of the boxes; 15% less
+       above the title, 40% more under it; the subscription's answers sit further
+       left; half the space between the last box and the footer bar. */
+    .ws-main { padding-bottom: 58px !important; }   /* last box to the footer bar: 40% less on laptops (Danielle, 21 Dec) */
+    @media (max-width: 600px) {
+      .ws-main { padding-top: 32px !important; padding-bottom: 44px !important; }
+      .dj-sub { max-width: none !important; margin-top: 11px !important; }
+      .dj-facts { grid-template-columns: 84px 1fr !important; column-gap: 12px !important; }
+    }
     .dj-loading { font-size: 14px; color: #7e6765; margin: 8px 0 24px; }
     .dj-banner { font-size: 14px; background: #eae5e1; color: #371e28; padding: 10px 14px; margin: 0 0 18px; border-left: 3px solid #371e28; }
     .dj-card { background: #fff; border: 1px solid #eae5e1; padding: 22px 24px; font-size: 14px; line-height: 1.5; color: #2b2226; }
     .dj-msg-h { font-family: "Fraunces", Georgia, serif; font-weight: 300; font-size: 24px; color: #371e28; margin: 0 0 8px; }
     .dj-card p { margin: 0 0 10px; }
     .dj-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 22px; margin: 0; }
-    .dj-facts dt { color: #7e6765; }
-    .dj-facts dd { margin: 0; }
+    .dj-facts :global(dt) { color: #7e6765; }
+    .dj-facts :global(dd) { margin: 0; }
     .dj-label { font-weight: 400; color: #371e28; margin: 0 0 2px; display: block; }
     .dj-hint { color: #7e6765; margin: 6px 0 10px; }
     .dj-brand { margin-top: 18px; padding-top: 16px; border-top: 1px solid #eae5e1; }
     .dj-brand-opts { display: flex; flex-wrap: wrap; gap: 10px; }
-    .dj-brand-opts label { display: flex; gap: 8px; align-items: center; border: 1px solid #c9bcb7; padding: 8px 14px; cursor: pointer; }
-    .dj-brand-opts label:has(input:checked) { border-color: #371e28; background: #f4f2f1; }
+    .dj-brand-opts :global(label) { display: flex; gap: 8px; align-items: center; border: 1px solid #c9bcb7; padding: 8px 14px; cursor: pointer; }
+    .dj-brand-opts :global(label:has(input:checked)) { border-color: #371e28; background: #f4f2f1; }
+    .dj-brand-opts :global(input) { accent-color: #371e28; margin: 0; }
     .dj-terms { max-height: 380px; overflow: auto; overscroll-behavior: contain; border: 1px solid #eae5e1; background: #f4f2f1; padding: 18px 20px; }
     .dj-terms-title { font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #371e28; margin-bottom: 8px !important; }
     .dj-terms-note { color: #7e6765; }
@@ -269,7 +279,7 @@ import "../../../styles/account-sections.css";
         // Local dev only: a sample invite to look at (?state=paid etc. for the others).
         if (import.meta.env.DEV) {
           DATA = { state: "open", first: "Alex", start_month: "2027-01", start_label: "January", start_label_full: "January 2027", deadline: "Monday 28 December",
-            next_payment: "22 January", price_pence: 9900, vat_rate: 20, total_pence: 11880, brands: ["The Property Experts", "The Letting Experts"], brand: "The Property Experts", version: "dev", test: true };
+            next_payment: "22 January", price_pence: 9900, vat_rate: 20, total_pence: 11880, brands: ["The Property Experts", "Prestige Property Experts", "The Letting Experts"], brand: "The Property Experts", version: "dev", test: true };
           const st = params.get("state");
           if (st) showState(st, DATA); else paintOpen(DATA);
           return;

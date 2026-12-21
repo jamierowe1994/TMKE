@@ -8385,7 +8385,8 @@ async function dfyJoinRoute(env, request, url, path) {
       start_month: month, start_label: month ? dfyMonthLabel(month).split(" ")[0] : null, start_label_full: month ? dfyMonthLabel(month) : null,
       deadline: dfyDayLabel(row.invite_deadline), next_payment: month ? ccDayMonth(dfyFirstCharge(month)) : null,
       price_pence: pence, vat_rate: vat, total_pence: pence != null ? Math.round(pence * (1 + vat / 100)) : null,
-      brands, brand: row.chosen_brand || (brands.includes(row.brand) ? row.brand : brands[0] || row.brand),
+      // In more than one brand: all three, always in this order (Danielle, 21 Dec).
+      brands: brands.length > 1 ? DFY_TEG_BRANDS : brands, brand: row.chosen_brand || (brands.includes(row.brand) ? row.brand : brands[0] || row.brand),
       signed: !!row.signed_at, plus: !!J.plus, version: DFY_AGREEMENT_VERSION }, 200, request, env);
   }
 
@@ -8401,7 +8402,7 @@ async function dfyJoinRoute(env, request, url, path) {
   const name = String(b.name || "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (name.length < 3 || !/\s/.test(name)) return json({ error: "Please type your full name." }, 400, request, env);
   const brand = brands.length > 1 ? String(b.brand || "") : (brands[0] || row.brand);
-  if (brands.length > 1 && !brands.includes(brand)) return json({ error: "Please choose which brand it's for." }, 400, request, env);
+  if (brands.length > 1 && !DFY_TEG_BRANDS.includes(brand)) return json({ error: "Please choose which brand it's for." }, 400, request, env);
   if (pence == null) return json({ error: "The price isn't set yet. Please get in touch with us." }, 503, request, env);
   const anchor = dfyFirstCharge(row.start_month);
   if (anchor <= Date.now()) return json({ error: "This invite's start month has passed. Please get in touch with us." }, 409, request, env);
