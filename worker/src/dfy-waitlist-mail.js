@@ -159,6 +159,46 @@ export function waitlistTeamAlert(S, site, r, place) {
   };
 }
 
+/* ---- The dates (Danielle, 21 Dec 2026) ----
+   Cut-off: signed and paid by the 22nd starts the next month, which leaves a
+   week for chasing and onboarding. January 2027 only: by 28 December.
+   Deadline: 7 days after the invite, never later than the cut-off before
+   their start month, so "starting in {startMonth}" is always true while
+   they're inside it. Chasers: invited and nothing done, day 2 and day 5 from
+   the invite; signed and not paid, the day after signing and day 3. None
+   goes after the deadline. At the deadline nothing closes by itself: Danielle
+   and Sam get an email and bell asking them to decide. Scheduled emails go
+   at 8.30am UK; ones we trigger (Invited, At capacity) go straight away.
+   Dates are UK calendar days as "YYYY-MM-DD". */
+export const DFY_TIMES = { inviteDays: 7, invitedChasers: [2, 5], unpaidChasers: [1, 3], sendAt: "08:30", cutoffDay: 22 };
+const ymd = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return ymd(y, m - 1, d + n); };
+// The last day to sign and pay for a month ("YYYY-MM").
+export function dfyCutoff(month) {
+  if (month === "2027-01") return "2026-12-28";
+  const [y, m] = month.split("-").map(Number);
+  return ymd(y, m - 2, DFY_TIMES.cutoffDay);
+}
+// The month someone invited on this day would start.
+export function dfyStartMonth(day) {
+  const [y, m] = day.split("-").map(Number);
+  for (let k = 1; k <= 3; k += 1) {
+    const month = ymd(y, m - 1 + k, 1).slice(0, 7);
+    if (day <= dfyCutoff(month)) return month;
+  }
+  return ymd(y, m + 2, 1).slice(0, 7);
+}
+// Their deadline: 7 days on, or the cut-off if that's sooner.
+export function dfyDeadline(inviteDay) {
+  const cut = dfyCutoff(dfyStartMonth(inviteDay));
+  const week = addDays(inviteDay, DFY_TIMES.inviteDays);
+  return week < cut ? week : cut;
+}
+// The chasers' days, dropping any that would land after the deadline.
+export function dfyChaseDays(fromDay, kind, deadline) {
+  return (kind === "unpaid" ? DFY_TIMES.unpaidChasers : DFY_TIMES.invitedChasers).map((n) => addDays(fromDay, n)).filter((d) => d <= deadline);
+}
+
 // Sample values for Built-in emails' previews.
 export const SAMPLE = { name: "Alex Mercer", email: "alex@example.com", brand: "The Property Experts", matched: true, contact: true, created_at: "2026-12-21T19:42:00Z" };
 export const SAMPLE_V = { first: "Alex", startMonth: "January", price: "£99", deadline: "Monday 28 December", link: "https://tmke.co.uk/done-for-you/invite?t=sample" };
