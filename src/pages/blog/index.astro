@@ -93,7 +93,10 @@ const phoneRows = IS_TME
 const featPhone = IS_TME && featured ? await small(featured.hero, 1040, 780) : "";
 
 // Lite data for the reader (full bodies embedded as <template>s below).
-const lite = posts.map((p) => ({
+// heroPhone: the article window's picture on phones, for the seven that open there.
+const heroPhone = IS_TME ? await Promise.all(posts.slice(0, 7).map((p) => small(p.hero, 1040, 650))) : [];
+const lite = posts.map((p, i) => ({
+  ...(heroPhone[i] ? { heroPhone: heroPhone[i] } : {}),
   slug: p.slug, title: p.title, eyebrow: p.eyebrow || p.category || "",
   date: fmtDate(p.date), readTime: p.readTime || null, hero: p.hero,
   stand: p.standfirst || "", styles: p.styles || {},
@@ -843,6 +846,9 @@ const featMeta = featured
       border: 1px solid #371e28; color: #371e28; text-decoration: none;
       font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
     }
+    /* The article window: centred, the same margin all round (Danielle, 21 Dec). */
+    :global(html[data-site="tme"]) .reader { padding: 20px; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+    :global(html[data-site="tme"]) .reader-frame { box-sizing: border-box; width: 100%; height: calc(100svh - 40px); max-height: none; }
     /* The top bar is the page's own paper, texture included, from the start,
        so it never changes as you scroll. */
     :global(html[data-site="tme"] .nav) { background: var(--paper) !important; transition: none; }
@@ -984,6 +990,8 @@ const featMeta = featured
           "#reader-content :is(ul,ol) > li{margin:0 0 " + gap + " !important;" + liType(p) + "}", "#reader-content :is(ul,ol) > li:last-child{margin-bottom:0 !important}", "#reader-content :is(ul,ol){gap:0 !important;row-gap:0 !important}"];
       }
       let readerSlug = null;
+      const phone = window.matchMedia("(max-width: 600px)");
+      const heroOf = (p) => (phone.matches && p.heroPhone) || p.hero;
       function populate(slug) {
         const p = data[slug]; if (!p) return false;
         readerSlug = slug;
@@ -995,7 +1003,7 @@ const featMeta = featured
         // Share's menu (ShareMenu.astro) shares this article, not the Insights page.
         const shareBtn = document.getElementById("reader-share");
         if (shareBtn) { shareBtn.setAttribute("data-share-url", location.origin + "/blog/" + slug); shareBtn.setAttribute("data-share-title", p.title); }
-        heroImg.src = p.hero; heroImg.alt = p.title;
+        heroImg.src = heroOf(p); heroImg.alt = p.title;
         contentEl.innerHTML = "";
         const tpl = document.querySelector('template[data-post="' + (window.CSS && CSS.escape ? CSS.escape(slug) : slug) + '"]');
         if (tpl && tpl.content) contentEl.appendChild(tpl.content.cloneNode(true));
@@ -1045,7 +1053,7 @@ const featMeta = featured
         frame.style.transition = "none"; frame.style.transform = "none";
         const t = frameHero.getBoundingClientRect();
         frame.style.transform = ""; frame.getBoundingClientRect(); frame.style.transition = "";
-        fly.src = p.hero; fly.style.transition = "none"; fly.style.transformOrigin = "50% 50%";
+        fly.src = heroOf(p); fly.style.transition = "none"; fly.style.transformOrigin = "50% 50%";
         fly.style.transform = "rotate(-5deg)"; fly.style.opacity = "1";
         fly.style.left = s.left + "px"; fly.style.top = s.top + "px";
         fly.style.width = s.width + "px"; fly.style.height = s.height + "px";
