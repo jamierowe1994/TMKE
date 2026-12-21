@@ -20,7 +20,7 @@ export const DFY_AGREEMENT = [
     "Done For You is a personalised Content Calendar service and does not include full social media management, engagement or additional bespoke content creation.",
   ] },
   { h: "Who it's for", p: [
-    "Done For You is available to agents of The Experts Group whose brand has a Content Calendar. At the moment, that's The Property Experts, Prestige Property Experts and The Letting Experts.",
+    "Done For You is available to agents of The Experts Group whose brand has a Content Calendar.",
     "If you're an agent with more than one brand, your subscription covers <strong>one brand only</strong>, which you confirm when you sign up.",
     "If you leave your brand, we'll continue posting until the end of the month you've paid for, unless you ask us to stop. If you no longer have permission to use your brand's marketing materials, we may stop publishing your content. Payments aren't refunded if publishing stops early.",
   ] },
@@ -38,8 +38,8 @@ export const DFY_AGREEMENT = [
     "We start creating your posts once onboarding is complete. If your onboarding is delayed, we may adjust your publishing schedule or move your start date to the following month. If your start date is moved, your initial payment will be carried forward to your first month of content.",
   ] },
   { h: "Your content each month", p: [
-    "Each month we'll email you the plan for the month ahead. Our creative team then personalises your posts and checks them before they're scheduled.",
-    "Our creative team selects the ten posts each month. Your content will be published as scheduled without requiring your approval.",
+    "Each month, our creative team will select ten posts from your brand's Content Calendar to personalise.",
+    "Your artwork and captions will be personalised and checked before being scheduled. Your posts will be published as scheduled without requiring your approval.",
     "Every Friday, we'll email you to let you know that your posts for the week ahead are ready to view in your Marketing Planner and Done For You area.",
   ] },
   { h: "Changes to your posts", p: [
