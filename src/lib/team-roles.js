@@ -32,4 +32,6 @@ const dfyWho = (key) => DFY_REVIEWERS.find((r) => r.key === key).email;
 export const DFY_ANGEL = "angel@themarketingexperts.co.uk";
 export const DFY_SIGNUP_TO = [dfyWho("danielle"), dfyWho("sam"), DFY_ANGEL];
 export const DFY_STORY_TO = [dfyWho("danielle"), DFY_ANGEL];
+// Someone joins the Done For You waitlist: Danielle and Sam (21 Dec 2026).
+export const DFY_WAITLIST_TO = [dfyWho("danielle"), dfyWho("sam")];
 export const BRAND_HOURS_TO = DFY_REVIEWERS.find((r) => r.key === "sam").email;

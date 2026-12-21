@@ -29,7 +29,8 @@ import { invoiceEmail, invoiceReminderEmail, isBrandInvoice, PAY_TOKEN, PORTAL_T
 import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue.js";
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
-import { isVideographyInvoicer, BRAND_HOURS_TO } from "../../src/lib/team-roles.js";
+import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
+import { dfyMail, waitlistTeamAlert, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS } from "./dfy-waitlist-mail.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
 import { strategyRoute, strategyAlarm } from "./strategy.js";
@@ -5844,7 +5845,7 @@ const GIFT_SAMPLE = { first: "Sarah", pack: "The Christmas Edit", hasAccount: tr
 // Direct Debit one is for accounts, so it keeps the team's base.
 async function wrapAsSent(env, id, html) {
   if (/^\s*<!doctype/i.test(html) || id === "vid_booking_team") return styleEmailContent(html, EMS);
-  return id === "invoice_dd_reminder" ? wrapForTeam(env, html) : wrapInBrandedBase(asTme(env), html);
+  return id === "invoice_dd_reminder" || id === "dfy_waitlist_team" ? wrapForTeam(env, html) : wrapInBrandedBase(asTme(env), html);
 }
 function emailPreviewSample(id) {
   const SAMPLES = {
@@ -5869,6 +5870,9 @@ function emailPreviewSample(id) {
     invoice_sent: () => ({ subject: "Invoice TMKE1001 from The Marketing Experts (Nationwide) Ltd", html: invoiceEmailHtml({ company_name: "The Marketing Experts (Nationwide) Ltd", email_footer_image_url: null }, { number: "TMKE1001", bill_to_name: "Fine & Country", total_pence: 75000, due_date: "2026-08-31" }, null) }),
     smm_report_ready: () => ({ subject: "Your September social media report is ready.", html: smmReportReadyHtml({ name: "Alex Mercer", month: "September", monthLabel: "September 2026", nextMonth: "October", manager: "Abbie", platforms: "Instagram, Facebook and LinkedIn", link: "https://tmke.co.uk/account/social/report?r=sample", joinLink: "https://tmke.co.uk/join?email=alex%40example.com&next=%2Faccount%2Fsocial%2Freport%3Fr%3Dsample" }) }),
     smm_report_amended: () => ({ subject: "Your August social media report has been updated.", html: smmReportAmendedHtml({ name: "Alex Morgan", month: "August", monthLabel: "August 2026", manager: "Abbie Smith", link: "https://tmke.co.uk/account/social/report?r=sample" }) }),
+    // Done For You's joining emails (Danielle, 21 Dec 2026): her wording, sample values.
+    ...Object.fromEntries(Object.keys(DFYW_EMAILS).map((k) => [k, () => dfyMail(DFYW_S(), k, DFYW_SAMPLE.email, DFYW_SAMPLE_V)])),
+    dfy_waitlist_team: () => { const a = waitlistTeamAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE, 3); return { subject: a.subject, html: a.html }; },
     invoice_dd_reminder: () => ({ subject: "Direct Debit invoice TMKE1002 - Acme Estates (August 2026)", html: ddReminderHtml("Acme Estates", "August 2026", { number: "TMKE1002", total_pence: 90000, due_date: "2026-08-15" }) }),
   };
   const fn = SAMPLES[id];
@@ -7740,40 +7744,26 @@ async function dfyPaidCount(env) {
   const rows = (await sbGetAll(env, "member_subscriptions", "mode=eq.live&level=eq.done_for_you&status=in.(active,past_due,cancelling)&select=user_id")) || [];
   return new Set(rows.map((r) => r.user_id)).size;
 }
-// The confirmation (copy: tmke-copywriter, 11 Nov; 15 Dec: joining no longer
-// holds a space, only paying does, and there's one option now).
-function dfyWaitlistEmail(r, place, spaces, reserve) {
-  const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const first = esc(String(r.name || "").split(" ")[0] || "there");
-  const what = `<p style="${EM_P}">Done For You is the top tier of the Content Calendar subscription in your Member Hub. Every month, our creative team personalises ten of your Content Calendar posts and schedules them for you.</p>`;
-  const tail = `<p style="${EM_P}">If you&rsquo;d like to come off the list, just reply to this email.</p>
-    <p style="${EM_P}">The TMKE Team</p>`;
-  if (!reserve) return {
-    to: r.email,
-    subject: "You're on the Done For You waitlist.",
-    html: `<div style="${EM_WRAP}">
-      <h1 style="${EM_H1}">You&rsquo;re on the Waitlist.</h1>
-      <p style="${EM_P}">Hi ${first},</p>
-      <p style="${EM_P}">Thanks for joining the Done For You waitlist. You&rsquo;re number ${place} on the list.</p>
-      ${what}
-      <p style="${EM_P}">Done For You launches in January 2027 with ${spaces} spaces, and a space is yours once you&rsquo;ve signed up and paid. We&rsquo;ll email everyone on the list when it opens, in the order they joined.</p>
-      <p style="${EM_P}">Joining the waitlist doesn&rsquo;t charge you anything. It isn&rsquo;t an account and doesn&rsquo;t commit you to anything.</p>
-      ${tail}
-    </div>`,
-  };
-  return {
-    to: r.email,
-    subject: "You're on the Done For You reserve list.",
-    html: `<div style="${EM_WRAP}">
-      <h1 style="${EM_H1}">You&rsquo;re on the Reserve List.</h1>
-      <p style="${EM_P}">Hi ${first},</p>
-      <p style="${EM_P}">Thanks for joining the Done For You waitlist. All ${spaces} spaces have been taken, so you&rsquo;re on the reserve list.</p>
-      <p style="${EM_P}">If a space opens up, we&rsquo;ll offer it to the reserve list in the order people joined, and we&rsquo;ll email you when it&rsquo;s your turn.</p>
-      ${what}
-      <p style="${EM_P}">Done For You launches in January 2027. Being on the reserve list doesn&rsquo;t charge you anything. It isn&rsquo;t an account and doesn&rsquo;t commit you to anything.</p>
-      ${tail}
-    </div>`,
-  };
+// The waitlist's emails are worded in dfy-waitlist-mail.js (Danielle's copy,
+// 21 Dec 2026). The house style strings they're built with:
+const DFYW_S = () => ({ WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN });
+const dfyFirst = (name) => String(name || "").trim().split(" ")[0] || "there";
+// One line in a person's waitlist record (dfy_waitlist_capacity.sql). Never
+// stops what it's recording: before the SQL runs, it just doesn't save.
+async function dfyWaitLog(env, waitlistId, event, detail, by) {
+  try { await sbPost(env, "dfy_waitlist_events", { waitlist_id: waitlistId, event, detail: detail || null, by_email: by || null }); } catch (_) {}
+}
+// Danielle and Sam hear when anyone joins: an email and a line in their bell.
+async function dfyWaitTellTeam(env, r, place) {
+  const a = waitlistTeamAlert(DFYW_S(), invSite(env), r, place);
+  let ok = false;
+  try { const s = await sendEmail(env, { to: DFY_WAITLIST_TO, subject: a.subject, html: await wrapForTeam(env, a.html) }); ok = !!(s && s.ok !== false); }
+  catch (e) { console.warn("dfy waitlist team email", e && e.message); }
+  try {
+    await sbPost(env, "admin_notifications", { area: "social", event: "dfy_waitlist_join", title: a.bell.title, body: a.bell.body, href: a.bell.href,
+      recipients: DFY_WAITLIST_TO.map((x) => String(x).toLowerCase()), meta: { key: `dfy_waitlist_join:${r.id}` } });
+  } catch (e) { console.warn("dfy waitlist bell", e && e.message); }
+  return ok;
 }
 /* ==== Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov 2026) ====
    member_subscriptions.sql. TEG agents' brands pay for the calendar; an agent
@@ -11290,8 +11280,16 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         rows = await dfyCounts(env);
         const place = Math.max(1, rows.findIndex((r) => r.id === row.id) + 1);
         const reserve = (await dfyPaidCount(env)) >= S.dfy_spaces;
-        try { await sendEmail(env, dfyWaitlistEmail({ name, email, option }, place, S.dfy_spaces, reserve)); }
-        catch (e) { console.warn("dfy waitlist email", e && e.message); }
+        // Their confirmation (one email now, reserve or not: Danielle, 21 Dec), then Danielle and Sam.
+        await dfyWaitLog(env, row.id, "joined", brand);
+        try {
+          await loadEmailStyles(env);
+          const sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_joined", email, { first: dfyFirst(name) }));
+          if (sent && sent.ok !== false) await dfyWaitLog(env, row.id, "email_sent", "dfy_waitlist_joined");
+        } catch (e) { console.warn("dfy waitlist email", e && e.message); }
+        if (await dfyWaitTellTeam(env, { id: row.id, name, email, brand, matched, contact: !!c, created_at: row.created_at, test: !S.dfy_open }, place)) {
+          await dfyWaitLog(env, row.id, "team_told", DFY_WAITLIST_TO.join(", "));
+        }
         return json({ ok: true, place, spaces: S.dfy_spaces, reserve }, 200, request, env);
       }
 
@@ -11312,12 +11310,32 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             if (!r || !r.ok) return json({ error: "Couldn't save the change." }, 502, request, env);
             CC_SETTINGS_CACHE = null;
           }
-          if (b.id && (["waiting", "invited", "joined", "removed"].includes(b.status) || typeof b.note === "string")) {
+          if (b.id && (["waiting", "at_capacity", "invited", "joined", "removed"].includes(b.status) || typeof b.note === "string")) {
+            const was = ((await sbGet(env, "dfy_waitlist", `id=eq.${encodeURIComponent(b.id)}&select=id,name,email,status&limit=1`)) || [])[0];
+            if (!was) return json({ error: "They're no longer on the waitlist." }, 404, request, env);
             const patch = {};
-            if (b.status) { patch.status = b.status; if (b.status === "invited") patch.invited_at = new Date().toISOString(); }
+            if (b.status) {
+              patch.status = b.status;
+              if (b.status === "invited") patch.invited_at = new Date().toISOString();
+              if (b.status === "at_capacity") patch.capacity_at = new Date().toISOString();
+            }
             if (typeof b.note === "string") patch.note = b.note.trim().slice(0, 500) || null;
             const r = await sbPatch(env, "dfy_waitlist", `id=eq.${encodeURIComponent(b.id)}`, patch);
-            if (!r || !r.ok) return json({ error: "Couldn't save the change." }, 502, request, env);
+            if (!r || !r.ok) {
+              const t = r ? await r.text().catch(() => "") : "";
+              return json({ error: /capacity|check constraint/i.test(t) ? "At capacity needs dfy_waitlist_capacity.sql running first. It's on the SQL to run list." : "Couldn't save the change." }, 502, request, env);
+            }
+            if (b.status && b.status !== was.status) {
+              await dfyWaitLog(env, was.id, "status", b.status, user.email);
+              // Moved to At capacity: they're sent the update (Danielle, 21 Dec).
+              if (b.status === "at_capacity") {
+                let sent = null;
+                try { await loadEmailStyles(env); sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_capacity", was.email, { first: dfyFirst(was.name) })); }
+                catch (e) { console.warn("dfy capacity email", e && e.message); }
+                if (sent && sent.ok !== false) await dfyWaitLog(env, was.id, "email_sent", "dfy_waitlist_capacity", user.email);
+                else return json({ error: `${was.name} is At capacity, but their update email couldn't be sent.` }, 502, request, env);
+              }
+            }
           }
         }
         const S = await ccSettings(env, true);

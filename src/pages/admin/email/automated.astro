@@ -12,7 +12,7 @@ const searchText = (e) => [e.name, e.subject, e.trigger, e.summary, e.group, e.f
 const AUD_LABEL = { client: "To client", internal: "Internal" };
 // Emails the Worker can render a live preview for (its real builder + sample data).
 // More are being added; the rest just show their catalogue details for now.
-const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder", "setup_reminder", "waitlist_register", "vid_booking_client", "vid_booking_team", "invoice_sent", "invoice_dd_reminder", "smm_report_ready", "smm_report_amended", "vid_edits_complete"]);
+const PREVIEWABLE = new Set(["dfy_waitlist_joined", "dfy_waitlist_team", "dfy_waitlist_capacity", "dfy_waitlist_invited", "dfy_invite_chase_1", "dfy_invite_chase_2", "dfy_unpaid_chase_1", "dfy_unpaid_chase_2", "pack_gifted", "pack_gifted_join", "post_reminder", "setup_reminder", "waitlist_register", "vid_booking_client", "vid_booking_team", "invoice_sent", "invoice_dd_reminder", "smm_report_ready", "smm_report_amended", "vid_edits_complete"]);
 ---
 
 <AdminShell active="automations" title="Built-in emails" skin="hub">
@@ -77,6 +77,7 @@ const PREVIEWABLE = new Set(["pack_gifted", "pack_gifted_join", "post_reminder",
                   <div class="ae-fields"><span class="ae-k">Merge fields</span>{e.fields.map((f) => <code class="ae-tag">{"{{" + f + "}}"}</code>)}</div>
                 )}
                 {e.editableToday && <p class="ae-flag is-good">✓ Already editable today — this one is an Email Studio template.</p>}
+                {e.notLive && <p class="ae-flag">Not sending yet: {e.notLive}</p>}
                 {e.external && <p class="ae-flag">↗ Managed outside the Worker (Supabase dashboard).</p>}
                 {PREVIEWABLE.has(e.id)
                   ? <button type="button" class="ae-preview-btn" data-preview={e.id} data-name={e.name}>Preview email →</button>

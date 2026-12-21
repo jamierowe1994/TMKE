@@ -410,7 +410,7 @@ import "../../styles/money-os.css";
     const fmtCall = (iso) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }) : '';
 
     let CLIENTS = [], who = null;
-    let view = 'list', cur = null, listTab = 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
+    let view = 'list', cur = null, listTab = new URLSearchParams(location.search).get('tab') === 'waitlist' ? 'waitlist' : 'active', listType = 'all', storyAt = 0, picFilter = 'all', kitTab = 'details';
     let step = 1;                 // 1 Profile, 2 Months, 3 The 10 (or 15), 4 Download or Schedule
     let MONTHS = [];              // the open client's edition: content_months rows
     let CMONTHS = [];             // dfy_client_months for the open client
@@ -608,7 +608,7 @@ import "../../styles/money-os.css";
        space: only a paid Done For You subscription does. It stays after the
        spaces fill, so people can be brought on when someone leaves. */
     let WAIT = null, waitErr = '', waitMsg = '', waitBusy = false;
-    const WAIT_STATUS = { waiting: 'Waiting', invited: 'Invited', joined: 'Joined', removed: 'Removed' };
+    const WAIT_STATUS = { waiting: 'Waiting', at_capacity: 'At capacity', invited: 'Invited', joined: 'Joined', removed: 'Removed' };
     async function loadWait(body) {
       if (waitBusy) return;
       waitBusy = true; waitMsg = '';
@@ -2148,7 +2148,12 @@ import "../../styles/money-os.css";
       if (el.dataset.redate) return redate(el.dataset.redate, el.value);
       if (el.dataset.wspaces !== undefined) { const n = Math.round(Number(el.value)); if (!(n >= 0)) { el.value = WAIT.spaces; return; } return loadWait({ spaces: n }); }
       if (el.dataset.waud !== undefined) return loadWait({ audience: el.value });
-      if (el.dataset.wst) return loadWait({ id: el.dataset.wst, status: el.value });
+      if (el.dataset.wst) {
+        // At capacity emails them, so it's checked first (Danielle, 21 Dec).
+        const r = (WAIT.list || []).find((x) => x.id === el.dataset.wst);
+        if (el.value === 'at_capacity' && !confirm(`Move ${r ? r.name : 'them'} to At capacity? They'll be emailed "An Update on Your Waitlist Place".`)) { el.value = r ? r.status : 'waiting'; return; }
+        return loadWait({ id: el.dataset.wst, status: el.value });
+      }
       if (el.dataset.reel) return reelUpload(el);
       if (el.dataset.amonth) { add.months = [...document.querySelectorAll('[data-amonth]')].filter((x) => x.checked).map((x) => x.dataset.amonth); return; }
       if (el.dataset.pictag !== undefined) {
