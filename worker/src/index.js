@@ -5902,7 +5902,20 @@ const isBaseSlot = (b) => BASE_SLOT_TOKEN.test(String((b && (b.html || b.text)) 
 /* Every client email goes through here. With EMAIL_BRAND on it goes out in the
    gallery emails' shell instead of the base (Danielle, 15 Dec 2026), laid out by
    src/lib/email-client.js. The team's own alerts use wrapForTeam and keep the base. */
-const wrapForTeam = (env, html) => wrapInBrandedBase(env, html, null, "team");
+/* The team's own alerts go out plain (Danielle, 21 Dec 2026): no header or
+   logo, left-aligned, in the house text styles. They used to take the email
+   builder's base, whose big centred wordmark became a huge "The Marketing
+   Experts" on phones. Client emails are unchanged. */
+async function wrapForTeam(env, html) {
+  let h = stripEmailMeta(html);
+  try {
+    h = styleEmailContent(h, EMS);
+    h = tableEmailButtons(h, EMS, "left");
+  } catch (e) { console.error("team email styles:", String((e && e.message) || e)); }
+  // The content's own centred column sits on the left instead.
+  h = h.replace(/margin:\s*0 auto;?/g, "margin:0;");
+  return `<div style="text-align:left;padding:8px 0;">${h}</div>`;
+}
 const asTme = (env) => Object.create(env, { EMAIL_BRAND: { value: "tme" } });
 async function wrapInBrandedBase(env, contentHtml, stylesOverride, who) {
   if (env.EMAIL_BRAND === "tme" && who !== "team") {
@@ -7749,6 +7762,12 @@ async function dfyPaidCount(env) {
 // 21 Dec 2026). The house style strings they're built with:
 const DFYW_S = () => ({ WRAP: EM_WRAP, H1: EM_H1, P: EM_P, BTN: EM_BTN });
 const dfyFirst = (name) => String(name || "").trim().split(" ")[0] || "there";
+// A waitlist email to the agent, in the client look the Videography emails use
+// (Danielle, 21 Dec), exactly as Built-in emails previews it (wrapAsSent).
+async function dfyClientMail(env, id, to, V) {
+  const m = dfyMail(DFYW_S(), id, to, V);
+  return { ...m, html: await wrapInBrandedBase(asTme(env), m.html) };
+}
 // One line in a person's waitlist record (dfy_waitlist_capacity.sql). Never
 // stops what it's recording: before the SQL runs, it just doesn't save.
 async function dfyWaitLog(env, waitlistId, event, detail, by) {
@@ -11427,7 +11446,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         await dfyWaitLog(env, row.id, "joined", brand);
         try {
           await loadEmailStyles(env);
-          const sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_joined", email, { first: dfyFirst(name) }));
+          const sent = await sendEmail(env, await dfyClientMail(env, "dfy_waitlist_joined", email, { first: dfyFirst(name) }));
           if (sent && sent.ok !== false) await dfyWaitLog(env, row.id, "email_sent", "dfy_waitlist_joined");
         } catch (e) { console.warn("dfy waitlist email", e && e.message); }
         if (await dfyWaitTellTeam(env, { id: row.id, name, email, brand, matched, contact: !!c, created_at: row.created_at, test: !S.dfy_open }, place)) {
@@ -11483,7 +11502,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
               // Moved to At capacity: they're sent the update (Danielle, 21 Dec).
               if (b.status === "at_capacity") {
                 let sent = null;
-                try { await loadEmailStyles(env); sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_capacity", was.email, { first: dfyFirst(was.name) })); }
+                try { await loadEmailStyles(env); sent = await sendEmail(env, await dfyClientMail(env, "dfy_waitlist_capacity", was.email, { first: dfyFirst(was.name) })); }
                 catch (e) { console.warn("dfy capacity email", e && e.message); }
                 if (sent && sent.ok !== false) await dfyWaitLog(env, was.id, "email_sent", "dfy_waitlist_capacity", user.email);
                 else return json({ error: `${was.name} is At capacity, but their update email couldn't be sent.` }, 502, request, env);
@@ -11494,7 +11513,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
                 try {
                   await loadEmailStyles(env);
                   const pence = await dfyInvitePrice(env);
-                  sent = await sendEmail(env, dfyMail(DFYW_S(), "dfy_waitlist_invited", was.email, {
+                  sent = await sendEmail(env, await dfyClientMail(env, "dfy_waitlist_invited", was.email, {
                     first: dfyFirst(was.name), startMonth: dfyMonthLabel(patch.start_month).split(" ")[0],
                     price: pence != null ? `£${(pence / 100).toFixed(pence % 100 ? 2 : 0)}` : "£99",
                     deadline: dfyDayLabel(patch.invite_deadline), link: dfyInviteLink(env, patch.invite_token) }));
