@@ -30,14 +30,14 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, onboardingLateAlert, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline } from "./dfy-waitlist-mail.js";
 import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
 import { strategyRoute, strategyAlarm } from "./strategy.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
-import { dfyStoryRoute, dfySubscribed, storyUrl as dfyStoryUrl } from "./dfy-story.js";
+import { dfyStoryRoute, dfySubscribed, dfyOnboardingChase, dfyWelcomeHtml, COPY as DFY_STORY_COPY, storyUrl as dfyStoryUrl } from "./dfy-story.js";
 import { dfyPortalRoute, dfyWeekly } from "./dfy-portal.js";
 import { dfyPlanRoute } from "./dfy-plan.js";
 import { dfyScheduleRoute, dfyScheduleResult, dfyScheduleStuck } from "./dfy-schedule.js";
@@ -5874,6 +5874,8 @@ function emailPreviewSample(id) {
     // Done For You's joining emails (Danielle, 21 Dec 2026): her wording, sample values.
     ...Object.fromEntries(Object.keys(DFYW_EMAILS).map((k) => [k, () => dfyMail(DFYW_S(), k, DFYW_SAMPLE.email, DFYW_SAMPLE_V)])),
     dfy_waitlist_team: () => { const a = waitlistTeamAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE, 3); return { subject: a.subject, html: a.html }; },
+    dfy_welcome: () => ({ subject: DFY_STORY_COPY.welcome.subject, html: dfyWelcomeHtml(DFYW_S(), "Alex", "https://tmke.co.uk/done-for-you/questionnaire?t=sample") }),
+    dfy_onboard_late_team: () => { const a = onboardingLateAlert(DFYW_S(), "https://tmke.co.uk", DFYW_SAMPLE_ONBOARD); return { subject: a.subject, html: a.html }; },
     invoice_dd_reminder: () => ({ subject: "Direct Debit invoice TMKE1002 - Acme Estates (August 2026)", html: ddReminderHtml("Acme Estates", "August 2026", { number: "TMKE1002", total_pence: 90000, due_date: "2026-08-15" }) }),
   };
   const fn = SAMPLES[id];
@@ -10263,6 +10265,8 @@ export default {
       if (mins === 0 && env.ZERNIO_API_KEY) ctx.waitUntil(dfyScheduleStuck(dfyStoryDeps(env)).catch((e) => console.error("dfy schedule stuck", e && e.message)));
       // Done For You: "your next posts are ready to look at", once a week to each client, at 9am UK (Danielle, 15 Dec; dfy-portal.js).
       if (mins === 0 && ukHourNow() === 9) ctx.waitUntil(dfyWeekly(dfyStoryDeps(env)).then((o) => { if (o.sent || o.failed) console.log("dfy weekly", JSON.stringify(o)); }).catch((e) => console.error("dfy weekly", e && e.message)));
+      // Done For You onboarding reminders (day 2, day 4) and the day-6 team alert, at 8.30am UK (Danielle, 21 Dec; dfy-story.js).
+      if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(dfyOnboardingChase(dfyStoryDeps(env)).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy onboarding", JSON.stringify(o)); }).catch((e) => console.error("dfy onboarding", e && e.message)));
       // A folder added to a portal that emails someone (the TEG new-starter portal).
       ctx.waitUntil(pinArchiveFolders(env).catch(() => {}).then(() => runStarterPortalAdds(env)).catch(() => {}).then(() => runSmmPortalFlags(env)).catch(() => {}).then(() => runPortalDeliveries(env)).catch(() => {}).then(() => runPortalFolderNotices(env)).catch(() => {}));
     }

@@ -110,7 +110,58 @@ export const EMAILS = {
       SIGN,
     ],
   },
+  // Paid and sent their onboarding questionnaire, not back yet (Danielle, 21 Dec).
+  // Day 2 and day 4 after it was sent; the team hears on day 6 (ONBOARD_TEAM).
+  dfy_onboard_chase_1: {
+    when: "Paid but onboarding questionnaire not back: reminder 1 (day 2)",
+    subject: "Let's get to know you",
+    heading: "Let's Get to Know You.",
+    body: [
+      "Hi {first},",
+      "We're looking forward to getting started with your Done For You Content Calendar subscription.",
+      "Before our creative team can start personalising your posts, we'd love to learn a little more about you, your business and your local area.",
+      "Your onboarding questionnaire consists of 15 questions and should take around 10 minutes to complete. We'd also encourage you to upload some of your own photography to help us make your content even more personal.",
+      "Your answers automatically save as you go, so you can always come back to it if needed.",
+      "[Complete Your Questionnaire →]",
+      "We're looking forward to getting creative with your content!",
+      SIGN,
+    ],
+  },
+  dfy_onboard_chase_2: {
+    when: "Paid but onboarding questionnaire not back: reminder 2 (day 4)",
+    subject: "A reminder to complete your Done For You onboarding",
+    heading: "We're Ready When You Are.",
+    body: [
+      "Hi {first},",
+      "We're looking forward to creating your first month's content, but we're still waiting for you to complete your Done For You onboarding questionnaire.",
+      "We need this information before our creative team can start personalising and scheduling your posts. Please complete your questionnaire by {deadline} to help us get your content ready for {startMonth}.",
+      "[Complete Your Questionnaire →]",
+      "If you're having any difficulties completing your questionnaire or would prefer to speak to a member of our team, please email us at hello@themarketingexperts.co.uk and we'll be happy to help.",
+      SIGN,
+    ],
+  },
 };
+
+// To Danielle and Sam, by email and bell, on day 6 if the questionnaire still isn't back.
+export const ONBOARD_TEAM = {
+  subject: "{test}{name} hasn't completed their Done For You onboarding",
+  heading: "{name} Hasn't Completed Their Onboarding.",
+  who: "{name} ({email}) was sent their onboarding questionnaire on {sent}. It isn't back yet, and they've had both reminders.",
+  progress: "So far: {answered} of 15 questions answered, {photos} photos uploaded.",
+  due: "Their onboarding is due by {deadline}, ready for their {startMonth} content, so please chase them personally.",
+  button: "Open their profile",
+  bell: "{test}{name} hasn't completed their onboarding",
+  bellBody: "Sent {sent} · {answered} of 15 answered · due {deadline}",
+};
+export function onboardingLateAlert(S, site, r) {
+  const T = ONBOARD_TEAM, V = { test: r.test ? "Test: " : "", ...r };
+  return {
+    subject: fill(T.subject, V),
+    html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${[T.who, T.progress, T.due].map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + r.href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
+    bell: { title: fill(T.bell, V), body: fill(T.bellBody, V), href: r.href },
+  };
+}
+export const SAMPLE_ONBOARD = { name: "Alex Mercer", email: "alex@example.com", sent: "Monday 21 December", answered: 4, photos: 2, deadline: "Monday 28 December", startMonth: "January", href: "/admin/done-for-you" };
 
 // To Danielle and Sam, by email and bell, when anyone joins.
 export const TEAM = {
@@ -170,7 +221,9 @@ export function waitlistTeamAlert(S, site, r, place) {
    and Sam get an email and bell asking them to decide. Scheduled emails go
    at 8.30am UK; ones we trigger (Invited, At capacity) go straight away.
    Dates are UK calendar days as "YYYY-MM-DD". */
-export const DFY_TIMES = { inviteDays: 7, invitedChasers: [2, 5], unpaidChasers: [1, 3], sendAt: "08:30", cutoffDay: 22 };
+export const DFY_TIMES = { inviteDays: 7, invitedChasers: [2, 5], unpaidChasers: [1, 3], sendAt: "08:30", cutoffDay: 22,
+  // Onboarding (21 Dec): reminders on day 2 and 4 after the questionnaire went, the team on day 6; due by the 28th before their start month.
+  onboardChasers: [2, 4], onboardAlert: 6, onboardDueDay: 28 };
 const ymd = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return ymd(y, m - 1, d + n); };
 // The last day to sign and pay for a month ("YYYY-MM").
@@ -197,6 +250,14 @@ export function dfyDeadline(inviteDay) {
 // The chasers' days, dropping any that would land after the deadline.
 export function dfyChaseDays(fromDay, kind, deadline) {
   return (kind === "unpaid" ? DFY_TIMES.unpaidChasers : DFY_TIMES.invitedChasers).map((n) => addDays(fromDay, n)).filter((d) => d <= deadline);
+}
+
+// Onboarding's days from the day the questionnaire was sent, and when it's due:
+// the 28th of the month before they start, or day 6 if that's later.
+export function dfyOnboardDates(sentDay, startMonth) {
+  const [y, m] = String(startMonth || sentDay).split("-").map(Number);
+  const due = ymd(y, m - 2, DFY_TIMES.onboardDueDay), six = addDays(sentDay, DFY_TIMES.onboardAlert);
+  return { chase: DFY_TIMES.onboardChasers.map((n) => addDays(sentDay, n)), alert: six, deadline: due > six ? due : six };
 }
 
 // Sample values for Built-in emails' previews.

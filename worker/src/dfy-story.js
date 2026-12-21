@@ -15,7 +15,8 @@
 //
 // Needs supabase/dfy_story_questionnaire.sql. Everything said is in COPY.
 import { STORY, cleanStory, storyAnswered } from "../../src/lib/dfy-story.js";
-import { DFY_SIGNUP_TO, DFY_STORY_TO } from "../../src/lib/team-roles.js";
+import { DFY_SIGNUP_TO, DFY_STORY_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
+import { dfyMail, dfyOnboardDates, onboardingLateAlert } from "./dfy-waitlist-mail.js";
 
 const SIGN = "dfystory";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -163,13 +164,12 @@ async function toldOfChange(d, c) {
 
 /* The welcome email: what they've signed up for, what happens next, and the
    link to their questionnaire. Returns who it went to. */
-export async function dfyWelcome(d, c) {
-  const to = await emailOf(d, c);
-  if (!to) return { ok: false, error: "They have no email address." };
-  const S = d.styles, W = COPY.welcome, url = await storyUrl(d, c.id);
-  const html = `<div style="${S.WRAP}">
+/* The welcome email's HTML, also for Built-in emails' preview. */
+export function dfyWelcomeHtml(S, first, url) {
+  const W = COPY.welcome;
+  return `<div style="${S.WRAP}">
     <h1 style="${S.H1}">${esc(W.heading)}</h1>
-    <p style="${S.P}">Hi ${esc(firstOf(c))},</p>
+    <p style="${S.P}">Hi ${esc(first)},</p>
     ${W.paras.map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}
     <p style="${S.P}"><b>${esc(W.nextHeading)}</b></p>
     ${W.next.map((t) => `<p style="${S.P}">${esc(t)}</p>`).join("")}
@@ -178,6 +178,13 @@ export async function dfyWelcome(d, c) {
     <p style="${S.P}">${esc(W.close)}</p>
     <p style="${S.P}">${esc(W.sign)}</p>
   </div>`;
+}
+
+export async function dfyWelcome(d, c) {
+  const to = await emailOf(d, c);
+  if (!to) return { ok: false, error: "They have no email address." };
+  const url = await storyUrl(d, c.id);
+  const html = dfyWelcomeHtml(d.styles, firstOf(c), url), W = COPY.welcome;
   let out;
   try { out = await d.sendEmail({ to, subject: W.subject, html: await (d.wrapClient || d.wrap)(html) }); } catch (e) { out = { ok: false, error: e && e.message }; }
   if (!out || !out.ok) return { ok: false, error: (out && out.error) || "The email couldn't be sent." };
@@ -219,6 +226,52 @@ export async function dfySubscribed(d, row, mode) {
   await tellTeam(d, DFY_SIGNUP_TO, { subject: fill(G.subject, V), heading: fill(G.heading, V), href, button: G.button,
     lines: [row.email, sent.ok ? G.line : G.unsent, made ? G.made : ""] });
   await bell(d, { event: "dfy_signup", key: `signup:${row.id || row.user_id}`, to: DFY_SIGNUP_TO, href, title: fill(G.bell, V), body: [row.email, sent.ok ? "" : G.unsent].filter(Boolean).join(" · ") });
+}
+
+/* Onboarding reminders (Danielle, 21 Dec 2026). Once a day at 8.30am UK, for
+   each subscriber whose questionnaire was sent and isn't back: reminder 1 on
+   day 2, reminder 2 on day 4 (both worded in dfy-waitlist-mail.js), and on
+   day 6 Danielle and Sam get an email and a bell to chase them personally.
+   Day 0 is the day it was sent, so "Send it again" starts the count again.
+   What's gone is kept in dfy_clients.onboarding_chased (dfy_onboarding.sql);
+   before that runs, nothing sends. Only questionnaires sent from 21 Dec. */
+const ukDay = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+const longDay = (day) => new Date(day + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const monthWord = (month) => new Date(month + "-01T12:00:00Z").toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+export async function dfyOnboardingChase(d, nowIso) {
+  const today = ukDay(nowIso || Date.now()), out = { sent: 0, alerts: 0, failed: 0 };
+  const rows = await d.sbGet("dfy_clients", "kind=eq.subscription&ended_on=is.null&story_submitted_at=is.null&discovery_call_at=is.null&story_sent_at=gte.2026-12-21&select=id,name,kit,user_id,contact_id,story,photos,videos,months,story_sent_at,onboarding_chased&limit=500");
+  if (rows === null) { console.warn("dfy onboarding: run dfy_onboarding.sql"); return out; }
+  for (const c of rows || []) {
+    try {
+      const sentDay = ukDay(c.story_sent_at);
+      const months = (Array.isArray(c.months) ? c.months : []).slice().sort();
+      const start = months.find((m) => m >= sentDay.slice(0, 7)) || months[months.length - 1] || sentDay.slice(0, 7);
+      const D = dfyOnboardDates(sentDay, start);
+      let ch = c.onboarding_chased && c.onboarding_chased.from === sentDay ? { ...c.onboarding_chased } : { from: sentDay };
+      const save = async () => d.sbPatch("dfy_clients", `id=eq.${c.id}`, { onboarding_chased: ch });
+      const test = /\(test\)\s*$/i.test(c.name || "");
+      // The client: the latest reminder that's due and not yet sent (a missed day never sends both).
+      const due = today >= D.chase[1] ? 2 : today >= D.chase[0] ? 1 : 0;
+      if (due && today < D.alert && !ch["r" + due]) {
+        const to = await emailOf(d, c);
+        if (to) {
+          const m = dfyMail(d.styles, `dfy_onboard_chase_${due}`, to, { first: firstOf(c), deadline: longDay(D.deadline), startMonth: monthWord(start), link: await storyUrl(d, c.id) });
+          const r = await d.sendEmail({ ...m, html: await (d.wrapClient || d.wrap)(m.html) }).catch((e) => ({ ok: false, error: e && e.message }));
+          if (r && r.ok !== false) { ch["r" + due] = new Date().toISOString(); if (due === 2) ch.r1 = ch.r1 || "skipped"; await save(); out.sent += 1; } else out.failed += 1;
+        }
+      }
+      // The team, on day 6.
+      if (today >= D.alert && !ch.alert) {
+        const n = counts(c);
+        const a = onboardingLateAlert(d.styles, d.site, { test, name: nameOf(c), email: (await emailOf(d, c)) || "no email", sent: longDay(sentDay), answered: n.answered, photos: n.photos, deadline: longDay(D.deadline), startMonth: monthWord(start), href: adminHref(c) });
+        try { await d.sendEmail({ to: DFY_WAITLIST_TO, subject: a.subject, html: await d.wrapTeam(a.html) }); } catch (e) { console.error("dfy onboarding alert", e && e.message); }
+        await bell(d, { event: "dfy_onboarding_late", key: `onboarding_late:${c.id}:${sentDay}`, to: DFY_WAITLIST_TO, href: a.bell.href, title: a.bell.title, body: a.bell.body });
+        ch.alert = new Date().toISOString(); await save(); out.alerts += 1;
+      }
+    } catch (e) { out.failed += 1; console.error("dfy onboarding", c.id, e && e.message); }
+  }
+  return out;
 }
 
 export async function dfyStoryRoute(d, request, url, path) {

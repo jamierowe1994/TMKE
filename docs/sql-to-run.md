@@ -4,8 +4,8 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
-- [ ] supabase/dfy_waitlist_capacity.sql (21 Dec): Admin › Done For You › Waitlist. Adds the At capacity status (moving someone to it emails them the update) and a record of what's happened to each person on the list: joined, the team told, each email sent, each status change and who made it. Until it runs, At capacity says this file is needed, and joining still sends its emails but isn't recorded. Sends nothing itself.
-- [ ] supabase/dfy_join.sql (21 Dec, run after dfy_waitlist_capacity.sql): the Done For You invite page. Each invite gets its own link, start month and deadline, and the agreement each person signs is kept word for word. Until it runs, moving someone to Invited says this file is needed. Sends nothing itself.
+- [ ] supabase/dfy_onboarding.sql (21 Dec): Done For You onboarding reminders. Records which reminders (day 2, day 4) and which day-6 team alert have gone to each subscriber whose questionnaire isn't back, so none goes twice. Until it runs, the 8.30am run sends nothing.
+
 - [x] supabase/overview_ticks.sql (21 Dec, run 21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.
@@ -16,6 +16,9 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 - [ ] supabase/contact_gender.sql (4 Dec): the gender split in Insights › Studio reporting. Adds a gender to every contact card, guessed from first names (about 800 names; one that could be either, like Sam or Alex, isn't guessed), and the Gender field in members' Brand kit › About you. Until it runs, Studio reporting says the split is waiting for it, and members don't see the field. Sends nothing. It ends with a count by gender and where each came from: send Claude that.
 
 ## Done
+
+- [x] supabase/dfy_waitlist_capacity.sql (21 Dec): Admin › Done For You › Waitlist. Adds the At capacity status (moving someone to it emails them the update) and a record of what's happened to each person on the list: joined, the team told, each email sent, each status change and who made it. Until it runs, At capacity says this file is needed, and joining still sends its emails but isn't recorded. Sends nothing itself. Run 21 Dec.
+- [x] supabase/dfy_join.sql (21 Dec, run after dfy_waitlist_capacity.sql): the Done For You invite page. Each invite gets its own link, start month and deadline, and the agreement each person signs is kept word for word. Until it runs, moving someone to Invited says this file is needed. Sends nothing itself. Run 21 Dec.
 
 - [x] supabase/dfy_platforms.sql (20 Dec): Done For You's separate Instagram and Facebook posts, from January 2027. Marks each client post as Instagram or Facebook and keeps a Facebook post that uses the Instagram one the same as it.
 - [x] supabase/strategy_documents.sql (18 Dec): the 2027 strategy guide at /account/strategy. Saves each strategy written for a member to their account (two each), with the worksheet answers it came from, so it opens again from the guide and the Planner. Until it runs, the guide and its worksheets work and save, but Generate my strategy says it couldn't be done. Changes nothing that exists. Sends nothing. It ends with a count of strategies (0 to start). Ran 18 Dec.
