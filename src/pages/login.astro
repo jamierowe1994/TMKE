@@ -325,7 +325,21 @@ const TILES = [
       const label = btn.querySelector("[data-label]");
       const orig = label.textContent;
       btn.setAttribute("disabled", "true"); label.textContent = "Signing in…";
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      let { error } = await supabase.auth.signInWithPassword({ email, password });
+      /* A second sign-in address (Danielle, 22 Dec 2026): someone at two brands
+         signs in with either email. The address failed on its own, so the
+         Worker tries it as a second address of their one account. Any no reads
+         as the first error did. */
+      if (error && !/confirm/i.test(error.message || "") && WORKER) {
+        try {
+          const r = await fetch(`${WORKER}/auth/alias-signin`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+          const j = r.ok ? await r.json().catch(() => null) : null;
+          if (j && j.access_token && j.refresh_token) {
+            const set = await supabase.auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
+            if (!set.error) error = null;
+          }
+        } catch (_) {}
+      }
       if (error) {
         btn.removeAttribute("disabled"); label.textContent = orig;
         // "Email not confirmed" is a dead end on its own: they can't sign in

@@ -168,6 +168,17 @@ import "../../styles/contacts-os.css";
       const r = await fetch(`${WORKER}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: t ? "Bearer " + t : "" }, body: JSON.stringify(body) });
       return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) };
     }
+    /* Second sign-in addresses on their account (Danielle, 22 Dec 2026): null
+       when the Worker couldn't say, { missing } before login_aliases.sql. */
+    async function fetchAliases(uid) {
+      try {
+        const t = await token();
+        const r = await fetch(`${WORKER}/admin/login-aliases?user_id=${encodeURIComponent(uid)}`, { headers: { Authorization: t ? "Bearer " + t : "" } });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j) return null;
+        return { list: (j.aliases || []).map((a) => a.email), missing: !!j.missing_sql };
+      } catch (_) { return null; }
+    }
     // Member-account linking, kept as it was: POST to the Worker with the admin's token.
     async function acctApi(path, body) { return (await workerPost(path, body)).j; }
     async function pool(items, n, fn) {
@@ -807,12 +818,14 @@ import "../../styles/contacts-os.css";
         c.user_id && !META ? fetchLastLogin(c.user_id) : Promise.resolve(null),
         c.user_id ? fetchKitOwn(id) : Promise.resolve({}),
       ]);
+      const aliases = c.user_id ? await fetchAliases(c.user_id) : null;
       if (!CS || CS.id !== id) return;   // moved on to someone else meanwhile
       CS.d = {
         notes: (notes && notes.data) || [], tasks: (tasks && tasks.data) || [],
         orders: (ord && ord.data) || [], vrows: (vidb && vidb.data) || [], srows: (smmb && smmb.data) || [],
         profiles: profiles || profilesOf(c), profilesFailed: profiles === null,
         crows: (consent && consent.data) || [], emails: emails || [], lastLogin: login, kitOwn: kitOwn || {},
+        aliases,
       };
       if (profiles) setProfiles(c, profiles);
       renderCard();
@@ -984,6 +997,61 @@ import "../../styles/contacts-os.css";
       return box("Details", body, { head: CS.editing ? "" : `<button type="button" class="mbtn" data-act="edit" data-box="details">Edit</button>` });
     }
 
+    /* Also signs in with (Danielle, 22 Dec 2026): a second address that opens
+       the same account, for someone at two brands with an email at each. If
+       that address has a login of its own, the Worker shows what it holds and
+       asks which login to keep before joining them. */
+    const ago2 = (d) => d ? ago(d).toLowerCase() : "never";
+    function holdText(h) {
+      const parts = Object.entries((h && h.moving) || {}).map(([k, n]) => `${n} ${k}`);
+      if (h && h.kit) parts.push("a brand kit");
+      return parts.length ? parts.join(", ") : "nothing yet";
+    }
+    function aliasRow(c) {
+      const al = CS.d.aliases;
+      const list = (al && al.list) || [];
+      const items = list.map((e) => `<span class="alias-item">${esc(e)} ${CS.confirm === "alrm:" + e
+        ? `<span class="alias-q">Stop this address signing in? <button type="button" class="lnk" data-act="alias-rm" data-email="${esc(e)}">Yes, stop it</button> <button type="button" class="lnk" data-act="noconfirm">Keep it</button></span>`
+        : `<button type="button" class="lnk" data-act="alias-rm-ask" data-email="${esc(e)}">Remove</button>`}</span>`).join("");
+      let html = `<div class="sw tall"><div>Also signs in with<small>${al === null ? "Couldn't check just now." : al.missing ? "Needs a database step: supabase/login_aliases.sql." : list.length ? items : "Only their main address. Add their email at another brand so either one signs in to this account."}</small></div>${CS.editing === "alias" || (al && al.missing) ? "" : `<button type="button" class="mbtn small" data-act="edit" data-box="alias">Add an address</button>`}</div>`;
+      if (CS.editing === "alias") {
+        html += `<div class="confirm plain alias-form"><p>Their other email address</p><div><input type="email" id="al-email" placeholder="name@brand.co.uk" autocomplete="off" value="${esc(CS.alEmail || "")}"><button type="button" class="mbtn" data-act="cancel">Cancel</button><button type="button" class="mbtn primary" data-act="alias-add">Add</button></div><p class="note" id="al-msg">${esc(CS.err || "")}</p></div>`;
+      }
+      const m = CS.alMerge;
+      if (m) {
+        const blocked = (m.other.blocking || []).length || (m.main.blocking || []).length;
+        html += `<div class="confirm plain alias-merge"><p><b>${esc(m.other.email)}</b> has its own Studio login (made ${esc(short(m.other.made) || "?")}, last in ${esc(ago2(m.other.last_in))}). It holds ${esc(holdText(m.other))}.</p>
+          <p>This card's login, <b>${esc(m.main.email)}</b> (last in ${esc(ago2(m.main.last_in))}), holds ${esc(holdText(m.main))}.</p>
+          <p>Joining them moves everything into the login you keep and closes the other. Both addresses then sign in to the one account, with the kept login's password. If they don't know it, Forgot password works from either address.</p>
+          ${blocked ? `<p class="note">One of them has ${esc([...(m.other.blocking || []), ...(m.main.blocking || [])].join(", "))}, which can only be joined by hand. Ask Claude.</p>` : ""}
+          <div><button type="button" class="mbtn" data-act="alias-merge-no">Cancel</button><button type="button" class="mbtn" data-act="alias-merge" data-keep="other" ${blocked ? "disabled" : ""}>Keep ${esc(m.other.email)}</button><button type="button" class="mbtn primary" data-act="alias-merge" data-keep="main" ${blocked ? "disabled" : ""}>Keep ${esc(m.main.email)}</button></div>
+          <p class="note" id="al-msg2"></p></div>`;
+      }
+      return html;
+    }
+    async function aliasAdd(c, keep) {
+      const email = keep ? CS.alMerge.other.email : lc(($("al-email") || {}).value || "").trim();
+      const msg = $(keep ? "al-msg2" : "al-msg");
+      if (!email) { if (msg) msg.textContent = "Type their other email address."; return; }
+      if (msg) msg.textContent = keep ? "Joining the two logins. This takes a few seconds." : "Checking.";
+      CS.alEmail = email;
+      const { ok, j } = await workerPost("/admin/login-alias", { user_id: c.user_id, contact_id: c.id, email, ...(keep ? { confirm: true, keep } : {}) });
+      if (!CS || CS.id !== c.id) return;
+      if (!ok || j.error) { if (msg) msg.textContent = j.error || "That didn't work. Please try again."; return; }
+      if (j.needs_merge) { CS.alMerge = { other: j.other, main: j.main }; CS.editing = null; return redraw(); }
+      if (j.kept && j.kept !== c.user_id) { c.user_id = j.kept; const x = ALL.find((y) => y.id === c.id); if (x) x.user_id = j.kept; }
+      CS.alMerge = null; CS.editing = null; CS.alEmail = ""; CS.err = "";
+      CS.d.aliases = await fetchAliases(c.user_id);
+      redraw();
+      toast(j.merged ? `Joined. Moved ${j.moved && j.moved.length ? j.moved.join(", ") : "nothing (it was empty)"}. Both addresses sign in now.` : j.already ? "That address already signs in here." : "Added. That address signs in to this account now.", 6000);
+    }
+    async function aliasRemove(c, email) {
+      const { ok, j } = await workerPost("/admin/login-alias", { action: "remove", user_id: c.user_id, email });
+      if (!ok || j.error) { toast(j.error || "That didn't remove. Please try again."); return; }
+      CS.confirm = null;
+      CS.d.aliases = await fetchAliases(c.user_id);
+      redraw(); toast("Removed. That address no longer signs in.");
+    }
     function commsBox(c, studio) {
       const d = CS.d;
       const notesSayInvited = (d.notes || []).some((n) => /^Invited to the Studio/.test(n.body || ""));
@@ -996,7 +1064,7 @@ import "../../styles/contacts-os.css";
         const bits = ["Linked."];
         if (since) bits.push(`Member since ${short(since)}.`);
         bits.push(last ? `Last in ${ago(last).toLowerCase()}.` : (META || d.lastLogin ? "Not signed in yet." : ""));
-        srow = `<div class="sw tall"><div>Studio account<small>${esc(bits.filter(Boolean).join(" "))}</small></div><span class="chip good">Has account</span></div>`;
+        srow = `<div class="sw tall"><div>Studio account<small>${esc(bits.filter(Boolean).join(" "))}</small></div><span class="chip good">Has account</span></div>` + aliasRow(c);
       } else if (invited) {
         const exp = meta(c) && meta(c).invite_expires;
         srow = `<div class="sw tall"><div>Studio account<small>Invited, not set up yet.${exp ? ` The link works until ${esc(short(exp))}.` : ""}</small></div><button type="button" class="mbtn small" data-act="invite-ask">Send again</button></div>`;
@@ -1556,6 +1624,11 @@ import "../../styles/contacts-os.css";
         case "acct-check": return checkAccount(c, false);
         case "acct-force": return checkAccount(c, true);
         case "acct-cancel": $("ct-acct-msg").innerHTML = ""; return;
+        case "alias-add": t.disabled = true; await aliasAdd(c, null); if (t.isConnected) t.disabled = false; return;
+        case "alias-merge": $("ct-drawer-body").querySelectorAll('[data-act="alias-merge"]').forEach((x) => { x.disabled = true; }); await aliasAdd(c, t.dataset.keep); $("ct-drawer-body").querySelectorAll('[data-act="alias-merge"]').forEach((x) => { x.disabled = false; }); return;
+        case "alias-merge-no": CS.alMerge = null; CS.alEmail = ""; return redraw();
+        case "alias-rm-ask": CS.confirm = "alrm:" + t.dataset.email; return redraw();
+        case "alias-rm": t.disabled = true; return aliasRemove(c, t.dataset.email);
         case "btab": CS.tab = t.dataset.id; CS.confirm = null; return redraw();
         case "primary": case "leave": case "unleave": t.disabled = true; return brandAction(a);
         case "rm-ask": CS.confirm = "rm"; return redraw();
