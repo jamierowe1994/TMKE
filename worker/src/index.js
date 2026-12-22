@@ -20751,6 +20751,9 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // on Monthly invoices are the approval (22 Oct, invoicing_automation_3.sql).
         if (b.pay_by_card !== undefined) row.pay_by_card = !!b.pay_by_card;
         if (b.pays_ahead !== undefined) row.pays_ahead = !!b.pays_ahead;
+        // A number each month, e.g. "Number of agents" (Danielle, 22 Dec: TLE and
+        // Prestige billed per agent like the TPE hub). Blank: the same amount each time.
+        if (b.quantity_label !== undefined) row.quantity_label = String(b.quantity_label || "").trim().slice(0, 60) || null;
         if (b.due_day !== undefined && b.due_day !== "" && b.due_day != null) row.due_day = Math.min(28, Math.max(1, Math.round(Number(b.due_day))));
         if (b.social && b.lead_id) {
           row.kind = "social"; row.lead_id = String(b.lead_id);
