@@ -260,6 +260,11 @@ import "../../styles/contacts-os.css";
     const isSession = (c) => SESSION_EMAILS.has(lc(c.email)) || (c.tags || []).includes("Videography-Client");
 
     const TEG_SUPPORT_TAG = "TEG-Role: Management-or-Support";
+    // Danielle, 22 Dec 2026: an associate works under an agent (their support,
+    // their assistant). No brand of their own, so no Print Studio or Content
+    // Calendar: in the hub they're treated as an external member. The Worker
+    // holds the same line (memberAccess, ensureTegFromDomain).
+    const TEG_ASSOC_TAG = "TEG-Role: Associate";
     const TEG_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts", "The Letting Experts Scotland", "Fine & Country", "The Mortgage Experts", "The Recruitment Experts", "The Marketing Experts"];
     const BSHORT = { "The Property Experts": "TPE", "Prestige Property Experts": "PPE", "The Letting Experts": "TLE", "The Letting Experts Scotland": "TLE Scotland", "Fine & Country": "F&C", "The Mortgage Experts": "TMGE", "The Recruitment Experts": "TRE", "The Marketing Experts": "TMKE", "The Experts Group": "TEG" };
     // Used only when a brand's kit has no colour yet.
@@ -305,9 +310,13 @@ import "../../styles/contacts-os.css";
     const liveBrands = (c) => liveOf(profilesOf(c));
     const mainOf = (rows) => { const live = liveOf(rows); return live.find((p) => p.is_primary) || live[0] || null; };
     const isSupport = (c) => (c.tags || []).includes(TEG_SUPPORT_TAG);
-    // Agent = a live brand and not management or support; External = neither.
-    const typeOf = (c) => isSupport(c) ? "support" : liveBrands(c).length ? "agent" : "external";
-    const TYPES = { agent: "Agent", support: "Management or support", external: "External" };
+    const isAssociate = (c) => !isSupport(c) && (c.tags || []).includes(TEG_ASSOC_TAG);
+    // Agent = a live brand and not management or support; Associate = works
+    // under an agent, no brand; External = none of these.
+    const typeFrom = (c, rows) => isSupport(c) ? "support" : isAssociate(c) ? "associate" : liveOf(rows).length ? "agent" : "external";
+    const typeOf = (c) => typeFrom(c, profilesOf(c));
+    const TYPES = { agent: "Agent", support: "Management or brand support", associate: "Associate", external: "External" };
+    const ASSOC_NOTE = "An associate works under an agent and has no brand of their own, so in the hub they're treated as an external member: no Print Studio and no Content Calendar.";
     const isLeaver = (c) => { const p = profilesOf(c); return p.length > 0 && p.every((x) => x.left_at); };
     const isUnsub = (c) => !!c.unsubscribed_at || (c.tags || []).includes("Unsubscribed");
     const mktOf = (c) => isUnsub(c) ? "unsub" : c.marketing_opt_in ? "in" : "out";
@@ -375,7 +384,8 @@ import "../../styles/contacts-os.css";
     const VIEWS = [
       ["all", "All", () => true],
       ["teg", "TEG agents", (c) => typeOf(c) === "agent"],
-      ["support", "Management and support", isSupport],
+      ["support", "Management and brand support", isSupport],
+      ["associate", "Associates", isAssociate],
       ["external", "External", (c) => typeOf(c) === "external"],
       ["members", "Members", (c) => !!c.user_id],
       ["customers", "Customers", (c) => stageOf(c) === "customer"],
@@ -436,7 +446,7 @@ import "../../styles/contacts-os.css";
         // Type (Danielle, 12 Nov): External, then Agent, then Management or
         // support; A to Z by name within each.
         type: (a, b) => {
-          const r = { external: 0, agent: 1, support: 2 };
+          const r = { external: 0, associate: 1, agent: 2, support: 3 };
           return (r[typeOf(a)] - r[typeOf(b)]) || nameKey(a).localeCompare(nameKey(b));
         },
       };
@@ -899,11 +909,11 @@ import "../../styles/contacts-os.css";
       const rows = d.profiles || [];
       const prim = mainOf(rows);
       const [hb, hf] = nameBoxColours(prim && prim.brand);
-      const ty = isSupport(c) ? "support" : liveOf(rows).length ? "agent" : "external";
+      const ty = typeFrom(c, rows);
       const studio = studioOf(c);
 
       // ---- name box ----
-      const eye = prim ? `${prim.brand} · ${prim.job_title || (ty === "support" ? "Management or support" : "Agent")}` : (c.company || "External");
+      const eye = prim ? `${prim.brand} · ${prim.job_title || (ty === "support" ? "Management or brand support" : "Agent")}` : ty === "associate" ? `${c.company ? c.company + " · " : ""}Associate` : (c.company || "External");
       let html = `
         <div class="ph" style="--hb:${hb};--hf:${hf}">
           <div style="min-width:0">
@@ -1057,7 +1067,7 @@ import "../../styles/contacts-os.css";
       if (!CS.tab || !rows.some((r) => String(r.id) === String(CS.tab))) CS.tab = (mainOf(rows) || rows[0] || {}).id || null;
       const p = rows.find((r) => String(r.id) === String(CS.tab));
       const detected = tegBrandFromEmail(c.email);
-      const canAdd = ty !== "external" || detected !== null || !!CS.pendingType || rows.length > 0;
+      const canAdd = ty !== "associate" && (ty !== "external" || detected !== null || !!CS.pendingType || rows.length > 0);
       let body;
       if (CS.editing === "brandAdd") {
         const free = TEG_BRANDS.filter((b) => !rows.some((r) => lc(r.brand) === lc(b)));
@@ -1069,7 +1079,7 @@ import "../../styles/contacts-os.css";
       const head = CS.editing ? "" : `${p ? `<button type="button" class="mbtn" data-act="edit" data-box="brand">Edit</button>` : ""}${canAdd ? `<button type="button" class="mbtn" data-act="edit" data-box="brandAdd">+ Add a brand</button>` : ""}`;
       if (CS.d.profilesFailed && !rows.length) return box("Brands", `<p class="note">Couldn't read their brands just now. Close the card and open it again.</p>`, { head: "" });
       if (!rows.length) {
-        body = `<p class="note">${ty === "external"
+        body = `<p class="note">${ty === "associate" ? esc(ASSOC_NOTE) : ty === "external"
           ? (detected ? `Their email is at ${esc(detected)}. Add the brand if they work there.` : detected === "" ? "Their email is at a TEG brand. Add the brands they work for if they're at TEG." : "External, so no brands. Change their type in Details if they join a TEG brand.")
           : "No brands yet. Add the brands they work for, and their Studio follows them."}</p>`;
         return box("Brands", body, { head });
@@ -1283,11 +1293,14 @@ import "../../styles/contacts-os.css";
       }
       const live = liveOf(CS.d.profiles || []);
       if (type === "external" && live.length) return err(`They still work for ${live.map((p) => p.brand).join(" and ")}. Mark them as left in Brands first.`);
+      if (type === "associate" && live.length) return err(`They still have ${live.map((p) => p.brand).join(" and ")} on their card. An associate has no brand of their own, so remove ${live.length > 1 ? "those" : "it"} in Brands first.`);
       const patch = { first_name: v("f-first") || null, last_name: v("f-last") || null, phone: v("f-phone") || null, company: v("f-company") || null };
       if (email !== was) patch.email = email;
       if ((sec || null) !== (c.secondary_email || null)) patch.secondary_email = sec || null;
-      const hadSupport = isSupport(c);
-      if ((type === "support") !== hadSupport) patch.tags = normalizeTags(type === "support" ? [...(c.tags || []), TEG_SUPPORT_TAG] : (c.tags || []).filter((t) => t !== TEG_SUPPORT_TAG));
+      // One role tag at most: management or brand support, or associate.
+      const role = type === "support" ? TEG_SUPPORT_TAG : type === "associate" ? TEG_ASSOC_TAG : null;
+      const hadRole = (c.tags || []).filter((t) => t === TEG_SUPPORT_TAG || t === TEG_ASSOC_TAG);
+      if (hadRole.length !== (role ? 1 : 0) || (role && hadRole[0] !== role)) patch.tags = normalizeTags([...(c.tags || []).filter((t) => t !== TEG_SUPPORT_TAG && t !== TEG_ASSOC_TAG), ...(role ? [role] : [])]);
       if (stage === "past" && c.lifecycle !== "past") patch.lifecycle = "past";
       if (stage !== "past" && c.lifecycle === "past") patch.lifecycle = "lead";
       err("Saving.");
@@ -1302,7 +1315,7 @@ import "../../styles/contacts-os.css";
      
       CS.editing = null; CS.err = "";
       // A new agent or manager needs a brand before they count as one.
-      if (type !== "external" && !live.length) { CS.pendingType = type; CS.editing = "brandAdd"; }
+      if (type !== "external" && type !== "associate" && !live.length) { CS.pendingType = type; CS.editing = "brandAdd"; }
       renderList(); renderCard();
       toast(CS.editing === "brandAdd" ? "Saved. Now add the brand they work for." : "Saved.");
     }
@@ -1892,7 +1905,7 @@ import "../../styles/contacts-os.css";
       if (e.target === $("ct-exp")) { closeExport(); return; }
       if (e.target.id === "ct-exp-fromlist") {
         Object.assign(EX, { brands: S.brands.slice(), stages: S.stages.slice(), studio: S.studio || "", mkt: S.mkt || "",
-          types: S.view === "teg" ? ["agent"] : S.view === "support" ? ["support"] : S.view === "external" ? ["external"] : [] });
+          types: S.view === "teg" ? ["agent"] : S.view === "support" ? ["support"] : S.view === "associate" ? ["associate"] : S.view === "external" ? ["external"] : [] });
         paintExport();
       }
     });
