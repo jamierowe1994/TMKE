@@ -1038,11 +1038,11 @@ import "../../styles/contacts-os.css";
       const { ok, j } = await workerPost("/admin/login-alias", { user_id: c.user_id, contact_id: c.id, email, ...(keep ? { confirm: true, keep } : {}) });
       if (!CS || CS.id !== c.id) return;
       if (!ok || j.error) { if (msg) msg.textContent = j.error || "That didn't work. Please try again."; return; }
-      if (j.needs_merge) { CS.alMerge = { other: j.other, main: j.main }; CS.editing = null; return redraw(); }
+      if (j.needs_merge) { CS.alMerge = { other: j.other, main: j.main }; CS.editing = null; return renderCard(); }
       if (j.kept && j.kept !== c.user_id) { c.user_id = j.kept; const x = ALL.find((y) => y.id === c.id); if (x) x.user_id = j.kept; }
       CS.alMerge = null; CS.editing = null; CS.alEmail = ""; CS.err = "";
       CS.d.aliases = await fetchAliases(c.user_id);
-      redraw();
+      renderCard();
       toast(j.merged ? `Joined. Moved ${j.moved && j.moved.length ? j.moved.join(", ") : "nothing (it was empty)"}. Both addresses sign in now.` : j.already ? "That address already signs in here." : "Added. That address signs in to this account now.", 6000);
     }
     async function aliasRemove(c, email) {
@@ -1050,7 +1050,7 @@ import "../../styles/contacts-os.css";
       if (!ok || j.error) { toast(j.error || "That didn't remove. Please try again."); return; }
       CS.confirm = null;
       CS.d.aliases = await fetchAliases(c.user_id);
-      redraw(); toast("Removed. That address no longer signs in.");
+      renderCard(); toast("Removed. That address no longer signs in.");
     }
     function commsBox(c, studio) {
       const d = CS.d;
