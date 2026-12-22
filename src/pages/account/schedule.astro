@@ -1886,8 +1886,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .ccn-prog { font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 600; color: var(--violet-deep); }
     /* The month in total as big boxes (Danielle, 22 Dec). */
     .ccn-tots { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-top: 12px; }
-    .ccn-tot { display: flex; flex-direction: column; gap: 6px; padding: 16px 16px 14px; border-radius: 4px; background: var(--paper-grad, #f4f2f1); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.3; color: rgba(28,29,34,0.78); }
-    .ccn-tot b { font-family: var(--serif); font-size: 38px; font-weight: 300; line-height: 1; color: var(--violet-deep); }
+    .ccn-tot { display: flex; flex-direction: column; gap: 8px; padding: 22px 18px 20px; border-radius: 4px; background: var(--paper-grad, #f4f2f1); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.3; color: rgba(28,29,34,0.78); }
+    .ccn-tot b { font-family: var(--serif); font-size: 48px; font-weight: 300; line-height: 1; color: var(--violet-deep); }
     .ccn-tot > span { display: block; }
     .ccn-tot > span::first-letter { text-transform: uppercase; }
     .ccn-up-row { flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px; }
@@ -1905,6 +1905,14 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .ccn-chev { flex: none; width: 8px; height: 8px; margin: -4px 2px 0 4px; border: solid var(--violet-deep); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.2s; }
     .ccn-week[open] .ccn-chev { transform: rotate(-135deg); margin-top: 4px; }
     .ccn-wk-body { padding: 0 16px 4px; }
+    /* A Reel's own video (22 Dec). */
+    .ccn-t .ccn-vid { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; white-space: normal; }
+    .ccn-t .ccn-vid[hidden] { display: none; }
+    .ccn-t .ccn-vid.is-busy .ccn-vid-btn { opacity: .6; pointer-events: none; }
+    .ccn-vid-btn { cursor: pointer; }
+    .ccn-t .ccn-vid-ok { font-weight: 600; color: var(--violet-deep); }
+    .ccn-t .ccn-vid-msg { color: rgba(28,29,34,0.65); }
+    .ccn-t .ccn-vid-msg.is-err { color: var(--violet-deep); font-weight: 600; }
     .ccn-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
     .ccn-up { cursor: pointer; }
     .ccn-up.is-busy { opacity: .6; pointer-events: none; }
@@ -2683,13 +2691,14 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
         const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
         const left = posts.filter((p) => !done.has(p.id)).length;
         const open = left && !opened ? (opened = true) : false;
-        return `<details class="ccn-week"${open ? ' open' : ''}><summary><span class="ccn-wk"><b>Week ${weekNo(wk)}</b><span>From ${escapeHtml(head)}</span></span><span class="ccn-wk-n" data-ccn-wk>${ccWeekCount(posts, done)}</span><span class="ccn-chev" aria-hidden="true"></span></summary><div class="ccn-wk-body">${posts.map((p) => { const t = p.title || (p.template && p.template.name) || 'Post', on = done.has(p.id); return `<div class="ccn-row${on ? ' is-done' : ''}" data-ccn-row="${escapeHtml(p.id)}"><label class="ccn-tick"><input type="checkbox" data-ccn-tick="${escapeHtml(p.id)}"${on ? ' checked' : ''} aria-label="${escapeHtml(`I've got this for ${t}`)}" /><span aria-hidden="true"></span></label><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><button type="button" class="ccn-open" data-ccn-post="${escapeHtml(p.id)}">${escapeHtml(t)}</button><span>${escapeHtml(ccNeedText(p))}</span></span></div>`; }).join('')}</div></details>`;
+        return `<details class="ccn-week"${open ? ' open' : ''}><summary><span class="ccn-wk"><b>Week ${weekNo(wk)}</b><span>From ${escapeHtml(head)}</span></span><span class="ccn-wk-n" data-ccn-wk>${ccWeekCount(posts, done)}</span><span class="ccn-chev" aria-hidden="true"></span></summary><div class="ccn-wk-body">${posts.map((p) => { const t = p.title || (p.template && p.template.name) || 'Post', on = done.has(p.id); return `<div class="ccn-row${on ? ' is-done' : ''}" data-ccn-row="${escapeHtml(p.id)}"><label class="ccn-tick"><input type="checkbox" data-ccn-tick="${escapeHtml(p.id)}"${on ? ' checked' : ''} aria-label="${escapeHtml(`I've got this for ${t}`)}" /><span aria-hidden="true"></span></label><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><button type="button" class="ccn-open" data-ccn-post="${escapeHtml(p.id)}">${escapeHtml(t)}</button><span>${escapeHtml(ccNeedText(p))}</span>${p.post_type === 'reel' ? `<span class="ccn-vid" data-ccn-vid-row="${escapeHtml(p.id)}" hidden></span>` : ''}</span></div>`; }).join('')}</div></details>`;
       }).join('');
       paintCcSum(m);
       const canUp = !demoOn() && !isTrainingDemo() && !window.__TMKE_TRAINING_WINDOW__;
       document.getElementById('ccn-up-row').hidden = !canUp;
       document.getElementById('ccn-up-2').hidden = !canUp;
-      document.getElementById('ccn-up-msg').textContent = canUp ? `They'll be waiting in your Studio Uploads, in a folder called ${ccUpFolder(m)}. Photos only, as Reels are posted from your phone.` : '';
+      document.getElementById('ccn-up-msg').textContent = canUp ? `Your photos will be waiting in your Studio Uploads, in a folder called ${ccUpFolder(m)}. Add each Reel's video on its own line below.` : '';
+      if (canUp) paintCcVids();
       ccDoneSync(m);
       logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
       $ccn.hidden = false;
@@ -2712,10 +2721,11 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       const list = ccNeeds(m), done = ccDoneGet(m.month.id);
       const n = list.filter((p) => done.has(p.id)).length;
       const lab = needLabel;
-      const tots = needTotals(list.map(ccNeedLines)).flatMap((t) => [
-        t.n ? `<span class="ccn-tot"><b>${t.n}</b><span>${escapeHtml(lab(t.kind, t.n))}</span></span>` : '',
-        t.optional ? `<span class="ccn-tot"><b>${t.optional}</b><span>optional ${escapeHtml(lab(t.kind, t.optional))}</span></span>` : '',
-      ]).join('');
+      // Optional ones counted in with the rest, one box a kind (Danielle, 22 Dec).
+      const tots = needTotals(list.map(ccNeedLines)).map((t) => {
+        const all = (t.n || 0) + (t.optional || 0);
+        return all ? `<span class="ccn-tot"><b>${all}</b><span>${escapeHtml(lab(t.kind, all))}</span></span>` : '';
+      }).join('');
       document.getElementById('ccn-sum').innerHTML = list.length ? `<div class="ccn-sum-h"><p class="ccp-ph">This month in total</p><span class="ccn-prog">${n === list.length ? `All ${list.length} ready` : `${n} of ${list.length} ready`}</span></div><div class="ccn-tots">${tots}</div>` : '';
     }
     /* Ticks, remembered per member and month: in this browser at once, and in
@@ -2848,6 +2858,133 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       else msg.textContent = added.length === 1 ? `1 photo uploaded to ${where}.` : `${added.length} photos uploaded to ${where}.`;
       if (added.length) logUsage('month_needs_uploaded', { month_id: m.month.id, count: added.length, failed });
     }));
+
+    /* A Reel's video, added on its own line in What you need (Danielle,
+       22 Dec). Stored where planner reels are (the Worker's member-reels), not
+       the Studio's Uploads, which only take photos. If they've already made
+       the post, it goes straight onto it, as Add a video in the post does.
+       If not, it waits in their account (user_metadata cc_reel_videos, by
+       post) and goes onto the post the next time the Planner sees it made. */
+    const CC_VIDS = 'cc_reel_videos';
+    async function ccVidsGet() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const v = session && session.user && session.user.user_metadata && session.user.user_metadata[CC_VIDS];
+        return v && typeof v === 'object' ? { ...v } : {};
+      } catch (_) { return {}; }
+    }
+    async function ccVidsPut(map) {
+      const keep = {};
+      Object.keys(map).slice(-24).forEach((k) => { keep[k] = map[k]; });
+      const { error } = await supabase.auth.updateUser({ data: { [CC_VIDS]: keep } });
+      if (error) throw new Error('The video uploaded, but it didn’t save to your account. Try again.');
+    }
+    const ccMadeFor = (pid) => items.filter((i) => !i.booking && i.details && String(i.details.cc_post_id) === String(pid));
+    async function ccReelAttach(acct) {
+      if (!acct || acct.blocked || acct.training || demoOn() || isTrainingDemo()) return;
+      const pending = await ccVidsGet();
+      let changed = false;
+      for (const pid of Object.keys(pending)) {
+        const made = ccMadeFor(pid);
+        if (!made.length) continue;                       // not made yet: keep waiting
+        let ok = true;
+        for (const p of made.filter((i) => !reelVideoOf(i))) {
+          const patch = { details: { ...(p.details || {}), video: pending[pid] } };
+          const { error } = await acct.db.from(acct.table).update(patch).eq('id', p.id);
+          if (error) { ok = false; continue; }
+          Object.assign(p, patch);
+          if (isScheduled(p)) { try { await resendIfScheduled(acct, p, ['asset_url']); } catch (_) {} }
+        }
+        if (ok) { delete pending[pid]; changed = true; }
+      }
+      if (changed) { try { await ccVidsPut(pending); } catch (_) {} renderCalendar(); }
+    }
+    async function paintCcVids() {
+      const rows = [...document.querySelectorAll('#ccn-list [data-ccn-vid-row]')];
+      if (!rows.length) return;
+      const pending = await ccVidsGet();
+      rows.forEach((box) => {
+        if (box.classList.contains('is-busy')) return;
+        const pid = box.getAttribute('data-ccn-vid-row');
+        const onPost = ccMadeFor(pid).map(reelVideoOf).find(Boolean);
+        const v = onPost || pending[pid] || null;
+        const pick = (label) => `<label class="ws-btn ws-btn--ghost ccn-vid-btn">${label}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" hidden data-ccn-vid="${escapeHtml(pid)}" /></label>`;
+        box.innerHTML = v
+          ? `<span class="ccn-vid-ok">Video added: ${escapeHtml(v.name || 'your video')}</span>${pick('Replace Video')}<span class="ccn-vid-msg" aria-live="polite"></span>`
+          : `${pick('Add Your Video')}<span class="ccn-vid-msg" aria-live="polite"></span>`;
+        box.hidden = false;
+      });
+    }
+    async function reelPutFile(acct, file, onPart) {
+      const started = await reelApi(acct, '/reel/upload-start', { method: 'POST', body: JSON.stringify({ name: file.name, type: file.type, bytes: file.size }) });
+      try {
+        const parts = [];
+        const count = Math.max(1, Math.ceil(file.size / REEL_PART));
+        for (let n = 1; n <= count; n++) {
+          const chunk = file.slice((n - 1) * REEL_PART, Math.min(file.size, n * REEL_PART));
+          const q = `?key=${encodeURIComponent(started.key)}&uploadId=${encodeURIComponent(started.uploadId)}&partNumber=${n}`;
+          let got = null;
+          for (let tries = 0; tries < 3 && !got; tries++) {
+            try { got = await reelApi(acct, '/reel/upload-chunk' + q, { method: 'PUT', body: chunk }); } catch (e) { if (tries === 2) throw e; }
+          }
+          parts.push({ partNumber: n, etag: got.etag });
+          if (onPart) onPart(n / count);
+        }
+        return await reelApi(acct, '/reel/upload-finish', { method: 'POST', body: JSON.stringify({ key: started.key, uploadId: started.uploadId, parts }) });
+      } catch (e) {
+        reelApi(acct, '/reel/upload-cancel', { method: 'POST', body: JSON.stringify({ key: started.key, uploadId: started.uploadId }) }).catch(() => {});
+        throw e;
+      }
+    }
+    $ccn?.addEventListener('change', async (e) => {
+      const input = e.target.closest && e.target.closest('[data-ccn-vid]');
+      if (!input) return;
+      const pid = input.getAttribute('data-ccn-vid'), file = input.files && input.files[0];
+      input.value = '';
+      const box = input.closest('[data-ccn-vid-row]');
+      if (!file || !box || box.classList.contains('is-busy')) return;
+      const say = (t, err) => { const el = box.querySelector('.ccn-vid-msg'); if (el) { el.textContent = t || ''; el.classList.toggle('is-err', !!err); } };
+      if (!/^video\/(mp4|quicktime)$/.test(file.type) && !/\.(mp4|mov)$/i.test(file.name)) return say('Use an MP4 or MOV video. Most phones save one of these.', true);
+      if (file.size > REEL_MAX) return say(`The video is ${Math.round(file.size / 1048576)} MB. Instagram takes up to 300 MB, so trim it or export it smaller.`, true);
+      const facts = await videoFacts(file);
+      if (facts && facts.duration && facts.duration < 3) return say('The video is under 3 seconds. Instagram needs at least 3.', true);
+      if (facts && facts.duration && facts.duration > 900) return say('The video is over 15 minutes. Instagram takes up to 15.', true);
+      const acct = await plannerStore();
+      if (!acct || acct.blocked) return say(acct && acct.reason ? acct.reason : 'Sign in again to add a video.', true);
+      box.classList.add('is-busy');
+      say('Uploading 0%');
+      try {
+        const fin = await reelPutFile(acct, file, (f) => say(`Uploading ${Math.round(f * 100)}%`));
+        const video = { key: fin.key, url: fin.url, name: file.name, bytes: fin.bytes, type: file.type || null, duration: facts ? Math.round(facts.duration * 10) / 10 : null, width: facts ? facts.width : null, height: facts ? facts.height : null };
+        const pending = await ccVidsGet();
+        const olds = new Set();
+        const made = ccMadeFor(pid);
+        if (made.length) {
+          for (const p of made) {
+            const before = reelVideoOf(p);
+            const patch = { details: { ...(p.details || {}), video } };
+            const { error } = await acct.db.from(acct.table).update(patch).eq('id', p.id);
+            if (error) throw new Error(error.message || 'The video uploaded, but it didn’t save to your post. Try again.');
+            Object.assign(p, patch);
+            if (before && before.key !== video.key) olds.add(before.key);
+            if (isScheduled(p)) { try { await resendIfScheduled(acct, p, ['asset_url']); } catch (_) {} }
+          }
+          if (pending[pid]) { olds.add(pending[pid].key); delete pending[pid]; await ccVidsPut(pending); }
+          renderCalendar();
+        } else {
+          if (pending[pid] && pending[pid].key !== video.key) olds.add(pending[pid].key);
+          pending[pid] = video;
+          await ccVidsPut(pending);
+        }
+        olds.forEach((k) => { if (k && k !== video.key) reelApi(acct, '/reel/upload-cancel', { method: 'POST', body: JSON.stringify({ key: k }) }).catch(() => {}); });
+        box.classList.remove('is-busy');
+        await paintCcVids();
+        say(made.length ? 'Added to your post.' : 'Saved. It will be on the post when you make it.');
+      } catch (err) {
+        box.classList.remove('is-busy');
+        say(err.message || 'The video didn’t upload. Check your connection and try again.', true);
+      }
+    });
     function closeCcNeed() { if (!$ccn || $ccn.hidden) return; $ccn.hidden = true; document.body.style.overflow = ''; }
     document.getElementById('ccn-x')?.addEventListener('click', closeCcNeed);
     document.getElementById('ccn-ok')?.addEventListener('click', closeCcNeed);
@@ -6207,6 +6344,8 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
            plan that lists the post, doesn't put it in their Planner. */
         items = (itemsRes.data || []).filter((it) => !(it.details && it.details.cc_post_id && !postIsMade(it)));
         $state.hidden = true;
+        // A reel's video added in What you need, waiting for them to make the post.
+        plannerStore().then((a) => ccReelAttach(a)).catch(() => {});
       }
       /* TMKE photography and filming you've booked with us appear as Property
          Marketing on their day, read from Bookings, so nothing is entered

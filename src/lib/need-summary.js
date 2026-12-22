@@ -75,5 +75,5 @@ export function needTotals(posts) {
 }
 
 // What members read for each kind, one and more than one.
-export const NEED_LABELS = { community: ['community photo', 'community photos'], you: ['lifestyle photo of you', 'lifestyle photos of you'], pro: ['professional photo of you', 'professional photos of you'], property: ['property photo', 'property photos'], roll: ['camera roll photo', 'camera roll photos'], photo: ['photo', 'photos'], video: ['Reel video', 'Reel videos'] };
+export const NEED_LABELS = { community: ['community photo', 'community photos'], you: ['lifestyle photo', 'lifestyle photos'], pro: ['professional photo of you', 'professional photos of you'], property: ['property photo', 'property photos'], roll: ['camera roll photo', 'camera roll photos'], photo: ['photo', 'photos'], video: ['Reel video', 'Reel videos'] };
 export const needLabel = (kind, n) => (NEED_LABELS[kind] || NEED_LABELS.photo)[n === 1 ? 0 : 1];
