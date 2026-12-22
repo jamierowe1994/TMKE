@@ -1326,7 +1326,7 @@ async function rosterContext(env) {
        on the brand profile; the contact's own number is for us to ring. */
     phone: String(t.microsite_phone || t.mobile || "").trim() || null,
   });
-  const contacts = (await sbGetAll(env, "contacts", "select=id,first_name,last_name,email,secondary_email,phone,company,user_id&order=id.asc")) || [];
+  const contacts = (await sbGetAll(env, "contacts", "select=id,first_name,last_name,email,secondary_email,phone,company,user_id,tags&order=id.asc")) || [];
   const profs = (await sbGetAll(env, "agent_profiles", "select=id,contact_id,brand,email,phone,job_title,date_joined,postcode,area,left_at&order=id.asc")) || [];
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const byEmail = new Map();
@@ -1403,6 +1403,9 @@ function rosterCompare(ctx, rows, today) {
     }
     matchedIds.add(m.id);
     const c = byId.get(m.id) || {};
+    // Made External on purpose: the Team Hub may still list them, but their
+    // brand isn't offered back every month (Danielle, 22 Dec 2026).
+    if ((c.tags || []).includes(TEG_EXTERNAL_TAG)) continue;
     const cname = [c.first_name, c.last_name].filter(Boolean).join(" ");
     if (m.by !== "email") mismatched.push({ name, contact_id: m.id, teg_email: lc(t.email), our_email: lc(c.email), by: m.by });
     for (const brand of brands) {
@@ -3338,6 +3341,11 @@ const TEG_DOMAIN_BRANDS = [
   [/(^|\.)fineandcountry\.com$/i,               "Fine & Country"],
 ];
 
+// Contacts › Details › External, saved on purpose for someone with a TEG
+// address or a brand (Danielle, 22 Dec 2026). See ensureTegFromDomain and
+// rosterCompare.
+const TEG_EXTERNAL_TAG = "TEG-Role: External";
+
 function brandFromEmailDomain(email) {
   const dom = String(email || "").toLowerCase().split("@")[1] || "";
   if (!dom) return null;
@@ -3357,6 +3365,10 @@ async function ensureTegFromDomain(env, { contactId, email }) {
   const mine = rows.find((r) => String(r.brand || "").trim() === brand);
   // Already known at this brand, or deliberately marked as having left it.
   if (mine) return mine.left_at ? null : brand;
+  // Made External on purpose in Contacts (Danielle, 22 Dec 2026): their
+  // address never files them under a brand again.
+  const who = await sbGet(env, "contacts", `id=eq.${encodeURIComponent(contactId)}&select=tags`);
+  if (((who && who[0] && who[0].tags) || []).includes(TEG_EXTERNAL_TAG)) return null;
   // Someone marked as left everywhere is never given a brand back from their
   // address (Danielle, 18 Nov): a PPE leaver with a TPE address stays out.
   if (rows.some((r) => r.left_at) && !rows.some((r) => r.brand && !r.left_at)) return null;
