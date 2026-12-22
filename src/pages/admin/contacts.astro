@@ -277,6 +277,14 @@ import "../../styles/contacts-os.css";
     // charged for and don't count as one of the brand's agents. So they're a
     // type of their own here, never in the TEG agents count.
     const TEG_ASSOC_TAG = "TEG-Role: Associate";
+    // External on purpose (Danielle, 22 Dec 2026: Max Amey, Brendan Petticrew):
+    // someone with a TEG address, or who was on a brand, made External in
+    // Details. Their address never files them under a brand again (the Worker's
+    // ensureTegFromDomain), the TEG sync stops offering their brand back, and
+    // they lose the network tag so hub notifications treat them as external.
+    // Adding a brand by hand clears it.
+    const TEG_EXTERNAL_TAG = "TEG-Role: External";
+    const NETWORK_TAGS = ["Network: TEG", "Network: Fine-and-Country"];
     const TEG_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts", "The Letting Experts Scotland", "Fine & Country", "The Mortgage Experts", "The Recruitment Experts", "The Marketing Experts"];
     const BSHORT = { "The Property Experts": "TPE", "Prestige Property Experts": "PPE", "The Letting Experts": "TLE", "The Letting Experts Scotland": "TLE Scotland", "Fine & Country": "F&C", "The Mortgage Experts": "TMGE", "The Recruitment Experts": "TRE", "The Marketing Experts": "TMKE", "The Experts Group": "TEG" };
     // Used only when a brand's kit has no colour yet.
@@ -1152,7 +1160,9 @@ import "../../styles/contacts-os.css";
       const head = CS.editing ? "" : `${p ? `<button type="button" class="mbtn" data-act="edit" data-box="brand">Edit</button>` : ""}${canAdd ? `<button type="button" class="mbtn" data-act="edit" data-box="brandAdd">+ Add a brand</button>` : ""}`;
       if (CS.d.profilesFailed && !rows.length) return box("Brands", `<p class="note">Couldn't read their brands just now. Close the card and open it again.</p>`, { head: "" });
       if (!rows.length) {
-        body = `<p class="note">${ty === "associate" ? esc(ASSOC_NOTE) : ty === "external"
+        body = `<p class="note">${ty === "associate" ? esc(ASSOC_NOTE) : ty === "external" && (c.tags || []).includes(TEG_EXTERNAL_TAG)
+          ? "Made external on purpose. Their email address won't put them on a brand, the TEG sync won't offer one back, and they're not counted or charged for. Add a brand here if that changes."
+          : ty === "external"
           ? (detected ? `Their email is at ${esc(detected)}. Add the brand if they work there.` : detected === "" ? "Their email is at a TEG brand. Add the brands they work for if they're at TEG." : "External, so no brands. Change their type in Details if they join a TEG brand.")
           : "No brands yet. Add the brands they work for, and their Studio follows them."}</p>`;
         return box("Brands", body, { head });
@@ -1370,9 +1380,12 @@ import "../../styles/contacts-os.css";
       if (email !== was) patch.email = email;
       if ((sec || null) !== (c.secondary_email || null)) patch.secondary_email = sec || null;
       // One role tag at most: management or brand support, or associate.
-      const role = type === "support" ? TEG_SUPPORT_TAG : type === "associate" ? TEG_ASSOC_TAG : null;
-      const hadRole = (c.tags || []).filter((t) => t === TEG_SUPPORT_TAG || t === TEG_ASSOC_TAG);
-      if (hadRole.length !== (role ? 1 : 0) || (role && hadRole[0] !== role)) patch.tags = normalizeTags([...(c.tags || []).filter((t) => t !== TEG_SUPPORT_TAG && t !== TEG_ASSOC_TAG), ...(role ? [role] : [])]);
+      const ROLE_TAGS = [TEG_SUPPORT_TAG, TEG_ASSOC_TAG, TEG_EXTERNAL_TAG];
+      const onPurpose = type === "external" && ((c.tags || []).includes(TEG_EXTERNAL_TAG) || typeOf(c) !== "external" || tegBrandFromEmail(email) !== null);
+      const role = type === "support" ? TEG_SUPPORT_TAG : type === "associate" ? TEG_ASSOC_TAG : onPurpose ? TEG_EXTERNAL_TAG : null;
+      const hadRole = (c.tags || []).filter((t) => ROLE_TAGS.includes(t));
+      const dropNet = role === TEG_EXTERNAL_TAG && (c.tags || []).some((t) => NETWORK_TAGS.includes(t));
+      if (dropNet || hadRole.length !== (role ? 1 : 0) || (role && hadRole[0] !== role)) patch.tags = normalizeTags([...(c.tags || []).filter((t) => !ROLE_TAGS.includes(t) && !(role === TEG_EXTERNAL_TAG && NETWORK_TAGS.includes(t))), ...(role ? [role] : [])]);
       if (stage === "past" && c.lifecycle !== "past") patch.lifecycle = "past";
       if (stage !== "past" && c.lifecycle === "past") patch.lifecycle = "lead";
       err("Saving.");
@@ -1465,7 +1478,7 @@ import "../../styles/contacts-os.css";
       // An agent carries their network tag; Fine & Country has its own (Dani, 6 Nov 2026).
       if (!isSupport(c)) {
         const net = /fine\s*(&|and)\s*country/i.test(brand) || /@fineandcountry\./i.test(c.email || "") ? "Network: Fine-and-Country" : "Network: TEG";
-        if (!(c.tags || []).includes(net)) await updateContact(c, { tags: normalizeTags([...(c.tags || []), net]) });
+        if (!(c.tags || []).includes(net) || (c.tags || []).includes(TEG_EXTERNAL_TAG)) await updateContact(c, { tags: normalizeTags([...(c.tags || []).filter((t) => t !== TEG_EXTERNAL_TAG), net]) });
       }
       CS.editing = null; CS.pendingType = null;
       renderList(); renderCard();

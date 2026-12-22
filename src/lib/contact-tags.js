@@ -16,7 +16,7 @@ export const TAG_GROUPS = [
   ["Brand", ["Brand: The-Property-Experts", "Brand: Prestige-Property-Experts", "Brand: The-Letting-Experts", "Brand: The-Letting-Experts-Scotland", "Brand: The-Marketing-Experts", "Brand: The-Recruitment-Experts"]],
   // Someone at TEG who isn't an agent: the box on their contact card's TEG tab.
   // An associate works under an agent and is treated as external (22 Dec 2026).
-  ["TEG role", ["TEG-Role: Management-or-Support", "TEG-Role: Associate"]],
+  ["TEG role", ["TEG-Role: Management-or-Support", "TEG-Role: Associate", "TEG-Role: External"]],
   ["Business type", ["Type: Estate-Agent", "Type: Lettings", "Type: Financial-Services"]],
   ["Packs", ["Pack-Purchased"]],
   ["Videography", ["Interest: Videography", "Discovery-Call-Booked: Videography", "Videography-Client", "Videography-Booked", "Videography-New-Starter: Pro", "Videography-New-Starter: Academy", "Videography-Product: Content-Studio", "Videography-Product: Property-Videography", "Videography-Product: Agent-Videography"]],
