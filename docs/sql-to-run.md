@@ -4,6 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
+- [ ] supabase/brand_agent_counts.sql (22 Dec, only AFTER the Worker is deployed): the brand hubs' invoices by main and second brand, from January 2027. £25 for each agent whose main brand it is, £5 for each with it as a second brand. Keeps each month's count and who was in it, and gives the three hub invoices (TPE, Prestige, TLE) a second line. Until it runs, the hub invoices ask for one number at £25 as before. Sends nothing. It ends by listing the three invoices, each with 2 lines.
 - [x] supabase/overview_ticks.sql (21 Dec, run 21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [ ] supabase/whats_new_schedule.sql (18 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.

@@ -725,6 +725,12 @@ import "../../styles/money-os.css";
     .inv-wrap .ap-num-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 96px 180px; align-items: center; gap: 12px; min-height: 68px; padding: 10px 0; flex-wrap: nowrap; }
     .inv-wrap .ap-num-name { flex: none; gap: 4px; }
     .inv-wrap .ap-num-row input { box-sizing: border-box; width: 100%; height: 36px; margin: 0; }
+    /* A brand hub's confirmed numbers, in the box's place (22 Dec 2026). */
+    .inv-wrap .ap-num-sum { font-size: 14px; font-variant-numeric: tabular-nums; color: #7e6765; }
+    .mo .bc-who h4 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+    .mo .bc-list { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 20px; }
+    .mo .bc-list li { break-inside: avoid; padding: 3px 0; border-top: 1px solid var(--linen); }
+    .mo .bc-list em, .mo .bc-none { color: var(--tx); font-style: normal; margin: 0; }
     .inv-wrap .ap-num-row .inv-save { box-sizing: border-box; width: 100%; height: 36px; margin: 0; padding: 0 10px; align-self: center; }
     /* Mode and Run it now: one height, one baseline (measured 19 Nov: the label
        carried a 6px margin and the button was 30px against a 36px select). */
@@ -1337,7 +1343,9 @@ import "../../styles/money-os.css";
       const late = ym < d.today || new Date().getDate() > dayN;
       return late ? { k: "miss", late: true, label: "Not invoiced", chip: "bad" } : { k: "miss", label: `Goes on the ${ord(dayN)}`, chip: "plain" };
     }
-    const riAmount = (r, ym) => r.quantity_label ? (r.quantities && r.quantities[ym] != null ? (r.amount_pence || 0) * r.quantities[ym] : null) : r.amount_pence;
+    const riSplit = (r, ym) => !!(r.split_from && ym >= r.split_from);
+    // A brand hub from January adds its second-brand agents at their price (22 Dec 2026).
+    const riAmount = (r, ym) => r.quantity_label ? (r.quantities && r.quantities[ym] != null ? (r.amount_pence || 0) * r.quantities[ym] + (riSplit(r, ym) ? (r.secondary_pence || 0) * ((r.quantities2 || {})[ym] || 0) : 0) : null) : r.amount_pence;
     const riRecId = (r) => r.kind === "recurring" ? r.id : r.recurring_id || null;
     function riDraw() {
       document.querySelectorAll("[data-ritab]").forEach((b) => { const on = b.dataset.ritab === RI.tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
@@ -1380,7 +1388,7 @@ import "../../styles/money-os.css";
           : (() => {
               const a = r.auto || {}, amt = riAmount(r, m);
               const goes = a.auto_send && a.day_of_month ? `The ${ord(a.day_of_month)}, by itself` : a.day_of_month ? `The ${ord(a.day_of_month)}, raised here` : "Raised here";
-              const amount = r.quantity_label ? (amt != null ? `${gb(amt)}<small>${gb(r.amount_pence || 0)} × ${r.quantities[m]}</small>` : `–<small>${gb(r.amount_pence || 0)} each</small>`) : (r.amount_pence != null ? gb(r.amount_pence) : "–");
+              const amount = r.quantity_label ? (amt != null ? `${gb(amt)}<small>${riSplit(r, m) ? `${r.quantities[m]} × ${gb(r.amount_pence || 0)}, ${(r.quantities2 || {})[m] || 0} × ${gb(r.secondary_pence || 0)}` : `${gb(r.amount_pence || 0)} × ${r.quantities[m]}`}</small>` : `–<small>${riSplit(r, m) ? `${gb(r.amount_pence || 0)} main, ${gb(r.secondary_pence || 0)} second brand` : `${gb(r.amount_pence || 0)} each`}</small>`) : (r.amount_pence != null ? gb(r.amount_pence) : "–");
               return `<td class="two">${esc(r.client)}<small>${esc(a.bill_to_name || r.contact || r.match_email || "")}${r.brand ? ", on the accounts portal" : ""}</small></td><td class="two">${esc(goes)}${r.quantity_label ? `<small>Needs the ${esc(String(r.quantity_label).toLowerCase())}</small>` : ""}</td><td class="num two">${amount}</td>`;
             })();
         return `<tr class="click" data-rirow="${esc(r.id)}">${who}<td class="tx">${c.inv ? esc(c.inv.number) : "—"}</td><td><span class="chip ${c.chip}">${esc(c.label)}</span></td><td>${hist(r)}</td><td><div class="ri-acts">${act(r, c)}${noteIc}</div></td></tr>`;
@@ -1426,27 +1434,33 @@ import "../../styles/money-os.css";
       const unit = r.amount_pence || 0, a = r.auto || {};
       popShell("Raise an invoice", esc(r.client), "",
         `<label class="field"><span>Which month it's for</span><select id="mr-month">${opts.map((m) => `<option value="${m}"${m === pick ? " selected" : ""}>${esc(ymLabel(m))}${r.cells[m] && r.cells[m].draft ? " (draft raised)" : ""}</option>`).join("")}</select></label>
-         ${r.quantity_label ? `<label class="field"><span>${esc(r.quantity_label)}</span><input id="mr-qty" type="number" min="0" step="1" inputmode="numeric"></label>` : ""}
+         ${r.quantity_label ? `<label class="field"><span id="mr-qty-l">${esc(r.quantity_label)}</span><input id="mr-qty" type="number" min="0" step="1" inputmode="numeric"></label>` : ""}
+         ${r.split_from ? `<label class="field" id="mr-qty2-f"><span>Second brand agents, ${gb(r.secondary_pence || 0)} each</span><input id="mr-qty2" type="number" min="0" step="1" inputmode="numeric"></label>` : ""}
          <dl class="rows">${a.bill_to_name ? `<div><dt>Billed to</dt><dd>${esc(a.bill_to_name)}</dd></div>` : ""}${a.bill_to_email || r.match_email ? `<div><dt>Sent to</dt><dd>${esc(a.bill_to_email || r.match_email)}</dd></div>` : ""}${a.cc_email ? `<div><dt>Copied in</dt><dd>${esc(a.cc_email)}</dd></div>` : ""}<div><dt>Net</dt><dd id="mr-net"></dd></div></dl>
          <p style="margin:0">Made from this invoice's own setup, the same as the automatic one, so it gets the right email${r.brand ? " and goes on the accounts portal" : ""}. You'll see the email before anything goes.</p>
          <p class="state bad" id="mr-msg" hidden></p>`,
         `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" id="mr-go">Raise and review the email</button>`);
+      // A brand hub from January (22 Dec 2026): main and second brand agents.
+      const splitOn = (m) => !!(r.split_from && m >= r.split_from);
       const sync = () => {
-        const m = $("mr-month").value, q = $("mr-qty");
+        const m = $("mr-month").value, q = $("mr-qty"), q2 = $("mr-qty2"), sp = splitOn(m);
         if (q && !q.dataset.typed) q.value = r.quantities && r.quantities[m] != null ? r.quantities[m] : "";
-        const n = q ? Number(q.value || 0) : 1;
-        $("mr-net").textContent = r.quantity_label ? `${gb(unit * n)} (${gb(unit)} × ${n || 0})` : gb(unit);
+        if (q2) { $("mr-qty2-f").hidden = !sp; if (!q2.dataset.typed) q2.value = r.quantities2 && r.quantities2[m] != null ? r.quantities2[m] : ""; }
+        if ($("mr-qty-l")) $("mr-qty-l").textContent = sp ? `Main brand agents, ${gb(unit)} each` : r.quantity_label;
+        const n = q ? Number(q.value || 0) : 1, n2 = sp && q2 ? Number(q2.value || 0) : 0, u2 = r.secondary_pence || 0;
+        $("mr-net").textContent = sp ? `${gb(unit * n + u2 * n2)} (${n || 0} × ${gb(unit)}, ${n2 || 0} × ${gb(u2)})` : r.quantity_label ? `${gb(unit * n)} (${gb(unit)} × ${n || 0})` : gb(unit);
         $("mr-go").textContent = r.cells[m] && r.cells[m].draft ? "Review the draft's email" : "Raise and review the email";
       };
-      $("mr-month").addEventListener("change", () => { const q = $("mr-qty"); if (q) delete q.dataset.typed; sync(); });
-      if ($("mr-qty")) $("mr-qty").addEventListener("input", (e) => { e.target.dataset.typed = "1"; sync(); });
+      $("mr-month").addEventListener("change", () => { ["mr-qty", "mr-qty2"].forEach((k) => { if ($(k)) delete $(k).dataset.typed; }); sync(); });
+      ["mr-qty", "mr-qty2"].forEach((k) => { if ($(k)) $(k).addEventListener("input", (e) => { e.target.dataset.typed = "1"; sync(); }); });
       sync();
       $("mr-go").addEventListener("click", async () => {
         const btn = $("mr-go"), m = $("mr-month").value, q = $("mr-qty");
-        if (q && !(r.cells[m] && r.cells[m].draft) && (q.value === "" || Number(q.value) < 0)) { $("mr-msg").textContent = `Add the ${String(r.quantity_label).toLowerCase()} for ${ymLabel(m)}.`; $("mr-msg").hidden = false; return; }
+        const q2 = splitOn(m) ? $("mr-qty2") : null;
+        if (q && !(r.cells[m] && r.cells[m].draft) && (q.value === "" || Number(q.value) < 0 || (q2 && (q2.value === "" || Number(q2.value) < 0)))) { $("mr-msg").textContent = q2 ? `Add the main and second brand agents for ${ymLabel(m)}. Put 0 if there are none.` : `Add the ${String(r.quantity_label).toLowerCase()} for ${ymLabel(m)}.`; $("mr-msg").hidden = false; return; }
         btn.disabled = true; btn.textContent = "Raising…";
         try {
-          const out = await postJson("/invoicing/recurring/raise", { recurring_id: rec, month: m, qty: q ? q.value : undefined });
+          const out = await postJson("/invoicing/recurring/raise", { recurring_id: rec, month: m, qty: q ? q.value : undefined, qty2: q2 ? q2.value : undefined });
           BOOK = null; loadMonthly(); riReview(out.invoice);
         } catch (err) { $("mr-msg").textContent = err.message; $("mr-msg").hidden = false; btn.disabled = false; sync(); }
       });
@@ -1634,15 +1648,63 @@ import "../../styles/money-os.css";
         }));
       } catch (err) { tbl.innerHTML = `<tr><td class="inv-empty">${esc(/invoice_approvals|automation_mode/.test(err.message) ? "Run supabase/invoicing_automation.sql first." : err.message)}</td></tr>`; }
     }
+    /* A brand hub's agents for a month (Danielle, 22 Dec 2026): from January
+       each brand's hub invoice is £25 for every agent whose main brand it is
+       and £5 for every agent with it as a second brand. The Worker counts
+       them on the 1st; this is where they're checked, changed if need be,
+       and confirmed, which lets the invoice go on its day. */
+    const ordOf = (d) => `${d}${[11, 12, 13].includes(d % 100) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[d % 10] || "th")}`;
+    const firstName = (e) => String(e || "").split("@")[0].split(/[._]/)[0].replace(/^./, (c) => c.toUpperCase());
+    async function openCountPop(rid, month, after, recount) {
+      popShell("Agent numbers", "Counting…", "", '<p class="state">Counting the agents…</p>', '<button type="button" class="mbtn" data-close>Close</button>');
+      let d;
+      try { d = await postJson("/invoicing/brand-count", { recurring_id: rid, month, recount: !!recount }); }
+      catch (err) { popShell("Agent numbers", "Couldn't count them", "", `<p class="state bad">${esc(err.message)}</p>`, '<button type="button" class="mbtn" data-close>Close</button>'); return; }
+      const c = d.count || { primary_n: 0, secondary_n: 0, people: [] }, conf = d.confirmed;
+      const people = Array.isArray(c.people) ? c.people : [];
+      const list = (main) => { const ps = people.filter((p) => !!p.main === main); return ps.length ? `<ul class="bc-list">${ps.map((p) => `<li>${esc(p.name)}${p.no_main ? " <em>(no main brand set, counted as main)</em>" : ""}</li>`).join("")}</ul>` : '<p class="bc-none">Nobody.</p>'; };
+      const when = (x) => x ? new Date(x).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+      // Counted again: the boxes take the new count, to confirm afresh.
+      const v1 = conf && !recount ? conf.qty : c.primary_n, v2 = conf && !recount ? conf.qty_secondary : c.secondary_n;
+      const changed = conf && (Number(conf.qty) !== c.primary_n || Number(conf.qty_secondary) !== c.secondary_n);
+      popShell("Agent numbers", `${esc(d.brand)} · ${esc(d.month_label)}`, "",
+        `<p style="margin:0">${d.preview ? `${esc(d.month_label.split(" ")[0])} hasn't started, so this is how it stands today. It's counted and recorded on the 1st, and you can confirm it then.` : `Counted on ${esc(when(c.counted_at))} from the brands on everyone's cards. Associates, management, External and test logins aren't counted.`}</p>
+         <div class="ri-grid2"><label class="field"><span>Main brand agents, ${gb(d.unit_pence)} each</span><input id="bc-1" type="number" min="0" step="1" inputmode="numeric" value="${esc(v1)}"${d.preview ? " readonly" : ""}></label>
+         <label class="field"><span>Second brand agents, ${gb(d.unit2_pence)} each</span><input id="bc-2" type="number" min="0" step="1" inputmode="numeric" value="${esc(v2)}"${d.preview ? " readonly" : ""}></label></div>
+         <dl class="rows"><div><dt>Net</dt><dd id="bc-net"></dd></div>${conf ? `<div><dt>Confirmed</dt><dd>By ${esc(firstName(conf.entered_by))}${conf.entered_at ? ` on ${esc(when(conf.entered_at))}` : ""}${changed ? ", with numbers changed from the count" : ""}</dd></div>` : ""}</dl>
+         <div class="bc-who"><h4>Main brand (${c.primary_n})</h4>${list(true)}</div>
+         <div class="bc-who"><h4>Second brand (${c.secondary_n})</h4>${list(false)}</div>
+         <p class="state bad" id="bc-msg" hidden></p>`,
+        `<button type="button" class="mbtn" data-close>Close</button>${d.preview ? "" : `<button type="button" class="mbtn" id="bc-again">Count again</button><button type="button" class="mbtn primary" id="bc-ok">${conf ? "Update" : "Confirm"}</button>`}`);
+      const sync = () => { const a = Number($("bc-1").value || 0), b = Number($("bc-2").value || 0); $("bc-net").textContent = `${gb(a * d.unit_pence + b * d.unit2_pence)} (${a} × ${gb(d.unit_pence)}, ${b} × ${gb(d.unit2_pence)})`; };
+      $("bc-1").addEventListener("input", sync); $("bc-2").addEventListener("input", sync); sync();
+      if (d.preview) return;
+      $("bc-again").addEventListener("click", () => openCountPop(rid, month, after, true));
+      $("bc-ok").addEventListener("click", async () => {
+        const a = $("bc-1").value, b = $("bc-2").value, btn = $("bc-ok");
+        if (a === "" || b === "" || Number(a) < 0 || Number(b) < 0) { $("bc-msg").textContent = "Both numbers, please. Put 0 if there are none."; $("bc-msg").hidden = false; return; }
+        btn.disabled = true; btn.textContent = "Saving…";
+        try {
+          await postJson("/invoicing/recurring/quantity", { recurring_id: rid, month, qty: Number(a), qty_secondary: Number(b) });
+          closePop(); toast(d.day ? `Confirmed. It goes out on the ${ordOf(d.day)} with these numbers.` : "Confirmed.");
+          if (after) after();
+        } catch (err) { $("bc-msg").textContent = err.message; $("bc-msg").hidden = false; btn.disabled = false; btn.textContent = conf ? "Update" : "Confirm"; }
+      });
+    }
     function drawNumbers(nums) {
       const host = $("ap-numbers");
       if (!nums.length) { host.hidden = true; return; }
       host.hidden = false;
-      host.innerHTML = `<h3 class="mc-h">Numbers needed</h3><p class="inv-intro">These invoices need a number from you each month before they can go out. Fill it in any time before the day it goes.</p>` +
-        nums.map((n) => `<div class="ap-num-row"><span class="ap-num-name"><span><strong>${esc(n.name)}</strong> · ${esc(n.month_label)}</span><em>${esc(n.label)}${n.unit_pence ? `, £${(n.unit_pence / 100).toFixed(2)} each` : ""}. Goes out on the ${n.day}${[11, 12, 13].includes(n.day % 100) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n.day % 10] || "th")}.</em></span>
+      host.innerHTML = `<h3 class="mc-h">Numbers needed</h3><p class="inv-intro">These invoices need a number from you each month before they can go out. Fill it in any time before the day it goes. The brand hubs' agents are counted for you: check them and confirm.</p>` +
+        nums.map((n) => n.split ? `<div class="ap-num-row"><span class="ap-num-name"><span><strong>${esc(n.name)}</strong> · ${esc(n.month_label)}</span><em>Main brand agents ${gb(n.unit_pence || 0)} each, second brand ${gb(n.unit2_pence || 0)} each. Goes out on the ${ordOf(n.day)}.</em></span>
+          <span class="ap-num-sum">${n.qty != null ? `${n.qty} + ${n.qty2}` : "Not checked"}</span>
+          <button type="button" class="inv-save" data-countpop="${esc(n.recurring_id)}|${esc(n.month)}">${n.qty != null ? "Open" : "Check"}</button>
+          <span class="ap-num-done">${n.qty != null ? `Confirmed${n.entered_by ? ` by ${esc(firstName(n.entered_by))}` : ""}` : ""}</span></div>`
+        : `<div class="ap-num-row"><span class="ap-num-name"><span><strong>${esc(n.name)}</strong> · ${esc(n.month_label)}</span><em>${esc(n.label)}${n.unit_pence ? `, £${(n.unit_pence / 100).toFixed(2)} each` : ""}. Goes out on the ${ordOf(n.day)}.</em></span>
           <input type="number" min="0" step="1" value="${n.qty ?? ""}" data-numfor="${esc(n.recurring_id)}" data-month="${esc(n.month)}" aria-label="${esc(n.label)}" />
           <button type="button" class="inv-save" data-numsave="${esc(n.recurring_id)}|${esc(n.month)}">${n.qty != null ? "Update" : "Save"}</button>
           <span class="ap-num-done">${n.qty != null ? `Saved${n.entered_by ? ` by ${esc(String(n.entered_by).split("@")[0].replace(/^./, (c) => c.toUpperCase()))}` : ""}` : ""}</span></div>`).join("");
+      host.querySelectorAll("[data-countpop]").forEach((b) => b.addEventListener("click", () => { const [rid, month] = b.dataset.countpop.split("|"); openCountPop(rid, month, loadApprovals); }));
       host.querySelectorAll("[data-numsave]").forEach((b) => b.addEventListener("click", async () => {
         const [rid, month] = b.dataset.numsave.split("|");
         const inp = host.querySelector(`[data-numfor="${rid}"][data-month="${month}"]`);
@@ -1762,7 +1824,9 @@ import "../../styles/money-os.css";
         const who = ap ? String(ap.approver_email || "").split("@")[0].split(/[._-]/)[0].replace(/^./, (m) => m.toUpperCase()) : "";
         needs.push(need(v.client, ap ? `Invoice ${esc(v.number)} is drafted, waiting for ${esc(who)} to approve.${v.kind === "video" ? " It goes two days before the shoot." : ""}` : `Invoice ${esc(v.number)} is a draft. It hasn't been sent.`, `<button type="button" class="mbtn" data-inv="${esc(v.id)}">Open</button>${ap ? `<button type="button" class="mbtn primary" data-approve="${esc(ap.id)}">Approve and send</button>` : `<button type="button" class="mbtn primary" data-send="${esc(v.id)}">Send</button>`}`));
       });
-      NUMBERS.forEach((x) => needs.push(need(x.name, `${esc(x.label)} in ${esc(x.month_label.split(" ")[0])}?${x.unit_pence ? ` ${gb(x.unit_pence)} each,` : ""} goes out on the ${x.day}${[11, 12, 13].includes(x.day % 100) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[x.day % 10] || "th")}.`, `<input type="number" min="0" step="1" data-numfor="${esc(x.recurring_id)}|${esc(x.month)}" aria-label="${esc(x.label)}" placeholder="0"><button type="button" class="mbtn primary" data-numsave="${esc(x.recurring_id)}|${esc(x.month)}">Save</button>`)));
+      NUMBERS.forEach((x) => needs.push(x.split
+        ? need(x.name, `Agents in ${esc(x.month_label.split(" ")[0])}, counted for you: ${gb(x.unit_pence || 0)} main brand, ${gb(x.unit2_pence || 0)} second brand. Check and confirm; it goes out on the ${ordOf(x.day)}.`, `<button type="button" class="mbtn primary" data-countpop="${esc(x.recurring_id)}|${esc(x.month)}">Check the numbers</button>`)
+        : need(x.name, `${esc(x.label)} in ${esc(x.month_label.split(" ")[0])}?${x.unit_pence ? ` ${gb(x.unit_pence)} each,` : ""} goes out on the ${x.day}${[11, 12, 13].includes(x.day % 100) ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[x.day % 10] || "th")}.`, `<input type="number" min="0" step="1" data-numfor="${esc(x.recurring_id)}|${esc(x.month)}" aria-label="${esc(x.label)}" placeholder="0"><button type="button" class="mbtn primary" data-numsave="${esc(x.recurring_id)}|${esc(x.month)}">Save</button>`)));
       if (TICKS) needs.push(need("Social media ticks", `Abigail has ticked ${TICKS.ticked} of ${TICKS.total} clients for ${esc(TICKS.month_label.split(" ")[0])}. Anyone not ticked isn't invoiced.`, `<a class="mbtn" href="/admin/social?go=invoices">Open the list</a>`));
       $("io-needs-n").textContent = needs.length; $("io-needs").innerHTML = needs.join(""); $("io-needs-sec").hidden = !needs.length;
 
@@ -1952,6 +2016,11 @@ import "../../styles/money-os.css";
       if ((b = t.closest("[data-card]"))) {
         const v = byId(b.dataset.card), val = b.dataset.v === "1";
         try { await postJson("/invoicing/book/update", { id: v.id, pay_by_card: val }); v.pay_by_card = val; openInv(v.id); } catch (err) { toast(err.message); }
+        return;
+      }
+      if ((b = t.closest("[data-countpop]")) && !t.closest("#ap-numbers")) {
+        const [rid, month] = b.dataset.countpop.split("|");
+        openCountPop(rid, month, () => { BOOK = null; loadBook(); });
         return;
       }
       if ((b = t.closest("[data-numsave]"))) {
