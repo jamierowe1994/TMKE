@@ -1752,18 +1752,12 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .cal-brands[hidden] { display: none; }
     .cal-brands-l { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--english-violet); }
     .cal-brands-pills { display: flex; gap: 8px; flex-wrap: wrap; }
-    .cal-brand-pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      height: 34px; padding: 0 18px; border-radius: 999px; cursor: pointer;
-      border: 1px solid var(--english-violet); background: transparent; color: var(--english-violet);
-      font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
-      transition: background 0.2s, color 0.2s;
-    }
-    .cal-brand-pill:hover { background: rgba(55,30,40,0.08); }
-    .cal-brand-pill:focus-visible { outline: 2px solid var(--english-violet); outline-offset: 2px; }
-    .cal-brand-pill.is-on { background: var(--english-violet); color: #fff; cursor: default; }
-    .cal-brand-pill.is-on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
-    .cal-brand-pill[disabled] { opacity: 0.4; cursor: default; background: transparent; }
+    /* The hero's own buttons (Create new design, Sync to my calendar): the
+       brand on show is the solid one, the others the ghost (Danielle, 22 Dec). */
+    .cal-brand-pill.is-on { cursor: default; }
+    .cal-brand-pill[disabled] { opacity: 0.4; cursor: default; pointer-events: none; }
+    /* A quarter less space under the hero's buttons when the switch is there. */
+    .ws-block.cal:has(> .cal-brands:not([hidden])) { margin-top: calc(var(--ws-chapter-gap, 60px) * -0.25); }
     .cc-ours-line strong { color: var(--violet-deep); font-weight: 700; }
     .cc-ours .cal-weekhead { --cal-gap: 6px; }
     .cc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -2519,7 +2513,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       $brandPills.innerHTML = eds.map((e) => {
         const on = e === m.month.edition, none = !has.includes(e);
         const tip = none ? ` disabled title="No ${escapeHtml(mName)} posts for ${escapeHtml(EDITION_BRAND[e])}"` : '';
-        return `<button type="button" class="cal-brand-pill${on ? ' is-on' : ''}" data-edition="${escapeHtml(e)}" aria-pressed="${on}"${tip}>${escapeHtml(EDITION_BRAND[e] || e)}</button>`;
+        return `<button type="button" class="ws-btn ${on ? 'ws-btn--primary' : 'ws-btn--ghost'} cal-brand-pill${on ? ' is-on' : ''}" data-edition="${escapeHtml(e)}" aria-pressed="${on}"${tip}>${escapeHtml(EDITION_BRAND[e] || e)}</button>`;
       }).join('');
       $brands.hidden = false;
     }
@@ -2527,7 +2521,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       const btn = e.target.closest('[data-edition]');
       if (!btn || btn.classList.contains('is-on')) return;
       ccEdition = btn.getAttribute('data-edition'); setPreferredEdition(ccEdition);
-      $brandPills.querySelectorAll('[data-edition]').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+      $brandPills.querySelectorAll('[data-edition]').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.classList.toggle('ws-btn--primary', on); b.classList.toggle('ws-btn--ghost', !on); b.setAttribute('aria-pressed', String(on)); });
       ccMonths.clear(); paintOurs();
     });
     function paintOurs() {
