@@ -272,9 +272,10 @@ import "../../styles/contacts-os.css";
 
     const TEG_SUPPORT_TAG = "TEG-Role: Management-or-Support";
     // Danielle, 22 Dec 2026: an associate works under an agent (their support,
-    // their assistant). No brand of their own, so no Print Studio or Content
-    // Calendar: in the hub they're treated as an external member. The Worker
-    // holds the same line (memberAccess, ensureTegFromDomain).
+    // their assistant). They have the brand on their card and get everything an
+    // agent gets, Print Studio and Content Calendar included, but they aren't
+    // charged for and don't count as one of the brand's agents. So they're a
+    // type of their own here, never in the TEG agents count.
     const TEG_ASSOC_TAG = "TEG-Role: Associate";
     const TEG_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts", "The Letting Experts Scotland", "Fine & Country", "The Mortgage Experts", "The Recruitment Experts", "The Marketing Experts"];
     const BSHORT = { "The Property Experts": "TPE", "Prestige Property Experts": "PPE", "The Letting Experts": "TLE", "The Letting Experts Scotland": "TLE Scotland", "Fine & Country": "F&C", "The Mortgage Experts": "TMGE", "The Recruitment Experts": "TRE", "The Marketing Experts": "TMKE", "The Experts Group": "TEG" };
@@ -323,11 +324,12 @@ import "../../styles/contacts-os.css";
     const isSupport = (c) => (c.tags || []).includes(TEG_SUPPORT_TAG);
     const isAssociate = (c) => !isSupport(c) && (c.tags || []).includes(TEG_ASSOC_TAG);
     // Agent = a live brand and not management or support; Associate = works
-    // under an agent, no brand; External = none of these.
+    // under an agent, with the brand but not counted as one of its agents;
+    // External = none of these.
     const typeFrom = (c, rows) => isSupport(c) ? "support" : isAssociate(c) ? "associate" : liveOf(rows).length ? "agent" : "external";
     const typeOf = (c) => typeFrom(c, profilesOf(c));
     const TYPES = { agent: "Agent", support: "Management or brand support", associate: "Associate", external: "External" };
-    const ASSOC_NOTE = "An associate works under an agent and has no brand of their own, so in the hub they're treated as an external member: no Print Studio and no Content Calendar.";
+    const ASSOC_NOTE = "No brand yet. Add the brand they work under. An associate gets the brand's Print Studio and Content Calendar like an agent, but isn't charged for or counted as one of its agents.";
     const isLeaver = (c) => { const p = profilesOf(c); return p.length > 0 && p.every((x) => x.left_at); };
     const isUnsub = (c) => !!c.unsubscribed_at || (c.tags || []).includes("Unsubscribed");
     const mktOf = (c) => isUnsub(c) ? "unsub" : c.marketing_opt_in ? "in" : "out";
@@ -926,7 +928,7 @@ import "../../styles/contacts-os.css";
       const studio = studioOf(c);
 
       // ---- name box ----
-      const eye = prim ? `${prim.brand} · ${prim.job_title || (ty === "support" ? "Management or brand support" : "Agent")}` : ty === "associate" ? `${c.company ? c.company + " · " : ""}Associate` : (c.company || "External");
+      const eye = prim ? `${prim.brand} · ${prim.job_title || (ty === "support" ? "Management or brand support" : ty === "associate" ? "Associate" : "Agent")}` : ty === "associate" ? `${c.company ? c.company + " · " : ""}Associate` : (c.company || "External");
       let html = `
         <div class="ph" style="--hb:${hb};--hf:${hf}">
           <div style="min-width:0">
@@ -1138,7 +1140,7 @@ import "../../styles/contacts-os.css";
       if (!CS.tab || !rows.some((r) => String(r.id) === String(CS.tab))) CS.tab = (mainOf(rows) || rows[0] || {}).id || null;
       const p = rows.find((r) => String(r.id) === String(CS.tab));
       const detected = tegBrandFromEmail(c.email);
-      const canAdd = ty !== "associate" && (ty !== "external" || detected !== null || !!CS.pendingType || rows.length > 0);
+      const canAdd = (ty !== "external" || detected !== null || !!CS.pendingType || rows.length > 0);
       let body;
       if (CS.editing === "brandAdd") {
         const free = TEG_BRANDS.filter((b) => !rows.some((r) => lc(r.brand) === lc(b)));
@@ -1364,7 +1366,6 @@ import "../../styles/contacts-os.css";
       }
       const live = liveOf(CS.d.profiles || []);
       if (type === "external" && live.length) return err(`They still work for ${live.map((p) => p.brand).join(" and ")}. Mark them as left in Brands first.`);
-      if (type === "associate" && live.length) return err(`They still have ${live.map((p) => p.brand).join(" and ")} on their card. An associate has no brand of their own, so remove ${live.length > 1 ? "those" : "it"} in Brands first.`);
       const patch = { first_name: v("f-first") || null, last_name: v("f-last") || null, phone: v("f-phone") || null, company: v("f-company") || null };
       if (email !== was) patch.email = email;
       if ((sec || null) !== (c.secondary_email || null)) patch.secondary_email = sec || null;
@@ -1386,7 +1387,7 @@ import "../../styles/contacts-os.css";
      
       CS.editing = null; CS.err = "";
       // A new agent or manager needs a brand before they count as one.
-      if (type !== "external" && type !== "associate" && !live.length) { CS.pendingType = type; CS.editing = "brandAdd"; }
+      if (type !== "external" && !live.length) { CS.pendingType = type; CS.editing = "brandAdd"; }
       renderList(); renderCard();
       toast(CS.editing === "brandAdd" ? "Saved. Now add the brand they work for." : "Saved.");
     }
