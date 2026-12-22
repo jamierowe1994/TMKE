@@ -1503,9 +1503,10 @@ import "../../styles/money-os.css";
            <label class="field"><span>Billed to (company)</span><input id="re-billname" value="${v(a.bill_to_name)}"></label>
            <label class="field"><span>Invoice email</span><input id="re-email" type="email" value="${v(r && r.match_email)}" placeholder="accounts@…"></label>
            <label class="field"><span>Copied in. Separate several with commas.</span><input id="re-cc" value="${v(a.cc_email)}"></label>
-           <label class="field"><span>Amount, net (£)${r && r.quantity_label ? ", each" : ""}</span><input id="re-amt" type="number" step="0.01" min="0" value="${r && r.amount_pence != null ? (r.amount_pence / 100).toFixed(2) : ""}"></label>
+           <label class="field"><span id="re-amt-l">Amount, net (£)${r && r.quantity_label ? ", each" : ""}</span><input id="re-amt" type="number" step="0.01" min="0" value="${r && r.amount_pence != null ? (r.amount_pence / 100).toFixed(2) : ""}"></label>
          </div>
-         <label class="field"><span>What goes on the invoice. Month YYYY becomes the month${r && r.quantity_label ? ", {qty} the number" : ""}.</span><input id="re-line" value="${v(a.line)}" placeholder="e.g. Monthly Agent Assets (Month YYYY)"></label>
+         <label class="field"><span>A number each month (optional), such as how many agents. Name it and the amount above is for each one; the month's number is asked for before it goes. Blank: the same amount every time.</span><input id="re-qty" value="${v(r && r.quantity_label)}" placeholder="e.g. Number of agents"></label>
+         <label class="field"><span id="re-line-l">What goes on the invoice. Month YYYY becomes the month${r && r.quantity_label ? ", {qty} the number" : ""}.</span><input id="re-line" value="${v(a.line)}" placeholder="e.g. Monthly Agent Assets (Month YYYY)"></label>
          <div class="ri-grid2">
            <label class="field"><span>Goes out on the (day of the month)</span><input id="re-day" type="number" min="1" max="28" value="${v(a.day_of_month)}" placeholder="e.g. 5"></label>
            <label class="field"><span>How often</span><select id="re-freq">${freq.map(([k, l]) => `<option value="${k}"${(a.frequency || "monthly") === k ? " selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -1519,11 +1520,17 @@ import "../../styles/money-os.css";
          <label class="ri-check"><input type="checkbox" id="re-auto"${a.auto_send ? " checked" : ""}> Send it by itself on its day. Off: it waits for you to raise it here.</label>
          <p class="state bad" id="re-msg" hidden></p>`,
         `<button type="button" class="mbtn" data-close>Cancel</button><button type="button" class="mbtn primary" id="re-save">${r ? "Save" : "Add"}</button>`, true);
+      // A number each month (Danielle, 22 Dec: TLE and Prestige charged per agent like the TPE hub).
+      $("re-qty").addEventListener("input", () => {
+        const on = !!$("re-qty").value.trim();
+        $("re-amt-l").textContent = "Amount, net (£)" + (on ? ", each" : "");
+        $("re-line-l").textContent = "What goes on the invoice. Month YYYY becomes the month" + (on ? ", {qty} the number" : "") + ".";
+      });
       $("re-save").addEventListener("click", async () => {
         const g = (id) => $(id).value.trim(), amt = g("re-amt");
         try {
           await postJson("/invoicing/recurring", {
-            id: r ? r.id : undefined, name: g("re-name"), contact_name: g("re-contact"), match_email: g("re-email"), match_text: g("re-text"),
+            id: r ? r.id : undefined, name: g("re-name"), contact_name: g("re-contact"), quantity_label: g("re-qty"), match_email: g("re-email"), match_text: g("re-text"),
             amount_pence: amt ? Math.round(Number(amt) * 100) : null, start_month: g("re-start") || null,
             auto: { auto_send: $("re-auto").checked, day_of_month: g("re-day"), frequency: $("re-freq").value, end_month: g("re-end"),
               bill_to_name: g("re-billname"), bill_to_email: g("re-billemail"), cc_email: g("re-cc"), bill_to_address: $("re-addr").value.trim(),
