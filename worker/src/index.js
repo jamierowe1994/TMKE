@@ -1122,6 +1122,140 @@ async function findUserByEmail(env, email) {
   }
 }
 
+/* ---- A second sign-in address (Danielle, 22 Dec 2026) ---------------------
+   Someone at two brands with an email at each signs in with either and lands
+   in the one account. supabase/login_aliases.sql keeps the second address and
+   the account it opens; only the Worker reads it. The login page tries the
+   address as normal first and asks /auth/alias-signin only when that fails.
+
+   Turning a second LOGIN into a second address: everything the old login
+   holds is moved into the one being kept (designs, planner posts, activity,
+   notifications, uploads and their folders, a brand kit if the kept account
+   has none), then the old login is retired, never deleted: its address is
+   changed to one nobody can receive and it's banned, so its rows and files
+   are still there if anything needs putting back. Anything we don't know how
+   to move (orders, a subscription, Done For You, a strategy) stops it, said
+   plainly, rather than being left behind. */
+async function aliasOwner(env, email) {
+  const em = String(email || "").trim().toLowerCase();
+  if (!em) return null;
+  const rows = await sbGet(env, "login_aliases", `email=eq.${encodeURIComponent(em)}&select=user_id&limit=1`);
+  return (rows && rows[0] && rows[0].user_id) || null;
+}
+async function authUserById(env, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) return null;
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` },
+  }).catch(() => null);
+  if (!res || !res.ok) return null;
+  return res.json().catch(() => null);
+}
+// email -> recent tries (ms). Per isolate, so a speed bump like RESET_COOLDOWN.
+const ALIAS_TRIES = new Map();
+const LOGIN_MOVE_TABLES = { user_designs: "designs", calendar_items: "planner posts", usage_log: "activity", site_events: "page visits", member_notifications: "notifications" };
+const LOGIN_BLOCK_TABLES = { orders: "orders", member_subscriptions: "a subscription", member_billing: "billing details", dfy_clients: "Done For You", dfy_agreements: "a Done For You agreement", strategy_documents: "a strategy", content_plans: "a content plan", guide_progress: "training progress", guide_answers: "training answers", community_members: "the community", brand_access_requests: "a brand request", booking_documents: "booking documents" };
+async function countRows(env, table, uid) {
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?user_id=eq.${encodeURIComponent(uid)}&select=user_id`, {
+    method: "HEAD",
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, Prefer: "count=exact", Range: "0-0" },
+  }).catch(() => null);
+  if (!res || !res.ok) return 0;   // no such table or column: nothing of theirs in it
+  const n = Number(String(res.headers.get("content-range") || "").split("/")[1]);
+  return Number.isFinite(n) ? n : 0;
+}
+async function storageList(env, prefix) {
+  const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/list/calendar-assets`, {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prefix, limit: 1000, offset: 0 }),
+  }).catch(() => null);
+  if (!res || !res.ok) return null;
+  const list = await res.json().catch(() => null);
+  return Array.isArray(list) ? list.filter((f) => f && f.name && f.id) : null;   // files only, not folders
+}
+async function loginHoldings(env, uid) {
+  const moving = {}, blocking = [];
+  for (const [t, label] of Object.entries(LOGIN_MOVE_TABLES)) { const n = await countRows(env, t, uid); if (n) moving[label] = n; }
+  for (const [t, label] of Object.entries(LOGIN_BLOCK_TABLES)) { if (await countRows(env, t, uid)) blocking.push(label); }
+  const ups = await storageList(env, `${uid}/uploads`);
+  const files = (ups || []).filter((f) => !f.name.startsWith("."));
+  if (files.length) moving["uploaded pictures"] = files.length;
+  const kit = await sbGet(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(uid)}&select=user_id&limit=1`);
+  return { moving, blocking, kit: !!(kit && kit.length) };
+}
+async function mergeLoginInto(env, fromId, toId) {
+  const out = [];
+  for (const [t, label] of Object.entries(LOGIN_MOVE_TABLES)) {
+    const n = await countRows(env, t, fromId);
+    if (!n) continue;
+    const r = await sbPatch(env, t, `user_id=eq.${encodeURIComponent(fromId)}`, { user_id: toId });
+    if (!r.ok) throw new Error(`Couldn't move their ${label} (${r.status}). Nothing else has changed since.`);
+    out.push(`${n} ${label}`);
+  }
+  // A brand kit: theirs if the kept account has none. TEG kits are rebuilt
+  // from the brand's records on every Studio open, so the kept one stands.
+  const [mine, keep] = await Promise.all([
+    sbGet(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(fromId)}&select=user_id&limit=1`),
+    sbGet(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(toId)}&select=user_id&limit=1`),
+  ]);
+  if (mine && mine.length && keep && !keep.length) {
+    const r = await sbPatch(env, "member_brand_kits", `user_id=eq.${encodeURIComponent(fromId)}`, { user_id: toId });
+    if (r.ok) out.push("their brand kit");
+  }
+  // Uploads: copied into the kept account's folder (the originals stay, since
+  // saved designs point at them), then their names and folders added to its notes.
+  const H = { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` };
+  const files = ((await storageList(env, `${fromId}/uploads`)) || []).filter((f) => !f.name.startsWith("."));
+  let copied = 0;
+  for (const f of files) {
+    const r = await fetch(`${env.SUPABASE_URL}/storage/v1/object/copy`, {
+      method: "POST", headers: { ...H, "Content-Type": "application/json" },
+      body: JSON.stringify({ bucketId: "calendar-assets", sourceKey: `${fromId}/uploads/${f.name}`, destinationKey: `${toId}/uploads/${f.name}` }),
+    }).catch(() => null);
+    if (r && (r.ok || r.status === 409 || r.status === 400)) copied++;   // 409/400: the same file is already there
+  }
+  if (copied) out.push(`${copied} uploaded pictures`);
+  const pub = (k) => `${env.SUPABASE_URL}/storage/v1/object/public/calendar-assets/${k}?fresh=${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const readLib = async (uid) => {
+    const r = await fetch(pub(`${uid}/uploads/.library.json`), { cache: "no-store" }).catch(() => null);
+    if (!r) return { ok: false };
+    if (r.status === 404 || r.status === 400) return { ok: true, data: null };
+    if (!r.ok) return { ok: false };
+    return { ok: true, data: await r.json().catch(() => null) };
+  };
+  const [fromLib, toLib] = await Promise.all([readLib(fromId), readLib(toId)]);
+  if (fromLib.ok && fromLib.data && toLib.ok) {
+    const base = (toLib.data && typeof toLib.data === "object") ? toLib.data : { v: 1, folders: [], items: {} };
+    base.folders = Array.isArray(base.folders) ? base.folders : [];
+    base.items = base.items && typeof base.items === "object" ? base.items : {};
+    (fromLib.data.folders || []).forEach((f) => { if (f && f.id && !base.folders.some((x) => x.id === f.id)) base.folders.push(f); });
+    Object.entries(fromLib.data.items || {}).forEach(([k, it]) => {
+      const nk = String(k).split(`${fromId}/uploads/`).join(`${toId}/uploads/`);
+      if (base.items[nk]) return;
+      base.items[nk] = Object.assign({}, it, it && it.url ? { url: String(it.url).split(`/${fromId}/uploads/`).join(`/${toId}/uploads/`) } : {});
+    });
+    base.rev = Date.now();
+    await fetch(`${env.SUPABASE_URL}/storage/v1/object/calendar-assets/${toId}/uploads/.library.json`, {
+      method: "POST", headers: { ...H, "Content-Type": "application/json", "x-upsert": "true", "cache-control": "0" },
+      body: JSON.stringify(base),
+    }).catch(() => null);
+  }
+  return out;
+}
+async function retireLogin(env, uid, keptId) {
+  const u = await authUserById(env, uid);
+  if (!u) return false;
+  const res = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(uid)}`, {
+    method: "PUT",
+    headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: `merged.${uid.slice(0, 8)}@tmke.invalid`, email_confirm: true, ban_duration: "876000h",
+      user_metadata: Object.assign({}, u.user_metadata || {}, { merged_into: keptId, merged_from_email: u.email, merged_at: new Date().toISOString() }),
+    }),
+  }).catch(() => null);
+  return !!(res && res.ok);
+}
+
 // A strong random temporary password (upper + lower + digit + symbol) for a
 // freshly-created admin login. The person is emailed it and asked to change it.
 function genTempPassword() {
@@ -3216,9 +3350,13 @@ function brandFromEmailDomain(email) {
    contacts; when one isn't, the choice is to strand them or to trust the
    address. We trust the address, file them under that brand, and tag the
    contact so it is visible in Contacts that we did it rather than a human. */
+const TEG_ASSOCIATE_TAG = "TEG-Role: Associate";
 async function ensureTegFromDomain(env, { contactId, email }) {
   const brand = brandFromEmailDomain(email);
   if (!brand || !contactId) return null;
+  // An associate has a TEG address but no brand of their own (22 Dec 2026).
+  const who = await sbGet(env, "contacts", `id=eq.${encodeURIComponent(contactId)}&select=tags`);
+  if (((who && who[0] && who[0].tags) || []).includes(TEG_ASSOCIATE_TAG)) return null;
   const rows = await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(contactId)}&select=id,brand,left_at,is_primary`) || [];
   const mine = rows.find((r) => String(r.brand || "").trim() === brand);
   // Already known at this brand, or deliberately marked as having left it.
@@ -7466,10 +7604,15 @@ async function memberAccess(env, user, asLevel) {
     // No contact record at all: an independent member, in neither group.
     if (!c && read) groups = { teg: false, fc: false };
     if (c) {
-      const rows = await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(c.id)}&left_at=is.null&select=brand,is_primary`);
-      if (rows) {
+      const tags = Array.isArray(c.tags) ? c.tags : [];
+      // An associate works under an agent (Danielle, 22 Dec 2026): no Print
+      // Studio, no Content Calendar, treated as an external member. Any brand
+      // left on their card is ignored here, so nothing reaches them by mistake.
+      const associate = tags.includes(TEG_ASSOCIATE_TAG) && !tags.includes("TEG-Role: Management-or-Support");
+      const rows = associate ? [] : await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(c.id)}&left_at=is.null&select=brand,is_primary`);
+      if (rows && associate) groups = { teg: false, fc: false };
+      else if (rows) {
         const isFc = (s) => String(s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z]/g, "") === "fineandcountry";
-        const tags = Array.isArray(c.tags) ? c.tags : [];
         groups = {
           teg: rows.some((r) => r.brand && !isFc(r.brand)) || tags.includes("Network: TEG") || tags.includes("TEG-Role: Management-or-Support"),
           fc: rows.some((r) => r.brand && isFc(r.brand)) || tags.includes("Network: Fine-and-Country"),
@@ -9393,6 +9536,8 @@ async function broadcastGroups(env, users) {
   const byUser = new Map(), byEmail = new Map();
   contacts.forEach((c) => {
     const tags = c.tags || [];
+    // An associate hears what an external member hears (22 Dec 2026).
+    if (tags.includes(TEG_ASSOCIATE_TAG) && !tags.includes("TEG-Role: Management-or-Support")) { byContact.delete(c.id); return; }
     if (tags.includes("Network: TEG") || tags.includes("TEG-Role: Management-or-Support")) mark(c.id, "teg");
     if (tags.includes("Network: Fine-and-Country")) mark(c.id, "fc");
     const g = byContact.get(c.id);
@@ -9421,7 +9566,7 @@ async function broadcastGroups(env, users) {
 async function calendarHolders(env, users) {
   const [S, contacts, profs, subs, admins] = await Promise.all([
     ccSettings(env, true),
-    sbGetAll(env, "contacts", "select=id,user_id,email&order=id"),
+    sbGetAll(env, "contacts", "select=id,user_id,email,tags&order=id"),
     sbGetAll(env, "agent_profiles", "brand=not.is.null&left_at=is.null&select=contact_id,brand&order=contact_id"),
     sbGetAll(env, "member_subscriptions", "mode=eq.live&status=in.(active,past_due,cancelling)&select=user_id,status,current_period_end&order=user_id"),
     sbGet(env, "admins", "select=user_id"),
@@ -9429,7 +9574,9 @@ async function calendarHolders(env, users) {
   if (!S.ready || !contacts || !profs || !subs) return null;
   const has = new Set(S.test_user_ids);
   if (S.teg_live) {
-    const paid = new Set(profs.filter((p) => CC_TEG_EDITIONS.includes(ACCESS_EDITION_OF_BRAND[p.brand])).map((p) => p.contact_id));
+    // Associates never get the calendar from a brand (memberAccess).
+    const assoc = new Set(contacts.filter((c) => (c.tags || []).includes(TEG_ASSOCIATE_TAG) && !(c.tags || []).includes("TEG-Role: Management-or-Support")).map((c) => c.id));
+    const paid = new Set(profs.filter((p) => CC_TEG_EDITIONS.includes(ACCESS_EDITION_OF_BRAND[p.brand]) && !assoc.has(p.contact_id)).map((p) => p.contact_id));
     // The contact is found by its account, or by email when no contact is
     // linked to the account, as memberAccess does.
     const byUser = new Map(), byEmail = new Map();
@@ -13377,6 +13524,8 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         // pretending otherwise here would only make the form lie.
         const existing = await findUserByEmail(env, email);
         if (existing && existing.id) return json({ existing: true }, 200, request, env);
+        // A second sign-in address already opens an account (22 Dec 2026).
+        if (await aliasOwner(env, email)) return json({ existing: true }, 200, request, env);
 
         const now = Date.now();
         const last = RESET_COOLDOWN.get("signup:" + email) || 0;
@@ -13492,6 +13641,113 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
       //
       // It also means the wording and the branding are ours, and nothing depends
       // on a dashboard template propagating.
+      /* Admin: a member's second sign-in addresses (contact card, Studio and
+         email). GET lists them; POST adds or removes one. Adding an address
+         that has its own login moves that login into this account first
+         (mergeLoginInto), but only after the admin has seen what it holds
+         and said which login to keep (confirm + keep). */
+      if (path.endsWith("/admin/login-aliases") && request.method === "GET") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const uid = String(url.searchParams.get("user_id") || "");
+        if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "Missing account" }, 400, request, env);
+        const rows = await sbGet(env, "login_aliases", `user_id=eq.${encodeURIComponent(uid)}&select=email,created_at&order=created_at.asc`);
+        if (!rows) return json({ ok: false, missing_sql: true, aliases: [] }, 200, request, env);
+        return json({ ok: true, aliases: rows }, 200, request, env);
+      }
+      if (path.endsWith("/admin/login-alias") && request.method === "POST") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const email = String((b && b.email) || "").trim().toLowerCase();
+        const uid = String((b && b.user_id) || "");
+        const contactId = String((b && b.contact_id) || "");
+        if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "They need a Studio account first." }, 400, request, env);
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "That email doesn't look right." }, 400, request, env);
+        const tableOk = await sbGet(env, "login_aliases", "select=email&limit=1");
+        if (!tableOk) return json({ error: "This needs a database step first: run supabase/login_aliases.sql in Supabase." }, 400, request, env);
+
+        if (b.action === "remove") {
+          const r = await fetch(`${env.SUPABASE_URL}/rest/v1/login_aliases?email=eq.${encodeURIComponent(email)}&user_id=eq.${encodeURIComponent(uid)}`, {
+            method: "DELETE", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` },
+          });
+          return r.ok ? json({ ok: true }, 200, request, env) : json({ error: "That didn't remove. Please try again." }, 500, request, env);
+        }
+
+        const main = await authUserById(env, uid);
+        if (!main || !main.email) return json({ error: "Couldn't find their Studio account." }, 404, request, env);
+        if (String(main.email).toLowerCase() === email) return json({ error: "That's already the address they sign in with." }, 400, request, env);
+        const owner = await aliasOwner(env, email);
+        if (owner === uid) return json({ ok: true, already: true }, 200, request, env);
+        if (owner) return json({ error: "That address already signs in to someone else's account." }, 400, request, env);
+
+        const other = await findUserByEmail(env, email);
+        if (other && other.id === uid) return json({ error: "That's already the address they sign in with." }, 400, request, env);
+        if (other && other.id) {
+          const [theirs, ours] = await Promise.all([loginHoldings(env, other.id), loginHoldings(env, uid)]);
+          const keepOther = b.keep === "other";
+          const fold = keepOther ? uid : other.id, keep = keepOther ? other.id : uid;
+          const foldHolds = keepOther ? ours : theirs;
+          if (!b.confirm) {
+            return json({ ok: true, needs_merge: true,
+              other: { email, last_in: other.last_sign_in_at || null, made: other.created_at || null, ...theirs },
+              main: { email: String(main.email).toLowerCase(), last_in: main.last_sign_in_at || null, made: main.created_at || null, ...ours } }, 200, request, env);
+          }
+          if (foldHolds.blocking.length) return json({ error: `The login being folded in has ${foldHolds.blocking.join(", ")}, which can't be moved here yet. Ask Claude to move it by hand.` }, 400, request, env);
+          const foldUser = keepOther ? main : other;
+          const foldEmail = String(foldUser.email).toLowerCase();
+          let moved;
+          try { moved = await mergeLoginInto(env, fold, keep); }
+          catch (e) { return json({ error: String((e && e.message) || e).slice(0, 200) }, 500, request, env); }
+          // The contact card follows the account that's kept; a second card on
+          // the folded login lets go of it (Merge the cards to tidy it).
+          const hasKeep = await sbGet(env, "contacts", `user_id=eq.${encodeURIComponent(keep)}&select=id&limit=1`);
+          if (hasKeep && !hasKeep.length) {
+            const target = /^[0-9a-f-]{36}$/i.test(contactId) ? `id=eq.${encodeURIComponent(contactId)}` : `user_id=eq.${encodeURIComponent(fold)}`;
+            await sbPatch(env, "contacts", target, { user_id: keep });
+          }
+          await sbPatch(env, "contacts", `user_id=eq.${encodeURIComponent(fold)}`, { user_id: null });
+          if (!(await retireLogin(env, fold, keep))) return json({ error: `Everything was moved, but the old login couldn't be closed, so the address isn't linked yet. Press Add again to finish.`, moved }, 500, request, env);
+          const ins = await sbPost(env, "login_aliases", { email: foldEmail, user_id: keep, added_by: user.email || null }, "resolution=merge-duplicates,return=minimal");
+          if (!ins.ok) return json({ error: "The logins were merged, but the address didn't save. Press Add again to finish.", moved }, 500, request, env);
+          return json({ ok: true, merged: true, moved, kept: keep, alias: foldEmail }, 200, request, env);
+        }
+        const ins = await sbPost(env, "login_aliases", { email, user_id: uid, added_by: user.email || null }, "resolution=merge-duplicates,return=minimal");
+        return ins.ok ? json({ ok: true, alias: email }, 200, request, env) : json({ error: "That didn't save. Please try again." }, 500, request, env);
+      }
+
+      /* A second sign-in address (see aliasOwner). Public: the login page asks
+         here only after the address failed on its own. The password is checked
+         by Supabase against the account the address opens, and every failure
+         reads the same as a wrong password, so this says nothing about which
+         addresses are second addresses. */
+      if (path.endsWith("/auth/alias-signin") && request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        const email = String((b && b.email) || "").trim().toLowerCase();
+        const password = String((b && b.password) || "");
+        const no = () => json({ error: "Invalid login credentials" }, 400, request, env);
+        if (!email || !password || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return no();
+        const now = Date.now();
+        const tries = (ALIAS_TRIES.get(email) || []).filter((t) => now - t < 600_000);
+        if (tries.length >= 10) return no();
+        tries.push(now); ALIAS_TRIES.set(email, tries);
+        if (ALIAS_TRIES.size > 5000) ALIAS_TRIES.clear();
+        try {
+          const uid = await aliasOwner(env, email);
+          if (!uid) return no();
+          const u = await authUserById(env, uid);
+          if (!u || !u.email) return no();
+          const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: { apikey: env.SUPABASE_ANON_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ email: u.email, password }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.access_token || !j.refresh_token) return no();
+          return json({ access_token: j.access_token, refresh_token: j.refresh_token }, 200, request, env);
+        } catch (_) { return no(); }
+      }
+
       if (path.endsWith("/auth/reset-link") && request.method === "POST") {
         const b = await request.json().catch(() => ({}));
         const email = String((b && b.email) || "").trim().toLowerCase();
@@ -13514,14 +13770,22 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         if (RESET_COOLDOWN.size > 5000) RESET_COOLDOWN.clear();   // crude, but unbounded is worse
 
         try {
-          const u = await findUserByEmail(env, email);
+          let u = await findUserByEmail(env, email);
+          // A second sign-in address: the link resets the account it opens,
+          // and goes to the address they typed.
+          let account = email;
+          if (!u || !u.id) {
+            const uid = await aliasOwner(env, email);
+            const owner = uid ? await authUserById(env, uid) : null;
+            if (owner && owner.email) { u = owner; account = String(owner.email).toLowerCase(); }
+          }
           if (!u || !u.id) return same();
 
           const site = String(env.SITE_URL || "https://tmke.co.uk").replace(/\/+$/, "");
           const gl = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/generate_link`, {
             method: "POST",
             headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "recovery", email, options: { redirect_to: `${site}/reset-password` } }),
+            body: JSON.stringify({ type: "recovery", email: account, options: { redirect_to: `${site}/reset-password` } }),
           });
           if (!gl.ok) { console.error("reset-link generate_link", gl.status, (await gl.text().catch(() => "")).slice(0, 200)); return same(); }
           const gj = await gl.json().catch(() => ({}));
