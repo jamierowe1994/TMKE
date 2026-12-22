@@ -219,12 +219,17 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       <h3 class="ccp-h" id="ccn-h">What you need</h3>
       <p class="ccn-intro">Some of this month's posts need something from you. Get these ready early and each post is quick to make. Tick each one off as you go, and upload your photos here so they're waiting in your Studio.</p>
       {/* At a glance, ticks and a bulk upload (Danielle, 10 Dec). */}
+      {/* Redone 22 Dec (Danielle): the month's totals as big boxes, an
+          upload under them and at the foot, and each week a drop-down. */}
       <div class="ccn-sum" id="ccn-sum"></div>
+      <div class="ccn-up-row" id="ccn-up-row">
+        <label class="ws-btn ws-btn--primary ccn-up" id="ccn-up">Upload Your Media<input type="file" class="ccn-file" accept="image/*" multiple hidden /></label>
+        <p class="ccn-up-msg" id="ccn-up-msg" aria-live="polite"></p>
+      </div>
       <div class="ccn-list" id="ccn-list"></div>
       <div class="ccn-foot">
         <button type="button" class="ws-btn ws-btn--primary ccn-ok" id="ccn-ok">Got It</button>
-        <label class="ws-btn ws-btn--ghost ccn-up" id="ccn-up">Upload Your Photos<input type="file" id="ccn-file" accept="image/*" multiple hidden /></label>
-        <p class="ccn-up-msg" id="ccn-up-msg" aria-live="polite"></p>
+        <label class="ws-btn ws-btn--ghost ccn-up" id="ccn-up-2">Upload Your Media<input type="file" class="ccn-file" accept="image/*" multiple hidden /></label>
       </div>
     </div>
   </div>
@@ -1862,7 +1867,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .ccn-card.ws { min-height: 0; }
     .ccn-intro { margin: 12px 0 18px; padding-bottom: 16px; border-bottom: 1px solid rgba(28,29,34,0.12); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.55; color: rgba(28,29,34,0.78); }
     .ccn-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 4px; }
-    .ccn-week + .ccn-week { margin-top: 18px; }
+    .ccn-week + .ccn-week { margin-top: 10px; }
     .ccn-row { display: grid; grid-template-columns: 24px 110px minmax(0, 1fr); gap: 14px; align-items: start; width: 100%; padding: 12px 0; border-top: 1px solid rgba(28,29,34,0.08); text-align: left; font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.5; color: rgba(28,29,34,0.78); }
     .ccn-row.is-done .ccn-t, .ccn-row.is-done .ccn-d { opacity: .5; }
     .ccn-row.is-done .ccn-open { text-decoration: line-through; }
@@ -1879,9 +1884,27 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .ccn-sum-h { display: flex; justify-content: space-between; gap: 12px; }
     .ccn-sum-h .ccp-ph { margin: 0; }
     .ccn-prog { font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 600; color: var(--violet-deep); }
-    .ccn-tots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .ccn-tot { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid rgba(28,29,34,0.12); border-radius: 4px; font-family: var(--sans); font-size: var(--ws-t-meta); color: rgba(28,29,34,0.78); }
-    .ccn-tot b { font-weight: 700; color: var(--violet-deep); }
+    /* The month in total as big boxes (Danielle, 22 Dec). */
+    .ccn-tots { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-top: 12px; }
+    .ccn-tot { display: flex; flex-direction: column; gap: 6px; padding: 16px 16px 14px; border-radius: 4px; background: var(--paper-grad, #f4f2f1); font-family: var(--sans); font-size: var(--ws-t-meta); line-height: 1.3; color: rgba(28,29,34,0.78); }
+    .ccn-tot b { font-family: var(--serif); font-size: 38px; font-weight: 300; line-height: 1; color: var(--violet-deep); }
+    .ccn-tot > span { display: block; }
+    .ccn-tot > span::first-letter { text-transform: uppercase; }
+    .ccn-up-row { flex: none; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 18px; }
+    .ccn-up-row[hidden] { display: none; }
+    /* Each week drops down: its name, the days it starts, and how many are ready. */
+    .ccn-week { border: 1px solid rgba(28,29,34,0.12); border-radius: 4px; }
+    .ccn-week > summary { display: flex; align-items: center; gap: 14px; padding: 14px 16px; cursor: pointer; list-style: none; }
+    .ccn-week > summary::-webkit-details-marker { display: none; }
+    .ccn-week > summary:hover { background: rgba(55,30,40,0.04); }
+    .ccn-week > summary:focus-visible { outline: 2px solid var(--violet-deep); outline-offset: -2px; }
+    .ccn-wk { flex: 1 1 auto; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-family: var(--sans); font-size: var(--ws-t-meta); color: rgba(28,29,34,0.6); }
+    .ccn-wk b { font-family: var(--serif); font-size: 20px; font-weight: 300; color: var(--violet-deep); }
+    .ccn-wk-n { flex: none; font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 600; color: var(--violet-deep); }
+    .ccn-week.is-done .ccn-wk-n { color: rgba(28,29,34,0.45); }
+    .ccn-chev { flex: none; width: 8px; height: 8px; margin: -4px 2px 0 4px; border: solid var(--violet-deep); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 0.2s; }
+    .ccn-week[open] .ccn-chev { transform: rotate(-135deg); margin-top: 4px; }
+    .ccn-wk-body { padding: 0 16px 4px; }
     .ccn-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px; }
     .ccn-up { cursor: pointer; }
     .ccn-up.is-busy { opacity: .6; pointer-events: none; }
@@ -2652,13 +2675,17 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
       const done = ccDoneGet(m.month.id);
+      let opened = false;   // the first week with something still to get opens
       document.getElementById('ccn-list').innerHTML = [...weeks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wk, posts]) => {
         const head = new Date(wk + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-        return `<div class="ccn-week"><p class="ccp-ph">Week ${weekNo(wk)}, from ${escapeHtml(head)}</p>${posts.map((p) => { const t = p.title || (p.template && p.template.name) || 'Post', on = done.has(p.id); return `<div class="ccn-row${on ? ' is-done' : ''}" data-ccn-row="${escapeHtml(p.id)}"><label class="ccn-tick"><input type="checkbox" data-ccn-tick="${escapeHtml(p.id)}"${on ? ' checked' : ''} aria-label="${escapeHtml(`I've got this for ${t}`)}" /><span aria-hidden="true"></span></label><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><button type="button" class="ccn-open" data-ccn-post="${escapeHtml(p.id)}">${escapeHtml(t)}</button><span>${escapeHtml(ccNeedText(p))}</span></span></div>`; }).join('')}</div>`;
+        const left = posts.filter((p) => !done.has(p.id)).length;
+        const open = left && !opened ? (opened = true) : false;
+        return `<details class="ccn-week"${open ? ' open' : ''}><summary><span class="ccn-wk"><b>Week ${weekNo(wk)}</b><span>From ${escapeHtml(head)}</span></span><span class="ccn-wk-n" data-ccn-wk>${ccWeekCount(posts, done)}</span><span class="ccn-chev" aria-hidden="true"></span></summary><div class="ccn-wk-body">${posts.map((p) => { const t = p.title || (p.template && p.template.name) || 'Post', on = done.has(p.id); return `<div class="ccn-row${on ? ' is-done' : ''}" data-ccn-row="${escapeHtml(p.id)}"><label class="ccn-tick"><input type="checkbox" data-ccn-tick="${escapeHtml(p.id)}"${on ? ' checked' : ''} aria-label="${escapeHtml(`I've got this for ${t}`)}" /><span aria-hidden="true"></span></label><span class="ccn-d">${escapeHtml(fmtPostDate(p.post_date))}</span><span class="ccn-t"><button type="button" class="ccn-open" data-ccn-post="${escapeHtml(p.id)}">${escapeHtml(t)}</button><span>${escapeHtml(ccNeedText(p))}</span></span></div>`; }).join('')}</div></details>`;
       }).join('');
       paintCcSum(m);
       const canUp = !demoOn() && !isTrainingDemo() && !window.__TMKE_TRAINING_WINDOW__;
-      document.getElementById('ccn-up').hidden = !canUp;
+      document.getElementById('ccn-up-row').hidden = !canUp;
+      document.getElementById('ccn-up-2').hidden = !canUp;
       document.getElementById('ccn-up-msg').textContent = canUp ? `They'll be waiting in your Studio Uploads, in a folder called ${ccUpFolder(m)}. Photos only, as Reels are posted from your phone.` : '';
       ccDoneSync(m);
       logUsageOnce('need.' + m.month.id, 'month_needs_viewed', { month_id: m.month.id });
@@ -2669,13 +2696,22 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     /* At a glance (Danielle, 10 Dec): the month's totals by kind, counted
        from the What you need lines (src/lib/need-summary.js). */
     const ccNeedLines = (p) => { const rw = p.route_words, rn = rw && Array.isArray(rw.names) && rw['2'] ? rw.names : null; const t = ccNeedText(p); return rn ? t.split('\n').map((l) => l.replace(/^[^:]{1,60}:\s*/, '')) : [t]; };
+    const ccWeekCount = (posts, done) => { const n = posts.filter((p) => done.has(p.id)).length; return n === posts.length ? 'All ready' : `${n} of ${posts.length} ready`; };
     function paintCcSum(m) {
+      // Each week's "1 of 3 ready", from its own rows.
+      const doneNow = ccDoneGet(m.month.id);
+      document.querySelectorAll('#ccn-list .ccn-week').forEach((w) => {
+        const ids = [...w.querySelectorAll('[data-ccn-tick]')].map((cb) => ({ id: cb.getAttribute('data-ccn-tick') }));
+        const el = w.querySelector('[data-ccn-wk]');
+        if (el) el.textContent = ccWeekCount(ids, doneNow);
+        w.classList.toggle('is-done', ids.every((x) => doneNow.has(x.id)));
+      });
       const list = ccNeeds(m), done = ccDoneGet(m.month.id);
       const n = list.filter((p) => done.has(p.id)).length;
       const lab = needLabel;
       const tots = needTotals(list.map(ccNeedLines)).flatMap((t) => [
-        t.n ? `<span class="ccn-tot"><b>${t.n}</b>${escapeHtml(lab(t.kind, t.n))}</span>` : '',
-        t.optional ? `<span class="ccn-tot"><b>${t.optional}</b>optional ${escapeHtml(lab(t.kind, t.optional))}</span>` : '',
+        t.n ? `<span class="ccn-tot"><b>${t.n}</b><span>${escapeHtml(lab(t.kind, t.n))}</span></span>` : '',
+        t.optional ? `<span class="ccn-tot"><b>${t.optional}</b><span>optional ${escapeHtml(lab(t.kind, t.optional))}</span></span>` : '',
       ]).join('');
       document.getElementById('ccn-sum').innerHTML = list.length ? `<div class="ccn-sum-h"><p class="ccp-ph">This month in total</p><span class="ccn-prog">${n === list.length ? `All ${list.length} ready` : `${n} of ${list.length} ready`}</span></div><div class="ccn-tots">${tots}</div>` : '';
     }
@@ -2773,12 +2809,13 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       const { error } = await supabase.storage.from('calendar-assets').upload(key, new Blob([JSON.stringify(base)], { type: 'application/json' }), { upsert: true, contentType: 'application/json', cacheControl: '0' });
       return !error;
     }
-    document.getElementById('ccn-file')?.addEventListener('change', async (e) => {
+    document.querySelectorAll('#ccn .ccn-file').forEach((el) => el.addEventListener('change', async (e) => {
       const input = e.target, m = ccNeedMonth;
       const files = [...(input.files || [])].filter((f) => /^image\//.test(f.type || ''));
       input.value = '';
       if (!files.length || !m) return;
-      const msg = document.getElementById('ccn-up-msg'), btn = document.getElementById('ccn-up'), folder = ccUpFolder(m);
+      const msg = document.getElementById('ccn-up-msg'), folder = ccUpFolder(m);
+      const btn = { classList: { add: (c) => document.querySelectorAll('#ccn .ccn-up').forEach((b) => b.classList.add(c)), remove: (c) => document.querySelectorAll('#ccn .ccn-up').forEach((b) => b.classList.remove(c)) } };
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session && session.user && session.user.id;
       if (!uid) { msg.textContent = "You've been signed out, so your photos weren't uploaded. Sign in and try again."; return; }
@@ -2807,7 +2844,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       else if (failed) msg.textContent = failed === 1 ? `1 photo didn't upload. The rest are in ${where}, so try that one again.` : `${failed} photos didn't upload. The rest are in ${where}, so try those again.`;
       else msg.textContent = added.length === 1 ? `1 photo uploaded to ${where}.` : `${added.length} photos uploaded to ${where}.`;
       if (added.length) logUsage('month_needs_uploaded', { month_id: m.month.id, count: added.length, failed });
-    });
+    }));
     function closeCcNeed() { if (!$ccn || $ccn.hidden) return; $ccn.hidden = true; document.body.style.overflow = ''; }
     document.getElementById('ccn-x')?.addEventListener('click', closeCcNeed);
     document.getElementById('ccn-ok')?.addEventListener('click', closeCcNeed);
