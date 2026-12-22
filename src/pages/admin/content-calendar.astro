@@ -1622,8 +1622,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       // The same design chosen for England and Scotland: changing one must not change the other.
       const both = scotOn(post) && post.template_id === post[SCOT];
       if (both || (others && others.length)) {
-        const t = TPLS.get(id);
-        const copy = await copyIntoCalendar(id, monthName(CUR.month), both && t ? `${t.name || 'Untitled'}${slot === SCOT ? ' – Scotland' : ' – England'}` : undefined, null, slot);
+        const copy = await copyIntoCalendar(id, monthName(CUR.month), designNameFor(post, slot) + (both && slot !== SCOT ? ' – England' : ''), null, slot);
         if (!copy) return;
         const { error: e2 } = await supabase.from('content_month_posts').update({ [slot]: copy }).eq('id', post.id);
         if (e2) { alert(`The copy was made, but couldn't be linked to this post: ${e2.message}`); return; }
@@ -1786,6 +1785,10 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
        fonts on the way (edition-fonts.js). If that fails the copy is still
        made, as drawn, and she's told: `misses` collects the reasons when many
        are copied at once. */
+    /* A copy made for a post is named from that post, never from the design it
+       came from: the source's name is another post's title, and it went live
+       under the wrong one (Danielle, 22 Dec). */
+    const designNameFor = (post, slot = 'template_id') => [CUR ? monthName(CUR.month) : '', (post && (post.title || post.occasion)) || 'Untitled post', slot === SCOT ? 'Scotland' : ''].filter(Boolean).join(' – ');
     async function copyIntoCalendar(srcId, forMonth, asName, misses, slot = 'template_id') {
       const edition = CUR && CUR.edition, says = [$('cc-d-saved'), $('cc-saved')];
       const FULL = 'id, name, category, thumb_url, render_url, canvas, elements, pages, size_variants';
@@ -1871,8 +1874,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const src = PICKCAL_POSTS.find((p) => p.id === postId), from = MONTHS.find((m) => m.id === PICKCAL);
       if (!src || !src.template_id || !from || !OPEN) return;
       const post = OPEN, slot = SLOT;
-      const name = [monthName(CUR.month), slotLabel(slot), post.title || src.title || ''].filter(Boolean).join(' – ');
-      const id = await copyIntoCalendar(src.template_id, null, name, null, slot);
+      const id = await copyIntoCalendar(src.template_id, null, designNameFor(post, slot), null, slot);
       if (id) { await setTemplate(id, post, slot); renderTemplates(); }
     }
 
@@ -1956,8 +1958,7 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       const post = OPEN, slot = SLOT;
       if (!post) return;
       await flushSave();
-      const name = [CUR ? monthName(CUR.month) : '', post.title || post.occasion || '', slot === SCOT ? 'Scotland' : ''].filter(Boolean).join(' – ') || undefined;
-      const id = await copyIntoCalendar(srcId, null, name, null, slot);
+      const id = await copyIntoCalendar(srcId, null, designNameFor(post, slot), null, slot);
       if (!id) return;
       const { error } = await supabase.from('content_month_posts').update({ [slot]: id }).eq('id', post.id);
       if (error) { alert(`The copy was made, but couldn't be linked to this post: ${error.message}`); return; }
@@ -2527,8 +2528,8 @@ import { EDITIONS, POST_TYPES, PLATFORMS, MAX_CAPTIONS, CAPTION_TAGS, CAPTION_FI
       if (b.hasAttribute('data-dupe')) { dupeAndOpen(b.dataset.dupe); return; }
       if (b.hasAttribute('data-new')) { flushSave(); openNewTemplate(OPEN); return; }
       if (b.hasAttribute('data-copy')) {
-        const post = OPEN, slot = SLOT, t = (ALL_TPLS || []).find((x) => x.id === b.dataset.pick);
-        copyIntoCalendar(b.dataset.pick, null, slot === SCOT && t ? `${t.name || 'Untitled'} – Scotland` : undefined, null, slot)
+        const post = OPEN, slot = SLOT;
+        copyIntoCalendar(b.dataset.pick, null, designNameFor(post, slot), null, slot)
           .then((id) => { if (id) { setTemplate(id, post, slot); renderTemplates(); } });
         return;
       }
