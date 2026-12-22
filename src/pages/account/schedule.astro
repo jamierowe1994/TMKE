@@ -1763,6 +1763,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .cal-brand-pill:focus-visible { outline: 2px solid var(--english-violet); outline-offset: 2px; }
     .cal-brand-pill.is-on { background: var(--english-violet); color: #fff; cursor: default; }
     .cal-brand-pill.is-on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+    .cal-brand-pill[disabled] { opacity: 0.4; cursor: default; background: transparent; }
     .cc-ours-line strong { color: var(--violet-deep); font-weight: 700; }
     .cc-ours .cal-weekhead { --cal-gap: 6px; }
     .cc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -2500,14 +2501,25 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
        being read it keeps what it showed, so the calendar doesn't jump. */
     const $brands = document.getElementById('cal-brands');
     const $brandPills = document.getElementById('cal-brands-pills');
+    /* Shown to anyone with the calendar in two or more brands, on every
+       month (Danielle, 22 Dec: it hid on December, which only has The
+       Property Experts' posts). Their main brand first. A brand with no
+       posts in the month on show is greyed out and says so. */
+    let ccAccess = null;
+    memberAccess(supabase).then((a) => { ccAccess = a; paintOurs(); }).catch(() => {});
+    const ED_ORDER = ['property', 'prestige', 'lettings', 'independent'];
     function paintBrands(m) {
       if (!$brands) return;
       if (m === undefined && calView === 'posts') return;
-      const eds = (m && m.editions) || [];
+      const mine = (ccAccess && ccAccess.calendar && Array.isArray(ccAccess.editions) ? ccAccess.editions : []).filter((e) => EDITION_BRAND[e] && e !== 'independent');
+      const eds = mine.slice().sort((x, y) => (x === ccAccess.edition ? -1 : y === ccAccess.edition ? 1 : ED_ORDER.indexOf(x) - ED_ORDER.indexOf(y)));
       if (!m || eds.length < 2) { $brands.hidden = true; return; }
+      const has = m.editions || [m.month.edition];
+      const mName = viewMonth.toLocaleDateString('en-GB', { month: 'long' });
       $brandPills.innerHTML = eds.map((e) => {
-        const on = e === m.month.edition;
-        return `<button type="button" class="cal-brand-pill${on ? ' is-on' : ''}" data-edition="${escapeHtml(e)}" aria-pressed="${on}">${escapeHtml(EDITION_BRAND[e] || e)}</button>`;
+        const on = e === m.month.edition, none = !has.includes(e);
+        const tip = none ? ` disabled title="No ${escapeHtml(mName)} posts for ${escapeHtml(EDITION_BRAND[e])}"` : '';
+        return `<button type="button" class="cal-brand-pill${on ? ' is-on' : ''}" data-edition="${escapeHtml(e)}" aria-pressed="${on}"${tip}>${escapeHtml(EDITION_BRAND[e] || e)}</button>`;
       }).join('');
       $brands.hidden = false;
     }
