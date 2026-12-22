@@ -274,6 +274,14 @@ import "../../styles/money-os.css";
     @media (prefers-reduced-motion: reduce) { .dfy .dfy-card-h { transition: none; } }
     .dfy .pop.dfy-xl { width: min(1100px, 100%); height: 820px; }
     .dfy .pop.dfy-fit { height: auto; max-height: 100%; }
+    /* The Instagram grid, as the Content Calendar's: three across, three rows in view. */
+    .dfy .pop.dfy-igpop { width: min(566px, 100%); height: min(880px, 100%); }
+    .dfy .dfy-ig-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+    .dfy .dfy-ig-tile { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: 0; background: var(--linen) center / cover no-repeat; cursor: pointer; overflow: hidden; }
+    .dfy .dfy-ig-tile.none { display: grid; place-content: center; gap: 2px; text-align: center; background: #f7f4f2; box-shadow: inset 0 0 0 1px var(--linen); color: var(--tx); }
+    .dfy .dfy-ig-tile.is-dragging { opacity: .4; }
+    .dfy .dfy-ig-tile.is-drop { outline: 2px solid var(--wine); outline-offset: -2px; }
+    .dfy .dfy-ig-type { position: absolute; top: 6px; right: 6px; width: 15px; height: 15px; }
     .dfy .dfy-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
     .dfy .dfy-pt { display: grid; align-content: start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
     .dfy .dfy-pt-a { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 3px; background: var(--soft) center / cover; box-shadow: 0 0 0 1px var(--linen); }
@@ -1163,7 +1171,7 @@ import "../../styles/money-os.css";
       const d = ROWS.filter((r) => r.design_done).length, k = ROWS.filter((r) => r.caption_done).length, lim = postLimit(c);
       return `<section class="section">
         <div class="strip"><span class="strip-t">${esc(monthName(mKey(m.month)))}: their ${splitNow() ? (SIDE === 'facebook' ? 'Facebook ' : 'Instagram ') : ''}posts</span><span class="aside">${d} of ${ROWS.length} designs · ${k} of ${ROWS.length} captions${ROWS.some((r) => r.scheduled_at !== undefined) ? ` · ${ROWS.filter((r) => r.scheduled_at).length} of ${ROWS.length} scheduled` : ''}</span></div>
-        <div class="mo-acts" style="justify-content:flex-end"><button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
+        <div class="mo-acts" style="justify-content:flex-end">${ROWS.length && SIDE !== 'facebook' ? '<button type="button" class="mbtn" data-act="ig-grid">Instagram grid</button>' : ''}<button type="button" class="mbtn" data-act="change">${ROWS.length ? 'Change' : 'Choose'} the ${lim}</button></div>
         ${planBox(c, m)}${platNote()}
         ${((n) => n ? `<div class="dfy-more"><span>${n === 1 ? '1 more post has' : `${n} more posts have`} been picked for ${esc(monthName(mKey(m.month)).split(' ')[0])} since these were set up. The posts already here keep their designs and captions.</span><button type="button" class="mbtn primary" data-act="add-picks">${n === 1 ? 'Add it' : `Add the ${n}`}</button></div>` : '')(newPicks(c, m).length)}
         ${ROWS.length ? `<div class="dfy-cards">${ROWS.map((r) => { const p = srcOf(r), both = r.design_done && r.caption_done, th = thumbOf(r);
@@ -1186,6 +1194,83 @@ import "../../styles/money-os.css";
       </section>
       ${ROWS.length ? '<div class="mo-acts" style="justify-content:flex-end;margin-top:18px"><button type="button" class="mbtn primary" data-step="4">Next: Download or Schedule</button></div>' : ''}`;
     }
+
+    /* The Instagram grid (Danielle, 22 Dec 2026), as the Content Calendar has
+       it: their posts for the month as squares, newest top left the way their
+       feed shows it, each with their own copy's design. Drag one onto another
+       and the two swap days; click one to open it. A scheduled post stays put,
+       as its time is already booked. */
+    const IG_TYPE = {
+      carousel: '<svg class="dfy-ig-type" viewBox="0 0 16 16" fill="#fff" stroke="#371e28" stroke-width="1" aria-label="Carousel"><rect x="5" y="1" width="10" height="10" rx="1.5"/><rect x="1" y="5" width="10" height="10" rx="1.5"/></svg>',
+      reel: '<svg class="dfy-ig-type" viewBox="0 0 16 16" fill="#fff" stroke="#371e28" stroke-width="1" aria-label="Reel"><path d="M3 1.5v13l11-6.5z"/></svg>',
+    };
+    function gridPop() {
+      const c = client(), m = monthOf(OPEN_MONTH);
+      if (!c || !m) return;
+      const sc = $('dfy-pop-b') && $('dfy-pop').querySelector('.dfy-igpop') ? $('dfy-pop-b').scrollTop : 0;
+      const list = ROWS.filter((r) => r.post_date).slice().sort((x, y) => y.post_date.localeCompare(x.post_date) || String(y.id).localeCompare(String(x.id)));
+      const body = list.length ? `<div class="dfy-ig-grid">${list.map((r) => {
+        const img = thumbOf(r), t = typeOf(r), kind = t.startsWith('Carousel') ? 'carousel' : srcOf(r).post_type === 'reel' ? 'reel' : '';
+        const tip = `${fmtDay(r.post_date)}${r.scheduled_at ? ', scheduled' : ''}`;
+        return img
+          ? `<button type="button" class="dfy-ig-tile" draggable="${r.scheduled_at ? 'false' : 'true'}" data-igpost="${r.id}" title="${esc(tip)}" style="background-image:url('${esc(img)}')">${IG_TYPE[kind] || ''}</button>`
+          : `<button type="button" class="dfy-ig-tile none" draggable="${r.scheduled_at ? 'false' : 'true'}" data-igpost="${r.id}" title="${esc(tip)}"><span>${esc(fmtDay(r.post_date))}</span><span>No design yet</span></button>`;
+      }).join('')}</div>` : '<p class="empty">None of their posts has a day yet.</p>';
+      pop(`${c.name} · ${monthName(mKey(m.month))}`, 'Instagram grid', body,
+        '<span class="left">Drag a post onto another to swap their days.</span><button type="button" class="mbtn primary" data-close>Close</button>', 'grid');
+      $('dfy-pop-b').scrollTop = sc;
+    }
+    async function swapDays(a, b) {
+      const busy = [a, b].find((r) => r.scheduled_at);
+      if (busy) { toast(`${srcOf(busy).title || 'That post'} is scheduled, so it keeps its day. Take it off the schedule first to move it.`, 6000); return; }
+      const tied = [a, b].filter((r) => srcOf(r).date_tied);
+      if (tied.length && !confirm(tied.map((r) => `"${srcOf(r).title || 'This post'}" belongs to ${srcOf(r).occasion || 'its day'}.`).join(' ') + ' Move it anyway?')) return;
+      const da = a.post_date, db = b.post_date;
+      const put = async (r, day) => {
+        const { data, error } = await supabase.from('dfy_client_posts').update({ post_date: day, updated_by: who }).eq('id', r.id).select().maybeSingle();
+        if (error || !data) return false;
+        Object.assign(r, data); return true;
+      };
+      const ok = (await put(a, db)) && (await put(b, da));
+      if (!ok) {
+        // Never leave the two on one day by halves.
+        if (a.post_date !== da) await put(a, da);
+        toast("Couldn't swap the days. Nothing has changed, please try again.", 7000);
+      } else toast(`Swapped: ${fmtDay(a.post_date)} and ${fmtDay(b.post_date)}.`);
+      ROWS.sort((x, y) => String(x.post_date || '9').localeCompare(String(y.post_date || '9')));
+      render();
+      gridPop();
+    }
+    let IG_DRAG = null;
+    const igClear = () => document.querySelectorAll('#dfy-pop .is-drop').forEach((n) => n.classList.remove('is-drop'));
+    $('dfy-pop').addEventListener('dragstart', (e) => {
+      const t = e.target.closest && e.target.closest('.dfy-ig-tile[data-igpost]');
+      if (!t) return;
+      IG_DRAG = ROWS.find((r) => r.id === t.dataset.igpost) || null;
+      if (!IG_DRAG) return;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', t.dataset.igpost);
+      t.classList.add('is-dragging');
+    });
+    $('dfy-pop').addEventListener('dragover', (e) => {
+      if (!IG_DRAG) return;
+      const pane = $('dfy-pop-b');
+      if (pane) { const r = pane.getBoundingClientRect(); if (e.clientY < r.top + 60) pane.scrollTop -= 14; else if (e.clientY > r.bottom - 60) pane.scrollTop += 14; }
+      const t = e.target.closest && e.target.closest('.dfy-ig-tile[data-igpost]');
+      igClear();
+      if (!t || t.dataset.igpost === IG_DRAG.id) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      t.classList.add('is-drop');
+    });
+    $('dfy-pop').addEventListener('drop', (e) => {
+      const t = e.target.closest && e.target.closest('.dfy-ig-tile[data-igpost]');
+      const from = IG_DRAG, to = t && ROWS.find((r) => r.id === t.dataset.igpost);
+      if (!from || !to || from === to) return;
+      e.preventDefault();
+      swapDays(from, to);
+    });
+    $('dfy-pop').addEventListener('dragend', () => { IG_DRAG = null; igClear(); document.querySelectorAll('#dfy-pop .is-dragging').forEach((n) => n.classList.remove('is-dragging')); });
 
     /* The month's plan (Danielle, 15 Dec 2026). Before anything is edited, a
        subscriber's month asks: are you happy with the 10 chosen? Then: are
@@ -1855,7 +1940,7 @@ import "../../styles/money-os.css";
 
     /* ---------- Pop-outs ---------- */
     function pop(eye, title, body, foot, wide) {
-      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide === 'xl' ? ' wide dfy-xl' : wide === 'fit' ? ' wide dfy-fit' : wide === 'review' ? ' wide dfy-fit dfy-review' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
+      $('dfy-pop').innerHTML = `<div class="scrim" id="dfy-scrim"><div class="pop${wide === 'xl' ? ' wide dfy-xl' : wide === 'fit' ? ' wide dfy-fit' : wide === 'review' ? ' wide dfy-fit dfy-review' : wide === 'grid' ? ' dfy-igpop' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="pop-h"><div><p class="mo-eye" style="margin:0">${esc(eye)}</p><div class="pop-title">${esc(title)}</div></div><button type="button" class="x" data-close aria-label="Close">×</button></div><div class="pop-b" id="dfy-pop-b">${body}</div><div class="pop-f">${foot}</div></div></div>`;
       fitScrim();
     }
     addEventListener('resize', fitScrim);
@@ -2334,6 +2419,7 @@ import "../../styles/money-os.css";
       if (d.month) return openMonth(client(), d.month);
       if (d.plat) { if (d.plat !== SIDE) await openMonth(client(), OPEN_MONTH, step, d.plat); return; }
       if (d.post) return postPop(d.post);
+      if (d.igpost) return postPop(d.igpost);
       if (d.pk) {
         const i = PICK.indexOf(d.pk);
         if (i >= 0) PICK.splice(i, 1); else if (PICK.length < postLimit(client())) PICK.push(d.pk); else return toast(`${postLimit(client())} is the most. Untick one first.`);
@@ -2361,6 +2447,7 @@ import "../../styles/money-os.css";
       switch (d.act) {
         case 'list': step = 1; OPEN_MONTH = null; return go('list');
         case 'change': PICK = null; return changePop();
+        case 'ig-grid': return gridPop();
         case 'plan-ok': return planPop();
         case 'plan-send': return planSend(t);
         case 'pick-save': { t.disabled = true; const ok = await setTen(client(), PICK); PICK = null; if (ok) { await loadTemplates(); closePop(); render(); toast('Saved. These are their posts now.'); } else t.disabled = false; return; }
