@@ -2671,7 +2671,10 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       });
       // Week by week (Danielle, 10 Dec): Week 1, Week 2… from the month's first post.
       // Weeks of the month, so a list starting late in it doesn't call that week Week 1.
-      const first = new Date(String(m.month.month).slice(0, 7) + '-01T12:00:00');
+      /* Week 1 is the first week with something in it (Danielle, 22 Dec:
+         January started at Week 2, as 1 January's part-week needs nothing).
+         Later weeks count on from it, so a quiet week still keeps its number. */
+      const first = new Date(([...weeks.keys()].sort()[0] || String(m.month.month).slice(0, 10)) + 'T12:00:00');
       first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
       const weekNo = (wk) => Math.round((new Date(wk + 'T12:00:00') - first) / (7 * 864e5)) + 1;
       const done = ccDoneGet(m.month.id);
