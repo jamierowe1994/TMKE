@@ -1019,12 +1019,15 @@ import "../../styles/contacts-os.css";
       }
       const m = CS.alMerge;
       if (m) {
-        const blocked = (m.other.blocking || []).length || (m.main.blocking || []).length;
+        // Only the login being closed has to be empty of what can't be moved:
+        // keeping the other one leaves those things where they are.
+        const blockMain = (m.other.blocking || []).length, blockOther = (m.main.blocking || []).length;
+        const blocked = blockMain && blockOther;
         html += `<div class="confirm plain alias-merge"><p><b>${esc(m.other.email)}</b> has its own Studio login (made ${esc(short(m.other.made) || "?")}, last in ${esc(ago2(m.other.last_in))}). It holds ${esc(holdText(m.other))}.</p>
           <p>This card's login, <b>${esc(m.main.email)}</b> (last in ${esc(ago2(m.main.last_in))}), holds ${esc(holdText(m.main))}.</p>
           <p>Joining them moves everything into the login you keep and closes the other. Both addresses then sign in to the one account, with the kept login's password. If they don't know it, Forgot password works from either address.</p>
-          ${blocked ? `<p class="note">One of them has ${esc([...(m.other.blocking || []), ...(m.main.blocking || [])].join(", "))}, which can only be joined by hand. Ask Claude.</p>` : ""}
-          <div><button type="button" class="mbtn" data-act="alias-merge-no">Cancel</button><button type="button" class="mbtn" data-act="alias-merge" data-keep="other" ${blocked ? "disabled" : ""}>Keep ${esc(m.other.email)}</button><button type="button" class="mbtn primary" data-act="alias-merge" data-keep="main" ${blocked ? "disabled" : ""}>Keep ${esc(m.main.email)}</button></div>
+          ${blockMain || blockOther ? `<p class="note">${blocked ? `Both have things that can only be joined by hand (${esc([...new Set([...(m.other.blocking || []), ...(m.main.blocking || [])])].join(", "))}). Ask Claude.` : `${esc((blockMain ? m.other : m.main).email)} has ${esc((blockMain ? m.other : m.main).blocking.join(", "))}, so that's the login to keep.`}</p>` : ""}
+          <div><button type="button" class="mbtn" data-act="alias-merge-no">Cancel</button><button type="button" class="mbtn" data-act="alias-merge" data-keep="other" ${blockOther ? "disabled" : ""}>Keep ${esc(m.other.email)}</button><button type="button" class="mbtn primary" data-act="alias-merge" data-keep="main" ${blockMain ? "disabled" : ""}>Keep ${esc(m.main.email)}</button></div>
           <p class="note" id="al-msg2"></p></div>`;
       }
       return html;
