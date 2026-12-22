@@ -11714,12 +11714,20 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             .filter((m) => !ccWaiting(a, m)).map((m) => ({ id: m.id, month: m.month, edition: m.edition }));
           const want = sp.get("edition");
           const byMonth = new Map();
-          rows.filter((m) => ccMayOpenMonth(a, m.month) && ccMayOpenEdition(a, m.edition)).forEach((m) => {
+          const mine = rows.filter((m) => ccMayOpenMonth(a, m.month) && ccMayOpenEdition(a, m.edition));
+          mine.forEach((m) => {
             const have = byMonth.get(m.month);
             const rank = (x) => (x.edition === want ? 0 : x.edition === a.edition ? 1 : 2 + CC_EDITION_ORDER.indexOf(x.edition));
             if (!have || rank(m) < rank(have)) byMonth.set(m.month, m);
           });
-          const out = [...byMonth.values()];
+          /* every=1 (the Studio, Danielle 22 Dec): a dual-brand agent gets
+             each of their brands' editions of a month, their main brand's
+             first. Staff keep one a month there, as before. */
+          const every = sp.get("every") === "1" && !a.staff;
+          const rankEd = (x) => (x.edition === a.edition ? -1 : CC_EDITION_ORDER.indexOf(x.edition));
+          const out = every
+            ? mine.slice().sort((x, y) => String(x.month).localeCompare(String(y.month)) || rankEd(x) - rankEd(y))
+            : [...byMonth.values()];
           if (out.length) {
             const posts = (await sbGet(env, "content_month_posts", `month_id=in.(${out.map((m) => m.id).join(",")})&template_id=not.is.null&select=month_id,template_id&order=post_date.asc,sort_order.asc`)) || [];
             const first = new Map();
