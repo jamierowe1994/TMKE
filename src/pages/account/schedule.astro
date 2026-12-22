@@ -2622,6 +2622,13 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       if (was !== ccNeedKey + '|' + (ccNeedMonth ? ccNeedMonth.month.id : '')) paintBrief();
       if (!auto || !list.length || window.__TMKE_TRAINING_WINDOW__) return;
       if (String(m.month.month).slice(0, 7) < ymd(new Date()).slice(0, 7)) return;
+      /* Only for their main brand's calendar (Danielle, 22 Dec): switching to
+         another brand doesn't pop it up again; that brand's list is still
+         in the What you need box. If their main brand has no posts this
+         month, the calendar they're shown counts as theirs. */
+      if (!ccAccess) return;
+      const main = ccAccess.edition;
+      if (m.month.edition !== main && (m.editions || []).includes(main)) return;
       let seen = true;
       try { seen = localStorage.getItem(ccNeedSeenKey(m)) === '1'; } catch (_) {}
       if (!seen) openCcNeed();
