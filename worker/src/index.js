@@ -19772,7 +19772,16 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const name = String((b && b.name) || "").trim();
         const email = String((b && b.email) || "").trim();
         if (!name || !email) return json({ error: "A name and email are required." }, 400, request, env);
-        const res = await sbPost(env, "invoice_recipients", { name, email, contact_name: (b && b.contact_name) || null, address: (b && b.address) || null, notes: (b && b.notes) || null }, "return=representation");
+        // Editing one (Danielle, 22 Dec: addresses couldn't be changed, only removed and added again).
+        if (b && b.id) {
+          const r = await fetch(`${env.SUPABASE_URL}/rest/v1/invoice_recipients?id=eq.${encodeURIComponent(String(b.id))}`, {
+            method: "PATCH", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "return=representation" },
+            body: JSON.stringify({ name, email, contact_name: String(b.contact_name || "").trim() || null, address: String(b.address || "").trim() || null }),
+          });
+          const j = r.ok ? await r.json().catch(() => []) : null;
+          return r.ok && j && j[0] ? json({ ok: true, recipient: j[0] }, 200, request, env) : json({ error: "Couldn't save the changes." }, 502, request, env);
+        }
+        const res = await sbPost(env, "invoice_recipients",{ name, email, contact_name: (b && b.contact_name) || null, address: (b && b.address) || null, notes: (b && b.notes) || null }, "return=representation");
         let rec = null; try { const j = await res.json(); rec = Array.isArray(j) ? j[0] : j; } catch (_) {}
         return json({ ok: true, recipient: rec }, 200, request, env);
       }

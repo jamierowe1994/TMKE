@@ -300,6 +300,7 @@ import "../../styles/money-os.css";
             </div>
             <p class="inv-msg" id="rec-msg" hidden></p>
             <button type="submit" class="inv-save" id="rec-add">Add to address book</button>
+            <button type="button" class="rec-remove rec-edit" id="rec-cancel" hidden>Cancel</button>
           </form>
           <div class="inv-book-list" id="rec-list"><p class="inv-empty">Loading…</p></div>
         </div>
@@ -464,6 +465,9 @@ import "../../styles/money-os.css";
     .rec-sub { font-family: var(--sans); font-size: 12.5px; color: rgba(28,29,34,0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rec-remove { appearance: none; cursor: pointer; background: none; border: 1px solid rgba(28,29,34,0.16); border-radius: 8px; padding: 7px 13px; font-family: var(--sans); font-size: 12px; font-weight: 700; color: rgba(28,29,34,0.7); flex: none; transition: background 0.2s, border-color 0.2s, color 0.2s; }
     .rec-remove:hover { background: rgba(200,70,50,0.08); border-color: rgba(200,70,50,0.4); color: #a3372b; }
+    .rec-remove.rec-edit:hover { background: rgba(55,30,40,0.06); border-color: rgba(55,30,40,0.35); color: #371e28; }
+    .rec-row .rec-edit { margin-left: auto; }
+    #rec-cancel { margin-left: 8px; }
 
     /* Template tab */
     .inv-panel[data-panel="template"] { max-width: 1180px; }
@@ -897,6 +901,7 @@ import "../../styles/money-os.css";
       if (!list.length) { wrap.innerHTML = '<p class="inv-empty">No partners yet — add one above.</p>'; return; }
       wrap.innerHTML = list.map((r) => `<div class="rec-row">
         <div class="rec-meta"><div class="rec-name">${esc(r.name)}</div><div class="rec-sub">${esc(r.email)}${r.contact_name ? " · " + esc(r.contact_name) : ""}${r.address ? " · " + esc(r.address) : ""}</div></div>
+        <button type="button" class="rec-remove rec-edit" data-recedit="${esc(r.id)}">Edit</button>
         <button type="button" class="rec-remove" data-id="${esc(r.id)}" data-name="${esc(r.name)}">Remove</button>
       </div>`).join("");
     }
@@ -915,15 +920,28 @@ import "../../styles/money-os.css";
       const f = e.target, btn = $("rec-add");
       const name = f.name.value.trim(), email = f.email.value.trim();
       if (!name || !email) { msg("rec-msg", "A name and billing email are required.", false); return; }
-      btn.disabled = true; btn.textContent = "Adding…";
+      const editing = f.dataset.id || undefined;
+      btn.disabled = true; btn.textContent = editing ? "Saving…" : "Adding…";
       try {
-        await api("/invoicing/recipients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, contact_name: f.contact_name.value.trim(), address: f.address.value.trim() }) });
-        f.reset(); $("rec-msg").hidden = true; loadRecipients();
+        await api("/invoicing/recipients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editing, name, email, contact_name: f.contact_name.value.trim(), address: f.address.value.trim() }) });
+        recEditDone(); $("rec-msg").hidden = true; loadRecipients();
+        if (editing) toast("Saved. Invoices already made keep the address they went with.");
       } catch (err) { msg("rec-msg", err.message, false); }
-      finally { btn.disabled = false; btn.textContent = "Add to address book"; }
+      finally { btn.disabled = false; btn.textContent = $("rec-form").dataset.id ? "Save changes" : "Add to address book"; }
     });
+    // Edit an entry in place (Danielle, 22 Dec): the form above fills with it.
+    function recEditDone() { const f = $("rec-form"); f.reset(); delete f.dataset.id; $("rec-add").textContent = "Add to address book"; $("rec-cancel").hidden = true; }
+    $("rec-cancel").addEventListener("click", recEditDone);
     $("rec-list").addEventListener("click", async (e) => {
-      const btn = e.target.closest(".rec-remove"); if (!btn) return;
+      const ed = e.target.closest("[data-recedit]");
+      if (ed) {
+        const r = ciRecipients.find((x) => x.id === ed.dataset.recedit), f = $("rec-form"); if (!r) return;
+        f.dataset.id = r.id; f.name.value = r.name || ""; f.email.value = r.email || ""; f.contact_name.value = r.contact_name || ""; f.address.value = r.address || "";
+        $("rec-add").textContent = "Save changes"; $("rec-cancel").hidden = false; $("rec-msg").hidden = true;
+        f.scrollIntoView({ behavior: "smooth", block: "start" }); f.address.focus();
+        return;
+      }
+      const btn = e.target.closest(".rec-remove[data-id]"); if (!btn) return;
       if (!confirm(`Remove ${btn.getAttribute("data-name")} from the address book?`)) return;
       try { await api(`/invoicing/recipients?id=${encodeURIComponent(btn.getAttribute("data-id"))}`, { method: "DELETE" }); loadRecipients(); }
       catch (err) { alert(err.message); }
