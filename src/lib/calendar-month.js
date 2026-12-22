@@ -23,8 +23,30 @@ async function selectPosts(build) {
 
 // Which edition to show: the member's own, from /access/me. Staff can pick
 // another to test with; with no answer, The Property Experts.
+/* Dual-brand agents (Danielle, 22 Dec 2026, for January's TPE and Prestige
+   calendars): the brand switch above Chapter 01 picks one for this visit
+   only. Every new visit opens on the brand they're registered under first,
+   so the choice is kept in this tab (sessionStorage), never for good. It
+   carries into the Studio opened from the calendar. */
 const EDITION_ORDER = ["property", "prestige", "independent", "lettings"];
 const EDITION_KEY = "tmke.cc.edition";
+try { localStorage.removeItem(EDITION_KEY); } catch (_) {}   // the old for-good choice
+// The brand each edition is for, as the brand switch and the Studio name it.
+export const EDITION_BRAND = {
+  property: "The Property Experts",
+  prestige: "Prestige Property Experts",
+  lettings: "The Letting Experts",
+  independent: "Independent agents",
+};
+/* The brand of theirs an edition's designs open in: Lettings Scotland agents
+   get The Letting Experts' calendar, under their own Scotland brand. */
+export function brandForEdition(ed, brands) {
+  const b = EDITION_BRAND[ed] || null;
+  const have = Array.isArray(brands) ? brands : [];
+  if (b && have.includes(b)) return b;
+  if (ed === "lettings" && have.includes("The Letting Experts Scotland")) return "The Letting Experts Scotland";
+  return b;
+}
 export const EDITION_LABEL = {
   property: "The Property Experts",
   prestige: "Prestige Property Experts",
@@ -33,7 +55,7 @@ export const EDITION_LABEL = {
 };
 let accessEdition = null;
 export function preferredEdition() {
-  try { const v = localStorage.getItem(EDITION_KEY); if (EDITION_ORDER.includes(v)) return v; } catch (_) {}
+  try { const v = sessionStorage.getItem(EDITION_KEY); if (EDITION_ORDER.includes(v)) return v; } catch (_) {}
   return accessEdition || "property";
 }
 
@@ -163,7 +185,7 @@ export async function calendarGetForWindow(supabase, route, params) {
 }
 
 export function setPreferredEdition(v) {
-  try { localStorage.setItem(EDITION_KEY, v); } catch (_) {}
+  try { sessionStorage.setItem(EDITION_KEY, v); } catch (_) {}
 }
 
 // "2026-11-01" for the month a Date falls in.
@@ -221,12 +243,13 @@ export async function loadPublishedMonth(supabase, month, edition) {
 }
 
 /* The months to offer as packs in the Studio: this month and any published
-   ahead of it, one edition each. */
-export async function loadPublishedMonths(supabase, fromMonth) {
+   ahead of it, one edition each. With every, each of their brands' editions
+   of a month (the Studio, for dual-brand agents, 22 Dec). */
+export async function loadPublishedMonths(supabase, fromMonth, opts) {
   try {
     const access = await memberAccess(supabase);
     if (!access || !access.calendar) return [];
-    const w = await calendarGet(supabase, "months", { from: String(fromMonth).slice(0, 7), edition: preferredEdition() });
+    const w = await calendarGet(supabase, "months", { from: String(fromMonth).slice(0, 7), edition: preferredEdition(), every: opts && opts.every ? "1" : null });
     if (w) return w.months || [];
     if (!access.staff) return [];
     const { data, error } = await supabase.from("content_months")

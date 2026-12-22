@@ -60,6 +60,15 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
 
     <!-- Calendar shell -->
     <section class="ws-block cal" aria-labelledby="cal-title" data-cal-view="all">
+      <!-- The brand switch (Danielle, 22 Dec 2026): agents in two or three
+           brands flick between each brand's Content Calendar. Opens on the
+           brand they're registered under first; only there when the month
+           on show has posts for more than one of their brands. Built to
+           take the Marketing Planner too, once it has a version per brand. -->
+      <div class="cal-brands" id="cal-brands" hidden>
+        <span class="cal-brands-l" id="cal-brands-l">Showing posts for</span>
+        <div class="cal-brands-pills" id="cal-brands-pills" role="group" aria-labelledby="cal-brands-l"></div>
+      </div>
       <header class="ws-block-head cal-strip">
         <h2 class="ws-block-h" id="cal-title"><span class="ws-block-ch">Chapter 01</span><span class="cal-month">—</span></h2>
         <div class="cal-strip-nav">
@@ -113,9 +122,6 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       <div class="cc-ours" id="cc-ours" hidden>
         <div class="cc-ours-head">
           <p class="cc-ours-line"><strong id="cc-ours-name"></strong> <span id="cc-ours-sub">One for each weekday. Click a post to see it full size.</span></p>
-          <label class="cc-ours-ed" id="cc-ours-ed" hidden>Edition
-            <select id="cc-ours-ed-sel"></select>
-          </label>
         </div>
         <div class="cal-weekhead" aria-hidden="true">
           <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
@@ -1740,11 +1746,24 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     .cc-ours-head { display: flex; align-items: center; justify-content: center; gap: 12px; height: 25px; box-sizing: border-box; padding: 0 9px; margin: 0 0 calc(var(--ws-gap) * 2); border: 1px solid rgba(28, 29, 34, 0.14); border-radius: 3px; overflow: hidden; }
     .cc-ours .cal-weekhead { margin-bottom: var(--ws-gap); }
     .cc-ours-line { margin: 0; font-family: var(--sans); font-size: var(--ws-t-body); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(28,29,34,0.7); }
-    .cc-ours-ed select { height: 19px !important; font-size: 11px !important; }
+    /* The brand switch above Chapter 01 (Danielle, 22 Dec): the Brand Kit
+       page's brand pills, on the paper. The brand on show is the solid one. */
+    .cal-brands { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .cal-brands[hidden] { display: none; }
+    .cal-brands-l { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--english-violet); }
+    .cal-brands-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cal-brand-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      height: 34px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--english-violet); background: transparent; color: var(--english-violet);
+      font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+      transition: background 0.2s, color 0.2s;
+    }
+    .cal-brand-pill:hover { background: rgba(55,30,40,0.08); }
+    .cal-brand-pill:focus-visible { outline: 2px solid var(--english-violet); outline-offset: 2px; }
+    .cal-brand-pill.is-on { background: var(--english-violet); color: #fff; cursor: default; }
+    .cal-brand-pill.is-on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
     .cc-ours-line strong { color: var(--violet-deep); font-weight: 700; }
-    .cc-ours-ed { display: inline-flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: var(--ws-t-label); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(28,29,34,0.55); }
-    .cc-ours-ed[hidden] { display: none; }
-    .cc-ours-ed select { height: 28px; padding: 0 8px; border: 1px solid rgba(28,29,34,0.18); border-radius: 3px; background: #fff; font-family: var(--sans); font-size: var(--ws-t-meta); font-weight: 600; color: var(--ink); letter-spacing: 0; text-transform: none; }
     .cc-ours .cal-weekhead { --cal-gap: 6px; }
     .cc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
     .cc-day { min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 7px; border: 1px solid rgba(28,29,34,0.14); overflow: hidden; }
@@ -2022,7 +2041,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
     import { needTotals, needLabel } from '../../lib/need-summary.js';
     import { catchCampaign, clearCampaign } from '../../lib/planner-campaign.js';
     catchCampaign();   // a campaign's Design a post opened this tab (Danielle, 14 Dec)
-    import { loadPublishedMonth, loadPost as loadCcPost, memberAccess, monthKey as ccMonthKey, monthPostsName, fmtPostDate, POST_TYPE_LABEL, EDITION_LABEL, setPreferredEdition } from '../../lib/calendar-month.js';
+    import { loadPublishedMonth, loadPost as loadCcPost, memberAccess, monthKey as ccMonthKey, monthPostsName, fmtPostDate, POST_TYPE_LABEL, EDITION_LABEL, EDITION_BRAND, setPreferredEdition } from '../../lib/calendar-month.js';
     import { zernioOf, isScheduled, schedulePost, checkPost, cancelPost, resendIfScheduled, cancelIfScheduled } from '../../lib/schedule-sync.js';
 
     // ====== Elements ======
@@ -2476,9 +2495,33 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       if (gap > 0) lock.style.top = Math.round(gap) + 'px';
     }
     window.addEventListener('resize', () => requestAnimationFrame(alignLock));
+    /* The brand switch: one pill per brand whose calendar has this month,
+       the one on show filled. Nothing for one brand. While a month is still
+       being read it keeps what it showed, so the calendar doesn't jump. */
+    const $brands = document.getElementById('cal-brands');
+    const $brandPills = document.getElementById('cal-brands-pills');
+    function paintBrands(m) {
+      if (!$brands) return;
+      if (m === undefined && calView === 'posts') return;
+      const eds = (m && m.editions) || [];
+      if (!m || eds.length < 2) { $brands.hidden = true; return; }
+      $brandPills.innerHTML = eds.map((e) => {
+        const on = e === m.month.edition;
+        return `<button type="button" class="cal-brand-pill${on ? ' is-on' : ''}" data-edition="${escapeHtml(e)}" aria-pressed="${on}">${escapeHtml(EDITION_BRAND[e] || e)}</button>`;
+      }).join('');
+      $brands.hidden = false;
+    }
+    $brandPills?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-edition]');
+      if (!btn || btn.classList.contains('is-on')) return;
+      ccEdition = btn.getAttribute('data-edition'); setPreferredEdition(ccEdition);
+      $brandPills.querySelectorAll('[data-edition]').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+      ccMonths.clear(); paintOurs();
+    });
     function paintOurs() {
       if (!$ours || !$cal) return;
       const m = calView === 'posts' ? ccFor(viewMonth) : null;
+      paintBrands(m);
       const has = !!(m && m.posts);
       $ccTab.hidden = !has;
       if (!has) { $ours.hidden = true; $cal.classList.remove('is-ours'); ccNeedKey = null; ccNeedMonth = null; paintBrief(); return; }
@@ -2515,11 +2558,7 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
         : m.preview
         ? 'A ready-made post for every weekday, ready to make your own.'
         : 'One for each weekday. Click a post to see it full size.';
-      // Staff testing: a month published for more than one edition.
-      const ed = document.getElementById('cc-ours-ed');
-      const sel = document.getElementById('cc-ours-ed-sel');
-      ed.hidden = m.editions.length < 2;
-      if (!ed.hidden) sel.innerHTML = m.editions.map((e) => `<option value="${e}"${e === m.month.edition ? ' selected' : ''}>${escapeHtml(EDITION_LABEL[e] || e)}</option>`).join('');
+      paintBrands(m);
       const showOurs = ccLayer === 'ours';
       // The usage log: the month's posts seen, once a visit (Danielle, 17 Nov).
       if (showOurs) logUsageOnce('month.' + m.month.id, 'month_viewed', { month_id: m.month.id, detail: m.preview ? { preview: true } : null });
@@ -2804,10 +2843,6 @@ import "../../styles/strategy-answers.css"; // Your 2027 strategy pop-out
       $cal.classList.add('is-swapping');
       outs.forEach((el) => el.classList.add(toMine ? 'cc-swap-out-l' : 'cc-swap-out-r'));
       setTimeout(swap, 280);
-    });
-    document.getElementById('cc-ours-ed-sel')?.addEventListener('change', (e) => {
-      ccEdition = e.target.value; setPreferredEdition(ccEdition);
-      ccMonths.clear(); paintOurs();
     });
 
     // One post, full size.

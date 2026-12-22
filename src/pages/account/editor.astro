@@ -8488,13 +8488,18 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
             for (let i = 0; i < 20 && !made; i++) { await new Promise((r) => setTimeout(r, 150)); made = askDesign(); }
           }
           let want = (made && brands.includes(made)) ? made : null;
+          /* The Letting Experts' calendar is Lettings Scotland's too: drawn
+             for The Letting Experts, it opens in their Scotland kit when
+             that's the one they have (22 Dec). */
+          const mineOf = (b) => (b === 'The Letting Experts' && !brands.includes(b) && brands.includes('The Letting Experts Scotland')) ? 'The Letting Experts Scotland' : b;
           // Then the brand the pack was drawn for.
           if (!want) {
             const askPack = () => (window as any).__TMKE_PACK_BRAND__ || null;
             let ofPack = askPack();
-            if (!ofPack && params.get('pack')) {
+            if (!ofPack && (params.get('pack') || params.get('ccpost'))) {
               for (let i = 0; i < 20 && !ofPack; i++) { await new Promise((r) => setTimeout(r, 150)); ofPack = askPack(); }
             }
+            ofPack = mineOf(ofPack);
             if (ofPack && brands.includes(ofPack)) want = ofPack;
           }
           const applyKit = async (brand, quiet) => {
@@ -8527,7 +8532,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
              designing as. */
           (window as any).__TMKE_ON_TEMPLATE_OPEN__ = (templateId) => {
             const map = (window as any).__TMKE_PACK_BRAND_BY_TEMPLATE__ || {};
-            const wantBrand = map[templateId] || (window as any).__TMKE_PACK_BRAND__ || null;
+            const wantBrand = mineOf(map[templateId] || (window as any).__TMKE_PACK_BRAND__ || null);
             if (!wantBrand || !brands.includes(wantBrand)) return;
             if (pick.value === wantBrand) return;
             applyKit(wantBrand, true);
@@ -12022,6 +12027,7 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         try {
           const { loadMonthTemplates } = await import("../../lib/calendar-month.js");
           const { posts, templates } = await loadMonthTemplates(supabase, selectedPack.ccMonth);
+          notePackBrand(selectedPack, templates);
           ccPostByTemplate = new Map();
           posts.forEach((p) => { if (p.template_id && !ccPostByTemplate.has(p.template_id)) ccPostByTemplate.set(p.template_id, p); });
           if (templates.length && typeof window.__TMKE_OPEN_PACK_TEMPLATES__ === "function") {
@@ -12612,15 +12618,24 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
          month's and any published ahead. Only staff can read a month for now
          (the database decides), so members see their packs as before. */
       try {
-        const { loadPublishedMonths, monthPostsName, monthKey, memberAccess } = await import("../../lib/calendar-month.js");
+        const { loadPublishedMonths, monthPostsName, monthKey, memberAccess, EDITION_BRAND } = await import("../../lib/calendar-month.js");
         /* From the first month their level opens (/access/me library.from:
            last month, three back, or every month; null = every month), never
            a month hard-coded here (Danielle, 12 Nov). The Worker clamps it. */
         const acc = await memberAccess(supabase);
         const lib = acc && acc.library;
         const from = lib ? (lib.from || "2026-01-01") : monthKey(new Date());
-        const months = await loadPublishedMonths(supabase, from);
-        owned.unshift(...months.map((m) => ({ id: "cc-" + m.id, ccMonth: m.id, title: monthPostsName(m.month), category: "Content Calendar", cover_image_url: m.cover || null, kind: "social" })));
+        /* Each of a dual-brand agent's calendars (Danielle, 22 Dec): a month
+           in two brands is two packs, named by brand, and each opens its
+           designs in that brand's kit. */
+        const months = await loadPublishedMonths(supabase, from, { every: true });
+        const perMonth = new Map();
+        months.forEach((m) => perMonth.set(m.month, (perMonth.get(m.month) || 0) + 1));
+        owned.unshift(...months.map((m) => {
+          const brand = EDITION_BRAND[m.edition] || null;
+          const two = perMonth.get(m.month) > 1 && brand;
+          return { id: "cc-" + m.id, ccMonth: m.id, title: monthPostsName(m.month) + (two ? " · " + brand : ""), category: "Content Calendar", cover_image_url: m.cover || null, kind: "social", brands: brand && m.edition !== "independent" ? [brand] : [] };
+        }));
       } catch (_) {}
 
       // Deep-link /editor?pack=<id> jumps straight to that pack's designs.
@@ -13030,6 +13045,17 @@ const googleFonts = googleFontsPicked.concat(GOOGLE_FONTS_ALL.filter((f) => !pic
         // over the post's design once it has checked the month is theirs.
         const row = (await loadCalendarTemplate(supabase, post.template_id)) || await fetchTemplateRow(post.template_id);
         if (!row) { location.replace("/account/editor"); return; }
+        /* A post opens in the kit of the brand whose calendar it's from
+           (Danielle, 22 Dec): a Prestige post from the brand switch wears
+           Prestige, not their main brand. */
+        {
+          const { EDITION_BRAND } = await import("../../lib/calendar-month.js");
+          const ofPost = post.month && EDITION_BRAND[post.month.edition];
+          if (ofPost && post.month.edition !== "independent") {
+            ((window as any).__TMKE_PACK_BRAND_BY_TEMPLATE__ ||= {})[post.template_id] = ofPost;
+            (window as any).__TMKE_PACK_BRAND__ = ofPost;
+          }
+        }
         // The engine may still be starting up.
         for (let i = 0; i < 100 && typeof (window as any).__TMKE_OPEN_PACK_TEMPLATES__ !== "function"; i++) await new Promise((r) => setTimeout(r, 50));
         (window as any).__TMKE_OPEN_PACK_TEMPLATES__?.([row], { load: true });
