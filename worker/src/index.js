@@ -3350,13 +3350,9 @@ function brandFromEmailDomain(email) {
    contacts; when one isn't, the choice is to strand them or to trust the
    address. We trust the address, file them under that brand, and tag the
    contact so it is visible in Contacts that we did it rather than a human. */
-const TEG_ASSOCIATE_TAG = "TEG-Role: Associate";
 async function ensureTegFromDomain(env, { contactId, email }) {
   const brand = brandFromEmailDomain(email);
   if (!brand || !contactId) return null;
-  // An associate has a TEG address but no brand of their own (22 Dec 2026).
-  const who = await sbGet(env, "contacts", `id=eq.${encodeURIComponent(contactId)}&select=tags`);
-  if (((who && who[0] && who[0].tags) || []).includes(TEG_ASSOCIATE_TAG)) return null;
   const rows = await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(contactId)}&select=id,brand,left_at,is_primary`) || [];
   const mine = rows.find((r) => String(r.brand || "").trim() === brand);
   // Already known at this brand, or deliberately marked as having left it.
@@ -7605,13 +7601,11 @@ async function memberAccess(env, user, asLevel) {
     if (!c && read) groups = { teg: false, fc: false };
     if (c) {
       const tags = Array.isArray(c.tags) ? c.tags : [];
-      // An associate works under an agent (Danielle, 22 Dec 2026): no Print
-      // Studio, no Content Calendar, treated as an external member. Any brand
-      // left on their card is ignored here, so nothing reaches them by mistake.
-      const associate = tags.includes(TEG_ASSOCIATE_TAG) && !tags.includes("TEG-Role: Management-or-Support");
-      const rows = associate ? [] : await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(c.id)}&left_at=is.null&select=brand,is_primary`);
-      if (rows && associate) groups = { teg: false, fc: false };
-      else if (rows) {
+      // An associate (TEG-Role: Associate, 22 Dec 2026) gets exactly what an
+      // agent at their brand gets; they only differ in not being charged for
+      // or counted as one of the brand's agents.
+      const rows = await sbGet(env, "agent_profiles", `contact_id=eq.${encodeURIComponent(c.id)}&left_at=is.null&select=brand,is_primary`);
+      if (rows) {
         const isFc = (s) => String(s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z]/g, "") === "fineandcountry";
         groups = {
           teg: rows.some((r) => r.brand && !isFc(r.brand)) || tags.includes("Network: TEG") || tags.includes("TEG-Role: Management-or-Support"),
@@ -9536,8 +9530,6 @@ async function broadcastGroups(env, users) {
   const byUser = new Map(), byEmail = new Map();
   contacts.forEach((c) => {
     const tags = c.tags || [];
-    // An associate hears what an external member hears (22 Dec 2026).
-    if (tags.includes(TEG_ASSOCIATE_TAG) && !tags.includes("TEG-Role: Management-or-Support")) { byContact.delete(c.id); return; }
     if (tags.includes("Network: TEG") || tags.includes("TEG-Role: Management-or-Support")) mark(c.id, "teg");
     if (tags.includes("Network: Fine-and-Country")) mark(c.id, "fc");
     const g = byContact.get(c.id);
@@ -9574,9 +9566,7 @@ async function calendarHolders(env, users) {
   if (!S.ready || !contacts || !profs || !subs) return null;
   const has = new Set(S.test_user_ids);
   if (S.teg_live) {
-    // Associates never get the calendar from a brand (memberAccess).
-    const assoc = new Set(contacts.filter((c) => (c.tags || []).includes(TEG_ASSOCIATE_TAG) && !(c.tags || []).includes("TEG-Role: Management-or-Support")).map((c) => c.id));
-    const paid = new Set(profs.filter((p) => CC_TEG_EDITIONS.includes(ACCESS_EDITION_OF_BRAND[p.brand]) && !assoc.has(p.contact_id)).map((p) => p.contact_id));
+    const paid = new Set(profs.filter((p) => CC_TEG_EDITIONS.includes(ACCESS_EDITION_OF_BRAND[p.brand])).map((p) => p.contact_id));
     // The contact is found by its account, or by email when no contact is
     // linked to the account, as memberAccess does.
     const byUser = new Map(), byEmail = new Map();
