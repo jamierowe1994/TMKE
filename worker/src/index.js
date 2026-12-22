@@ -533,19 +533,109 @@ function invApprovalPage(title, inner) {
       </div></body></html>`;
 }
 
+/* Brand hub invoices by main and second brand (Danielle, 22 Dec 2026): from
+   January 2027 each brand's Marketing Hub invoice charges £25 for an agent
+   whose main brand it is and £5 for one who has it as a second brand. A
+   recurring row is split when it names the brand it counts (count_brand) and
+   the second-brand price (secondary_pence): supabase/brand_agent_counts.sql. */
+const HUB_SPLIT_FROM = "2027-01";
+const HUB_COUNT_BRANDS = ["The Property Experts", "Prestige Property Experts", "The Letting Experts"];
+// Scotland is The Letting Experts for billing (Dani, 3 Nov).
+const hubBillBrand = (b) => (b === "The Letting Experts Scotland" ? "The Letting Experts" : b);
+function hubSplit(r, ym) { return !!(r && r.count_brand && r.secondary_pence != null && (!ym || ym >= HUB_SPLIT_FROM)); }
+
+/* Who counts for each brand, now: live brand rows, one per person per
+   billed brand. Left out (Danielle, 22 Dec): associates, management or
+   support, External on purpose, staff logins and test logins. A person's
+   main brand is their is_primary row; one with a single brand has it as
+   their main. Null when the records can't be read. */
+async function countBrandAgents(env) {
+  const [contacts, profs, admins, S] = await Promise.all([
+    sbGetAll(env, "contacts", "select=id,user_id,first_name,last_name,tags&order=id"),
+    sbGetAll(env, "agent_profiles", "brand=not.is.null&left_at=is.null&select=contact_id,brand,is_primary&order=contact_id"),
+    sbGet(env, "admins", "select=user_id"),
+    ccSettings(env, true),
+  ]);
+  if (!contacts || !profs || !admins || !S.ready) return null;
+  const OUT_TAGS = ["TEG-Role: Associate", "TEG-Role: Management-or-Support", TEG_EXTERNAL_TAG];
+  const skipUser = new Set([...(admins || []).map((a) => a.user_id), ...S.test_user_ids]);
+  const byId = new Map(contacts.map((c) => [c.id, c]));
+  const mine = new Map(); // contact id -> Map(billed brand -> main?)
+  for (const p of profs) {
+    const c = byId.get(p.contact_id);
+    if (!c || (c.tags || []).some((t) => OUT_TAGS.includes(t)) || (c.user_id && skipUser.has(c.user_id))) continue;
+    const b = hubBillBrand(p.brand);
+    if (!mine.has(c.id)) mine.set(c.id, new Map());
+    const m = mine.get(c.id);
+    m.set(b, !!(m.get(b) || p.is_primary));
+  }
+  const out = Object.fromEntries(HUB_COUNT_BRANDS.map((b) => [b, { primary: [], secondary: [] }]));
+  for (const [id, m] of mine) {
+    const c = byId.get(id);
+    const name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim() || "No name";
+    const anyMain = [...m.values()].some(Boolean);
+    // Several brands and none marked main: the first billed one is taken as
+    // main, and the list says so.
+    const guess = !anyMain && m.size > 1 ? HUB_COUNT_BRANDS.find((b) => m.has(b)) : null;
+    for (const [b, isMain] of m) {
+      if (!out[b]) continue;
+      const main = isMain || m.size === 1 || b === guess;
+      out[b][main ? "primary" : "secondary"].push({ id, name, ...(b === guess ? { no_main: true } : {}) });
+    }
+  }
+  for (const b of HUB_COUNT_BRANDS) for (const k of ["primary", "secondary"]) out[b][k].sort((x, y) => x.name.localeCompare(y.name));
+  return out;
+}
+
+/* The month's counts, recorded once (on the 1st, by the hourly run) so the
+   invoice is made from the numbers as they stood. force: count again now. */
+async function recordBrandCounts(env, ym, force, by) {
+  if (!force) {
+    const had = await sbGet(env, "brand_agent_counts", `month=eq.${ym}&select=brand,month,primary_n,secondary_n,people,counted_at,counted_by`);
+    if (had == null) return { ok: false, error: "Run supabase/brand_agent_counts.sql in Supabase first." };
+    if (had.length >= HUB_COUNT_BRANDS.length) return { ok: true, rows: had };
+  }
+  const now = await countBrandAgents(env);
+  if (!now) return { ok: false, error: "Couldn't read the agents' brands. Try again." };
+  const rows = HUB_COUNT_BRANDS.map((b) => ({
+    brand: b, month: ym, primary_n: now[b].primary.length, secondary_n: now[b].secondary.length,
+    people: [...now[b].primary.map((p) => ({ ...p, main: true })), ...now[b].secondary.map((p) => ({ ...p, main: false }))],
+    counted_at: new Date().toISOString(), counted_by: by || "automatic",
+  }));
+  const r = await fetch(`${env.SUPABASE_URL}/rest/v1/brand_agent_counts?on_conflict=brand,month`, {
+    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: `resolution=${force ? "merge" : "ignore"}-duplicates,return=minimal` },
+    body: JSON.stringify(rows),
+  });
+  if (!r.ok) return { ok: false, error: /brand_agent_counts/.test(await r.text()) ? "Run supabase/brand_agent_counts.sql in Supabase first." : "Couldn't save the counts." };
+  return { ok: true, rows: force ? rows : (await sbGet(env, "brand_agent_counts", `month=eq.${ym}&select=brand,month,primary_n,secondary_n,people,counted_at,counted_by`)) || rows };
+}
+
+// Hourly: this month's counts, once the month has begun.
+async function runBrandCountMonth(env) {
+  const ym = londonToday().ym;
+  if (ym < HUB_SPLIT_FROM) return;
+  const out = await recordBrandCounts(env, ym, false);
+  if (!out.ok) console.error("brand counts", out.error);
+}
+
 /* A recurring invoice's draft for a month, made from its own setup: who it's
    billed to, who's copied, the line in its words ("Month YYYY", "{qty}") and
    when it's due. The morning run and the admin's Raise both use it, so a
    recurring invoice raised by hand is the same as one raised automatically,
    and gets the same email and the accounts portal (Dani, 10 Nov 2026).
    ym: the month it's for. qty: the month's number, for one that has one. */
-async function raiseRecurringDraft(env, st, r, ym, qty, by) {
+async function raiseRecurringDraft(env, st, r, ym, qty, by, qty2) {
   const today = invToday();
   // Pays a month ahead (Dani, 5 Nov 2026): raised in December, for January.
   const month = invMonthLabel(r.pays_ahead ? ymAdd(ym, 1) : ym);
-  const fill = (d) => String(d || "").replace(/\{month year\}|\{month\}|Month YYYY/g, month).replace(/\{qty\}|\{number of agents\}/gi, qty != null ? String(qty) : "");
-  const items = Array.isArray(r.line_items) && r.line_items.length
-    ? r.line_items.map((it) => ({ description: fill(it.description), qty: qty != null ? qty : (it.qty || 1), unit_pence: it.unit_pence || r.amount_pence || 0 }))
+  const fill = (d, n) => String(d || "").replace(/\{month year\}|\{month\}|Month YYYY/g, month).replace(/\{qty\}|\{number of agents\}/gi, n != null ? String(n) : "");
+  // A brand hub's second line (Dani, 22 Dec 2026): agents for whom this is
+  // their second brand, at £5. Left off when there are none, or before the
+  // split began.
+  const split = hubSplit(r, ym);
+  const lines = (Array.isArray(r.line_items) ? r.line_items : []).filter((it) => it.qty_of !== "secondary" || (split && qty2 != null && qty2 > 0));
+  const items = lines.length
+    ? lines.map((it) => { const n = it.qty_of === "secondary" ? qty2 : qty; return { description: fill(it.description, n), qty: n != null ? n : (it.qty || 1), unit_pence: it.unit_pence || r.amount_pence || 0 }; })
     : [{ description: `${r.name} (${month})`, qty: qty != null ? qty : 1, unit_pence: r.amount_pence || 0 }];
   // Due on its day of the month (the 28th), or after its terms.
   let due = invAddDays(today.ymd, r.terms_days != null ? r.terms_days : ((st && st.payment_terms_days) || 7));
@@ -578,12 +668,15 @@ async function runInvoiceAutomation(env) {
       if (!r.day_of_month || !invRecurringDue(r, today.ym)) continue;
       // Pays a month ahead (Dani, 5 Nov 2026): raised in December, for January.
       const month = invMonthLabel(r.pays_ahead ? ymAdd(today.ym, 1) : today.ym);
-      let qty = null;
+      let qty = null, qty2 = null;
       if (r.quantity_label) {
-        const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${today.ym}&select=qty`))?.[0];
+        const split = hubSplit(r, today.ym);
+        const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${today.ym}&select=${split ? "qty,qty_secondary" : "qty"}`))?.[0];
         qty = q ? Number(q.qty) : null;
+        // A brand hub waits for both numbers, confirmed (Dani, 22 Dec 2026).
+        if (split) qty2 = q && q.qty_secondary != null ? Number(q.qty_secondary) : null;
         // Asked for from five days before its day, until it's in.
-        if (qty == null) { if (today.day >= r.day_of_month - 5) needNumbers.push(r); continue; }
+        if (qty == null || (split && qty2 == null)) { if (today.day >= r.day_of_month - 5) needNumbers.push(r); continue; }
       }
       if (today.day < r.day_of_month) continue;
       // A social media client only when Abbie ticked them for this month
@@ -597,7 +690,7 @@ async function runInvoiceAutomation(env) {
       const had = (await sbGet(env, "invoices", `recurring_id=eq.${r.id}&billing_month=eq.${today.ym}&status=neq.void&select=id&limit=1`)) || [];
       if (had.length) { await invLogOnce(env, key, "already raised by hand"); continue; }
       if (!(await invLogOnce(env, key, "raising"))) continue;
-      const made = await raiseRecurringDraft(env, st, r, today.ym, qty, "automatic (recurring)");
+      const made = await raiseRecurringDraft(env, st, r, today.ym, qty, "automatic (recurring)", qty2);
       if (!made.ok) { await invLogForget(env, key); lines.push(`<li>Couldn't raise <strong>${invEsc(r.name)}</strong> for ${month}: ${invEsc(made.error)}. It'll try again tomorrow.</li>`); continue; }
       const inv = made.invoice;
       if (r.approver_email) {
@@ -614,7 +707,9 @@ async function runInvoiceAutomation(env) {
     }
   } catch (e) { lines.push(`<li>Recurring invoices didn't run: ${invEsc(String(e && e.message || e))}</li>`); }
   for (const r of needNumbers) {
-    lines.push(`<li><strong>${invEsc(r.name)}</strong> needs this month's ${invEsc(String(r.quantity_label).toLowerCase())} before it can go out on the ${invOrd(r.day_of_month)}. You can add it under <strong>Invoicing</strong> &gt; <strong>Approvals</strong> &gt; <strong>Numbers needed</strong>.</li>`);
+    lines.push(hubSplit(r, today.ym)
+      ? `<li><strong>${invEsc(r.name)}</strong> needs this month's agent numbers confirmed before it can go out on the ${invOrd(r.day_of_month)}. They're counted for you: check them under <strong>Invoicing</strong> &gt; <strong>Approvals</strong> &gt; <strong>Numbers needed</strong>.</li>`
+      : `<li><strong>${invEsc(r.name)}</strong> needs this month's ${invEsc(String(r.quantity_label).toLowerCase())} before it can go out on the ${invOrd(r.day_of_month)}. You can add it under <strong>Invoicing</strong> &gt; <strong>Approvals</strong> &gt; <strong>Numbers needed</strong>.</li>`);
   }
 
   // 2. Shoots. Four days before a Fine & Country one, Paula is asked whether
@@ -9832,10 +9927,13 @@ async function monthlyInvoiceChecklist(env, fromYm, n = 6) {
       cells: cellsFor(mine, l.start_date ? String(l.start_date).slice(0, 7) : null, "social", l.id) });
   }
   // The month's number for one that has one (the TPE hub's agents).
-  const qtys = new Map();
+  const qtys = new Map(), qtys2 = new Map();
   if (recurring.some((r) => r.quantity_label)) {
-    const qr = await fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?month=gte.${ymAdd(months[0], -1)}&month=lte.${last}&select=recurring_id,month,qty`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` } });
-    if (qr.ok) (await qr.json()).forEach((x) => qtys.set(`${x.recurring_id}|${x.month}`, Number(x.qty)));
+    // With the second-brand number once brand_agent_counts.sql has run (22 Dec 2026).
+    const qget = (cols) => fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?month=gte.${ymAdd(months[0], -1)}&month=lte.${last}&select=${cols}`, { headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}` } });
+    let qr = await qget("recurring_id,month,qty,qty_secondary");
+    if (!qr.ok) qr = await qget("recurring_id,month,qty");
+    if (qr.ok) (await qr.json()).forEach((x) => { qtys.set(`${x.recurring_id}|${x.month}`, Number(x.qty)); if (x.qty_secondary != null) qtys2.set(`${x.recurring_id}|${x.month}`, Number(x.qty_secondary)); });
   }
   for (const r of recurring) {
     const want = String(r.match_email || "").toLowerCase().trim(), text = String(r.match_text || "").toLowerCase().trim();
@@ -9845,7 +9943,11 @@ async function monthlyInvoiceChecklist(env, fromYm, n = 6) {
       match_email: r.match_email, match_text: r.match_text || "", start_month: r.start_month || "",
       sub: r.kind === "social" ? "social" : "recurring", quantity_label: r.quantity_label || null, lead_id: r.lead_id || null,
       brand: /@newman\.uk\.com\b/i.test(String(r.bill_to_email || r.match_email || "")),
-      quantities: Object.fromEntries([ymAdd(months[0], -1), ...months].filter((ym) => qtys.has(`${r.id}|${ym}`)).map((ym) => [ym, qtys.get(`${r.id}|${ym}`)])),
+      // A brand hub (22 Dec 2026): a confirmed month has both numbers; one
+      // without its second-brand number isn't confirmed yet.
+      quantities: Object.fromEntries([ymAdd(months[0], -1), ...months].filter((ym) => qtys.has(`${r.id}|${ym}`) && (!hubSplit(r, ym) || qtys2.has(`${r.id}|${ym}`))).map((ym) => [ym, qtys.get(`${r.id}|${ym}`)])),
+      ...(r.count_brand && r.secondary_pence != null ? { split_from: HUB_SPLIT_FROM, secondary_pence: r.secondary_pence,
+        quantities2: Object.fromEntries([ymAdd(months[0], -1), ...months].filter((ym) => qtys2.has(`${r.id}|${ym}`)).map((ym) => [ym, qtys2.get(`${r.id}|${ym}`)])) } : {}),
       // What the automatic invoicing needs (supabase/invoicing_automation.sql).
       auto: { auto_send: !!r.auto_send, day_of_month: r.day_of_month ?? null, frequency: r.frequency || "monthly", end_month: r.end_month || "", bill_to_name: r.bill_to_name || "", bill_to_email: r.bill_to_email || "", cc_email: r.cc_email || "", bill_to_address: r.bill_to_address || "", line: (Array.isArray(r.line_items) && r.line_items[0] && r.line_items[0].description) || "", terms_days: r.terms_days ?? null },
       // It starts from its first month, or its earliest invoice if that's sooner:
@@ -10700,6 +10802,8 @@ export default {
       if (mins === 0) ctx.waitUntil(runTmeMonthRollover(env).catch((e) => console.error("tme month rollover", e && e.message)));
       // New members' genders to check, on the 1st (not behind morning_jobs_on: a notification only).
       if (mins === 0) ctx.waitUntil(runGenderCheck(env));
+      // Each brand's agents by main and second brand, recorded once a month for the hub invoices (Danielle, 22 Dec; a record only).
+      if (mins === 0) ctx.waitUntil(runBrandCountMonth(env).catch((e) => console.error("brand counts", e && e.message)));
       // Scheduled posts an hour past their time with no word from Zernio (Phase 4, step 5).
       if (mins === 0) ctx.waitUntil(runZernioStuckCheck(env).catch((e) => console.error("zernio stuck check", e && e.message)));
       // The same for posts the team scheduled for a Done For You client (dfy-schedule.js).
@@ -20118,8 +20222,46 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         const b = await request.json().catch(() => ({}));
         const qty = Number(b.qty);
         if (!b.recurring_id || !/^\d{4}-\d{2}$/.test(String(b.month || "")) || !(qty >= 0)) return json({ error: "Which invoice, which month and the number, please." }, 400, request, env);
-        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?on_conflict=recurring_id,month`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ recurring_id: b.recurring_id, month: b.month, qty, entered_by: user.email || null, entered_at: new Date().toISOString() }) });
-        return r.ok ? json({ ok: true }, 200, request, env) : json({ error: "Couldn't save it: " + (await r.text()).slice(0, 160) }, 502, request, env);
+        // A brand hub's second number: agents for whom it's their second brand (22 Dec 2026).
+        const body = { recurring_id: b.recurring_id, month: b.month, qty, entered_by: user.email || null, entered_at: new Date().toISOString() };
+        if (b.qty_secondary != null && b.qty_secondary !== "") {
+          const q2 = Number(b.qty_secondary);
+          if (!(q2 >= 0)) return json({ error: "The second-brand number should be a number." }, 400, request, env);
+          body.qty_secondary = Math.round(q2);
+        }
+        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?on_conflict=recurring_id,month`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(body) });
+        if (r.ok) return json({ ok: true }, 200, request, env);
+        const t = await r.text();
+        return json({ error: /qty_secondary/.test(t) ? "Run supabase/brand_agent_counts.sql in Supabase first." : "Couldn't save it: " + t.slice(0, 160) }, 502, request, env);
+      }
+      // ---- Admin: a brand hub's agent counts for a month (Danielle, 22 Dec 2026) ----
+      // Who's counted as main brand and second brand, as recorded on the 1st.
+      // recount: count again now (this month or an earlier one only). A month
+      // still to come shows how it stands today, without recording it.
+      if (path.endsWith("/invoicing/brand-count") && request.method === "POST") {
+        const user = await getUser(request, env);
+        if (!user || !isAdminEmail(user)) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const id = String(b.recurring_id || ""), ym = String(b.month || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d{4}-\d{2}$/.test(ym)) return json({ error: "Which invoice, and for which month?" }, 400, request, env);
+        const r = (await sbGet(env, "recurring_invoices", `id=eq.${id}&select=*`))?.[0];
+        if (!r || !hubSplit(r, ym)) return json({ error: "That invoice isn't counted by main and second brand for that month." }, 400, request, env);
+        let row = null, preview = false;
+        if (ym > londonToday().ym) {
+          const now = await countBrandAgents(env);
+          if (!now || !now[r.count_brand]) return json({ error: "Couldn't read the agents' brands. Try again." }, 502, request, env);
+          const c = now[r.count_brand];
+          row = { brand: r.count_brand, month: ym, primary_n: c.primary.length, secondary_n: c.secondary.length, people: [...c.primary.map((p) => ({ ...p, main: true })), ...c.secondary.map((p) => ({ ...p, main: false }))], counted_at: new Date().toISOString() };
+          preview = true;
+        } else {
+          // A month that's over keeps its record: today's brands aren't that month's.
+          if (b.recount && ym !== londonToday().ym) return json({ error: "That month is over, so its count stays as it was recorded. You can still change the numbers by hand." }, 400, request, env);
+          const out = await recordBrandCounts(env, ym, !!b.recount, user.email || null);
+          if (!out.ok) return json({ error: out.error }, 502, request, env);
+          row = (out.rows || []).find((x) => x.brand === r.count_brand) || null;
+        }
+        const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${id}&month=eq.${ym}&select=qty,qty_secondary,entered_by,entered_at`))?.[0] || null;
+        return json({ ok: true, preview, brand: r.count_brand, month: ym, month_label: invMonthLabel(ym), unit_pence: r.amount_pence || 0, unit2_pence: r.secondary_pence || 0, day: r.day_of_month || null, count: row, confirmed: q && q.qty_secondary != null ? q : null }, 200, request, env);
       }
       // ---- Admin: what the social media To do view works from (Dani, 5 Nov 2026) ----
       // One read for everyone instead of a thread per client: the last time
@@ -20332,11 +20474,15 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // invoices that need one (the TPE hub's agents).
         let numbers = [];
         try {
-          const qs = (await sbGet(env, "recurring_invoices", "active=eq.true&quantity_label=not.is.null&select=id,name,quantity_label,day_of_month,amount_pence")) || [];
+          const qs = (await sbGet(env, "recurring_invoices", "active=eq.true&quantity_label=not.is.null&select=*")) || [];
           const t0 = invToday(), months = [t0.ym, invToday(32 - t0.day).ym];
           for (const r of qs) for (const m of months) {
-            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${m}&select=qty,entered_by,entered_at`))?.[0] || null;
-            numbers.push({ recurring_id: r.id, name: r.name, label: r.quantity_label, day: r.day_of_month, unit_pence: r.amount_pence, month: m, month_label: invMonthLabel(m), qty: q ? Number(q.qty) : null, entered_by: q ? q.entered_by : null });
+            const split = hubSplit(r, m);
+            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${m}&select=${split ? "qty,qty_secondary" : "qty"},entered_by,entered_at`))?.[0] || null;
+            // A brand hub: main and second brand, confirmed together (22 Dec 2026).
+            const done = q && (!split || q.qty_secondary != null);
+            numbers.push({ recurring_id: r.id, name: r.name, label: r.quantity_label, day: r.day_of_month, unit_pence: r.amount_pence, month: m, month_label: invMonthLabel(m), qty: done ? Number(q.qty) : null, entered_by: done ? q.entered_by : null,
+              ...(split ? { split: true, unit2_pence: r.secondary_pence, qty2: done ? Number(q.qty_secondary) : null } : {}) });
           }
         } catch (_) {}
         return json({ ok: true, mode: st.automation_mode || "off", numbers, approvals: aps.map((x) => ({ ...x, invoice: invs.find((i) => i.id === x.invoice_id) || null })) }, 200, request, env);
@@ -20422,12 +20568,13 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         // Numbers an invoice needs before it can go (the TPE hub's agents).
         const numbers = [];
         try {
-          const qs = (await sbGet(env, "recurring_invoices", "active=eq.true&quantity_label=not.is.null&select=id,name,quantity_label,day_of_month,amount_pence")) || [];
+          const qs = (await sbGet(env, "recurring_invoices", "active=eq.true&quantity_label=not.is.null&select=*")) || [];
           const months = t0.day >= 25 ? [t0.ym, ymAdd(t0.ym, 1)] : [t0.ym];
           for (const r of qs) for (const m of months) {
             if (m === t0.ym && t0.day > (r.day_of_month || 28)) continue;
-            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${m}&select=qty`))?.[0];
-            if (!q) numbers.push({ recurring_id: r.id, name: r.name, label: r.quantity_label, day: r.day_of_month, unit_pence: r.amount_pence, month: m, month_label: invMonthLabel(m) });
+            const split = hubSplit(r, m);
+            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${r.id}&month=eq.${m}&select=${split ? "qty,qty_secondary" : "qty"}`))?.[0];
+            if (!q || (split && q.qty_secondary == null)) numbers.push({ recurring_id: r.id, name: r.name, label: r.quantity_label, day: r.day_of_month, unit_pence: r.amount_pence, month: m, month_label: invMonthLabel(m), ...(split ? { split: true, unit2_pence: r.secondary_pence } : {}) });
           }
         } catch (_) {}
         // Abbie's ticks, in the days before the 5th when social invoices go.
@@ -20968,21 +21115,26 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
         if (sentOne) return json({ error: `${sentOne.number} has already gone for ${invMonthLabel(ym)}.` }, 409, request, env);
         // A draft for the month already: carry on with that one.
         if (had[0]) return json({ ok: true, invoice: had[0], existing: true }, 200, request, env);
-        let qty = null;
+        let qty = null, qty2 = null;
         if (r.quantity_label) {
-          const typed = b.qty != null && String(b.qty).trim() !== "" ? Math.round(Number(b.qty)) : null;
+          const split = hubSplit(r, ym);
+          const num = (v) => (v != null && String(v).trim() !== "" ? Math.round(Number(v)) : null);
+          const typed = num(b.qty), typed2 = split ? num(b.qty2) : null;
           if (typed != null && !(typed >= 0)) return json({ error: `The ${String(r.quantity_label).toLowerCase()} should be a number.` }, 400, request, env);
-          if (typed != null) {
-            await fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?on_conflict=recurring_id,month`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ recurring_id: id, month: ym, qty: typed, entered_by: user.email || null, entered_at: new Date().toISOString() }) });
-            qty = typed;
+          if (typed2 != null && !(typed2 >= 0)) return json({ error: "The second-brand agents should be a number." }, 400, request, env);
+          if (typed != null && (!split || typed2 != null)) {
+            const body = { recurring_id: id, month: ym, qty: typed, entered_by: user.email || null, entered_at: new Date().toISOString(), ...(split ? { qty_secondary: typed2 } : {}) };
+            const w = await fetch(`${env.SUPABASE_URL}/rest/v1/recurring_quantities?on_conflict=recurring_id,month`, { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(body) });
+            if (!w.ok) return json({ error: "Couldn't save the numbers. Try again." }, 502, request, env);
+            qty = typed; qty2 = typed2;
           } else {
-            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${id}&month=eq.${ym}&select=qty`))?.[0];
-            if (!q) return json({ error: `Add the ${String(r.quantity_label).toLowerCase()} for ${invMonthLabel(ym)} first.`, needs: r.quantity_label }, 400, request, env);
-            qty = Number(q.qty);
+            const q = (await sbGet(env, "recurring_quantities", `recurring_id=eq.${id}&month=eq.${ym}&select=${split ? "qty,qty_secondary" : "qty"}`))?.[0];
+            if (!q || (split && q.qty_secondary == null)) return json({ error: split ? `Confirm the main and second brand agents for ${invMonthLabel(ym)} first.` : `Add the ${String(r.quantity_label).toLowerCase()} for ${invMonthLabel(ym)} first.`, needs: r.quantity_label }, 400, request, env);
+            qty = Number(q.qty); qty2 = split ? Number(q.qty_secondary) : null;
           }
         }
         const st = (await sbGet(env, "invoice_settings", "id=eq.1&select=*"))?.[0] || {};
-        const made = await raiseRecurringDraft(env, st, r, ym, qty, user.email || null);
+        const made = await raiseRecurringDraft(env, st, r, ym, qty, user.email || null, qty2);
         if (!made.ok) return json({ error: made.error }, made.code || 502, request, env);
         return json({ ok: true, invoice: made.invoice }, 200, request, env);
       }
@@ -21024,6 +21176,13 @@ Return ONLY minified JSON, no markdown: {"answer": "your reply, with line breaks
             terms_days: a.terms_days !== "" && a.terms_days != null ? Math.max(0, Math.round(Number(a.terms_days))) : null,
             line_items: t(a.line) ? [{ description: t(a.line), qty: 1, unit_pence: row.amount_pence || 0 }] : null,
           });
+          // The form edits the first line only; a brand hub's second-brand line
+          // (22 Dec 2026) stays as it was.
+          if (b.id && row.line_items) {
+            const was = (await sbGet(env, "recurring_invoices", `id=eq.${encodeURIComponent(b.id)}&select=line_items`))?.[0];
+            const rest = (was && Array.isArray(was.line_items) ? was.line_items.slice(1) : []).filter((it) => it && it.qty_of === "secondary");
+            if (rest.length) row.line_items = [...row.line_items, ...rest];
+          }
           if (row.auto_send && !row.day_of_month) return json({ error: "Say which day of the month it goes out." }, 400, request, env);
           if (row.auto_send && !row.amount_pence) return json({ error: "Add the amount before it can send itself." }, 400, request, env);
         }
