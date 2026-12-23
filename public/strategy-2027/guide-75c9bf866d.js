@@ -1512,7 +1512,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
       '<p class="cv-sub"'+ed('ui.coverSub')+'>'+esc(U('coverSub',G.sub+'. Read a page, fill in the worksheet beside it, and finish with your strategy in one document.'))+'</p>'+
       '<div class="by"><span class="ic">ST</span><span>By <b>'+esc(G.author)+'</b>, Managing Director</span></div>'+
       '<div class="cv-cta"><button type="button" class="btn" data-go="why">Start '+ARROW+'</button><a class="btn ghost" href="'+PDF+'" download>Download the PDF</a></div></div>'+
-    '<div class="pg cover-ph"><div class="plx"><img src="/strategy-2027/img/cover.webp" alt="A planning notebook and a coffee on a desk"></div><span class="hint" aria-hidden="true">Scroll &rsaquo;</span></div>'+
+    '<div class="pg cover-ph"><div class="plx"><img src="/strategy-2027/img/cover-bag.webp" alt="A work bag full of property files"></div><span class="hint" aria-hidden="true">Scroll &rsaquo;</span></div>'+
   '</div></section>');
 
   // before you start
@@ -1524,7 +1524,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
         stepsOf(p.id).map(function(s){return '<button type="button" data-go="s'+s.n+'" data-route="'+s.n+'"><i>'+s.n+'</i>'+esc(s.title)+'</button>'}).join('')+'</div></div>'}).join('')+
     '</div></div></div></section>');
 
-  var PHOTO={understand:'s01',define:'s02',direction:'s09',invest:'s12'};
+  var PHOTO={understand:'part-understand',define:'part-define',direction:'part-direction',invest:'s12'};
   G.parts.forEach(function(p,pi){
     var st=stepsOf(p.id);
     // part opener
@@ -2103,7 +2103,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     var out=[];
     function ansLines(k,qs){ return '<ol>'+qs.map(function(q,i){var v=A[k+i];return '<li>'+esc(q)+(v&&v.trim()?'<span class="ansl">'+esc(v.trim())+'</span>':'')+'</li>'}).join('')+'</ol>'; }
     if(kind==='guide'){
-      out.push('<div class="k">The Marketing Experts · Strategy guide · 2027</div><img class="pcov" src="/strategy-2027/img/cover.webp" alt=""><h1>Creating Your 2027<br>Marketing Strategy</h1><p style="margin-top:4mm;font-size:13pt">'+esc(G.sub)+'.</p><p>By '+esc(G.author)+', Managing Director</p><p style="font-size:9.5pt;margin-top:6mm">Includes a worked strategy example and a template for your own strategy.</p>');
+      out.push('<div class="k">The Marketing Experts · Strategy guide · 2027</div><img class="pcov" src="/strategy-2027/img/cover-bag.webp" alt=""><h1>Creating Your 2027<br>Marketing Strategy</h1><p style="margin-top:4mm;font-size:13pt">'+esc(G.sub)+'.</p><p>By '+esc(G.author)+', Managing Director</p><p style="font-size:9.5pt;margin-top:6mm">Includes a worked strategy example and a template for your own strategy.</p>');
       out.push('<div class="pg"></div><div class="k">Introduction</div><h2>'+esc(U('introTitle','Start With the Strategy, Not the Activity'))+'</h2>'+I.guidance.map(function(p){return '<p>'+esc(p)+'</p>'}).join('')+
         '<div class="box"><p><b>Strategy.</b> '+esc(I.strategy)+'</p></div><div class="box"><p><b>Plan.</b> '+esc(I.plan)+'</p></div><p>'+esc(I.line)+'</p>');
       S.forEach(function(s){
