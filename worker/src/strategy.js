@@ -240,9 +240,12 @@ export async function whatTheyHave(deps, user) {
   if (theirs.some((p) => p.slug === "the-property-pack")) have.add("property_pack");
   // Print packs are their own thing (Danielle, 23 Dec): a leaflet drop or canvassing starts from the designs they already have.
   const isPrint = (p) => (p.kind || "social") === "print", TYPE = { "canvassing-cards": "canvassing cards", brochures: "brochure", leaflets: "leaflet" };
-  const printPacks = theirs.filter(isPrint).map((p) => p.title ? `${p.title}${TYPE[p.print_type] && !new RegExp(TYPE[p.print_type].split(" ")[0], "i").test(p.title) ? ` (${TYPE[p.print_type]})` : ""}` : "").filter(Boolean);
+  // Only their brand's (Danielle, 23 Dec: The Property Experts, The Letting Experts, Prestige). A print pack free to every
+  // member, such as the Christmas greeting cards, doesn't make an external agent someone with print: it stays with their other packs.
+  const brandPrint = (p) => isPrint(p) && p.access === "brands" && (p.brands || []).some((b) => mine.includes(norm(b)));
+  const printPacks = theirs.filter(brandPrint).map((p) => p.title ? `${p.title}${TYPE[p.print_type] && !new RegExp(TYPE[p.print_type].split(" ")[0], "i").test(p.title) ? ` (${TYPE[p.print_type]})` : ""}` : "").filter(Boolean);
   if (printPacks.length) { have.add("print_studio"); own.print_studio = "In your Studio already"; }
-  const rest = theirs.filter((p) => p.slug !== "the-property-pack" && !isPrint(p)).map((p) => p.title).filter(Boolean);
+  const rest = theirs.filter((p) => p.slug !== "the-property-pack" && !brandPrint(p)).map((p) => p.title).filter(Boolean);
   if (rest.length) { have.add("your_packs"); own.your_packs = `${rest.length} ${rest.length === 1 ? "pack" : "packs"} in your Studio`; }
   if (have.has("property_pack")) own.property_pack = "In your Studio already";
   // Social media clients: Shot and Scheduled packages are "smm-1" to "smm-3" on the file.
@@ -256,7 +259,7 @@ export async function whatTheyHave(deps, user) {
   const k = (kit[0] && kit[0].kit) || {}, main = brands.find((b) => b.is_primary) || brands[0];
   return {
     keys: [...have], own, used: [...used], packs: rest.slice(0, 30), printPacks: printPacks.slice(0, 30),
-    brands: brands.map((b) => b.brand).filter(Boolean), print: theirs.some((p) => p.kind === "print"),
+    brands: brands.map((b) => b.brand).filter(Boolean), print: printPacks.length > 0,
     name: clip((k.about && k.about.name) || (c && [c.first_name, c.last_name].filter(Boolean).join(" ")) || (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || "", 80).trim(),
     agency: clip((main && main.brand) || k.company || "", 80).trim(),
   };
