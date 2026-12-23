@@ -1558,7 +1558,7 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
           (s.noGuide?'':'<div class="rv d2 gbtn"><button type="button" class="btn ghost" data-pop="g:'+s.n+'">Read the guidance</button></div>')+'</div>'+
           (s.pillars||s.invest||s.metrics?(function(){ var P=s.pillars||s.invest||s.metrics, k='sections.'+S.indexOf(s)+(s.pillars?'.pillars':s.invest?'.invest':'.metrics'); return '<div class="eg rv d3"><span class="cap"'+ed(k+'.cap')+'>'+esc(P.cap)+'</span><p'+ed(k+'.teaser')+'>'+esc(P.teaser)+'</p><button type="button" class="link" data-pop="eg:'+s.n+'"><span'+ed(k+'.btn')+'>'+esc(P.btn)+'</span> '+ARROW+'</button></div></div>'; })():
           '<div class="eg rv d3"><span class="cap">An estate agency example</span>'+(s.egFullLet?'<p data-mode="sales"'+(mode03()==='sales'?'':' hidden')+cardEg(s)+'</p><p data-mode="lettings"'+(mode03()==='lettings'?'':' hidden')+ed('sections.'+S.indexOf(s)+'.egFullLet.0')+'>'+esc(s.egFullLet[0])+'</p>':'<p'+cardEg(s)+'</p>')+'<button type="button" class="link" data-pop="eg:'+s.n+'">'+(s.egBtn?'<span'+ed('sections.'+S.indexOf(s)+'.egBtn')+'>'+esc(s.egBtn)+'</span>':'See it in the worked example')+' '+ARROW+'</button></div></div>')+
-        '<div class="pg ws rv d1'+(!wsOpen(s.n)?' locked':'')+'">'+(!wsOpen(s.n)?'<div class="ws-cover"><div class="ws-cover-in ws-row-a"><span class="cap"'+ed('ui.wsCoverCap')+'>'+esc(U('wsCoverCap','Your worksheet'))+'</span><button type="button" class="btn" data-ws-open="'+s.n+'"><span'+ed('ui.wsStart')+'>'+esc(U('wsStart','Start the worksheet'))+'</span>'+ARROW+'</button></div>'+coverChoice(s)+'</div>':'')+'<div class="ws-h"><span class="cap">Your worksheet</span><span class="saved" data-saved="'+s.n+'">Saved</span></div>'+
+        '<div class="pg ws rv d1'+(!wsOpen(s.n)?' locked':'')+'">'+(!wsOpen(s.n)?'<div class="ws-cover"><div class="ws-cover-in ws-row-a"><span class="cap"'+ed('ui.wsCoverCap')+'>'+esc(U('wsCoverCap','Your worksheet'))+'</span><button type="button" class="btn" data-ws-open="'+s.n+'"><span'+ed('ui.wsStart')+'>'+esc(U('wsStart','Start the worksheet'))+'</span>'+ARROW+'</button></div>'+coverChoice(s)+'</div>':'')+'<div class="ws-fold"></div><div class="ws-h"><span class="cap">Your worksheet</span><span class="ws-hr"><span class="saved" data-saved="'+s.n+'">Saved</span><button type="button" class="link ws-hide" data-ws-fold="'+s.n+'">Hide the worksheet</button></span></div>'+
           (s.tool==='starting'?startHead(s):s.tool==='numbers'?numHead(s):'<p class="ws-i"'+ed('sections.'+S.indexOf(s)+'.doc')+'>'+esc(s.doc)+'</p>')+'<div class="ws-b'+(s.tool?' tooled':'')+'">'+toolHtml(s)+(s.tool==='starting'||s.tool==='numbers'||s.tool==='priorities'?'':qs)+'</div></div>'+
       '</div></section>');
     });
@@ -1821,6 +1821,13 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     wsp.classList.add('opening'); wsp.classList.remove('locked'); fitObj(wsp);
     setTimeout(function(){ var cv=wsp.querySelector('.ws-cover'); if(cv) cv.remove(); wsp.classList.remove('opening'); },900); }
   bindFields(document);
+  /* Folding a started worksheet away on a tablet (Danielle, 23 Dec). Only the tablet layout shows it; remembered on this device. */
+  var FOLD={}; try{FOLD=JSON.parse(localStorage.getItem(KEY+'-fold')||'{}')||{}}catch(e){FOLD={}}
+  function qCount(ws){ var qs=[].filter.call(ws.querySelectorAll('.q'),function(q){return !q.closest('[hidden]')}), done=qs.filter(function(q){var t=q.querySelector('textarea,input'); return t&&String(t.value).trim()!==''}).length; return [done,qs.length]; }
+  function fold(ws,n,on){ var f=ws.querySelector('.ws-fold'); if(!f) return;
+    if(on){ var c=qCount(ws); f.innerHTML='<div class="ws-cover-in"><span class="cap">Your worksheet</span><button type="button" class="btn" data-ws-unfold="'+n+'"><span>'+c[0]+' of '+c[1]+' question'+(c[1]===1?'':'s')+' complete</span>'+ARROW+'</button></div>'; }
+    ws.classList.toggle('folded',on); if(on) FOLD[n]=1; else delete FOLD[n]; try{localStorage.setItem(KEY+'-fold',JSON.stringify(FOLD))}catch(e){} }
+  Object.keys(FOLD).forEach(function(n){ var w=document.querySelector('section[data-s="s'+n+'"] .ws'); if(w&&wsOpen(n)) fold(w,n,true); });
   /* objectives table: each cell grows to fit its words, or its example while empty */
   function fitObj(root){ [].forEach.call((root||document).querySelectorAll('.obj-x'),function(t){ if(!t.offsetParent) return; var v=t.value; if(!v) t.value=t.placeholder; t.style.height='auto'; t.style.height=t.scrollHeight+'px'; if(!v) t.value=''; }); }
   document.addEventListener('input',function(e){ if(e.target.classList&&e.target.classList.contains('obj-x')) fitObj(e.target.parentNode); });
@@ -1836,6 +1843,10 @@ window.GUIDE_EDITS={"intro.body":"Before deciding what to do, establish what you
     var md=e.target.closest('[data-mode-set]');
     if(md&&!document.body.classList.contains('editing')){ var sec=md.closest('section'); setMode(sec,sec.dataset.s.slice(1),md.dataset.modeSet); return; }
     var editingText=document.body.classList.contains('editing')&&e.target.closest('[data-e]');
+    var fo=e.target.closest('[data-ws-fold]');
+    if(fo&&!editingText){ var fw=fo.closest('.ws'); fold(fw,fo.dataset.wsFold,true); fw.scrollIntoView({block:'nearest'}); return; }
+    var uf=e.target.closest('[data-ws-unfold]');
+    if(uf&&!editingText){ var uw=uf.closest('.ws'); fold(uw,uf.dataset.wsUnfold,false); fitObj(uw); return; }
     var wo=e.target.closest('[data-ws-open]');
     if(wo&&!editingText){ var wsp=wo.closest('.ws'), cvr=wsp.querySelector('.ws-cover');
       if(cvr&&cvr.querySelector('.ws-row-b')){ cvr.classList.add('leaving'); setTimeout(function(){ cvr.classList.add('choosing'); },280); return; }

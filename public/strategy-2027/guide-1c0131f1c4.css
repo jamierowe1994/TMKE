@@ -112,6 +112,9 @@ img{display:block;max-width:100%}
 .ws{position:relative;background:#f4f2f1;border-radius:6px;padding:clamp(18px,3vh,30px) clamp(20px,2vw,30px) clamp(12px,2vh,20px)}
 .ws-h{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .ws-h .cap{color:var(--ink)}
+/* Tablets (Danielle, 23 Dec): a worksheet you've started can be folded away to one bar, which says how far you've got. */
+.ws-hr{display:flex;align-items:baseline;gap:16px}
+.ws-hide,.ws-fold{display:none}
 .saved{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--taupe);opacity:0;transition:opacity .3s}
 .saved.on{opacity:1}
 .ws-i{flex:none;margin-top:10px;padding-bottom:clamp(12px,2vh,18px);border-bottom:1px solid var(--taupe);font-size:16px;line-height:1.45;color:var(--ink)}
@@ -661,7 +664,14 @@ dialog.pop::backdrop{background:rgba(55,30,40,.55);animation:fade-b .25s ease bo
 @media (max-width:1000px),(max-height:560px){
   .ws-pick .btn{padding:0 10px}
   .ws-pick .btn svg{display:none}
-  .ws.locked{height:min(70vh,520px);overflow:hidden}
+  .ws.locked{height:auto;overflow:hidden;padding:0}
+  .ws.locked>:not(.ws-cover){display:none}
+  .ws.locked .ws-cover{position:relative;inset:auto}
+  .ws.locked .ws-cover-in,.ws-fold .ws-cover-in{position:static;padding:16px 20px}
+  .ws-hide{display:inline-flex}
+  .ws.folded:not(.locked){padding:0;background:#c9bcb7;overflow:hidden}
+  .ws.folded:not(.locked)>:not(.ws-fold){display:none}
+  .ws.folded:not(.locked) .ws-fold{display:block}
   .spread{height:auto}
   .s{scroll-margin-top:64px}
   .rh{height:auto;padding-bottom:6px}
