@@ -720,7 +720,7 @@ dialog.pop::backdrop{background:rgba(55,30,40,.55);animation:fade-b .25s ease bo
   .jn{grid-template-columns:1fr}
   .exg{grid-template-columns:1fr}
   .fig-t{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .fig-t .fig.last:nth-child(5),.fig-t .fig.last:nth-child(4){grid-column:1/-1}
+  .fig-t .fig.last:nth-child(5),.fig-t .fig.last:nth-child(4),.fig-t .fig.last:nth-child(9){grid-column:1/-1}
   dialog.pop{height:88vh;max-height:88vh}
   .pop-top,.pop-body,.pop-foot{padding-left:18px;padding-right:18px}
 }
@@ -927,7 +927,7 @@ dialog.pop::backdrop{background:rgba(55,30,40,.55);animation:fade-b .25s ease bo
       '<p class="ws-i" data-mode="sales"'+(m==='sales'?'':' hidden')+ed('sections.'+i+'.doc')+'>'+esc(s.doc)+'</p>'+
       '<p class="ws-i" data-mode="lettings"'+(m==='lettings'?'':' hidden')+ed('sections.'+i+'.letDoc')+'>'+esc(s.letDoc)+'</p>'; }
   function n3(md){ return ({sales:{labs:'calcSales',note:'calcNote',qs:'questions',q:'03.q',ex:'objExamples',ob:'03.ob.',obn:'03.obn',ck:'03.c.',keys:['fee','avg','comp','conv','ref'],ph:['150,000','5,000','75','50','45'],out:'calc-out'},
-    lettings:{labs:'calcLet',note:'calcNoteLet',qs:'letQuestions',q:'03.lq',ex:'objExamplesLet',ob:'03.lob.',obn:'03.lobn',ck:'03.l.',keys:['cur','tgt','lost','conv','ref'],ph:['40','65','5','50','25'],out:'calc-out-l'}})[md]; }
+    lettings:{labs:'calcLet',note:'calcNoteLet',qs:'letQuestions',q:'03.lq',ex:'objExamplesLet',ob:'03.lob.',obn:'03.lobn',ck:'03.l.',keys:['cur','tgt','lost','lo0','lo1','ppl','v0','i0','ref'],ph:['40','65','5','10','12','1','80','40','25'],out:'calc-out-l'}})[md]; }
   function numPanel(s){ var i=S.indexOf(s), m=mode03();
     function panel(md){ var C=n3(md), labs=s[C.labs];
       function q(j){ var id='a03'+md+j; return '<div class="q"><label for="'+id+'"'+ed('sections.'+i+'.'+C.qs+'.'+j)+'>'+esc(s[C.qs][j])+'</label><textarea id="'+id+'" data-k="'+C.q+j+'" placeholder="Your answer"></textarea></div>'; }
@@ -1114,10 +1114,12 @@ dialog.pop::backdrop{background:rgba(55,30,40,.55);animation:fade-b .25s ease bo
   }
   function calcL(){
     var out=document.getElementById('calc-out-l'); if(!out)return;
-    var cur=num(A['03.l.cur']), tgt=num(A['03.l.tgt']), lost=num(A['03.l.lost']), conv=num(A['03.l.conv']), ref=num(A['03.l.ref']);
-    if(isNaN(lost))lost=0; if(isNaN(ref))ref=0; var D='\u2013';
-    var net=!isNaN(cur)&&!isNaN(tgt)?tgt-cur:NaN, np=!isNaN(net)?Math.max(0,net+lost):NaN, val=!isNaN(np)&&conv>0?Math.ceil(np/(conv/100)):NaN, mk=!isNaN(val)?Math.max(0,val-ref):NaN, L=S[2].outLet;
-    out.innerHTML=[net,np,val,mk].map(function(v,j){return '<div><b>'+(isNaN(v)?D:v)+'</b><span>'+esc(L[j])+'</span></div>'}).join('');
+    /* Danielle, 23 Dec: managed and let-only together, the rate from last year's own valuations and instructions, and landlords with more than one property. */
+    var cur=num(A['03.l.cur']), tgt=num(A['03.l.tgt']), lost=num(A['03.l.lost']), lo1=num(A['03.l.lo1']), ppl=num(A['03.l.ppl']), v0=num(A['03.l.v0']), i0=num(A['03.l.i0']), ref=num(A['03.l.ref']);
+    if(isNaN(lost))lost=0; if(isNaN(lo1))lo1=0; if(!(ppl>0))ppl=1; if(isNaN(ref))ref=0; var D='\u2013';
+    var np=!isNaN(cur)&&!isNaN(tgt)?Math.max(0,tgt-cur+lost):0, win=np+lo1>0?np+lo1:NaN,
+      rate=v0>0&&i0>0?Math.min(100,i0/v0*100):NaN, val=win>0&&rate>0?Math.ceil(Math.ceil(win/ppl-1e-9)/(rate/100)-1e-9):NaN, mk=!isNaN(val)?Math.max(0,val-ref):NaN, L=S[2].outLet;
+    out.innerHTML=[win,isNaN(rate)?NaN:Math.round(rate)+'%',val,mk].map(function(v,j){return '<div><b>'+(typeof v==='number'&&isNaN(v)?D:v)+'</b><span>'+esc(L[j])+'</span></div>'}).join('');
     out.style.opacity=1; out.title='';
   }
 

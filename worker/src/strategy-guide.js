@@ -159,8 +159,8 @@ window.GUIDE = {
       calcTitle: "Work out your numbers",
       calcSales: ["Gross fee income target (£)", "Average fee (£)", "Instruction-to-completion rate (%)", "Valuation-to-instruction rate (%)", "Valuations expected from existing contacts and referrals"],
       outSales: ["Completions", "Instructions", "Valuations", "Additional valuations needed"],
-      calcLet: ["Current managed properties", "Target managed properties", "Expected properties lost", "Valuation-to-instruction rate (%)", "Valuations expected from existing contacts and referrals"],
-      outLet: ["Net portfolio growth", "New managed properties", "Landlord valuations", "Additional valuations needed"],
+      calcLet: ["Managed properties at the start of 2027", "Managed properties wanted by the end of 2027", "Managed properties lost in a typical year", "Let-only properties in 2026", "Let-only properties wanted in 2027", "Average properties per landlord", "Landlord valuations in 2026", "Of those, how many were instructed", "Valuations expected from existing contacts and referrals"],
+      outLet: ["Properties to win", "Valuation-to-instruction rate", "Landlord valuations needed", "Additional valuations needed"],
       calcNoteLet: "Illustrative figures only. Consider your existing pipeline, landlord retention and the time required to bring new properties under management.",
       calcNote: "Illustrative only: your opening pipeline and timing matter too.",
       questions: [
@@ -1142,7 +1142,7 @@ window.SERVICE_CATALOGUE = {
     ['02','04','05','06','07','11'].forEach(function(n){ by[n].questions.forEach(function(q,j){ put(n,q,A[n+'.q'+j]); }); });
 
     // 03: ambition, calculator and objectives
-    var s3=by['03'], ck=lets?'03.l.':'03.c.', keys=lets?['cur','tgt','lost','conv','ref']:['fee','avg','comp','conv','ref'], cl=lets?s3.calcLet:s3.calcSales, qs=lets?s3.letQuestions:s3.questions, q3=lets?'03.lq':'03.q', ob=lets?'03.lob.':'03.ob.', N={};
+    var s3=by['03'], ck=lets?'03.l.':'03.c.', keys=lets?['cur','tgt','lost','lo0','lo1','ppl','v0','i0','ref']:['fee','avg','comp','conv','ref'], cl=lets?s3.calcLet:s3.calcSales, qs=lets?s3.letQuestions:s3.questions, q3=lets?'03.lq':'03.q', ob=lets?'03.lob.':'03.ob.', N={};
     keys.forEach(function(k,j){ put('03',cl[j],A[ck+k]); N[k]=num(A[ck+k]); });
     qs.forEach(function(q,j){ if(j!==2) put('03',q,A[q3+j]); });
     var objs=[]; for(var r=0;r<5;r++){ var v=[0,1,2,3].map(function(j){return t(A[ob+r+'.'+j])}); if(v[0]) objs.push({name:v[0],now:v[1],target:v[2],by:v[3],k:'13.'+(lets?'l':'s')+r+'.'}); }
@@ -1160,13 +1160,21 @@ window.SERVICE_CATALOGUE = {
             rates:[[N.conv+'%','of valuations become instructions (planning assumption)'],[N.comp+'%','completions against instructions (planning assumption)'],[m(N.avg),'average fee for each completion']],result:[m(N.fee),'gross fee income target'],
             note:'These are planning estimates, based on the figures and rates I\u2019ve entered. They aren\u2019t a forecast, and the sales I complete in 2027 won\u2019t all come from instructions won in the same year.'}}; } }
       if(conv0>0&&N.conv>0&&val>=10&&N.conv!==conv0) sums.push('They assume '+N.conv+'% of valuations will become instructions. Last year it was '+conv0+'%.'); }
-    if(lets&&N.tgt>0){ stats.push([String(N.tgt),'managed properties']); var lost=N.lost>0?N.lost:0;
-      if(N.cur>=0){ var net=N.tgt-N.cur, nw=Math.max(0,net+lost); sums.push('The managed portfolio goes from '+N.cur+' to '+N.tgt+', net growth of '+net+(N.cur>0?' ('+C.change(N.cur,N.tgt)+'%)':'')+'. Allowing for '+lost+' properties lost, that needs '+nw+' new managed properties.'); stats.push([String(nw),'new managed properties']);
-        if(N.conv>0&&nw>0){ var lv=Math.ceil(nw/(N.conv/100)-1e-9); stats.push([String(lv),'landlord valuations']); sums.push('At the '+N.conv+'% rate they have assumed, '+nw+' new properties needs '+lv+' landlord valuations.');
+    // Lettings (Danielle, 23 Dec): managed and let-only together; the rate is last year's instructions against valuations; landlords can bring more than one property.
+    if(lets&&(N.tgt>0||N.lo1>0)){ var lost=N.lost>0?N.lost:0, lo1=N.lo1>0?N.lo1:0, ppl=N.ppl>0?N.ppl:1, nw=0;
+      if(N.tgt>0){ stats.push([String(N.tgt),'managed properties']);
+        if(N.cur>=0){ var net=N.tgt-N.cur; nw=Math.max(0,net+lost); sums.push('The managed portfolio goes from '+N.cur+' to '+N.tgt+', net growth of '+net+(N.cur>0?' ('+C.change(N.cur,N.tgt)+'%)':'')+'. Allowing for '+lost+' properties lost in a typical year, that needs '+nw+' new managed properties.'); } }
+      if(lo1>0) sums.push('They want '+lo1+' let-only properties in 2027'+(N.lo0>=0?', against '+N.lo0+' in 2026':'')+'.');
+      var win=nw+lo1, rate=N.v0>0&&N.i0>0?Math.min(100,Math.round(N.i0/N.v0*100)):NaN;
+      if(win>0){ stats.push([String(win),'properties to win']);
+        if(rate>0){ var ll=Math.ceil(win/ppl-1e-9), lv=Math.ceil(ll/(rate/100)-1e-9); stats.push([String(lv),'landlord valuations']);
+          sums.push('That is '+win+' properties to win ('+nw+' managed, '+lo1+' let-only)'+(ppl>1?', from about '+ll+' landlords at '+ppl+' properties each on average':'')+'. In 2026, '+N.i0+' of their '+N.v0+' landlord valuations were instructed ('+rate+'%), so at that rate they need '+lv+' landlord valuations in 2027'+(lv>N.v0?' ('+(Math.round(lv/N.v0*10)/10)+' times as many as in 2026)':lv<N.v0?', fewer than the '+N.v0+' in 2026':', the same as in 2026')+'.');
           if(N.ref>=0){ var ml=Math.max(0,lv-N.ref); sums.push('They expect '+N.ref+' of those from existing contacts and referrals, so marketing has to bring in the other '+ml+', about '+Math.ceil(ml/12)+' a month.'); }
-          if(val>0&&!isNew) sums.push('Last year they attended '+val+' landlord valuations, so '+lv+' is '+(Math.round(lv/val*10)/10)+' times as many.');
-          parts.sections['03']={funnel:{steps:[{n:lv,l:'landlord valuations'},{n:nw,l:'new managed properties'}],rates:[[N.conv+'%','of valuations become instructions (planning assumption)'],[String(lost),lost===1?'property I expect to lose during the year':'properties I expect to lose during the year']],result:[N.tgt+' managed properties','up from '+N.cur+' at the start of the year'],
-            note:'These are planning estimates, based on the figures and rates I\u2019ve entered. They aren\u2019t a forecast.'}}; } } }
+          var steps=[{n:lv,l:'landlord valuations'}], rates=[[rate+'%','of landlord valuations instructed in 2026']];
+          if(ppl>1){ steps.push({n:ll,l:'landlords instructed'}); rates.push([String(ppl),'properties per landlord on average']); }
+          steps.push({n:win,l:'new properties ('+nw+' managed, '+lo1+' let-only)'}); if(lost) rates.push([String(lost),lost===1?'managed property I expect to lose during the year':'managed properties I expect to lose during the year']);
+          parts.sections['03']={funnel:{steps:steps,rates:rates,result:N.tgt>0?[N.tgt+' managed properties',(N.cur>=0?'up from '+N.cur+' at the start of the year':'by the end of the year')+(lo1?', and '+lo1+' let-only properties':'')]:[lo1+' let-only properties','in 2027'],
+            note:'These are planning estimates, based on the figures I\u2019ve entered. They aren\u2019t a forecast.'}}; } } }
     if(stats.length) parts.stats=stats;
 
     // 08 priorities

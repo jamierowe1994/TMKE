@@ -156,8 +156,8 @@ window.GUIDE = {
       calcTitle: "Work out your numbers",
       calcSales: ["Gross fee income target (£)", "Average fee (£)", "Instruction-to-completion rate (%)", "Valuation-to-instruction rate (%)", "Valuations expected from existing contacts and referrals"],
       outSales: ["Completions", "Instructions", "Valuations", "Additional valuations needed"],
-      calcLet: ["Current managed properties", "Target managed properties", "Expected properties lost", "Valuation-to-instruction rate (%)", "Valuations expected from existing contacts and referrals"],
-      outLet: ["Net portfolio growth", "New managed properties", "Landlord valuations", "Additional valuations needed"],
+      calcLet: ["Managed properties at the start of 2027", "Managed properties wanted by the end of 2027", "Managed properties lost in a typical year", "Let-only properties in 2026", "Let-only properties wanted in 2027", "Average properties per landlord", "Landlord valuations in 2026", "Of those, how many were instructed", "Valuations expected from existing contacts and referrals"],
+      outLet: ["Properties to win", "Valuation-to-instruction rate", "Landlord valuations needed", "Additional valuations needed"],
       calcNoteLet: "Illustrative figures only. Consider your existing pipeline, landlord retention and the time required to bring new properties under management.",
       calcNote: "Illustrative only: your opening pipeline and timing matter too.",
       questions: [
