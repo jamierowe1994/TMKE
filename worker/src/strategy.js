@@ -132,6 +132,7 @@ When each one fits:
 - shot_and_scheduled: personal brand and video matter to the strategy, and they lack the time or confidence to film and edit, with the budget for it
 - social_media_management: social media is a significant priority, they have almost no capacity, and the budget is there. Never default to the dearest
 - your_packs: templates already in their Studio, bought or given by their brand. Name the one or two that suit this strategy and say what to use them for
+- print_studio: their brand's print designs, already in their Studio. Whenever their strategy involves leaflet drops, canvassing cards, door drops, letterbox marketing, direct mail or any other print, this is where it starts: put it in "have", name the one or two print packs from the list that suit what they want to do, and say what each would be used for. Never suggest having print designed elsewhere when a pack here does the job. The printing itself is paid for separately, out of whatever they've set aside for print
 - planner: turning this strategy into activity. It's already included for every member
 - training: a particular gap in knowledge shown in their answers that one of the courses listed beside it would help with. Name that course exactly as written. Never mention a course or a subject that isn't listed
 
@@ -237,7 +238,11 @@ export async function whatTheyHave(deps, user) {
   const theirs = packs.filter((p) => !(Date.parse(p.available_from) > now) && !(Date.parse(p.available_until) <= now)
     && (paid.has(p.id) || p.access === "members" || (p.access === "brands" && (p.brands || []).some((b) => mine.includes(norm(b))))));
   if (theirs.some((p) => p.slug === "the-property-pack")) have.add("property_pack");
-  const rest = theirs.filter((p) => p.slug !== "the-property-pack").map((p) => p.title).filter(Boolean);
+  // Print packs are their own thing (Danielle, 23 Dec): a leaflet drop or canvassing starts from the designs they already have.
+  const isPrint = (p) => (p.kind || "social") === "print", TYPE = { "canvassing-cards": "canvassing cards", brochures: "brochure", leaflets: "leaflet" };
+  const printPacks = theirs.filter(isPrint).map((p) => p.title ? `${p.title}${TYPE[p.print_type] && !new RegExp(TYPE[p.print_type].split(" ")[0], "i").test(p.title) ? ` (${TYPE[p.print_type]})` : ""}` : "").filter(Boolean);
+  if (printPacks.length) { have.add("print_studio"); own.print_studio = "In your Studio already"; }
+  const rest = theirs.filter((p) => p.slug !== "the-property-pack" && !isPrint(p)).map((p) => p.title).filter(Boolean);
   if (rest.length) { have.add("your_packs"); own.your_packs = `${rest.length} ${rest.length === 1 ? "pack" : "packs"} in your Studio`; }
   if (have.has("property_pack")) own.property_pack = "In your Studio already";
   // Social media clients: Shot and Scheduled packages are "smm-1" to "smm-3" on the file.
@@ -250,7 +255,7 @@ export async function whatTheyHave(deps, user) {
   for (const k of ["content_calendar", "content_calendar_plus", "done_for_you"]) if (have.has(k)) own[k] = "Already part of your plan";
   const k = (kit[0] && kit[0].kit) || {}, main = brands.find((b) => b.is_primary) || brands[0];
   return {
-    keys: [...have], own, used: [...used], packs: rest.slice(0, 30),
+    keys: [...have], own, used: [...used], packs: rest.slice(0, 30), printPacks: printPacks.slice(0, 30),
     brands: brands.map((b) => b.brand).filter(Boolean), print: theirs.some((p) => p.kind === "print"),
     name: clip((k.about && k.about.name) || (c && [c.first_name, c.last_name].filter(Boolean).join(" ")) || (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || "", 80).trim(),
     agency: clip((main && main.brand) || k.company || "", 80).trim(),
@@ -281,7 +286,7 @@ function services(have, courses, more = {}) {
       : s.unit === "month" ? `${s.from ? "from " : ""}${pounds(s.pence * 12)} a year, out of the business budget`
       : s.unit === "one-off" ? `${pounds(s.pence)} once, out of the business budget`
       : `${s.from ? "from " : ""}${pounds(s.pence)} for each ${s.unit}, separate from the business budget`;
-    return `- ${k}: ${s.name}. ${mine ? "ALREADY THEIRS. " : (more.used || []).includes(k) ? "THEY'VE USED THIS BEFORE. " : ""}Cost: ${cost}.${s.waitlist ? " Waitlist." : ""}${(s.covers || []).length ? ` Includes the work of: ${s.covers.join(", ")}.` : ""}${(s.includes || []).length ? ` What it is: ${s.includes.join("; ")}.` : ""}${k === "training" ? (courses.length ? ` Courses they can open now: ${courses.join("; ")}.` : " No course list is available, so don't recommend this.") : ""}${k === "your_packs" ? ` The packs: ${(more.packs || []).map((t) => `"${clip(t, 80)}"`).join(", ")}.` : ""}`;
+    return `- ${k}: ${s.name}. ${mine ? "ALREADY THEIRS. " : (more.used || []).includes(k) ? "THEY'VE USED THIS BEFORE. " : ""}Cost: ${cost}.${s.waitlist ? " Waitlist." : ""}${(s.covers || []).length ? ` Includes the work of: ${s.covers.join(", ")}.` : ""}${(s.includes || []).length ? ` What it is: ${s.includes.join("; ")}.` : ""}${k === "training" ? (courses.length ? ` Courses they can open now: ${courses.join("; ")}.` : " No course list is available, so don't recommend this.") : ""}${k === "your_packs" ? ` The packs: ${(more.packs || []).map((t) => `"${clip(t, 80)}"`).join(", ")}.` : ""}${k === "print_studio" ? ` The print packs: ${(more.printPacks || []).map((t) => `"${clip(t, 100)}"`).join(", ")}.` : ""}`;
   }).join("\n");
 }
 

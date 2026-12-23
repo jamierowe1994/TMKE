@@ -886,7 +886,7 @@ window.GUIDE = {
 };
 
 ;
-/* Made by make-catalogue.mjs on 2026-12-18 from the site's own prices. Don't edit by hand. */
+/* Made by make-catalogue.mjs on 2026-12-23 from the site's own prices. Don't edit by hand. */
 window.SERVICE_CATALOGUE = {
  "planner": {
   "name": "Marketing Planner",
@@ -913,6 +913,21 @@ window.SERVICE_CATALOGUE = {
   "cta": "Open my packs",
   "ownCta": "Open my packs",
   "img": "pack"
+ },
+ "print_studio": {
+  "name": "Your print packs",
+  "pence": null,
+  "spend": "business",
+  "url": "https://tmke.co.uk/account/studio",
+  "ownUrl": "https://tmke.co.uk/account/studio",
+  "cta": "Open my print packs",
+  "ownCta": "Open my print packs",
+  "img": "pack",
+  "includes": [
+   "print designs made for their brand, such as canvassing cards, leaflets and brochures",
+   "personalised in the Studio and downloaded as a print-ready PDF",
+   "sent to the printer of their choice, so the printing itself is paid for separately"
+  ]
  },
  "content_calendar": {
   "name": "Content Calendar",

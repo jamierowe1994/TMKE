@@ -1,4 +1,4 @@
-// Made by docs/strategy-guide-2027/make-catalogue.mjs on 2026-12-18 from the site's own prices. Don't edit by hand.
+// Made by docs/strategy-guide-2027/make-catalogue.mjs on 2026-12-23 from the site's own prices. Don't edit by hand.
 export const CATALOGUE = {
   "planner": {
     "name": "Marketing Planner",
@@ -14,6 +14,16 @@ export const CATALOGUE = {
     "name": "Your template packs",
     "pence": null,
     "spend": "business"
+  },
+  "print_studio": {
+    "name": "Your print packs",
+    "pence": null,
+    "spend": "business",
+    "includes": [
+      "print designs made for their brand, such as canvassing cards, leaflets and brochures",
+      "personalised in the Studio and downloaded as a print-ready PDF",
+      "sent to the printer of their choice, so the printing itself is paid for separately"
+    ]
   },
   "content_calendar": {
     "name": "Content Calendar",
