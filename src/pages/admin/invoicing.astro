@@ -790,6 +790,7 @@ import "../../styles/money-os.css";
     import { fitScrim, SECTOR_NAME, gbp as gb, revenueByMonth, reviewBody, ymLabel as ymLong, ymAddMonths } from "../../lib/revenue.js";
     const WORKER = (import.meta.env.PUBLIC_R2_WORKER_URL || "").replace(/\/+$/, "");
     let currentSettings = {};
+    let settingsState = "loading"; // "loading", "ready" or "failed"
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -857,11 +858,13 @@ import "../../styles/money-os.css";
       if (!WORKER) { msg("inv-msg", "Connect the Worker (PUBLIC_R2_WORKER_URL) to manage invoicing.", false); initTemplate(); initCreate(); return; }
       try {
         const { settings } = await api("/invoicing/settings");
-        currentSettings = settings || {};
+        currentSettings = settings || {}; settingsState = "ready";
         const f = $("inv-form");
         for (const k of FIELDS) { const el = f.elements[k]; if (el && currentSettings[k] != null) el.value = currentSettings[k]; }
         syncFooterPreview();
-      } catch (err) { msg("inv-msg", err.message, false); }
+      } catch (err) { if (settingsState !== "ready") settingsState = "failed"; msg("inv-msg", err.message, false); }
+      // Approvals can be open before the settings arrive (a link straight to it).
+      drawJobs();
       // Always initialise the preview + builder, even if settings failed to load.
       initTemplate();
       initCreate();
@@ -1717,10 +1720,10 @@ import "../../styles/money-os.css";
     // The switch for everything the morning run sends (Dani, 6 Nov 2026).
     function drawJobs() {
       const on = currentSettings.morning_jobs_on, ready = on !== undefined;
-      $("ap-jobs-note").textContent = !ready ? "Run supabase/morning_jobs_switch.sql first. Until then, they stay off." : on
+      $("ap-jobs-note").textContent = settingsState === "loading" ? "Checking…" : settingsState === "failed" ? "Couldn't check whether they're on. Refresh the page to try again." : !ready ? "Run supabase/morning_jobs_switch.sql first. Until then, they stay off." : on
         ? "On. Each morning: the note to clients the day after a shoot, invoice due-date reminders, the gallery expiry warning, alerts to the team, the TEG sheet sync and the automatic invoicing above, in whichever mode it's set to."
         : "Off, so nothing goes by itself at 8am. Turning it on starts the note to clients the day after a shoot, invoice due-date reminders, the gallery expiry warning, alerts to the team, the TEG sheet sync and the automatic invoicing above, in whichever mode it's set to.";
-      $("ap-jobs-tog").querySelectorAll("button").forEach((b) => { b.disabled = !ready; b.setAttribute("aria-pressed", String((b.dataset.v === "1") === !!on)); });
+      $("ap-jobs-tog").querySelectorAll("button").forEach((b) => { b.disabled = !ready; b.setAttribute("aria-pressed", String(ready && (b.dataset.v === "1") === !!on)); });
     }
     $("ap-jobs-tog").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-v]"); if (!b) return;
