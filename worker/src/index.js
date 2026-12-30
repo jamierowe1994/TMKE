@@ -8308,7 +8308,7 @@ async function dfyHold(env, row, client, undo, preview, by) {
 }
 // Changed their mind while Stripe still has it: back as it was.
 async function dfyKeep(env, row) {
-  const sub = await ccStripe(env, row.mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: "", cancel_at_period_end: "false" });
+  const sub = await ccStripe(env, row.mode, "POST", `subscriptions/${row.stripe_subscription_id}`, { cancel_at: "" });   // on its own: Stripe refuses it alongside cancel_at_period_end (30 Dec test)
   await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { ...ccSubFields(sub), ended_reason: null });
   await ccLogLevel(env, { user_id: row.user_id, email: row.email, mode: row.mode, from_level: row.level, to_level: row.level, source: "card", reason: "Done For You cancellation undone" });
   try {
@@ -12432,7 +12432,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             try {
               if (cancel && full.status !== "cancelling") await dfyCancel(env, full, null);
               else if (!cancel && full.status === "cancelling") await dfyKeep(env, full);
-            } catch (e) { return json({ error: cancel ? `Couldn't cancel it: ${e.message}` : "It's too late to keep it now. Please email hello@themarketingexperts.co.uk and we'll help." }, 502, request, env); }
+            } catch (e) { console.error("dfy cancel or keep", live.id, e && e.message); return json({ error: cancel ? `Couldn't cancel it: ${e.message}` : "It's too late to keep it now. Please email hello@themarketingexperts.co.uk and we'll help." }, 502, request, env); }
             return json({ ok: true, upgrade: await ccActiveUpgrade(env, user.id, mode) }, 200, request, env);
           }
           // Cancelling while a payment is due ends it now, the unpaid month written off.

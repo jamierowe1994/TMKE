@@ -283,8 +283,8 @@ export const PAY_TEAM = {
   },
 };
 export function payTeamAlert(S, site, kind, r) {
-  const T = PAY_TEAM[kind], V = { test: r.test ? "Test: " : "", byLine: r.by ? ` (done in admin by ${r.by})` : "",
-    payLine: kind === "cancelled" ? (r.late ? "As it was after the 20th, their {month} payment of {amount} is still taken on {date}, and their {month} posts are delivered." : "No more payments will be taken.") : "", ...r };
+  const T = PAY_TEAM[kind], V = { byLine: r.by ? ` (done in admin by ${r.by})` : "",
+    payLine: kind === "cancelled" ? (r.late ? "As it was after the 20th, their {month} payment of {amount} is still taken on {date}, and their {month} posts are delivered." : "No more payments will be taken.") : "", ...r, test: r.test ? "Test: " : "" };
   V.payLine = fill(V.payLine, V);
   const href = kind === "ended" ? "/admin/done-for-you?tab=waitlist" : "/admin/done-for-you";
   return {
@@ -338,7 +338,7 @@ export const ONBOARD_REPLIED = {
   bellBody: "{short}",
 };
 export function onboardTeamNote(S, site, T, r) {
-  const V = { test: r.test ? "Test: " : "", short: String(r.reply || "").slice(0, 160), ...r };
+  const V = { short: String(r.reply || "").slice(0, 160), ...r, test: r.test ? "Test: " : "" };
   return {
     subject: fill(T.subject, V),
     html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${T.lines.map((t) => `<p style="${S.P}">${html(t, V).replace(/\n/g, "<br>")}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + r.href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
@@ -361,7 +361,7 @@ export const DEADLINE_TEAM = {
   bellBody: "{short} · deadline {deadline}",
 };
 export function deadlineAlert(S, site, r) {
-  const T = DEADLINE_TEAM, V = { test: r.test ? "Test: " : "", ...r,
+  const T = DEADLINE_TEAM, V = { ...r, test: r.test ? "Test: " : "",
     what: r.signed ? "paid" : "signed their agreement or paid", short: r.signed ? "Signed, not paid" : "Not signed" };
   const href = "/admin/done-for-you?tab=waitlist";
   return {
@@ -384,7 +384,7 @@ export const ONBOARD_TEAM = {
   bellBody: "Sent {sent} · {answered} of 15 answered · due {deadline}",
 };
 export function onboardingLateAlert(S, site, r) {
-  const T = ONBOARD_TEAM, V = { test: r.test ? "Test: " : "", ...r };
+  const T = ONBOARD_TEAM, V = { ...r, test: r.test ? "Test: " : "" };
   return {
     subject: fill(T.subject, V),
     html: `<div style="${S.WRAP}"><h1 style="${S.H1}">${html(T.heading, V)}</h1>${[T.who, T.progress, T.due].map((t) => `<p style="${S.P}">${html(t, V)}</p>`).join("")}<p style="${S.P}"><a href="${esc(site + r.href)}" style="${btn(S)}">${esc(T.button)}</a></p></div>`,
