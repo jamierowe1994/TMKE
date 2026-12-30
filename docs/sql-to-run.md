@@ -4,7 +4,7 @@ Run these in the Supabase SQL editor, in order, top to bottom. Each one is safe 
 
 ## Waiting
 
-- [ ] supabase/dfy_clients_test.sql (30 Dec): the Test tab in Admin › Done For You, between Active and Historic. Moves Alex Mercer, Samantha and Danielle Law's test accounts into it. Until it runs, the tab is empty and Move to Test says this file is needed.
+- [x] supabase/dfy_clients_test.sql (30 Dec, run 30 Dec): the Test tab in Admin › Done For You, between Active and Historic. Moves Alex Mercer, Samantha and Danielle Law's test accounts into it. Until it runs, the tab is empty and Move to Test says this file is needed.
 - [x] supabase/overview_ticks.sql (21 Dec, run 21 Dec): Admin › Home › Overview, the page for you and Sam that shows where every part of the business is up to. Keeps the one thing the page can't read from anywhere else: a tick that a pack on The Edit's plan is finished. Until it runs, the whole page works and Mark as finished says this file is needed.
 - [x] supabase/admin_calendars.sql — calendars the team link in Settings (16 Dec)
 - [x] supabase/whats_new_schedule.sql (18 Dec, run 23 Dec): scheduling a What's New update in Admin › Member hub › What's new. Adds the time it goes live and a Scheduled status. Until it runs, Schedule says this file is needed and everything else on the page works as before.

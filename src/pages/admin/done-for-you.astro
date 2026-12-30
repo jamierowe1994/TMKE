@@ -826,7 +826,7 @@ import "../../styles/money-os.css";
       </div>
 
       ${onboardingBox(c)}
-      ${subBox(c)}
+      ${subBox(c)}${testBox(c)}
       <div class="dfy-call"><h4>Before you start their posts</h4>
         <div class="dfy-call-row"><ul class="dfy-checks">${checks(c).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>
           <button type="button" class="mbtn wbtn${c.discovery_call_at ? '' : ' primary'}" data-act="call">${c.discovery_call_at ? 'Change the call' : 'Book the call'}</button></div>
@@ -2297,6 +2297,30 @@ import "../../styles/money-os.css";
       const can = pay === 'active' || pay === 'failed';
       return `<div class="dfy-call"><h4>Subscription</h4><div class="dfy-call-row"><p class="tx" style="margin:0">${esc(words)}</p>${can ? `<div class="mo-acts">${pay === 'active' ? '<button type="button" class="mbtn wbtn" data-act="sub-hold">Hold a month</button>' : ''}<button type="button" class="mbtn wbtn" data-act="sub-cancel">Cancel their subscription</button></div>` : ''}</div></div>`;
     }
+    /* The Payment test box (Danielle, 30 Dec), on accounts in the Test tab only:
+       their subscription run through its months in Stripe's test mode, with our
+       daily jobs run as if it were the date given (Worker dfyTestRun). */
+    let TEST = null, testBusy = false;
+    function testBox(c) {
+      if (!c.is_test || c.kind !== 'subscription') return '';
+      const T = TEST && TEST.id === c.id ? TEST : null, btn = (a, t) => `<button type="button" class="mbtn wbtn" data-act="${a}"${testBusy ? ' disabled' : ''}>${t}</button>`;
+      return `<div class="dfy-call"><h4>Payment test</h4>
+        <p class="tx" style="margin:0 0 10px">Stripe's test mode only, so no money moves. The emails are real: the client's go to this login, and yours and Sam's start "Test:".</p>
+        <div class="mo-acts" style="flex-wrap:wrap;align-items:center"><input type="date" id="dfy-t-date" value="${esc((T && T.date) || '')}" aria-label="Date" /><input type="time" id="dfy-t-time" value="${esc((T && T.time) || '')}" aria-label="Time, optional" />
+          ${btn('t-start', 'Start')}${btn('t-clock', "Move Stripe's clock")}${btn('t-morning', 'Run 8.30am jobs')}${btn('t-evening', 'Run 6pm jobs')}${btn('t-ends', 'Run end of month')}${btn('t-good', 'Card that pays')}${btn('t-bad', 'Card that fails')}${btn('t-state', 'Check')}</div>
+        ${T ? `<pre id="dfy-t-out" style="white-space:pre-wrap;margin:12px 0 0;font:inherit;color:var(--tx)">${esc(T.text)}</pre>` : ''}</div>`;
+    }
+    async function runTest(act) {
+      const c = client(), date = $('dfy-t-date').value, time = $('dfy-t-time').value;
+      const body = { 't-start': { action: 'start', month: date.slice(0, 7) }, 't-clock': { action: 'clock', date, time }, 't-morning': { action: 'run', phase: 'morning', date }, 't-evening': { action: 'run', phase: 'evening', date }, 't-ends': { action: 'ends', date }, 't-good': { action: 'card' }, 't-bad': { action: 'card', fail: true }, 't-state': { action: 'state' } }[act];
+      testBusy = true; TEST = { id: c.id, date, time, text: 'Working…' }; render();
+      const out = await storyApi('/test-run', { client_id: c.id, ...body });
+      testBusy = false;
+      if (out.ok) { c.months = out.months; delete out.ok; }
+      TEST = { id: c.id, date, time, text: out.error || JSON.stringify(out, null, 1) };
+      PAY.delete(c.user_id); PAY_NEXT.delete(c.user_id); PAY_END.delete(c.user_id);
+      await loadPay(); render();
+    }
     async function loadSmm() {
       const teg = CLIENTS.filter((c) => c.kind === 'teg_social' && c.contact_id);
       if (!teg.length) return;
@@ -2658,6 +2682,7 @@ import "../../styles/money-os.css";
         case 'cover': return coverPop();
         case 'cover-clear': return setCover(null);
         case 'up-cover': uploadFor = 'cover'; $('dfy-file').multiple = false; return $('dfy-file').click();
+        case 't-start': case 't-clock': case 't-morning': case 't-evening': case 't-ends': case 't-good': case 't-bad': case 't-state': return runTest(d.act);
         // Test accounts sit in their own tab; everything on their profile still works.
         case 'test': { const c = client(), to = !c.is_test; if (await save(c, { is_test: to }, true)) { render(); toast(to ? 'Moved to Test. They no longer count with your live clients.' : `Moved out of Test, back in ${c.ended_on ? 'Historic' : 'Active'}.`); } return; }
         case 'finish': {

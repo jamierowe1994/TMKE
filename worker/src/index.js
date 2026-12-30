@@ -8154,9 +8154,9 @@ async function dfyPayEnd(env, row, inv, mode, V) {
 }
 // Any paid month that didn't open when its payment was taken (8.30am UK). Stripe
 // is only asked when the month their payments run to isn't on their record.
-async function dfyMissedMonths(env) {
+async function dfyMissedMonths(env, only) {
   let opened = 0;
-  const rows = (await sbGet(env, "member_subscriptions", "level=eq.done_for_you&status=in.(active,cancelling)&stripe_subscription_id=not.is.null&current_period_end=not.is.null&select=*&limit=500")) || [];
+  const rows = (await sbGet(env, "member_subscriptions", `level=eq.done_for_you&status=in.(active,cancelling)&stripe_subscription_id=not.is.null&current_period_end=not.is.null${only ? `&id=eq.${only}` : ""}&select=*&limit=500`)) || [];
   for (const row of rows) {
     try {
       // Cancelled rows end on the 1st after their last month, so step back into it.
@@ -8172,11 +8172,12 @@ async function dfyMissedMonths(env) {
 }
 // phase "morning" (8.30am UK): the reminder, retries and last warning, and any
 // cancellation missed the evening before. "evening" (6pm UK): cancellations.
-async function runDfyPayments(env, nowIso, phase = "morning") {
+// only: one subscription's id, for the Payment test box (dfyTestRun).
+async function runDfyPayments(env, nowIso, phase = "morning", only = null) {
   const out = { reminded: 0, retried: 0, warned: 0, ended: 0, failed: 0 };
   const today = ukDayOf(nowIso ? new Date(nowIso).getTime() : Date.now());
-  if (phase === "morning") out.opened = await dfyMissedMonths(env).catch((e) => { console.error("dfy missed months", e && e.message); return 0; });
-  const rows = (await sbGet(env, "member_subscriptions", "level=eq.done_for_you&status=in.(active,past_due)&stripe_subscription_id=not.is.null&select=*&limit=500")) || [];
+  if (phase === "morning") out.opened = await dfyMissedMonths(env, only).catch((e) => { console.error("dfy missed months", e && e.message); return 0; });
+  const rows = (await sbGet(env, "member_subscriptions", `level=eq.done_for_you&status=in.(active,past_due)&stripe_subscription_id=not.is.null${only ? `&id=eq.${only}` : ""}&select=*&limit=500`)) || [];
   for (const row of rows) {
     try {
       const mode = row.mode;
@@ -8317,8 +8318,8 @@ async function dfyKeep(env, row) {
   } catch (_) {}
 }
 // Hourly: a cancelled Done For You whose last paid month is over ends now.
-async function runDfyEnds(env) {
-  const rows = (await sbGet(env, "member_subscriptions", `level=eq.done_for_you&status=eq.cancelling&current_period_end=lte.${encodeURIComponent(new Date().toISOString())}&select=*&limit=100`)) || [];
+async function runDfyEnds(env, nowIso, only) {
+  const rows = (await sbGet(env, "member_subscriptions", `level=eq.done_for_you&status=eq.cancelling&current_period_end=lte.${encodeURIComponent(nowIso || new Date().toISOString())}${only ? `&id=eq.${only}` : ""}&select=*&limit=100`)) || [];
   for (const row of rows) {
     try {
       // Stripe stopped it already (cancel_at); this is only a safety net.
@@ -8328,6 +8329,84 @@ async function runDfyEnds(env) {
     } catch (e) { console.error("dfy end", row.id, e && e.message); }
   }
   return rows.length;
+}
+/* The Payment test box (Danielle, 30 Dec 2026), on a profile in Admin › Done
+   For You › Test. Runs a Done For You subscription through its months in
+   Stripe's test mode: Stripe's clock is moved, and our own daily jobs are run
+   as if it were the date given, for this one subscription. Refuses any
+   account that isn't in the Test tab and a test login, and only ever touches
+   a test-mode row. The emails are the real ones, to the test login; Danielle
+   and Sam's start "Test:". Actions: state, start { month }, card { fail },
+   clock { date, time }, run { date, phase }, ends { date }. */
+async function dfyTestRun(env, c, b) {
+  const S = await ccSettings(env, true);
+  if (!c || c.is_test !== true) throw new Error("Only an account in the Test tab can be used.");
+  if (!c.user_id || !S.test_user_ids.includes(c.user_id)) throw new Error("This account isn't a test login (Content calendar › Overview › Test logins).");
+  const mode = "test", uid = c.user_id;
+  const getRow = async () => ((await sbGet(env, "member_subscriptions", `user_id=eq.${uid}&level=eq.done_for_you&mode=eq.test&select=*&order=created_at.desc&limit=1`)) || [])[0] || null;
+  const getCust = async () => ((await sbGet(env, "member_billing", `user_id=eq.${uid}&mode=eq.test&select=stripe_customer_id,test_clock_id`)) || [])[0] || null;
+  const when = (def) => { const date = String(b.date || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Pick a date."); return londonToUtcIso(date, /^\d{2}:\d{2}$/.test(b.time || "") ? b.time : def); };
+  const setCard = async (cid, fail) => {
+    // Stripe's own test cards, by name: one that pays, one that saves but is declined when charged.
+    const pm = await ccStripe(env, mode, "POST", `payment_methods/${fail ? "pm_card_chargeCustomerFail" : "pm_card_visa"}/attach`, { customer: cid });
+    await ccStripe(env, mode, "POST", `customers/${cid}`, { "invoice_settings[default_payment_method]": pm.id });
+  };
+  let did = null;
+  if (b.action === "start") {
+    const open = ((await sbGet(env, "member_subscriptions", `user_id=eq.${uid}&mode=eq.test&status=in.(active,past_due,cancelling)&select=id&limit=1`)) || [])[0];
+    if (open) throw new Error("There's already a test subscription running.");
+    const month = String(b.month || "");
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new Error("Pick a start month.");
+    const u = await ccUserById(env, uid);
+    if (!u) throw new Error("Couldn't find that login.");
+    const cust = await ccCustomer(env, mode, u, c.name), anchor = dfyFirstCharge(month);
+    if (anchor <= await ccNow(env, mode, cust)) throw new Error("Stripe's clock for this login is already past that month's 22nd. Press Start fresh on Content calendar › Overview first.");
+    await setCard(cust.stripe_customer_id, false);
+    const pence = (await ccUpgradePrice(env, "done_for_you", Date.now())).pence, vat = await ccVatRate(env);
+    if (pence == null) throw new Error("The price for Done For You isn't set.");
+    const ins = await sbPost(env, "member_subscriptions", { user_id: uid, email: u.email || null, mode, level: "done_for_you", basis: "teg_upgrade", price_pence: pence, vat_rate: vat,
+      stripe_customer_id: cust.stripe_customer_id, status: "active", current_period_end: new Date(anchor).toISOString(), started_at: new Date().toISOString() }, "return=representation");
+    const row = ins && ins.ok ? ((await ins.json().catch(() => [])) || [])[0] : null;
+    if (!row) throw new Error("Couldn't save the test subscription.");
+    // The same subscription a real sign-up gets (ccBillingEvent).
+    const sub = await ccStripe(env, mode, "POST", "subscriptions", { customer: cust.stripe_customer_id, "items[0][price]": await ccMonthlyPrice(env, mode, "done_for_you", pence), "default_tax_rates[0]": await ccTaxRate(env, mode, vat),
+      trial_end: Math.floor(anchor / 1000), description: ccPayLabel("done_for_you", null, "subscription"),
+      "metadata[kind]": "cc_upgrade", "metadata[sub_row]": row.id, "metadata[user_id]": uid, "metadata[level]": "done_for_you" });
+    await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { stripe_subscription_id: sub.id, ...ccSubFields(sub), current_period_end: new Date(anchor).toISOString() });
+    await sbPatch(env, "dfy_clients", `id=eq.${c.id}`, { months: [month], updated_by: "payment test" });
+    did = `Started, ${month} paid`;
+  } else if (b.action === "card") {
+    const cust = await getCust();
+    if (!cust) throw new Error("Start a test subscription first.");
+    await setCard(cust.stripe_customer_id, !!b.fail);
+    did = b.fail ? "Card that declines saved" : "Card that pays saved";
+  } else if (b.action === "clock") {
+    const cust = await getCust();
+    if (!cust || !cust.test_clock_id) throw new Error("Start a test subscription first.");
+    const to = when("10:45");
+    await ccStripe(env, mode, "POST", `test_helpers/test_clocks/${cust.test_clock_id}/advance`, { frozen_time: Math.floor(new Date(to).getTime() / 1000) });
+    did = `Stripe's clock moving to ${to}`;
+  } else if (b.action === "run" || b.action === "ends") {
+    const row = await getRow();
+    if (!row || row.status === "ended") throw new Error("There's no test subscription running.");
+    if (b.action === "ends") did = { ended: await runDfyEnds(env, when("01:00"), row.id) };
+    else { const evening = b.phase === "evening"; did = await runDfyPayments(env, when(evening ? "18:00" : "08:30"), evening ? "evening" : "morning", row.id); }
+  }
+  // Where everything stands now.
+  const row = await getRow(), cust = await getCust();
+  const clock = cust && cust.test_clock_id ? await ccStripe(env, mode, "GET", `test_helpers/test_clocks/${cust.test_clock_id}`).catch(() => null) : null;
+  const sub = row && row.stripe_subscription_id ? await ccStripe(env, mode, "GET", `subscriptions/${row.stripe_subscription_id}`).catch((e) => ({ error: e.message })) : null;
+  const inv = row && row.stripe_subscription_id ? await ccStripe(env, mode, "GET", "invoices", { subscription: row.stripe_subscription_id, limit: 6 }).catch(() => null) : null;
+  const iso = (s) => (s ? new Date(s * 1000).toISOString() : null);
+  const months = (((await sbGet(env, "dfy_clients", `id=eq.${c.id}&select=months&limit=1`)) || [])[0] || {}).months || [];
+  const prof = await zernio(env, `/profiles?externalId=${encodeURIComponent(uid)}`).catch(() => null);
+  const p0 = prof && prof.ok && (prof.data.profiles || [])[0];
+  const waiting = (await sbGet(env, "calendar_items", `user_id=eq.${uid}&details->zernio->>status=eq.scheduled&select=id&limit=100`)) || [];
+  return { did, months, linked_accounts: (p0 && p0.accountCount) || 0, scheduled_posts: waiting.length,
+    clock: clock ? { now: iso(clock.frozen_time), status: clock.status } : null,
+    row: row ? { status: row.status, failed_attempts: row.failed_attempts, current_period_end: row.current_period_end, ended_reason: row.ended_reason, ended_at: row.ended_at } : null,
+    stripe: sub ? { error: sub.error, status: sub.status, trial_end: iso(sub.trial_end), cancel_at: iso(sub.cancel_at), canceled_at: iso(sub.canceled_at), metadata: sub.metadata } : null,
+    invoices: ((inv && inv.data) || []).map((i) => ({ created: iso(i.created), status: i.status, due: i.amount_due, paid: i.amount_paid, tries: i.attempt_count, auto_advance: i.auto_advance, next_try: iso(i.next_payment_attempt), told: i.metadata && i.metadata.dfy_told, warned: i.metadata && i.metadata.dfy_outstanding })) };
 }
 /* ==== Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov 2026) ====
    member_subscriptions.sql. TEG agents' brands pay for the calendar; an agent
@@ -11992,6 +12071,15 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
           if (!b.preview) { const fresh = ((await sbGet(env, "dfy_clients", `id=eq.${c.id}&select=months&limit=1`)) || [])[0]; out.months = fresh ? fresh.months : null; }
           return json({ ok: true, ...out }, 200, request, env);
         } catch (e) { return json({ error: e.message }, 409, request, env); }
+      }
+      // The Payment test box, for accounts in the Test tab only (30 Dec; dfyTestRun).
+      if (path.endsWith("/dfy/story/test-run") && request.method === "POST") {
+        const d = dfyStoryDeps(env, request, url), me = await d.user();
+        if (!me) return json({ error: "Admins only." }, 403, request, env);
+        const b = await request.json().catch(() => ({}));
+        const c = ((await sbGet(env, "dfy_clients", `id=eq.${encodeURIComponent(String(b.client_id || ""))}&select=id,name,user_id,is_test&limit=1`)) || [])[0];
+        try { return json({ ok: true, ...(await dfyTestRun(env, c, b)) }, 200, request, env); }
+        catch (e) { return json({ error: e.message }, 409, request, env); }
       }
       // Their questionnaire itself, and an admin sending it (dfy-story.js).
       if (path.endsWith("/dfy/story") || path.includes("/dfy/story/")) {
