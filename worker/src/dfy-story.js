@@ -229,6 +229,30 @@ export async function dfySubscribed(d, row, mode) {
   await bell(d, { event: "dfy_signup", key: `signup:${row.id || row.user_id}`, to: DFY_SIGNUP_TO, href, title: fill(G.bell, V), body: [row.email, sent.ok ? "" : G.unsent].filter(Boolean).join(" · ") });
 }
 
+/* Next month opens by itself (Danielle, 30 Dec 2026): when a monthly payment is
+   taken, the month it pays for joins dfy_clients.months, so it shows on their
+   profile, in that month's list and in their hub. Done For You's payment on the
+   22nd is for the month after it. Returns the month if it was added, null if
+   there was nothing to add; throws if it couldn't be saved. Their first payment
+   isn't one of these: sign-up sets that month. */
+export function dfyPaidMonth(inv) {
+  if (!inv || !(Number(inv.amount_paid) > 0)) return null;   // the £0 invoice Stripe makes at sign-up or a hold
+  const line = inv.lines && inv.lines.data && inv.lines.data[0];
+  const start = Number((line && line.period && line.period.start) || inv.created);
+  return start ? new Date((start + 12 * 86400) * 1000).toISOString().slice(0, 7) : null;
+}
+export async function dfyOpenPaidMonth(d, row, inv) {
+  const month = dfyPaidMonth(inv);
+  if (!month || !row || !row.user_id) return null;
+  const c = ((await d.sbGet("dfy_clients", `user_id=eq.${row.user_id}&kind=eq.subscription&ended_on=is.null&select=id,months&limit=1`)) || [])[0];
+  if (!c) throw new Error(`no open Done For You client to open ${month} for`);
+  const months = Array.isArray(c.months) ? c.months : [];
+  if (months.includes(month)) return null;
+  const res = await d.sbPatch("dfy_clients", `id=eq.${c.id}`, { months: [...months, month].sort(), updated_by: "payment" });
+  if (!res || !res.ok) throw new Error(`couldn't open ${month}`);
+  return month;
+}
+
 /* Onboarding reminders (Danielle, 21 Dec 2026). Once a day at 8.30am UK, for
    each subscriber whose questionnaire was sent and isn't back: reminder 1 on
    day 2, reminder 2 on day 4 (both worded in dfy-waitlist-mail.js), and on

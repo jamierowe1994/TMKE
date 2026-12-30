@@ -37,7 +37,7 @@ import { DurableObject } from "cloudflare:workers";
 import { strategyRoute, strategyAlarm } from "./strategy.js";
 import { shopPrice, shopSells, shopNames } from "../../src/lib/shop-price.js";
 import { dfyApprovalRoute } from "./dfy-approval.js";
-import { dfyStoryRoute, dfySubscribed, dfyOnboardingChase, dfyReadyCheck, dfyWelcomeHtml, COPY as DFY_STORY_COPY, storyUrl as dfyStoryUrl } from "./dfy-story.js";
+import { dfyStoryRoute, dfySubscribed, dfyOpenPaidMonth, dfyOnboardingChase, dfyReadyCheck, dfyWelcomeHtml, COPY as DFY_STORY_COPY, storyUrl as dfyStoryUrl } from "./dfy-story.js";
 import { dfyPortalRoute, dfyWeekly } from "./dfy-portal.js";
 import { dfyPlanRoute } from "./dfy-plan.js";
 import { dfyScheduleRoute, dfyScheduleResult, dfyScheduleStuck } from "./dfy-schedule.js";
@@ -8152,11 +8152,30 @@ async function dfyPayEnd(env, row, inv, mode, V) {
   await dfyPayMail(env, "dfy_pay_ended", who, V);
   await dfyPayTellTeam(env, "ended", who, V, mode, `dfy_pay_ended:${inv.id}`);
 }
+// Any paid month that didn't open when its payment was taken (8.30am UK). Stripe
+// is only asked when the month their payments run to isn't on their record.
+async function dfyMissedMonths(env) {
+  let opened = 0;
+  const rows = (await sbGet(env, "member_subscriptions", "level=eq.done_for_you&status=in.(active,cancelling)&stripe_subscription_id=not.is.null&current_period_end=not.is.null&select=*&limit=500")) || [];
+  for (const row of rows) {
+    try {
+      // Cancelled rows end on the 1st after their last month, so step back into it.
+      const covered = ukDayOf(new Date(row.current_period_end).getTime() - (row.status === "cancelling" ? 1000 : 0)).slice(0, 7);
+      const c = ((await sbGet(env, "dfy_clients", `user_id=eq.${row.user_id}&kind=eq.subscription&ended_on=is.null&select=months&limit=1`)) || [])[0];
+      if (!c || (Array.isArray(c.months) && c.months.includes(covered))) continue;
+      const paid = await ccStripe(env, row.mode, "GET", "invoices", { subscription: row.stripe_subscription_id, status: "paid", limit: 1 });
+      const inv = paid && paid.data && paid.data[0];
+      if (inv && await dfyOpenPaidMonth(dfyStoryDeps(env), row, inv)) opened += 1;
+    } catch (e) { console.error("dfy missed month", row.id, e && e.message); }
+  }
+  return opened;
+}
 // phase "morning" (8.30am UK): the reminder, retries and last warning, and any
 // cancellation missed the evening before. "evening" (6pm UK): cancellations.
 async function runDfyPayments(env, nowIso, phase = "morning") {
   const out = { reminded: 0, retried: 0, warned: 0, ended: 0, failed: 0 };
   const today = ukDayOf(nowIso ? new Date(nowIso).getTime() : Date.now());
+  if (phase === "morning") out.opened = await dfyMissedMonths(env).catch((e) => { console.error("dfy missed months", e && e.message); return 0; });
   const rows = (await sbGet(env, "member_subscriptions", "level=eq.done_for_you&status=in.(active,past_due)&stripe_subscription_id=not.is.null&select=*&limit=500")) || [];
   for (const row of rows) {
     try {
@@ -8719,6 +8738,10 @@ async function ccBillingEvent(env, event, mode) {
     if (!row) return false;
     if (event.type === "invoice.paid") {
       if (row.failed_attempts) await sbPatch(env, "member_subscriptions", `id=eq.${row.id}`, { failed_attempts: 0, status: row.status === "past_due" ? "active" : row.status, updated_at: new Date().toISOString() });
+      // Done For You: the month it pays for opens (Danielle, 30 Dec). If this misses, the 8.30am check does it.
+      if (row.level === "done_for_you") {
+        try { await dfyOpenPaidMonth(dfyStoryDeps(env), row, o); } catch (e) { console.error("dfy open month", row.id, e && e.message); }
+      }
       // Name the payment for the month it pays for, so Stripe and Revenue say what it was.
       if (Number(o.amount_paid) > 0) {
         try {
@@ -10816,7 +10839,7 @@ export default {
       // And the invite and payment chasers, with the deadline alert (21 Dec).
       if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyWaitChasers(env).then((o) => { if (o.sent || o.alerts || o.failed) console.log("dfy wait chasers", JSON.stringify(o)); }).catch((e) => console.error("dfy wait chasers", e && e.message)));
       // Done For You monthly payments (21 Dec): the 16th's reminder, daily retries and the last warning at 8.30am; cancelling at 6pm on the last working day.
-      if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyPayments(env, null, "morning").then((o) => { if (o.reminded || o.retried || o.warned || o.ended || o.failed) console.log("dfy payments", JSON.stringify(o)); }).catch((e) => console.error("dfy payments", e && e.message)));
+      if (mins === 30 && ukHourNow() === 8) ctx.waitUntil(runDfyPayments(env, null, "morning").then((o) => { if (o.opened || o.reminded || o.retried || o.warned || o.ended || o.failed) console.log("dfy payments", JSON.stringify(o)); }).catch((e) => console.error("dfy payments", e && e.message)));
       // A cancelled Done For You whose last paid month is over ends (accounts unlinked), hourly.
       if (mins === 0) ctx.waitUntil(runDfyEnds(env).catch((e) => console.error("dfy ends", e && e.message)));
       if (mins === 0 && ukHourNow() === 18) ctx.waitUntil(runDfyPayments(env, null, "evening").then((o) => { if (o.ended || o.failed) console.log("dfy payments evening", JSON.stringify(o)); }).catch((e) => console.error("dfy payments evening", e && e.message)));
