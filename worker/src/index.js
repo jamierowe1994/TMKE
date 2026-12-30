@@ -30,7 +30,7 @@ import { ruleForService, sectorForRule, reviewHtml } from "../../src/lib/revenue
 import { ACTIVITIES as CAL_ACTIVITIES } from "../../src/data/marketing-activities.js";
 import puppeteer from "@cloudflare/puppeteer";
 import { isVideographyInvoicer, BRAND_HOURS_TO, DFY_WAITLIST_TO } from "../../src/lib/team-roles.js";
-import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyChaseDays, payTeamAlert, SAMPLE_PAY as DFYW_SAMPLE_PAY, dfyLastWorkingDay, dfyOutstandingDay, dfyCancelVars } from "./dfy-waitlist-mail.js";
+import { dfyMail, waitlistTeamAlert, onboardingLateAlert, deadlineAlert, onboardTeamNote, ONBOARD_READY, ONBOARD_REPLIED, SAMPLE_REVIEW as DFYW_SAMPLE_REVIEW, SAMPLE_DEADLINE as DFYW_SAMPLE_DEADLINE, SAMPLE_ONBOARD as DFYW_SAMPLE_ONBOARD, SAMPLE as DFYW_SAMPLE, SAMPLE_V as DFYW_SAMPLE_V, EMAILS as DFYW_EMAILS, dfyStartMonth, dfyDeadline, dfyLateMonth, dfyLateDeadline, dfyChaseDays, payTeamAlert, SAMPLE_PAY as DFYW_SAMPLE_PAY, dfyLastWorkingDay, dfyOutstandingDay, dfyCancelVars } from "./dfy-waitlist-mail.js";
 import { DFY_AGREEMENT, DFY_AGREEMENT_TITLE, DFY_AGREEMENT_NOTE, DFY_AGREEMENT_SIGN, DFY_AGREEMENT_VERSION } from "../../src/lib/dfy-agreement.js";
 import { MASTER_BRIEF, BUILDER_NOTES } from "./caption-brief.js";
 import { DurableObject } from "cloudflare:workers";
@@ -12097,16 +12097,22 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             const was = ((await sbGet(env, "dfy_waitlist", `id=eq.${encodeURIComponent(b.id)}&select=id,name,email,status&limit=1`)) || [])[0];
             if (!was) return json({ error: "They're no longer on the waitlist." }, 404, request, env);
             const patch = {};
+            let lateStart = false;
             if (b.status) {
               patch.status = b.status;
               // Invited: their own link, start month and deadline (dfy_join.sql).
               // A fresh link each time, so an old one stops working.
               if (b.status === "invited" && was.status !== "invited") {
                 const today = londonParts(new Date()).ymd;
+                // The month whose cut-off has just passed, chosen for this one
+                // person on the Waitlist (Danielle, 30 Dec; dfyLateMonth).
+                const late = dfyLateMonth(today);
+                if (b.start_month && b.start_month !== late) return json({ error: "That start month can't be chosen any more. Reload the page and invite them again." }, 409, request, env);
+                lateStart = !!b.start_month;
                 patch.invited_at = new Date().toISOString();
                 patch.invite_token = crypto.randomUUID().replace(/-/g, "");
-                patch.start_month = dfyStartMonth(today);
-                patch.invite_deadline = dfyDeadline(today);
+                patch.start_month = lateStart ? late : dfyStartMonth(today);
+                patch.invite_deadline = lateStart ? dfyLateDeadline(today, late) : dfyDeadline(today);
                 patch.signed_at = null;
               }
               if (b.status === "at_capacity") patch.capacity_at = new Date().toISOString();
@@ -12120,6 +12126,7 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
             }
             if (b.status && b.status !== was.status) {
               await dfyWaitLog(env, was.id, "status", b.status, user.email);
+              if (lateStart) await dfyWaitLog(env, was.id, "late_start", dfyMonthLabel(patch.start_month), user.email);
               // Moved to At capacity: they're sent the update (Danielle, 21 Dec).
               if (b.status === "at_capacity") {
                 let sent = null;
@@ -12163,7 +12170,12 @@ Return ONLY minified JSON, no markdown: {"r":[{"id":"...","level":0,"why":"..."}
         let n = 0;
         list.forEach((r) => { if (r.status !== "removed") { n += 1; r.place = n; r.reserve = false; } else r.place = null; });
         const paid = await dfyPaidCount(env);
-        return json({ ok: true, ready: true, open: S.dfy_open, audience: S.dfy_audience, spaces: S.dfy_spaces, taken: paid, joined: n, list, options: DFY_OPTIONS }, 200, request, env);
+        // What an invite sent today would say, and the month just missed if the
+        // team can still choose it (the Waitlist asks which when there is one).
+        const day0 = londonParts(new Date()).ymd, lateM = dfyLateMonth(day0);
+        const invite = { month: dfyMonthLabel(dfyStartMonth(day0)).split(" ")[0], deadline: dfyDayLabel(dfyDeadline(day0)),
+          late: lateM ? { value: lateM, month: dfyMonthLabel(lateM).split(" ")[0], deadline: dfyDayLabel(dfyLateDeadline(day0, lateM)) } : null };
+        return json({ ok: true, ready: true, open: S.dfy_open, audience: S.dfy_audience, spaces: S.dfy_spaces, taken: paid, joined: n, list, options: DFY_OPTIONS, invite }, 200, request, env);
       }
 
       // ---- Card subscriptions: the Scheduling upgrade (Danielle, 11 Nov) ----

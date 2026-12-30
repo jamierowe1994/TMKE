@@ -660,6 +660,7 @@ import "../../styles/money-os.css";
       if (e.event === 'deadline_told') return 'Deadline reached: Danielle and Sam told';
       if (e.event === 'email_sent') return `Email sent: ${AUDIT_EMAIL[e.detail] || e.detail || 'email'}`;
       if (e.event === 'status') return `Status changed to ${WAIT_STATUS[e.detail] || e.detail}`;
+      if (e.event === 'late_start') return `Invited to start in ${e.detail}, after its cut-off`;
       if (e.event === 'signed') return `Signed the agreement${e.detail ? ` as ${e.detail}` : ''}`;
       if (e.event === 'payment_opened') return 'Went to payment';
       if (e.event === 'paid') return `Paid${e.detail ? ` (${e.detail})` : ''}`;
@@ -694,6 +695,17 @@ import "../../styles/money-os.css";
         ${AUDIT_OPEN.has(r.id) ? auditRow(r, day) : ''}`).join('')
         || `<tr><td colspan="8" class="tx">${esc(empty)}</td></tr>`}
       </tbody></table></div></div>`;
+    }
+    /* Inviting between a month's cut-off and its first day (Danielle, 30 Dec):
+       the invite would be for the month after, so the team choose. Either way
+       they're emailed "Your Space is Available" with their own link. */
+    function invitePop(r) {
+      const I = WAIT.invite, L = I.late, first = String(r.name || '').trim().split(' ')[0] || 'them';
+      pop('Waitlist', `Invite ${r.name}`,
+        `<p style="margin:0 0 12px">The cut-off for ${esc(L.month)} has passed, so an invite sent today is normally for ${esc(I.month)}. Which month should ${esc(first)} start?</p>
+        <p style="margin:0 0 4px"><b style="font-weight:400;color:var(--wine)">${esc(I.month)}:</b> activate by ${esc(I.deadline)}</p><p style="margin:0"><b style="font-weight:400;color:var(--wine)">${esc(L.month)}:</b> activate by ${esc(L.deadline)}</p>
+        <p style="margin:12px 0 0;color:var(--tx)">${esc(first)} is emailed “Your Space is Available” straight away, at ${esc(r.email)}, with their own link to sign and pay.</p>`,
+        `<button type="button" class="mbtn" data-close>Not yet</button><button type="button" class="mbtn" data-winv="${esc(r.id)}" data-wmonth="${esc(L.value)}">Start in ${esc(L.month)}</button><button type="button" class="mbtn primary" data-winv="${esc(r.id)}">Start in ${esc(I.month)}</button>`);
     }
     function waitlistView() {
       if (!WAIT) { if (!waitErr && !waitBusy) setTimeout(() => loadWait(), 0); return `<p class="state">${esc(waitErr || 'Loading the waitlist…')}</p>`; }
@@ -1505,6 +1517,7 @@ import "../../styles/money-os.css";
       if (e.key === 'ArrowRight') reviewGo(RV.at + 1); else if (e.key === 'ArrowLeft') reviewGo(RV.at - 1);
     });
     // Local testing only: the review drawn from made-up posts (never in the built site).
+    if (import.meta.env.DEV) window.__DFY_WAIT_TEST__ = (W) => { WAIT = W; listTab = 'waitlist'; view = 'list'; render(); };
     if (import.meta.env.DEV) window.__DFY_REVIEW_TEST__ = (o) => { CLIENTS = o.clients; cur = o.clients[0].id; ROWS = ALL = o.rows; SRC = o.src; APPR = o.appr; who = o.who; o.tpl.forEach((t) => TPL.set(t.id, t)); RV = { id: o.rows[0].id, slides: reviewSlides(o.rows[0]), at: 0 }; drawReview(); };
     async function reviewAnswer(btn) {
       const id = RV.id, r = ROWS.find((x) => x.id === id), how = btn.dataset.how;
@@ -2376,6 +2389,8 @@ import "../../styles/money-os.css";
         // At capacity emails them, so it's checked first (Danielle, 21 Dec).
         const r = (WAIT.list || []).find((x) => x.id === el.dataset.wst);
         if (el.value === 'at_capacity' && !confirm(`Move ${r ? r.name : 'them'} to At capacity? They'll be emailed "An Update on Your Waitlist Place".`)) { el.value = r ? r.status : 'waiting'; return; }
+        // After a month's cut-off and before it begins, the team choose which month (Danielle, 30 Dec; Worker dfyLateMonth).
+        if (el.value === 'invited' && r && r.status !== 'invited' && WAIT.invite && WAIT.invite.late) { el.value = r.status; return invitePop(r); }
         if (el.value === 'invited' && !confirm(`Invite ${r ? r.name : 'them'}? They'll be emailed "Your Space is Available" with their own link to sign and pay.`)) { el.value = r ? r.status : 'waiting'; return; }
         return loadWait({ id: el.dataset.wst, status: el.value });
       }
@@ -2399,6 +2414,7 @@ import "../../styles/money-os.css";
         try { await navigator.clipboard.writeText(d.wcopy); t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy invite link'; }, 1600); } catch (_) { prompt('Their invite link:', d.wcopy); }
         return;
       }
+      if (d.winv) { closePop(); return loadWait({ id: d.winv, status: 'invited', ...(d.wmonth ? { start_month: d.wmonth } : {}) }); }
       if (d.wopen !== undefined) {
         if (!WAIT.open && !confirm('Start taking sign-ups? Anyone with the waitlist page can join once it\'s on.')) return;
         return loadWait({ open: !WAIT.open });

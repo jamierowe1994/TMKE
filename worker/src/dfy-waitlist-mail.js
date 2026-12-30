@@ -478,6 +478,22 @@ export function dfyDeadline(inviteDay) {
   const week = addDays(inviteDay, DFY_TIMES.inviteDays);
   return week < cut ? week : cut;
 }
+/* Starting one person a month sooner (Danielle, 30 Dec 2026: an invite went to
+   a mistyped address, so January's cut-off passed before they could act).
+   After a month's cut-off and before that month begins, the team can still
+   invite someone for it, chosen per person on the Waitlist. The month
+   ("YYYY-MM"), or null when there isn't one today. */
+export function dfyLateMonth(day) {
+  const [y, m] = day.split("-").map(Number);
+  const next = ymd(y, m, 1).slice(0, 7);
+  return day > dfyCutoff(next) ? next : null;
+}
+// Its deadline: 7 days on, or the day before that month's first monthly charge (the 22nd) if sooner.
+export function dfyLateDeadline(day, month) {
+  const [y, m] = month.split("-").map(Number);
+  const last = ymd(y, m - 1, DFY_TIMES.cutoffDay - 1), week = addDays(day, DFY_TIMES.inviteDays);
+  return week < last ? week : last;
+}
 // The chasers' days, dropping any that would land after the deadline.
 export function dfyChaseDays(fromDay, kind, deadline) {
   return (kind === "unpaid" ? DFY_TIMES.unpaidChasers : DFY_TIMES.invitedChasers).map((n) => addDays(fromDay, n)).filter((d) => d <= deadline);
