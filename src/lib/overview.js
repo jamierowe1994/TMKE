@@ -234,7 +234,7 @@ export function dfyProfile(c) {
 }
 export function dfyLines({ clients = [], posts = [], doneMonths = [], approvals = [], today }) {
   const ym = ymOf(today), next = ymAdd(ym, 1), href = "/admin/done-for-you";
-  const open = clients.filter((c) => !c.ended_on);
+  const open = clients.filter((c) => !c.ended_on && !c.is_test);   // test accounts have their own tab (30 Dec)
   const inMonth = (c, k) => c.kind === "teg_social" || (c.months || []).includes(k);
   const finished = new Set(doneMonths.map((d) => `${d.client_id}|${ymOf(d.month)}`));
   const made = posts.filter((r) => !(r.platform === "facebook" && r.same_as_instagram));

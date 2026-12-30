@@ -461,7 +461,7 @@ import "../../styles/money-os.css";
     function toast(msg, ms = 4200) { const t = $('dfy-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
     async function save(c, patch, quiet) {
       const { data, error } = await supabase.from('dfy_clients').update({ ...patch, updated_by: who }).eq('id', c.id).select().maybeSingle();
-      if (error || !data) { toast("Couldn't save: " + ((error && /cover_url/.test(error.message)) ? 'the header needs supabase/dfy_clients_cover.sql run first.' : ((error && error.message) || 'nothing came back. Reload and try again.')), 7000); return false; }
+      if (error || !data) { toast("Couldn't save: " + ((error && /cover_url/.test(error.message)) ? 'the header needs supabase/dfy_clients_cover.sql run first.' : (error && /is_test/.test(error.message)) ? 'the Test tab needs supabase/dfy_clients_test.sql run first.' : ((error && error.message) || 'nothing came back. Reload and try again.')), 7000); return false; }
       Object.assign(c, data);
       if (!quiet) toast('Saved.');
       // Their details changed with a month open: its untouched captions follow.
@@ -610,7 +610,8 @@ import "../../styles/money-os.css";
     window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
     function listView() {
-      const open = CLIENTS.filter((c) => !c.ended_on), past = CLIENTS.filter((c) => c.ended_on);
+      // Test accounts have their own tab and count towards nothing else (Danielle, 30 Dec; dfy_clients_test.sql).
+      const open = CLIENTS.filter((c) => !c.ended_on && !c.is_test), past = CLIENTS.filter((c) => c.ended_on && !c.is_test), tests = CLIENTS.filter((c) => c.is_test);
       const now = open.filter((c) => inMonth(c, NOW)), next = open.filter((c) => c.kind === 'subscription' && (c.months || []).includes(NEXT));
       const waiting = open.filter((c) => !inMonth(c, NOW) && !(c.months || []).includes(NEXT));
       const fit = (c) => listType === 'all' || c.kind === listType;
@@ -626,9 +627,9 @@ import "../../styles/money-os.css";
         <div class="fig lin static"><b>${now.filter((c) => c.kind === 'subscription').length}</b><span>Subscribers in ${esc(monthName(NOW).split(' ')[0])}</span></div>
         <div class="fig lin static"><b>${next.length}</b><span>Paid for ${esc(monthName(NEXT).split(' ')[0])} so far</span></div>
       </div>
-      <div class="dfy-tabs">${[['active', `Active (${open.length})`], ['historic', `Historic (${past.length})`], ['waitlist', `Waitlist${WAIT && WAIT.ready ? ` (${WAIT.joined ?? 0})` : ''}`]].map(([k, l]) => `<button type="button" class="${listTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="dfy-tabs">${[['active', `Active (${open.length})`], ['test', `Test (${tests.length})`], ['historic', `Historic (${past.length})`], ['waitlist', `Waitlist${WAIT && WAIT.ready ? ` (${WAIT.joined ?? 0})` : ''}`]].map(([k, l]) => `<button type="button" class="${listTab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       ${listTab === 'waitlist' ? waitlistView() : `<div class="chips">${[['all', 'All'], ['subscription', 'Subscribers'], ['teg_social', 'TEG social media']].map(([k, l]) => `<button type="button" aria-pressed="${listType === k}" data-ltype="${k}">${l}</button>`).join('')}</div>`}
-      ${listTab === 'waitlist' ? '' : listTab === 'historic' ? table(past.filter(fit), 'historic') : `
+      ${listTab === 'waitlist' ? '' : listTab === 'historic' ? table(past.filter(fit), 'historic') : listTab === 'test' ? table(tests.filter(fit), 'test') : `
         <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NOW))}</span><span class="aside">Every TEG social media client, and subscribers who've paid for ${esc(monthName(NOW).split(' ')[0])}</span></div>${table(now.filter(fit), 'now')}</div>
         <div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">${esc(monthName(NEXT))}</span><span class="aside">Subscribers who've paid for ${esc(monthName(NEXT).split(' ')[0])}. TEG social media clients carry on.</span></div>${table(next.filter(fit), 'next')}</div>
         ${waiting.filter(fit).length ? `<div class="dfy-month"><div class="strip" style="margin-bottom:4px"><span class="strip-t">No month paid yet</span><span class="aside">Subscribers with no payment for ${esc(monthName(NOW).split(' ')[0])} or ${esc(monthName(NEXT).split(' ')[0])}</span></div>${table(waiting.filter(fit), 'next')}</div>` : ''}`}`;
@@ -782,8 +783,8 @@ import "../../styles/money-os.css";
         const lead = `<tr class="click" data-open="${c.id}"><td>${esc(c.name)}<small>${esc([kitOf(c).company, kitOf(c).location].filter(Boolean).join(' · '))}</small></td><td>${typeChip(c)}</td>${kind === 'historic' ? '' : `<td>${onboarding(c)}</td>`}<td class="tx">${esc(editionLabel(c.edition))}</td>`;
         if (kind === 'historic') return lead + `<td class="tx">From ${esc(new Date(c.started_on).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(new Date(c.ended_on).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</td><td class="tx">${esc(c.ended_reason || '')}</td></tr>`;
         void a;
-        return lead + `<td class="tx">${storyCount(c)} of 15 answered · ${photos(c).length} photos</td><td class="tx">${kind === 'now' && NOW_DONE.has(c.id) ? `${esc(monthName(NOW).split(' ')[0])} complete` : esc(nextStep(c))}</td></tr>`;
-      }).join('') : `<tr><td colspan="7" class="tx">${kind === 'next' ? `Nobody has paid for ${esc(monthName(NEXT).split(' ')[0])} yet.` : kind === 'historic' ? 'Nobody has finished with us yet.' : 'Nobody here yet. Add a client to start.'}</td></tr>`}
+        return lead + `<td class="tx">${storyCount(c)} of 15 answered · ${photos(c).length} photos</td><td class="tx">${kind === 'test' && c.ended_on ? 'Ended' : kind !== 'next' && NOW_DONE.has(c.id) ? `${esc(monthName(NOW).split(' ')[0])} complete` : esc(nextStep(c))}</td></tr>`;
+      }).join('') : `<tr><td colspan="7" class="tx">${kind === 'next' ? `Nobody has paid for ${esc(monthName(NEXT).split(' ')[0])} yet.` : kind === 'historic' ? 'Nobody has finished with us yet.' : kind === 'test' ? 'No test accounts here. Open one and press Move to Test.' : 'Nobody here yet. Add a client to start.'}</td></tr>`}
       </tbody></table></div>`;
     }
 
@@ -794,9 +795,9 @@ import "../../styles/money-os.css";
       return `
       <div class="dfy-crumb"><button type="button" data-act="list">Done For You</button><span>›</span><span>${esc(c.name)}</span></div>
       <section class="dfy-banner" ${cover ? `data-focus-src="${esc(cover)}"` : ''} style="${cover ? `background-image:url('${esc(cover)}')` : ''}">
-        <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.kind === 'teg_social' ? `<span>${esc(smmWords(c))}</span>` : ''}${PAY.get(c.user_id) === 'failed' ? '<span>Payment failed</span>' : PAY.get(c.user_id) === 'unpaid' ? '<span>Cancelled: unpaid</span>' : ''}${c.ended_on ? '<span>Ended</span>' : ''}</div>
+        <div class="dfy-tags"><span>${c.kind === 'subscription' ? 'Done For You subscriber' : 'TEG social media client'}</span><span>${esc(editionLabel(c.edition))}</span>${kitOf(c).location ? `<span>${esc(kitOf(c).location)}</span>` : ''}${c.kind === 'teg_social' ? `<span>${esc(smmWords(c))}</span>` : ''}${PAY.get(c.user_id) === 'failed' ? '<span>Payment failed</span>' : PAY.get(c.user_id) === 'unpaid' ? '<span>Cancelled: unpaid</span>' : ''}${c.ended_on ? '<span>Ended</span>' : ''}${c.is_test ? '<span>Test account</span>' : ''}</div>
         <div class="dfy-ban-row"><div><h2>${esc(c.name)}</h2><p>${esc([about(c).role, kitOf(c).company].filter(Boolean).join(', '))}</p></div>
-          <div class="mo-acts"><button type="button" class="vbtn" data-act="cover">Change header</button>${c.contact_id ? '<button type="button" class="vbtn" data-act="card">Contact card</button>' : ''}
+          <div class="mo-acts"><button type="button" class="vbtn" data-act="cover">Change header</button>${c.contact_id ? '<button type="button" class="vbtn" data-act="card">Contact card</button>' : ''}<button type="button" class="vbtn" data-act="test">${c.is_test ? 'Move out of Test' : 'Move to Test'}</button>
             ${c.ended_on ? (c.kind === 'subscription' ? '<button type="button" class="vbtn" data-act="reopen">Bring back</button>' : '')
               : `<button type="button" class="vbtn${NOW_DONE.has(c.id) ? ' vbtn-w' : ''}" data-act="complete">${NOW_DONE.has(c.id) ? `${esc(monthName(NOW).split(' ')[0])} complete ✓` : 'Month complete'}</button>${c.kind === 'subscription' ? '<button type="button" class="vbtn" data-act="finish">End as a client</button>' : ''}`}</div></div>
       </section>
@@ -1964,7 +1965,7 @@ import "../../styles/money-os.css";
     };
 
     function progressPop() {
-      const now = CLIENTS.filter((c) => !c.ended_on && inMonth(c, NOW)), today = ukToday();
+      const now = CLIENTS.filter((c) => !c.ended_on && !c.is_test && inMonth(c, NOW)), today = ukToday();
       const dueWords = (d) => d < today ? `Late, was due ${fmtDay(d)}` : d === today ? 'Due today' : `Due ${fmtDay(d)}`;
       pop(monthName(NOW), "What's left this month", '<p style="margin:0;color:var(--tx)">Each post is due a week before it goes out. Profiles and choosing their posts are due before the 1st.</p>' + (now.length ? now.map((c) => {
         const ks = monthTasks(c), open = ks.filter((k) => !k.done).sort((a, b) => a.due.localeCompare(b.due)), n = ks.length - open.length;
@@ -2657,6 +2658,8 @@ import "../../styles/money-os.css";
         case 'cover': return coverPop();
         case 'cover-clear': return setCover(null);
         case 'up-cover': uploadFor = 'cover'; $('dfy-file').multiple = false; return $('dfy-file').click();
+        // Test accounts sit in their own tab; everything on their profile still works.
+        case 'test': { const c = client(), to = !c.is_test; if (await save(c, { is_test: to }, true)) { render(); toast(to ? 'Moved to Test. They no longer count with your live clients.' : `Moved out of Test, back in ${c.ended_on ? 'Historic' : 'Active'}.`); } return; }
         case 'finish': {
           const c = client();
           return pop(c.name, 'End as a client', `<p style="margin:0">We stop making their posts. They move to Historic, and everything on their profile is kept. Bring back puts them back in Active.</p><label class="fld"><span>Why (optional)</span><input id="dfy-end-why" placeholder="Left social media, cancelled the subscription…"></label>`,
